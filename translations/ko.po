@@ -629,6 +629,10 @@ msgstr "비디오 트랙 추가"
 msgid "Add window"
 msgstr "윈도우 추가"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Added here: the other frames are next"
+msgstr "여기에 추가했습니다: 이어서 다른 프레임에 반영됩니다"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Added to the gallery: {name}"
 msgstr "갤러리에 추가됨: {name}"
@@ -654,9 +658,21 @@ msgid "Adds the {n} copied effect at the end of this chain"
 msgid_plural "Adds the {n} copied effects at the end of this chain"
 msgstr[0] "복사한 효과 {n}개를 이 체인의 끝에 추가합니다"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust"
+msgstr "다듬기"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust it (handles in the preview)"
 msgstr "조정 (미리 보기의 핸들 사용)"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object"
+msgstr "대상 다듬기"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object cut out"
+msgstr "오려 낸 대상 다듬기"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust this layer"
@@ -2256,6 +2272,10 @@ msgstr "클릭: 다시 자동으로 선택"
 msgid "Click another shade to add to the selection"
 msgstr "선택 영역에 추가할 다른 색조를 클릭하세요"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click in the preview what is missing from it to add it, or what is too much to take it away: the other frames follow"
+msgstr "미리 보기에서 빠진 부분을 클릭하면 추가되고, 넘치는 부분을 클릭하면 빠집니다: 다른 프레임에도 반영됩니다"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Click it in the preview…"
 msgstr "미리보기에서 클릭…"
@@ -2311,6 +2331,10 @@ msgstr "클릭하여 접기 또는 펼치기"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Click to stop"
 msgstr "클릭하면 중지"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click what is missing (green) or what is too much (red) · Drag a frame around it · Right-click: another part · Enter: done"
+msgstr "빠진 부분(초록)이나 넘치는 부분(빨강) 클릭 · 끌어서 틀로 감싸기 · 오른쪽 클릭: 다른 부분 · Enter: 완료"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Click, then type another key"
@@ -3131,8 +3155,8 @@ msgid "Cut out an object"
 msgstr "대상 오려 내기"
 
 #: crates/rustyveg-app/src/cutouts.rs
-msgid "Cut out: the tracks beneath show around it. Softness and Expand adjust its edge, Invert keeps the rest."
-msgstr "오려 냈습니다: 둘레에는 아래 트랙이 보입니다. 부드러움과 확장으로 가장자리를 조절하고, 반전하면 나머지가 남습니다."
+msgid "Cut out: click what is missing or too much, then Enter. The tracks beneath show around it."
+msgstr "오려 냈습니다: 빠지거나 넘치는 부분을 클릭한 뒤 Enter를 누르세요. 둘레에는 아래 트랙이 보입니다."
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Cut the clips"
@@ -8911,6 +8935,10 @@ msgstr "실행 취소할 작업 없음"
 msgid "Nothing was filmed here"
 msgstr "여기에는 촬영된 영상이 없습니다"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Nothing would be left of the object: add the right part first"
+msgstr "대상이 하나도 남지 않습니다: 먼저 맞는 부분을 추가하세요"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
 msgstr "알림"
@@ -8950,6 +8978,11 @@ msgstr "외곽선"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Object"
 msgstr "사물"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Object changed in {n} frame ({secs} s)."
+msgid_plural "Object changed in {n} frames ({secs} s)."
+msgstr[0] "{n}프레임에서 대상을 바꿨습니다({secs}초)."
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Object followed over {frames} frames ({secs} s), out of sight {n} time."
@@ -10480,6 +10513,10 @@ msgstr "먼저 커서를 클립 위에 놓으세요. 램프가 그 자리에 들
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Put the cursor where the clip shows the object"
 msgstr "클립에 대상이 보이는 곳에 커서를 두세요"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Put the playhead on a clip that shows the object"
+msgstr "대상이 나오는 클립에 재생 헤드를 두세요"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Put this panel back in its place in the main window"
@@ -13553,6 +13590,10 @@ msgstr "이 키 빼기"
 msgid "Take {n} of {count}: “{name}”"
 msgstr "테이크 {n}/{count}: “{name}”"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Taken away here: the other frames are next"
+msgstr "여기서 뺐습니다: 이어서 다른 프레임에 반영됩니다"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Takes  {n}/{count}"
 msgstr "테이크  {n}/{count}"
@@ -14076,6 +14117,10 @@ msgstr "밤은 이제 시작이야"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "The object is followed no further"
 msgstr "대상을 더 이상 추적하지 않습니다"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "The object is not followed up to here yet"
+msgstr "대상이 아직 여기까지 추적되지 않았습니다"
 
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"

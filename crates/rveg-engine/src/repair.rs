@@ -175,6 +175,12 @@ impl Project {
             for c in &mut m.cutouts {
                 r.set(&mut c.step, |v| v.clamp(1, 1000));
                 r.set(&mut c.first, |v| v.clamp(0, i64::from(u32::MAX)));
+                // Carried from a picture that has an outline, within those that have one.
+                let known = c.shown.iter().map(|s| c.outline(s.picture).is_some()).collect::<Vec<_>>();
+                let (first, last) = (c.first, c.last());
+                for (s, known) in c.shown.iter_mut().zip(known) {
+                    r.set(&mut s.carried, |to| to.filter(|_| known).map(|[a, b]| [a.clamp(first, s.picture), b.clamp(s.picture, last)]));
+                }
             }
             if let MediaSource::VideoGenerator { width, height, .. } = &mut m.source {
                 r.set(width, |v| v.clamp(1, 16_384));

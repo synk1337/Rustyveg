@@ -26,7 +26,7 @@ use rveg_engine::attaching::{self, Host, Thing};
 use rveg_engine::beats::{self, Beats, Every, Lengths};
 use rveg_engine::cameras;
 use rveg_engine::cross::Cross;
-use rveg_engine::cutout::{self, Click, Cutout, Shown};
+use rveg_engine::cutout::{self, Change, Click, Cutout, Shown};
 use rveg_engine::edit::{self, EditPoint, Ripple};
 use rveg_engine::moves::{self, CAMERA_MOVES, MoveOptions};
 use rveg_engine::own_moves::{Copied, OwnMove};
@@ -1012,7 +1012,7 @@ impl Robot<'_> {
             (0..n).map(|k| if d.once_in(6) { Outline::nothing() } else { Outline::of(&disk(k)) }).collect()
         };
         let (first, ahead, back) = (outlines(1), outlines(5), outlines(3));
-        let (picture, step, how) = (self.dice.below(200) as i64, 1 + self.dice.below(3) as i64, self.dice.below(8));
+        let (picture, step, how) = (self.dice.below(200) as i64, 1 + self.dice.below(3) as i64, self.dice.below(11));
         let host = *self.dice.pick(&[Host::Clip(clip), Host::Clip(clip), Host::Output]);
         let (soft, grow, invert) = (self.dice.between(0.0, 0.5) as f32, self.dice.between(-0.2, 0.2) as f32, self.dice.once_in(4));
         self.journal.note(format!("cutting out how={how} media={media:?} {object:?} {host:?} picture={picture} step={step} soft={soft} grow={grow} invert={invert}"));
@@ -1044,6 +1044,24 @@ impl Robot<'_> {
                         let room = (c.first / c.step).max(0) as usize;
                         c.extend(false, back.into_iter().take(room));
                         c.stopped = invert;
+                    }
+                }
+                // Changed in a picture; what was changed gets to others, then to all of them.
+                7..=9 => {
+                    if let Some(c) = p.media.iter_mut().flat_map(|m| &mut m.cutouts).find(|c| c.id == object.cutout) {
+                        let at = c.nearest(picture);
+                        assert!(c.outline(at).is_some(), "no outline at {at}");
+                        let change = Change { at: [0.1, -0.2], to: invert.then_some([0.3, 0.1]), out: how == 8, choice: step as usize };
+                        match (how, c.pending().and_then(|s| Some((s.picture, s.carried?)))) {
+                            (9, Some((of, [a, b]))) if !invert => {
+                                let [a, b] = [a.min(at), b.max(at)];
+                                c.put(a, first[0].clone());
+                                c.put(b, first[0].clone());
+                                c.carry(of, Some([a, b]));
+                            }
+                            (9, Some((of, _))) => c.carry(of, None),
+                            _ => c.change(at, change, first[0].clone()),
+                        }
                     }
                 }
                 _ => cutout::remove(p, object),

@@ -1338,11 +1338,13 @@ impl App {
                     crate::crosses::automate(&mut self.st, what, [x, y].map(|n| n.parse().unwrap_or(0.5)));
                 }
                 // cutout:0.4,0.5: the object there in the preview is cut out of the selected clip; cutouthover: it is
-                // only pointed at. Two more numbers: the other corner of a frame drawn around it.
-                "cutout" | "cutouthover" => {
+                // only pointed at. Two more numbers: the other corner of a frame drawn around it. cutoutpart and
+                // cutoutparthover: a part of the object of that clip, added to it or taken away (without a place: the
+                // mouse is waited for).
+                "cutout" | "cutouthover" | "cutoutpart" | "cutoutparthover" => {
                     let at: Vec<f32> = v.split(',').filter_map(|n| n.parse().ok()).collect();
                     let point = |k: usize| Some([*at.get(k)?, *at.get(k + 1)?]);
-                    crate::cutouts::automate(&mut self.st, point(0).unwrap_or([0.5; 2]), point(2), k == "cutout", ctx);
+                    crate::cutouts::automate(&mut self.st, point(0), point(2), !k.ends_with("hover"), k.starts_with("cutoutpart"), ctx);
                 }
                 // maskshape:star: a ready shape cuts the selected clip out; maskdraw:pen,X,Y,X,Y… (or
                 // freehand): a shape being drawn on it, with these points (X, Y, and where the
@@ -3088,7 +3090,9 @@ impl eframe::App for App {
         if self.playback.is_playing() {
             self.playback.update(project.clone(), rt.clone());
         }
-        let mask_view = crate::layers_ui::mask_view(&self.st, self.dock.is_visible(Tab::Color));
+        // An object whose parts are clicked: its whole picture, where its outline is drawn.
+        let adjusted = self.st.cutouts.adjusted().filter(|_| !self.playback.is_playing());
+        let mask_view = crate::layers_ui::mask_view(&self.st, self.dock.is_visible(Tab::Color)).filter(|_| adjusted.is_none());
         // Comparison with a gallery frame: the render is whole, the frame is placed on top of it.
         let compare = self.st.compare.filter(|_| self.st.compare_ref.is_none());
         let quality = Quality { compare, mask_view, ..self.quality.quality() };
@@ -3163,7 +3167,17 @@ impl eframe::App for App {
                         (Arc::new(p), rt)
                     });
                 }
-                None => self.preview.set_content(revision, quality, true, || (project, rt)),
+                None => match adjusted {
+                    Some(object) => {
+                        let base = &self.st.doc.project;
+                        self.preview.set_content(revision ^ (object.cutout.0 << 8 | 1 << 62), quality, false, || {
+                            let mut p = base.clone();
+                            p.media.iter_mut().filter(|m| m.id == object.media).for_each(|m| m.cutouts.retain(|c| c.id != object.cutout));
+                            (Arc::new(p), rt)
+                        });
+                    }
+                    None => self.preview.set_content(revision, quality, true, || (project, rt)),
+                },
             },
         }
         if let Some(second) = self.second.as_mut().filter(|_| sides.len() < 2) {

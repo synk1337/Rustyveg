@@ -2412,6 +2412,13 @@ graphics card, in 32 bits for a processor. The file ships in the folder `ai-engi
 even when the model is surer of a part: a person, before their coat. A right-click goes to the next one. A frame drawn
 around the object has one answer only.
 
+**A part more, or a part less.** Once an object is cut out, a click on what is not of it adds a part, a click on what is takes one
+away; a frame does either. The model was taught to correct a mask with more clicks, but its memory of the object is so strong that
+such a click hardly changes anything. So the click is looked at alone, in a picture without memory, and what it means is joined
+to the outline that is known, or cut from it (`cutout::combined`): only what is of one piece with the click, and without the slit
+that two outlines leave where they meet. To take away, the part that the model is surest of comes first, and what is nearly the
+whole object last.
+
 **Lost, and found again.** For each picture, the model says how sure it is that the object is there. Below a threshold it is
 hidden, and that picture is not remembered. It takes much more to believe that it is back than to believe that it is still
 there: after a cut, something else may look a bit like it. The masks are then tidied: specks and pinholes go away.
@@ -2432,19 +2439,35 @@ the colors eats into faces.
 1024 × 1024 without going through the colors of the preview. What is found enters the project every two seconds, inside the step
 of the history that made the cut-out: undo takes everything back at once. A clip made longer has its object followed on by itself.
 
+**What is corrected in a picture goes to the others.** An object is known by its outlines alone: a picture whose outline is
+right is given to the memory as if it had been clicked there (the masks that follow are the same at 99.6 % or better). A
+correction is one step of the history. It keeps the change in the picture where it was made (`Shown::changes`) and how far it was
+carried (`Shown::carried`), so that it goes on after a pause, an undo, or in a project opened again. Followed both ways from there
+(`cutout_work::Walker`):
+- An outline that is the same but for its edge (`Outline::is_like`) stays as it was. After eight of them, pictures are skipped,
+  up to fourteen at a time, until something differs again: then it goes back to the last one that was right.
+- In another picture where the object was shown, what was changed there is done again on what is found. When something else
+  altogether got there, what was shown holds and the way ends.
+- Out of sight for who only knows the new picture, after a cut for instance: the outlines found from the others stay, unless
+  they were just seen to be around something else.
+
+The engine does one thing at a time. When the mouse asks what is under it, following stops after the picture in hand and goes on
+when the mouse has rested for 0.6 s.
+
 | Measured on an RTX 5070 | |
 |---|---|
 | The models read, once | 1.1 s |
 | A picture looked at when the mouse arrives, then each move of the mouse | 17 ms, then 6 ms |
 | A picture followed, 1080p | 36 ms |
+| A correction carried over the 120 pictures of a 5 s clip | 5.4 s |
 | A 10 s clip at 60 pictures per second, engine started and models read included: 1080p, 1440p | 12.5 s, 13.3 s |
 | The same picture on the processor (Ryzen 9 9900X) | 1 s |
 
 Tried without success to go faster: fewer remembered pictures loses thin slivers of a subject almost hidden; the attention of
 the model as one operation of ONNX Runtime is quicker alone, but slower inside the model with DirectML.
 
-**Checks.** `tests/cutout.rs` (ignored: it needs the models) measures it on pictures given to it. The outlines, the memory, the
-object on a clip that is cut, sped up, reversed, reframed or stabilized, and the undo steps have ordinary tests.
+**Checks.** `tests/cutout.rs` (ignored: it needs the models) measures it on pictures given to it, corrections included. The outlines,
+what a click adds or takes away, the order in which corrections are carried, the object on a clip that is cut, sped up, reversed, reframed or stabilized, and the undo steps have ordinary tests.
 
 ## 6. In-house project format
 

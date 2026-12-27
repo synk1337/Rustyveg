@@ -100,6 +100,31 @@ impl Outline {
         Outline(bytes.into())
     }
 
+    /// Values at the points of the grid that go through 0 along it, above 0 inside ([`Outline::of`]).
+    pub fn values(&self) -> Vec<f32> {
+        Figure::of(self, 1.0).far.iter().map(|d| -d * SIDE as f32).collect()
+    }
+
+    /// Whether `other` is the outline of the same thing, but for an edge that is a little off: no part
+    /// is missing from either.
+    pub fn is_like(&self, other: &Outline) -> bool {
+        /// Points around one that are all on one side: it is not at the edge.
+        const AWAY: usize = 2;
+        /// Those that may be where they should not.
+        const FEW: usize = 4;
+        if self == other {
+            return true;
+        }
+        let (a, b) = (self.sides().inside, other.sides().inside);
+        // What is far from the edge of one of them, and not in the other one.
+        let deep = |all: &[bool], i: usize| {
+            let (x, y) = (i % SIDE, i / SIDE);
+            let (left, right) = (x.saturating_sub(AWAY), (x + AWAY).min(SIDE - 1));
+            (y.saturating_sub(AWAY)..=(y + AWAY).min(SIDE - 1)).all(|y| all[y * SIDE + left..=y * SIDE + right].iter().all(|v| *v == all[i]))
+        };
+        (0..a.len()).filter(|i| a[*i] != b[*i] && (deep(&a, *i) || deep(&b, *i))).take(FEW + 1).count() <= FEW
+    }
+
     fn sides(&self) -> Sides {
         let n = SIDE * SIDE;
         let mut read = Sides { inside: vec![false; n], across: vec![0; n], down: vec![0; n] };
@@ -525,6 +550,30 @@ mod tests {
         let all = Outline::of(&vec![1.0; SIDE * SIDE]);
         assert!(!all.is_nothing() && Figure::of(&all, 1.5).distance(0.7, 0.4) < -1.0);
         assert!(Outline::of(&vec![-1.0; SIDE * SIDE]).is_nothing(), "nothing found is nothing there");
+    }
+
+    #[test]
+    fn a_part_that_is_missing_is_told_from_an_edge_that_moves() {
+        let disc = |radius: f32, barrel: f32| Outline::of(&values(1.0, |u, v| {
+            let thin = (v.abs() - 1.0 / SIDE as f32).max(u - barrel).max(-u);
+            (radius - u.hypot(v)).max(-thin)
+        }));
+        let one = disc(0.2, 0.0);
+        assert!(one.is_like(&disc(0.204, 0.0)) && one.is_like(&disc(0.196, 0.0)));
+        // As thin as the barrel of a gun, or a hole of a few points.
+        assert!(!one.is_like(&disc(0.2, 0.3)) && !disc(0.2, 0.3).is_like(&one));
+        let pierced = Outline::of(&values(1.0, |u, v| (0.2 - u.hypot(v)).min(u.hypot(v) - 0.015)));
+        assert!(!one.is_like(&pierced) && !one.is_like(&disc(0.22, 0.0)));
+        assert!(!one.is_like(&Outline::nothing()) && Outline::nothing().is_like(&Outline::nothing()));
+        // Written again from its values, it is where it was.
+        for o in [one, pierced, disc(0.3, 0.45)] {
+            let again = Outline::of(&o.values());
+            assert_eq!(again.sides().inside, o.sides().inside);
+            let (a, b) = (Figure::of(&o, 1.0), Figure::of(&again, 1.0));
+            let off = a.grid().iter().zip(b.grid()).map(|(a, b)| (a - b).abs()).sum::<f32>() / a.grid().len() as f32;
+            assert!(off * (SIDE as f32) < 0.1, "{} points", off * SIDE as f32);
+        }
+        assert!(Outline::of(&Outline::nothing().values()).is_nothing());
     }
 
     #[test]

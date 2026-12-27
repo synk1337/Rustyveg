@@ -30,7 +30,7 @@ fn measure() {
         let t = Instant::now();
         let guesses = eye.guess(&seen, &Told { clicks: std::clone::Clone::clone(&clicks), frame: None }).inspect_err(|e| println!("{e}"))?;
         println!("guessed in {:.0} ms: {:?}, there {:.2}", ms(t), guesses.iter().map(|g| g.score).collect::<Vec<_>>(), guesses[0].there);
-        eye.remember(&mut memory, 0, &seen, &guesses[0])?;
+        eye.know(&mut memory, 0, &seen, &guesses[0].mask)?;
         out.push(guesses[0].clone());
         if std::env::var_os("CUTOUT_PARTS").is_some() {
             let told = Told { clicks: std::clone::Clone::clone(&clicks), frame: None };
@@ -83,4 +83,58 @@ fn what_may_be_meant() {
     }
     let bytes: Vec<u8> = all.iter().flatten().flat_map(|f| f.mask.iter().flat_map(|v| v.to_le_bytes())).collect();
     std::fs::write(var("CUTOUT_OUT"), bytes).unwrap();
+}
+
+#[test]
+#[ignore = "an object clicked in the first picture (CUTOUT_CHOICE), followed to picture CUTOUT_AT, changed there by CUTOUT_THEN (x,y;x,y or a frame x,y,x,y), then followed both ways: the same variables; all that each click may do goes to CUTOUT_PARTS"]
+fn what_is_changed_in_a_picture_is_followed_too() {
+    let var = |n: &str| std::env::var(n).unwrap_or_else(|_| panic!("{n} is not set"));
+    let pictures = std::fs::read(var("CUTOUT_PICTURES")).unwrap();
+    let pictures: Vec<&[u8]> = pictures.chunks_exact(PICTURE_SIDE * PICTURE_SIDE * 3).collect();
+    let places = |n: &str| -> Vec<Vec<f32>> { var(n).split(';').filter(|c| !c.is_empty()).map(|c| c.split(',').map(|v| v.parse().unwrap()).collect()).collect() };
+    let told = |c: &[f32]| match c {
+        [x, y, x2, y2] => Told { frame: Some([[*x, *y], [*x2, *y2]]), ..Told::default() },
+        _ => Told { clicks: vec![([c[0], c[1]], true)], frame: None },
+    };
+    let (choice, at): (usize, usize) = (var("CUTOUT_CHOICE").parse().unwrap(), var("CUTOUT_AT").parse().unwrap());
+    let engine = Engine::new(PathBuf::from(env!("CARGO_BIN_EXE_rveg-ai-engine")), PathBuf::from(var("CUTOUT_ENGINE")));
+    let (parts, all) = engine.work(&AtomicBool::new(false), |job| {
+        let mut eye = Eye::open(job, &PathBuf::from(var("CUTOUT_MODELS")))?;
+        let mut seen = eye.look(pictures[0])?;
+        let mut mask = eye.guess(&seen, &told(&places("CUTOUT_CLICKS")[0]))?.swap_remove(choice).mask;
+        let mut memory = Memory::default();
+        eye.know(&mut memory, 0, &seen, &mask)?;
+        for (i, p) in pictures.iter().enumerate().take(at + 1).skip(1) {
+            seen = eye.look(p)?;
+            mask = eye.follow(&mut memory, i as i64, 1, &seen)?.mask;
+        }
+        // Each click alone, then one after the other.
+        let mut parts = vec![mask.clone()];
+        let known = mask.clone();
+        for c in places("CUTOUT_THEN") {
+            let inside = c.len() == 2 && known[(c[1] * 256.0) as usize * 256 + (c[0] * 256.0) as usize] > 0.0;
+            let found = eye.change(&seen, &known, &told(&c), (c.len() == 2).then_some(inside))?;
+            println!("{c:?}: {:?}", found.iter().map(|p| (p.choice, p.out)).collect::<Vec<_>>());
+            parts.extend((0..4).map(|k| found.get(k).map_or_else(|| known.clone(), |p| p.mask.clone())));
+            if let Some(p) = eye.change(&seen, &mask, &told(&c), (c.len() == 2).then_some(inside))?.into_iter().next() {
+                mask = p.mask;
+            }
+        }
+        let mut memory = Memory::default();
+        eye.know(&mut memory, at as i64, &seen, &mask)?;
+        let mut all = vec![Vec::new(); pictures.len()];
+        all[at] = mask;
+        let ways: [(i64, Vec<usize>); 2] = [(1, (at + 1..pictures.len()).collect()), (-1, (0..at).rev().collect())];
+        for (way, order) in ways {
+            memory.restart();
+            for i in order {
+                let seen = eye.look(pictures[i])?;
+                all[i] = eye.follow(&mut memory, i as i64, way, &seen)?.mask;
+            }
+        }
+        Ok((parts, all))
+    }).unwrap();
+    let bytes = |all: &[Vec<f32>]| -> Vec<u8> { all.iter().flatten().flat_map(|v| v.to_le_bytes()).collect() };
+    std::fs::write(var("CUTOUT_OUT"), bytes(&all)).unwrap();
+    std::fs::write(var("CUTOUT_PARTS"), bytes(&parts)).unwrap();
 }

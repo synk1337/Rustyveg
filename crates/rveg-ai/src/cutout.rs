@@ -23,8 +23,14 @@ pub const MASK_SIDE: usize = MASK;
 const RECENT: usize = 3;
 /// Which age, in the table of the model, is that of a picture clicked on.
 const CLICKED: usize = 6;
+/// Of those it remembers this many, the nearest ones.
+const CLICKED_MOST: usize = 3;
 /// Of how many it remembers what the object looked like.
 const LOOKS: usize = 15;
+
+/// Which of the things the model finds is what it is told precisely: the last one, after the whole of
+/// something, a part of it and a detail.
+const PRECISE: usize = 3;
 
 /// What everything is given in a mask where the object is not: well outside.
 const AWAY: f32 = -1024.0;
@@ -68,44 +74,74 @@ pub struct Found {
 }
 
 impl Found {
-    /// The mask without the specks and pinholes there may be around and inside the object: patches of
-    /// very few places next to it, turned into what surrounds them.
+    /// How well a frame drawn around it fits it, from 0 to 1: a frame goes around what is meant, no more.
+    fn fits(&self, [a, b]: [[f32; 2]; 2]) -> f32 {
+        let (mut from, mut to) = ([1.0f32; 2], [0.0f32; 2]);
+        for i in (0..MASK * MASK).filter(|i| self.mask[*i] > 0.0) {
+            let at = [(i % MASK) as f32, (i / MASK) as f32];
+            for k in 0..2 {
+                from[k] = from[k].min(at[k] / MASK as f32);
+                to[k] = to[k].max((at[k] + 1.0) / MASK as f32);
+            }
+        }
+        let area = |from: [f32; 2], to: [f32; 2]| (to[0] - from[0]).max(0.0) * (to[1] - from[1]).max(0.0);
+        let (least, most) = ([a[0].min(b[0]), a[1].min(b[1])], [a[0].max(b[0]), a[1].max(b[1])]);
+        let both = area([from[0].max(least[0]), from[1].max(least[1])], [to[0].min(most[0]), to[1].min(most[1])]);
+        both / (area(from, to) + area(least, most) - both).max(1e-6)
+    }
+
+    /// Without the specks and pinholes there may be around and inside the object.
     #[must_use]
     pub fn tidied(mut self) -> Found {
-        let inside = self.mask.iter().filter(|v| **v > 0.0).count();
-        let few = (inside / 100).clamp(3, 24);
-        let mut seen = vec![false; self.mask.len()];
-        let (mut patch, mut small) = (Vec::<usize>::new(), Vec::<usize>::new());
-        for start in 0..seen.len() {
-            if std::mem::replace(&mut seen[start], true) {
-                continue;
-            }
-            let side = self.mask[start] > 0.0;
-            patch.clear();
-            patch.push(start);
-            let mut next = 0;
-            while let Some(&at) = patch.get(next) {
-                next += 1;
-                let (x, y) = (at % MASK, at / MASK);
-                let around = [(x > 0, at.wrapping_sub(1)), (x + 1 < MASK, at + 1), (y > 0, at.wrapping_sub(MASK)), (y + 1 < MASK, at + MASK)];
-                for to in around.iter().filter(|a| a.0).map(|a| a.1) {
-                    if (self.mask[to] > 0.0) == side && !std::mem::replace(&mut seen[to], true) {
-                        patch.push(to);
-                    }
-                }
-            }
-            if patch.len() <= few {
-                small.extend(&patch);
-            }
-        }
-        // Not when nothing else would be left of it.
-        if small.iter().filter(|at| self.mask[**at] > 0.0).count() < inside {
-            for at in small {
-                self.mask[at] = -self.mask[at];
-            }
-        }
+        tidy(&mut self.mask);
         self
     }
+}
+
+/// Takes away the specks and pinholes of a mask: patches of very few places, turned into what surrounds
+/// them.
+fn tidy(mask: &mut [f32]) {
+    let inside = mask.iter().filter(|v| **v > 0.0).count();
+    let few = (inside / 100).clamp(3, 24);
+    let mut seen = vec![false; mask.len()];
+    let (mut patch, mut small) = (Vec::<usize>::new(), Vec::<usize>::new());
+    for start in 0..seen.len() {
+        if std::mem::replace(&mut seen[start], true) {
+            continue;
+        }
+        let side = mask[start] > 0.0;
+        patch.clear();
+        patch.push(start);
+        let mut next = 0;
+        while let Some(&at) = patch.get(next) {
+            next += 1;
+            for to in beside(at) {
+                if (mask[to] > 0.0) == side && !std::mem::replace(&mut seen[to], true) {
+                    patch.push(to);
+                }
+            }
+        }
+        if patch.len() <= few {
+            small.extend(&patch);
+        }
+    }
+    // Not when nothing else would be left of it.
+    if small.iter().filter(|at| mask[**at] > 0.0).count() < inside {
+        for at in small {
+            mask[at] = -mask[at];
+        }
+    }
+}
+
+/// An object once something is added to it, or taken from it.
+#[derive(Clone, Debug)]
+pub struct Part {
+    /// Which of the things a click may mean: the whole of something, a part of it, a detail, or what is
+    /// right there.
+    pub choice: usize,
+    pub out: bool,
+    /// Above 0 where the object is then.
+    pub mask: Vec<f32>,
 }
 
 /// A picture it has looked at.
@@ -135,6 +171,16 @@ impl Memory {
         self.recent = None;
         self.looks.clear();
         self.lost = false;
+    }
+
+    /// It was not in the picture before the one it is about to be looked for in.
+    pub fn lose(&mut self) {
+        self.lost = true;
+    }
+
+    /// No picture says what the object is.
+    pub fn is_empty(&self) -> bool {
+        self.clicked.is_empty()
     }
 }
 
@@ -196,26 +242,128 @@ impl<'a, 'b> Eye<'a, 'b> {
         Ok(all.map(|((mask, look), score)| Found { mask: mask.to_vec(), score, there, look: look.to_vec() }).collect())
     }
 
-    /// What may be meant by what is told in a picture. A single click means the whole of something first,
-    /// however sure the model is of it, then a part, then a detail: a person, their coat, a pocket.
+    /// What may be meant by what is told in a picture, the likeliest first. A single click means the whole
+    /// of something first, however sure the model is of it, then a part, then a detail: a person, their
+    /// coat, a pocket.
     pub fn guess(&mut self, seen: &Seen, told: &Told) -> Result<Vec<Found>, Trouble> {
-        let mut all = self.find(seen, &seen.alone, told.given())?;
-        // For the model: what is told precisely, the whole, the detail, the part.
-        if all.len() == 4 {
-            all.swap(2, 3);
-        }
+        let mut all = self.meant(seen, told)?;
         if told.is_vague() {
-            all.remove(0);
+            all.truncate(PRECISE);
         }
-        Ok(all.into_iter().map(Found::tidied).collect())
+        Ok(all.into_iter().map(|(_, f)| f).collect())
     }
 
-    /// Remembers an object where it was clicked on.
-    pub fn remember(&mut self, memory: &mut Memory, picture: i64, seen: &Seen, found: &Found) -> Result<(), Trouble> {
-        let tokens = self.keep(seen, found, true)?;
+    /// The same with what each one is: the whole of something, a part of it, a detail, or what is told
+    /// precisely (`PRECISE`).
+    fn meant(&mut self, seen: &Seen, told: &Told) -> Result<Vec<(usize, Found)>, Trouble> {
+        let mut all: Vec<Found> = self.find(seen, &seen.alone, told.given())?.into_iter().map(Found::tidied).collect();
+        // For the model: what is told precisely, the whole, the detail, the part.
+        if all.len() == PRECISE + 1 {
+            all.swap(2, 3);
+            all.rotate_left(1);
+        }
+        let mut all: Vec<(usize, Found)> = all.into_iter().enumerate().collect();
+        match told.frame {
+            Some(frame) if all.len() > 1 => {
+                // Of the first two, the one the frame was drawn around.
+                let worth = |f: &Found| f.score.max(0.0).powi(2) * f.fits(frame);
+                if worth(&all[1].1) > worth(&all[0].1) {
+                    all.swap(0, 1);
+                }
+                // What is told precisely is a sliver of it at times. When it is the same thing, its edge is
+                // the best one.
+                if all.last().is_some_and(|last| share(&last.1.mask, &all[0].1.mask) > 0.85) {
+                    all.rotate_right(1);
+                }
+            }
+            None if !told.is_vague() => all.rotate_right(1),
+            _ => {}
+        }
+        Ok(all)
+    }
+
+    /// What a click, or a frame, may change of an object whose outline is `known` in the picture: what is
+    /// there is added to it, or taken from it (`out`; when it is not said, taken when all of it is of the
+    /// object already). The likeliest first; nothing when nothing would change.
+    pub fn change(&mut self, seen: &Seen, known: &[f32], told: &Told, out: Option<bool>) -> Result<Vec<Part>, Trouble> {
+        /// More of the object than this is the object itself, not a part to take away.
+        const MOST: f32 = 0.6;
+        /// Less than this of what is there missing from the object: nothing to add.
+        const ALL: f32 = 0.85;
+        let mut all = self.meant(seen, told)?;
+        let within = |f: &Found| known.iter().zip(&f.mask).filter(|(k, v)| **k > 0.0 && **v > 0.0).count() as f32;
+        let size = |m: &[f32]| m.iter().filter(|v| **v > 0.0).count() as f32;
+        let out = out.unwrap_or_else(|| all.first().is_some_and(|(_, f)| within(f) > ALL * size(&f.mask)));
+        let at = told.clicks.first().filter(|_| told.is_vague()).map(|c| c.0);
+        if out && at.is_some() {
+            // One of its parts, the one that stands out the most; the whole of something only when it is
+            // something else than the object. What is nearly all of it comes last.
+            let is_most = |f: &Found| within(f) > MOST * size(known);
+            let whole = all.remove(0);
+            all.sort_by(|a, b| is_most(&a.1).cmp(&is_most(&b.1)).then(b.1.score.total_cmp(&a.1.score)));
+            if !is_most(&whole.1) {
+                all.insert(0, whole);
+            }
+        }
+        let mut parts: Vec<Part> = Vec::new();
+        for (choice, f) in all {
+            let Some(mask) = combined(known, &f.mask, at, out) else { continue };
+            let differ = |a: &[f32], b: &[f32]| a.iter().zip(b).filter(|(a, b)| (**a > 0.0) != (**b > 0.0)).count();
+            // Not twice nearly the same.
+            if parts.iter().all(|p| differ(&p.mask, &mask) * 20 > differ(&mask, known)) {
+                parts.push(Part { choice, out, mask });
+            }
+        }
+        Ok(parts)
+    }
+
+    /// The same change of an object found anew: what `change` gave under `choice`. `None` when there is
+    /// nothing left to change.
+    pub fn redo(&mut self, seen: &Seen, known: &[f32], told: &Told, out: bool, choice: usize) -> Result<Option<Vec<f32>>, Trouble> {
+        let at = told.clicks.first().filter(|_| told.is_vague()).map(|c| c.0);
+        let part = self.meant(seen, told)?.into_iter().find(|(k, _)| *k == choice);
+        Ok(part.and_then(|(_, f)| combined(known, &f.mask, at, out)))
+    }
+
+    /// Remembers an object whose outline is known in a picture (above 0 inside), as if it had been clicked
+    /// on there. When more than `CLICKED_MOST` are, the farthest one is forgotten.
+    pub fn know(&mut self, memory: &mut Memory, picture: i64, seen: &Seen, mask: &[f32]) -> Result<(), Trouble> {
+        let (tokens, look) = self.known(seen, mask, true)?;
         memory.clicked.retain(|c| c.0 != picture);
-        memory.clicked.push((picture, tokens, found.look.clone()));
+        memory.clicked.push((picture, tokens, look));
+        if memory.clicked.len() > CLICKED_MOST
+            && let Some(k) = (0..memory.clicked.len()).max_by_key(|k| (memory.clicked[*k].0 - picture).abs())
+        {
+            memory.clicked.remove(k);
+        }
         Ok(())
+    }
+
+    /// Remembers an object whose outline is known in the picture before the one it is about to be followed
+    /// in, as if it had just been followed there.
+    pub fn recollect(&mut self, memory: &mut Memory, seen: &Seen, mask: &[f32]) -> Result<(), Trouble> {
+        memory.lost = false;
+        let (tokens, look) = self.known(seen, mask, false)?;
+        self.just_seen(memory, tokens, look)
+    }
+
+    fn known(&mut self, seen: &Seen, mask: &[f32], clicked: bool) -> Result<(Kept, Vec<f32>), Trouble> {
+        let found = Found { mask: mask.to_vec(), score: 1.0, there: 10.0, look: Vec::new() };
+        // What it looks like: found again in the same picture.
+        let own = Memory { clicked: vec![(0, self.keep(seen, &found, true)?, Vec::new())], ..Memory::default() };
+        let recalled = self.recall(&own, 0, 1, seen)?;
+        let look = self.best(seen, &recalled)?.look;
+        let tokens = if clicked { own.clicked.into_iter().next().map(|c| c.1) } else { None };
+        Ok((tokens.map_or_else(|| self.keep(seen, &found, false), Ok)?, look))
+    }
+
+    /// The object of `recalled`, the best mask of it.
+    fn best(&mut self, seen: &Seen, recalled: &Kept) -> Result<Found, Trouble> {
+        // Nothing is told: a place that is none.
+        let nowhere = (Tensor::zeros(Kind::F32, &[1, 1, 1, 2]), Tensor::i32(&[1, 1, 1], &[-1]));
+        let mut all = self.find(seen, recalled, nowhere)?;
+        all.remove(0);
+        all.into_iter().max_by(|a, b| a.score.total_cmp(&b.score)).ok_or_else(|| Trouble::Refused("no mask".into()))
     }
 
     fn keep(&mut self, seen: &Seen, found: &Found, clicked: bool) -> Result<Kept, Trouble> {
@@ -228,12 +376,8 @@ impl<'a, 'b> Eye<'a, 'b> {
     /// last, and remembers it.
     pub fn follow(&mut self, memory: &mut Memory, picture: i64, way: i64, seen: &Seen) -> Result<Found, Trouble> {
         let recalled = self.recall(memory, picture, way, seen)?;
-        // Nothing is told: a place that is none.
-        let nowhere = (Tensor::zeros(Kind::F32, &[1, 1, 1, 2]), Tensor::i32(&[1, 1, 1], &[-1]));
-        let mut all = self.find(seen, &recalled, nowhere)?;
+        let mut found = self.best(seen, &recalled)?.tidied();
         drop(recalled);
-        all.remove(0);
-        let mut found = all.into_iter().max_by(|a, b| a.score.total_cmp(&b.score)).ok_or_else(|| Trouble::Refused("no mask".into()))?.tidied();
         // Something else may look a bit like it once it is gone, after a cut for instance: it takes more
         // to believe it is back than to believe it is still there.
         memory.lost = if memory.lost { found.there < 3.0 || found.score < 0.8 } else { found.there < 1.0 };
@@ -246,6 +390,12 @@ impl<'a, 'b> Eye<'a, 'b> {
             return Ok(found);
         }
         let tokens = self.keep(seen, &found, false)?;
+        self.just_seen(memory, tokens, found.look.clone())?;
+        Ok(found)
+    }
+
+    /// The last picture where it was seen, for the next ones.
+    fn just_seen(&mut self, memory: &mut Memory, tokens: Kept, look: Vec<f32>) -> Result<(), Trouble> {
         memory.recent = Some(match memory.recent.take() {
             None => (tokens, 1),
             Some((all, n)) => {
@@ -253,9 +403,9 @@ impl<'a, 'b> Eye<'a, 'b> {
                 (kept(one(self.job.run(model, &[("a", Feed::Kept(&all)), ("b", Feed::Kept(&tokens))], &[("ab", Want::Stay)])?)?)?, n)
             }
         });
-        memory.looks.push_front(found.look.clone());
+        memory.looks.push_front(look);
         memory.looks.truncate(LOOKS);
-        Ok(found)
+        Ok(())
     }
 
     fn recall(&mut self, memory: &Memory, picture: i64, way: i64, seen: &Seen) -> Result<Kept, Trouble> {
@@ -275,7 +425,7 @@ impl<'a, 'b> Eye<'a, 'b> {
         for tokens in held {
             all = Some(kept(one(self.job.run(&self.both, &[("a", Feed::Kept(all.as_ref().unwrap_or(first))), ("b", Feed::Kept(tokens))], &[("ab", Want::Stay)])?)?)?);
         }
-        let since = memory.clicked.iter().map(|c| ((picture - c.0) * way, &c.2)).filter(|c| c.0 >= 0);
+        let since = memory.clicked.iter().map(|c| ((picture - c.0) * way, &c.2)).filter(|c| c.0 >= 0 && !c.1.is_empty());
         let looks: Vec<(i64, &Vec<f32>)> = since.chain(memory.looks.iter().enumerate().map(|(k, l)| (k as i64 + 1, l))).collect();
         // Four pieces for each look.
         let when: Vec<f32> = looks.iter().flat_map(|(ago, _)| std::iter::repeat_n(self.tables.when(*ago as f32), WIDE / DEEP).flatten()).collect();
@@ -285,6 +435,67 @@ impl<'a, 'b> Eye<'a, 'b> {
         let inputs = [("feats2", Feed::Kept(&seen.whole)), ("memory", Feed::Kept(all.as_ref().unwrap_or(first))), ("ages", Feed::Data(&ages)), ("looks", Feed::Data(&looks)), ("when", Feed::Data(&when))];
         kept(one(self.job.run(&self.recall, &inputs, &[("recalled", Want::Stay)])?)?)
     }
+}
+
+/// How much two masks have in common, from 0 to 1.
+fn share(a: &[f32], b: &[f32]) -> f32 {
+    let count = |f: &dyn Fn(bool, bool) -> bool| a.iter().zip(b).filter(|(a, b)| f(**a > 0.0, **b > 0.0)).count();
+    count(&|a, b| a && b) as f32 / count(&|a, b| a || b).max(1) as f32
+}
+
+/// `known` with `part` added to it, or taken from it (`out`); at a click, only what is of one piece with
+/// that place. `None` when nothing changes.
+fn combined(known: &[f32], part: &[f32], at: Option<[f32; 2]>, out: bool) -> Option<Vec<f32>> {
+    /// How far from the click the piece may start, in cells.
+    const NEAR: usize = 4;
+    let mut changes: Vec<bool> = known.iter().zip(part).map(|(k, p)| *p > 0.0 && (*k > 0.0) == out).collect();
+    if let Some(at) = at {
+        let [cx, cy] = at.map(|v| ((v.max(0.0) * MASK as f32) as usize).min(MASK - 1));
+        let away = |i: usize| (i % MASK).abs_diff(cx).max((i / MASK).abs_diff(cy));
+        let start = (0..MASK * MASK).filter(|i| changes[*i] && away(*i) <= NEAR).min_by_key(|i| away(*i))?;
+        let mut piece = vec![false; changes.len()];
+        piece[start] = true;
+        let mut to_do = vec![start];
+        while let Some(i) = to_do.pop() {
+            for n in beside(i) {
+                if changes[n] && !std::mem::replace(&mut piece[n], true) {
+                    to_do.push(n);
+                }
+            }
+        }
+        changes = piece;
+    }
+    if !changes.contains(&true) {
+        return None;
+    }
+    // One cell around too, where the outline goes between what changes and what does not.
+    let both = |k: f32, p: f32| if out { k.min(-p) } else { k.max(p) };
+    let mut all: Vec<f32> = known.iter().zip(part).enumerate().map(|(i, (k, p))| if around(i, 1).any(|n| changes[n]) { both(*k, *p) } else { *k }).collect();
+    // The two outlines are not quite the same where they meet: the slit left between two parts, or the rim
+    // of what was taken away, is no more than two cells wide. What is wider is there for something.
+    let side: Vec<bool> = all.iter().map(|v| (*v > 0.0) == out).collect();
+    let wide: Vec<bool> = (0..side.len()).map(|i| around(i, 1).all(|n| side[n])).collect();
+    for i in 0..all.len() {
+        if side[i] && around(i, 2).any(|n| changes[n]) && !around(i, 1).any(|n| wide[n]) {
+            all[i] = if out { -1.0 } else { 1.0 };
+        }
+    }
+    tidy(&mut all);
+    Some(all)
+}
+
+/// The cells no more than `far` rows and columns away from cell `i`, itself included.
+fn around(i: usize, far: usize) -> impl Iterator<Item = usize> {
+    let (x, y) = (i % MASK, i / MASK);
+    let columns = x.saturating_sub(far)..(x + far + 1).min(MASK);
+    (y.saturating_sub(far)..(y + far + 1).min(MASK)).flat_map(move |v| columns.clone().map(move |u| v * MASK + u))
+}
+
+/// The cells that touch cell `i` by a side.
+fn beside(i: usize) -> impl Iterator<Item = usize> {
+    let (x, y) = (i % MASK, i / MASK);
+    let around = [(x > 0, i.wrapping_sub(1)), (x + 1 < MASK, i + 1), (y > 0, i.wrapping_sub(MASK)), (y + 1 < MASK, i + MASK)];
+    around.into_iter().filter(|a| a.0).map(|a| a.1)
 }
 
 #[cfg(test)]
@@ -310,5 +521,46 @@ mod tests {
         // A tiny object is still one.
         assert_eq!(found(|x, y| x == 9 && y == 9).tidied().mask, found(|x, y| x == 9 && y == 9).mask);
         assert_eq!(found(|_, _| false).tidied().mask, vec![-5.0; MASK * MASK]);
+    }
+
+    /// Which places are inside.
+    fn places(m: &[f32]) -> Vec<bool> {
+        m.iter().map(|v| *v > 0.0).collect()
+    }
+
+    #[test]
+    fn a_part_is_added_or_taken_away_where_it_was_clicked() {
+        let square = |x0: usize, y0: usize, x1: usize, y1: usize| move |x: usize, y: usize| (x0..x1).contains(&x) && (y0..y1).contains(&y);
+        let of = |f: &dyn Fn(usize, usize) -> bool| found(f).mask;
+        let (body, head, hand) = (square(100, 100, 140, 180), square(110, 80, 130, 98), square(60, 140, 80, 150));
+        let known = of(&body);
+        // The whole of someone: the head, which a slit keeps from the body, and a hand further away.
+        let whole = of(&|x, y| body(x, y) || head(x, y) || hand(x, y));
+        let with_head = combined(&known, &whole, Some([120.0 / 256.0, 90.0 / 256.0]), false).unwrap();
+        assert_eq!(places(&with_head), places(&of(&|x, y| body(x, y) || square(110, 80, 130, 100)(x, y))), "one piece, no slit");
+        // Without a click, all that is missing.
+        let all = combined(&known, &whole, None, false).unwrap();
+        assert!(all[145 * MASK + 70] > 0.0 && all[90 * MASK + 120] > 0.0);
+        // Taken away, a rim of one cell goes with it; the rest stays as it was.
+        let without = combined(&with_head, &of(&square(111, 81, 129, 100)), Some([0.47, 0.35]), true).unwrap();
+        assert_eq!(places(&without), places(&known));
+        // Nothing there, or too far from the click: nothing changes.
+        assert!(combined(&known, &whole, Some([0.9, 0.9]), false).is_none());
+        assert!(combined(&known, &of(&head), Some([120.0 / 256.0, 90.0 / 256.0]), true).is_none());
+        assert!(combined(&known, &known, None, false).is_none());
+        // Clicked out of the picture, by a hair.
+        assert!(combined(&known, &whole, Some([-0.001, 1.001]), false).is_none());
+    }
+
+    #[test]
+    fn a_frame_fits_what_it_was_drawn_around() {
+        let f = found(|x, y| (64..128).contains(&x) && (128..192).contains(&y));
+        assert!((f.fits([[0.25, 0.5], [0.5, 0.75]]) - 1.0).abs() < 1e-3);
+        // Drawn from another corner, twice as wide, elsewhere.
+        assert!((f.fits([[0.5, 0.75], [0.25, 0.5]]) - 1.0).abs() < 1e-3);
+        assert!((f.fits([[0.25, 0.5], [0.75, 0.75]]) - 0.5).abs() < 1e-2);
+        let half = found(|x, y| (64..96).contains(&x) && (128..192).contains(&y));
+        assert_eq!((share(&f.mask, &half.mask), share(&f.mask, &f.mask), share(&found(|_, _| false).mask, &half.mask)), (0.5, 1.0, 0.0));
+        assert_eq!((f.fits([[0.6, 0.0], [0.9, 0.3]]), found(|_, _| false).fits([[0.0, 0.0], [1.0, 1.0]])), (0.0, 0.0));
     }
 }

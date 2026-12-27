@@ -630,6 +630,10 @@ msgstr "ビデオトラックを追加"
 msgid "Add window"
 msgstr "ウィンドウを追加"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Added here: the other frames are next"
+msgstr "ここで追加しました：続いてほかのフレームに反映します"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Added to the gallery: {name}"
 msgstr "ギャラリーに追加しました：{name}"
@@ -655,9 +659,21 @@ msgid "Adds the {n} copied effect at the end of this chain"
 msgid_plural "Adds the {n} copied effects at the end of this chain"
 msgstr[0] "コピーした {n} 個のエフェクトをこのチェーンの最後に追加します"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust"
+msgstr "修正"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust it (handles in the preview)"
 msgstr "調整（プレビュー上のハンドル）"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object"
+msgstr "対象を修正"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object cut out"
+msgstr "切り抜いた対象を修正"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust this layer"
@@ -2257,6 +2273,10 @@ msgstr "クリック：自動で選ぶ設定に戻す"
 msgid "Click another shade to add to the selection"
 msgstr "別の色合いをクリックして選択範囲に追加"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click in the preview what is missing from it to add it, or what is too much to take it away: the other frames follow"
+msgstr "プレビューで、足りない部分をクリックすると追加、余分な部分をクリックすると削除：ほかのフレームにも反映されます"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Click it in the preview…"
 msgstr "プレビューでクリック…"
@@ -2312,6 +2332,10 @@ msgstr "クリックで折りたたみ／展開"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Click to stop"
 msgstr "クリックで停止"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click what is missing (green) or what is too much (red) · Drag a frame around it · Right-click: another part · Enter: done"
+msgstr "足りない部分（緑）か余分な部分（赤）をクリック · ドラッグして枠で囲む · 右クリック：別の部分 · Enter：完了"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Click, then type another key"
@@ -3132,8 +3156,8 @@ msgid "Cut out an object"
 msgstr "対象を切り抜く"
 
 #: crates/rustyveg-app/src/cutouts.rs
-msgid "Cut out: the tracks beneath show around it. Softness and Expand adjust its edge, Invert keeps the rest."
-msgstr "切り抜きました：周りには下のトラックが見えます。「ソフトネス」と「拡張」で縁を調整し、「反転」で残りの部分を残します。"
+msgid "Cut out: click what is missing or too much, then Enter. The tracks beneath show around it."
+msgstr "切り抜きました：足りない部分や余分な部分をクリックし、Enter で完了。周りには下のトラックが見えます。"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Cut the clips"
@@ -8912,6 +8936,10 @@ msgstr "元に戻す操作はありません"
 msgid "Nothing was filmed here"
 msgstr "ここには撮影された映像がありません"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Nothing would be left of the object: add the right part first"
+msgstr "対象が何も残りません：先に正しい部分を追加してください"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
 msgstr "通知"
@@ -8951,6 +8979,11 @@ msgstr "縁取り"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Object"
 msgstr "物の音"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Object changed in {n} frame ({secs} s)."
+msgid_plural "Object changed in {n} frames ({secs} s)."
+msgstr[0] "対象を {n} フレームで修正しました（{secs} 秒）。"
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Object followed over {frames} frames ({secs} s), out of sight {n} time."
@@ -10481,6 +10514,10 @@ msgstr "先にカーソルをクリップの上に置いてください。そこ
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Put the cursor where the clip shows the object"
 msgstr "クリップに対象が映っている所へカーソルを置いてください"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Put the playhead on a clip that shows the object"
+msgstr "対象が映っているクリップに再生ヘッドを置いてください"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Put this panel back in its place in the main window"
@@ -13554,6 +13591,10 @@ msgstr "このキーを外す"
 msgid "Take {n} of {count}: “{name}”"
 msgstr "テイク {n} / {count}：「{name}」"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Taken away here: the other frames are next"
+msgstr "ここで削除しました：続いてほかのフレームに反映します"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Takes  {n}/{count}"
 msgstr "テイク  {n}/{count}"
@@ -14077,6 +14118,10 @@ msgstr "夜はこれから"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "The object is followed no further"
 msgstr "対象の追跡をここで終えました"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "The object is not followed up to here yet"
+msgstr "対象はまだここまで追跡されていません"
 
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"

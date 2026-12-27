@@ -108,15 +108,21 @@ fn a_stop_is_obeyed_at_once_or_the_program_is_ended() {
     let engine = toy(20_000);
     let stopped = |name: &str| {
         let stop = AtomicBool::new(false);
+        let mut start = Instant::now();
         std::thread::scope(|s| {
-            s.spawn(|| {
-                std::thread::sleep(Duration::from_millis(400));
-                stop.store(true, Ordering::Relaxed);
+            let answer = engine.work(&stop, |j| {
+                // On a busy computer, the model may take a while to be there: it is stopped at its work.
+                j.load(Path::new(name))?;
+                start = Instant::now();
+                s.spawn(|| {
+                    std::thread::sleep(Duration::from_millis(400));
+                    stop.store(true, Ordering::Relaxed);
+                });
+                run(j, name)
             });
-            let start = Instant::now();
-            assert_eq!(engine.work(&stop, |j| run(j, name)), Err(Trouble::Stopped), "{name}");
-            start.elapsed()
-        })
+            assert_eq!(answer, Err(Trouble::Stopped), "{name}");
+        });
+        start.elapsed()
     };
     let before = engine.work(&GO, |j| Ok(who(j))).unwrap();
     assert!(stopped("slow") < Duration::from_secs(5));

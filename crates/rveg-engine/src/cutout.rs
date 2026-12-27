@@ -31,7 +31,22 @@ pub struct Click {
     pub out: bool,
 }
 
-/// What was shown of an object in a picture: clicks, or a frame drawn around it (two corners).
+/// Something added to an object in a picture, or taken from it: what is at a place clicked on, or in a
+/// frame drawn from there to another corner.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Change {
+    pub at: [f32; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<[f32; 2]>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub out: bool,
+    /// Which of the things that may be meant there.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub choice: usize,
+}
+
+/// What was shown of an object in a picture: clicks, or a frame drawn around it (two corners); then what
+/// was changed of it there.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Shown {
     pub picture: i64,
@@ -42,6 +57,11 @@ pub struct Shown {
     /// Which of the things a single click may mean: the whole of something, a part of it, a detail.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub choice: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<Change>,
+    /// The first and last pictures these changes were carried to, until they are everywhere (`None`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried: Option<[i64; 2]>,
 }
 
 fn is_zero(v: &usize) -> bool {
@@ -63,6 +83,7 @@ pub struct Cutout {
     /// Given by hand; empty: it goes by its number.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub name: String,
+    /// The pictures where it was shown, the one changed last at the end.
     pub shown: Vec<Shown>,
     /// The picture of the media its first outline is that of.
     pub first: i64,
@@ -129,6 +150,59 @@ impl Cutout {
             more.reverse();
             self.first -= self.step.max(1) * more.len() as i64;
             all.splice(0..0, more);
+        }
+    }
+
+    /// The picture that has an outline of its own the nearest to picture `i`.
+    pub fn nearest(&self, i: i64) -> i64 {
+        let step = self.step.max(1);
+        let k = (i - self.first + step / 2).div_euclid(step);
+        self.first + step * k.clamp(0, (self.outlines.len() as i64 - 1).max(0))
+    }
+
+    fn number(&self, picture: i64) -> Option<usize> {
+        let (k, step) = (picture - self.first, self.step.max(1));
+        if k % step == 0 { usize::try_from(k / step).ok().filter(|k| *k < self.outlines.len()) } else { None }
+    }
+
+    /// The outline found in picture `picture`.
+    pub fn outline(&self, picture: i64) -> Option<&Outline> {
+        self.outlines.get(self.number(picture)?)
+    }
+
+    /// The outline of picture `picture` is this one: in place of the one that is known, or next to them.
+    pub fn put(&mut self, picture: i64, outline: Outline) {
+        let step = self.step.max(1);
+        if let Some(k) = self.number(picture) {
+            Arc::make_mut(&mut self.outlines)[k] = outline;
+        } else if picture == self.last() + step {
+            self.extend(true, [outline]);
+        } else if picture == self.first - step {
+            self.extend(false, [outline]);
+        }
+    }
+
+    /// The object was changed in picture `picture`, where it is `outline` now: that is to be carried to
+    /// the others.
+    pub fn change(&mut self, picture: i64, change: Change, outline: Outline) {
+        self.put(picture, outline);
+        let known = self.shown.iter().position(|s| s.picture == picture);
+        let mut shown = known.map_or_else(|| Shown { picture, ..Shown::default() }, |k| self.shown.remove(k));
+        shown.changes.push(change);
+        shown.carried = Some([picture; 2]);
+        self.shown.push(shown);
+    }
+
+    /// The last change that is not carried everywhere yet.
+    pub fn pending(&self) -> Option<&Shown> {
+        self.shown.iter().rev().find(|s| s.carried.is_some())
+    }
+
+    /// What was changed in picture `picture` is carried to those from `first` to `last`; all along
+    /// (`None`), it is no longer pending.
+    pub fn carry(&mut self, picture: i64, to: Option<[i64; 2]>) {
+        if let Some(s) = self.shown.iter_mut().find(|s| s.picture == picture) {
+            s.carried = to;
         }
     }
 
@@ -262,6 +336,36 @@ pub(crate) mod tests {
         }
         assert!(c.at(104.0, 1.5).unwrap().distance(0.0, 0.0) > 0.5, "gone");
         assert_eq!([24.0, 30.0, 59.94, 120.0, 240.0].map(step), [1, 1, 2, 4, 8]);
+    }
+
+    #[test]
+    fn a_change_is_put_in_its_picture_and_waits_to_be_carried() {
+        let mut c = moving();
+        assert_eq!([90, 96, 97, 98, 99, 104, 300].map(|i| c.nearest(i)), [96, 96, 98, 98, 100, 104, 104]);
+        assert!(c.outline(98).is_some() && c.outline(99).is_none() && c.outline(106).is_none() && c.outline(94).is_none());
+        assert!(c.pending().is_none());
+        let (one, other) = (disc([0.0, 0.0], 0.3, 1.5), disc([0.1, 0.0], 0.3, 1.5));
+        let add = Change { at: [0.0, 0.1], to: None, out: false, choice: 0 };
+        c.change(102, add, one.clone());
+        c.change(100, Change { out: true, to: Some([0.2, 0.2]), ..add }, other.clone());
+        assert_eq!((c.outline(102), c.outline(100), c.outlines.len()), (Some(&one), Some(&other), 5));
+        // The picture where it was first shown keeps what was shown there; the last one changed goes first.
+        assert_eq!(c.shown.iter().map(|s| (s.picture, s.clicks.len(), s.changes.len())).collect::<Vec<_>>(), [(102, 0, 1), (100, 1, 1)]);
+        assert_eq!(c.pending().map(|s| (s.picture, s.carried)), Some((100, Some([100, 100]))));
+        c.carry(100, Some([96, 104]));
+        c.carry(100, None);
+        assert_eq!(c.pending().map(|s| s.picture), Some(102));
+        // Another one in the same picture: all of it is carried again.
+        c.carry(102, Some([98, 104]));
+        c.change(102, add, other.clone());
+        assert_eq!(c.pending().map(|s| (s.changes.len(), s.carried)), Some((2, Some([102, 102]))));
+        assert_eq!(serde_json::from_str::<Cutout>(&serde_json::to_string(&c).unwrap()).unwrap(), c);
+        // Next to what is known, it grows; farther, there would be a hole.
+        c.put(106, one.clone());
+        c.put(94, one.clone());
+        c.put(110, one.clone());
+        c.put(97, one);
+        assert_eq!((c.first, c.last(), c.outlines.len()), (94, 106, 7));
     }
 
     #[test]

@@ -598,6 +598,10 @@ msgstr ""
 msgid "Add window"
 msgstr ""
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Added here: the other frames are next"
+msgstr ""
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Added to the gallery: {name}"
 msgstr ""
@@ -624,8 +628,20 @@ msgid_plural "Adds the {n} copied effects at the end of this chain"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust"
+msgstr ""
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust it (handles in the preview)"
+msgstr ""
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object"
+msgstr ""
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object cut out"
 msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
@@ -2228,6 +2244,10 @@ msgstr ""
 msgid "Click another shade to add to the selection"
 msgstr ""
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click in the preview what is missing from it to add it, or what is too much to take it away: the other frames follow"
+msgstr ""
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Click it in the preview…"
 msgstr ""
@@ -2282,6 +2302,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Click to stop"
+msgstr ""
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click what is missing (green) or what is too much (red) · Drag a frame around it · Right-click: another part · Enter: done"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys_ui.rs
@@ -3100,7 +3124,7 @@ msgid "Cut out an object"
 msgstr ""
 
 #: crates/rustyveg-app/src/cutouts.rs
-msgid "Cut out: the tracks beneath show around it. Softness and Expand adjust its edge, Invert keeps the rest."
+msgid "Cut out: click what is missing or too much, then Enter. The tracks beneath show around it."
 msgstr ""
 
 #: crates/rustyveg-app/src/rhythm.rs
@@ -8883,6 +8907,10 @@ msgstr ""
 msgid "Nothing was filmed here"
 msgstr ""
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Nothing would be left of the object: add the right part first"
+msgstr ""
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
 msgstr ""
@@ -8922,6 +8950,12 @@ msgstr ""
 #: crates/rveg-audio/src/sounds.rs
 msgid "Object"
 msgstr ""
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Object changed in {n} frame ({secs} s)."
+msgid_plural "Object changed in {n} frames ({secs} s)."
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Object followed over {frames} frames ({secs} s), out of sight {n} time."
@@ -10463,6 +10497,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Put the cursor where the clip shows the object"
+msgstr ""
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Put the playhead on a clip that shows the object"
 msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
@@ -13537,6 +13575,10 @@ msgstr ""
 msgid "Take {n} of {count}: “{name}”"
 msgstr ""
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Taken away here: the other frames are next"
+msgstr ""
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Takes  {n}/{count}"
 msgstr ""
@@ -14059,6 +14101,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "The object is followed no further"
+msgstr ""
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "The object is not followed up to here yet"
 msgstr ""
 
 #: crates/rveg-video/src/transition.rs

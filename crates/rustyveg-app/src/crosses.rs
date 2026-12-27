@@ -375,8 +375,13 @@ fn correct(st: &mut State, e: &VideoEvent, cross: Id, i: i64, at: [f32; 2], step
 
 /// The picture of its media that clip `e` shows at the cursor.
 pub(crate) fn picture(st: &State, e: &VideoEvent) -> i64 {
+    picture_at(st, e, st.cursor)
+}
+
+/// The picture of its media that clip `e` shows at `t`.
+pub(crate) fn picture_at(st: &State, e: &VideoEvent, t: Time) -> i64 {
     let scene = Scene::new(&st.doc.project, &st.rt);
-    (scene.picture(st.rt.shown(e).as_ref(), e, st.cursor - e.start) + 1e-6).floor() as i64
+    (scene.picture(st.rt.shown(e).as_ref(), e, t - e.start) + 1e-6).floor() as i64
 }
 
 /// The pictures of its media clip `e` shows from `from` to `to`.

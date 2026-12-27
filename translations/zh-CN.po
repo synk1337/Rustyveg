@@ -639,6 +639,10 @@ msgstr "添加视频轨道"
 msgid "Add window"
 msgstr "添加窗口"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Added here: the other frames are next"
+msgstr "已在此处添加：接下来处理其他帧"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Added to the gallery: {name}"
 msgstr "已添加到画廊：{name}"
@@ -664,9 +668,21 @@ msgid "Adds the {n} copied effect at the end of this chain"
 msgid_plural "Adds the {n} copied effects at the end of this chain"
 msgstr[0] "将复制的 {n} 个特效添加到此链的末尾"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust"
+msgstr "修整"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust it (handles in the preview)"
 msgstr "调整（使用预览中的手柄）"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object"
+msgstr "修整对象"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object cut out"
+msgstr "修整抠出的对象"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust this layer"
@@ -2266,6 +2282,10 @@ msgstr "单击：恢复自动选择"
 msgid "Click another shade to add to the selection"
 msgstr "单击另一种色调以添加到选区"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click in the preview what is missing from it to add it, or what is too much to take it away: the other frames follow"
+msgstr "在预览中点击缺少的部分即可添加，点击多余的部分即可去掉：其他帧随之更新"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Click it in the preview…"
 msgstr "在预览中单击它…"
@@ -2321,6 +2341,10 @@ msgstr "单击折叠或展开"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Click to stop"
 msgstr "点击停止"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click what is missing (green) or what is too much (red) · Drag a frame around it · Right-click: another part · Enter: done"
+msgstr "点击缺少的部分（绿色）或多余的部分（红色）· 拖动画框围住它 · 右键：另一部分 · Enter：完成"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Click, then type another key"
@@ -3141,8 +3165,8 @@ msgid "Cut out an object"
 msgstr "抠出对象"
 
 #: crates/rustyveg-app/src/cutouts.rs
-msgid "Cut out: the tracks beneath show around it. Softness and Expand adjust its edge, Invert keeps the rest."
-msgstr "已抠出：周围显示下方的轨道。“柔和度”和“扩展”调整边缘，“反转”则保留其余部分。"
+msgid "Cut out: click what is missing or too much, then Enter. The tracks beneath show around it."
+msgstr "已抠出：点击缺少或多余的部分，然后按 Enter。周围显示下方的轨道。"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Cut the clips"
@@ -8921,6 +8945,10 @@ msgstr "没有可撤销的操作"
 msgid "Nothing was filmed here"
 msgstr "此处没有拍摄的画面"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Nothing would be left of the object: add the right part first"
+msgstr "对象将什么也不剩：请先添加正确的部分"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
 msgstr "通知"
@@ -8960,6 +8988,11 @@ msgstr "描边"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Object"
 msgstr "物体"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Object changed in {n} frame ({secs} s)."
+msgid_plural "Object changed in {n} frames ({secs} s)."
+msgstr[0] "已在 {n} 帧中修改对象（{secs} 秒）。"
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Object followed over {frames} frames ({secs} s), out of sight {n} time."
@@ -10490,6 +10523,10 @@ msgstr "请先将光标放在剪辑上：渐变会放在那里"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Put the cursor where the clip shows the object"
 msgstr "将光标放在剪辑显示该对象的位置"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Put the playhead on a clip that shows the object"
+msgstr "请把播放头放在显示该对象的片段上"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Put this panel back in its place in the main window"
@@ -13563,6 +13600,10 @@ msgstr "移除此按键"
 msgid "Take {n} of {count}: “{name}”"
 msgstr "版本 {n}/{count}：“{name}”"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Taken away here: the other frames are next"
+msgstr "已在此处去掉：接下来处理其他帧"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Takes  {n}/{count}"
 msgstr "版本  {n}/{count}"
@@ -14086,6 +14127,10 @@ msgstr "夜色正好"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "The object is followed no further"
 msgstr "对象不再继续跟踪"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "The object is not followed up to here yet"
+msgstr "对象尚未跟踪到这里"
 
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"

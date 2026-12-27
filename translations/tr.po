@@ -639,6 +639,10 @@ msgstr "Video parçası ekle"
 msgid "Add window"
 msgstr "Pencere ekle"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Added here: the other frames are next"
+msgstr "Burada eklendi: sırada diğer kareler var"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Added to the gallery: {name}"
 msgstr "Galeriye eklendi: {name}"
@@ -665,9 +669,21 @@ msgid_plural "Adds the {n} copied effects at the end of this chain"
 msgstr[0] "Kopyalanan {n} efekti bu zincirin sonuna ekler"
 msgstr[1] "Kopyalanan {n} efekti bu zincirin sonuna ekler"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust"
+msgstr "Düzelt"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust it (handles in the preview)"
 msgstr "Ayarlayın (önizlemedeki tutamaçlar)"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object"
+msgstr "Nesneyi düzelt"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object cut out"
+msgstr "Kesilen nesneyi düzelt"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust this layer"
@@ -2269,6 +2285,10 @@ msgstr "Tıklama: çerçeve yine kendisi seçsin"
 msgid "Click another shade to add to the selection"
 msgstr "Seçime eklemek için başka bir tona tıklayın"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click in the preview what is missing from it to add it, or what is too much to take it away: the other frames follow"
+msgstr "Önizlemede eksik olanı eklemek ya da fazla olanı çıkarmak için ona tıklayın: diğer kareler de buna uyar"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Click it in the preview…"
 msgstr "Önizlemede üzerine tıklayın…"
@@ -2324,6 +2344,10 @@ msgstr "Daraltmak veya genişletmek için tıklayın"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Click to stop"
 msgstr "Durdurmak için tıklayın"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click what is missing (green) or what is too much (red) · Drag a frame around it · Right-click: another part · Enter: done"
+msgstr "Eksik olana (yeşil) ya da fazla olana (kırmızı) tıklayın · Çevresine çerçeve çizin · Sağ tık: başka bir parça · Enter: bitti"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Click, then type another key"
@@ -3148,8 +3172,8 @@ msgid "Cut out an object"
 msgstr "Bir nesneyi kesip al"
 
 #: crates/rustyveg-app/src/cutouts.rs
-msgid "Cut out: the tracks beneath show around it. Softness and Expand adjust its edge, Invert keeps the rest."
-msgstr "Kesildi: çevresinde alttaki izler görünür. Yumuşaklık ve Genişlet kenarını ayarlar, Ters çevir geri kalanı tutar."
+msgid "Cut out: click what is missing or too much, then Enter. The tracks beneath show around it."
+msgstr "Kesildi: eksik ya da fazla olana tıklayın, sonra Enter. Çevresinde alttaki izler görünür."
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Cut the clips"
@@ -8945,6 +8969,10 @@ msgstr "Geri alınacak bir şey yok"
 msgid "Nothing was filmed here"
 msgstr "Burada çekilmiş bir şey yok"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Nothing would be left of the object: add the right part first"
+msgstr "Nesneden geriye bir şey kalmazdı: önce doğru parçayı ekleyin"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
 msgstr "Bildirim"
@@ -8984,6 +9012,12 @@ msgstr "KONTUR"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Object"
 msgstr "Nesne"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Object changed in {n} frame ({secs} s)."
+msgid_plural "Object changed in {n} frames ({secs} s)."
+msgstr[0] "Nesne {n} karede değişti ({secs} sn)."
+msgstr[1] "Nesne {n} karede değişti ({secs} sn)."
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Object followed over {frames} frames ({secs} s), out of sight {n} time."
@@ -10528,6 +10562,10 @@ msgstr "Önce imleci klibin üzerine getirin: rampa oraya konur"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Put the cursor where the clip shows the object"
 msgstr "İmleci klibin nesneyi gösterdiği yere koyun"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Put the playhead on a clip that shows the object"
+msgstr "Oynatma kafasını nesneyi gösteren bir klibin üzerine getirin"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Put this panel back in its place in the main window"
@@ -13609,6 +13647,10 @@ msgstr "Bu tuşu ondan al"
 msgid "Take {n} of {count}: “{name}”"
 msgstr "Çekim {n} / {count}: “{name}”"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Taken away here: the other frames are next"
+msgstr "Burada çıkarıldı: sırada diğer kareler var"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Takes  {n}/{count}"
 msgstr "Çekimler  {n}/{count}"
@@ -14132,6 +14174,10 @@ msgstr "Gece daha yeni başlıyor"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "The object is followed no further"
 msgstr "Nesne bundan sonra izlenmiyor"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "The object is not followed up to here yet"
+msgstr "Nesne henüz buraya kadar izlenmedi"
 
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"

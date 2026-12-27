@@ -140,7 +140,7 @@ effects do not change.
 <img src="images/cutout.webp" alt="A robot in front of a lake with a frame drawn around it and its outline found, then the same robot in front of a city at night"><br>
 <b>Cut out with one click</b> <i>(next version)</i><br>
 Click a person or an object, or drag a frame around it. Its outline is found, then followed over the whole clip, and
-another clip shows behind it. The AI is included and runs on your computer: nothing to download, nothing sent.
+another clip shows behind it. A part is missing, or too much? Click it in any picture: the others follow. The AI is included and runs on your computer: nothing to download, nothing sent.
 </td>
 </tr>
 </table>
@@ -180,7 +180,8 @@ another clip shows behind it. The AI is included and runs on your computer: noth
 
 **Compositing**
 - **Cut out a person or an object with one click** *(next version)*: it is followed over the whole clip, and another one
-  shows behind it. The AI that finds it is included, and runs on your computer.
+  shows behind it. A click adds what was forgotten or takes away what is too much, all along the clip. The AI that finds it is
+  included, and runs on your computer.
 - Masks with a pen, a freehand tool and an edge that settles on the subject. Their points are animated, to cut a moving
   person out of a clip (rotoscoping) and show another one behind.
 - Chroma key, 26 blend modes, track mattes and adjustment clips.

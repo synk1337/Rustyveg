@@ -653,6 +653,10 @@ msgstr "Aggiungi traccia video"
 msgid "Add window"
 msgstr "Aggiungi finestra"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Added here: the other frames are next"
+msgstr "Aggiunto qui: seguono gli altri fotogrammi"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Added to the gallery: {name}"
 msgstr "Aggiunta alla galleria: {name}"
@@ -679,9 +683,21 @@ msgid_plural "Adds the {n} copied effects at the end of this chain"
 msgstr[0] "Aggiunge l'effetto copiato alla fine di questa catena"
 msgstr[1] "Aggiunge i {n} effetti copiati alla fine di questa catena"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust"
+msgstr "Ritocca"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust it (handles in the preview)"
 msgstr "Regolala (maniglie nell'anteprima)"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object"
+msgstr "Ritocca l'oggetto"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Adjust the object cut out"
+msgstr "Ritocca l'oggetto scontornato"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust this layer"
@@ -2283,6 +2299,10 @@ msgstr "Clic: lasciare che l’inquadratura scelga da sola"
 msgid "Click another shade to add to the selection"
 msgstr "Fai clic su un'altra sfumatura da aggiungere alla selezione"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click in the preview what is missing from it to add it, or what is too much to take it away: the other frames follow"
+msgstr "Fai clic nell'anteprima su ciò che manca per aggiungerlo, o su ciò che è di troppo per toglierlo: gli altri fotogrammi seguono"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Click it in the preview…"
 msgstr "Fai clic su di esso nell'anteprima…"
@@ -2338,6 +2358,10 @@ msgstr "Fai clic per comprimere o espandere"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Click to stop"
 msgstr "Fai clic per interrompere"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click what is missing (green) or what is too much (red) · Drag a frame around it · Right-click: another part · Enter: done"
+msgstr "Fai clic su ciò che manca (verde) o su ciò che è di troppo (rosso) · Trascina un riquadro intorno · Clic destro: un'altra parte · Invio: fatto"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Click, then type another key"
@@ -3162,8 +3186,8 @@ msgid "Cut out an object"
 msgstr "Scontorna un oggetto"
 
 #: crates/rustyveg-app/src/cutouts.rs
-msgid "Cut out: the tracks beneath show around it. Softness and Expand adjust its edge, Invert keeps the rest."
-msgstr "Scontornato: intorno si vedono le tracce sottostanti. Morbidezza ed Espandi regolano il bordo, Inverti mantiene il resto."
+msgid "Cut out: click what is missing or too much, then Enter. The tracks beneath show around it."
+msgstr "Scontornato: fai clic su ciò che manca o è di troppo, poi Invio. Intorno si vedono le tracce sottostanti."
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Cut the clips"
@@ -8959,6 +8983,10 @@ msgstr "Niente da annullare"
 msgid "Nothing was filmed here"
 msgstr "Qui non c’è nulla di ripreso"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Nothing would be left of the object: add the right part first"
+msgstr "Dell'oggetto non resterebbe nulla: aggiungi prima la parte giusta"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
 msgstr "Notifica"
@@ -8998,6 +9026,12 @@ msgstr "CONTORNO"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Object"
 msgstr "Oggetto"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Object changed in {n} frame ({secs} s)."
+msgid_plural "Object changed in {n} frames ({secs} s)."
+msgstr[0] "Oggetto modificato in {n} fotogramma ({secs} s)."
+msgstr[1] "Oggetto modificato in {n} fotogrammi ({secs} s)."
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Object followed over {frames} frames ({secs} s), out of sight {n} time."
@@ -10542,6 +10576,10 @@ msgstr "Porta prima il cursore sulla clip: la rampa va lì"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Put the cursor where the clip shows the object"
 msgstr "Metti il cursore dove la clip mostra l'oggetto"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Put the playhead on a clip that shows the object"
+msgstr "Porta l'indicatore di riproduzione su una clip che mostra l'oggetto"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Put this panel back in its place in the main window"
@@ -13623,6 +13661,10 @@ msgstr "Toglile questo tasto"
 msgid "Take {n} of {count}: “{name}”"
 msgstr "Take {n} di {count}: “{name}”"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Taken away here: the other frames are next"
+msgstr "Tolto qui: seguono gli altri fotogrammi"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Takes  {n}/{count}"
 msgstr "Take  {n}/{count}"
@@ -14146,6 +14188,10 @@ msgstr "La notte è giovane"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "The object is followed no further"
 msgstr "Da lì in poi l'oggetto non viene più seguito"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "The object is not followed up to here yet"
+msgstr "L'oggetto non è ancora seguito fin qui"
 
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"
