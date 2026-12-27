@@ -116,9 +116,13 @@ fn rounded(t: &Tensor) -> (Stored, Vec<u8>) {
 /// Models in one file, each with its name.
 pub(crate) fn pack(models: &[(&str, Graph)]) -> Result<Vec<u8>, String> {
     let mut data: Vec<u8> = Vec::new();
+    // What several of them have is there once.
+    let mut there = std::collections::HashMap::new();
     let mut put = |bytes: &[u8]| {
-        data.extend_from_slice(bytes);
-        (data.len() - bytes.len(), bytes.len())
+        *there.entry(bytes.to_vec()).or_insert_with(|| {
+            data.extend_from_slice(bytes);
+            (data.len() - bytes.len(), bytes.len())
+        })
     };
     let parts: Vec<Part> = models.iter().map(|(name, g)| {
         let graph = put(&g.without_weights());
@@ -147,21 +151,44 @@ pub(crate) fn unpack(file: &[u8], name: &str, halves: bool) -> Result<Vec<u8>, S
     let part = parts.into_iter().find(|p| p.name == name).ok_or_else(|| format!("no model {name}"))?;
     let piece = |at: usize, len: usize| data.get(at..at.checked_add(len)?);
     let graph = piece(part.graph.0, part.graph.1).ok_or_else(broken)?;
-    let weights: Vec<(String, Tensor)> = part.weights.into_iter().map(|w| Some((w.name, read(&w.shape, w.stored, piece(w.at, w.len)?)?))).collect::<Option<_>>().ok_or_else(broken)?;
     let scales = scales_of(graph);
-    let kind = |name: &str, t: Tensor| if halves && !scales.contains(name) { halved(&t) } else { t };
+    let weights = each(&part.weights, |w| {
+        let t = read(&w.shape, w.stored, piece(w.at, w.len)?, halves && !scales.contains(&w.name))?;
+        Some(weight(&w.name, &t).0)
+    });
+    let weights = weights.into_iter().collect::<Option<Vec<_>>>().ok_or_else(broken)?;
     let graph = if halves { in_halves(graph, &scales).0 } else { graph.to_vec() };
-    Ok(with_weights(&graph, weights.iter().map(|(name, t)| (name.as_str(), kind(name, t.clone())))))
+    Ok(with_weights(graph, &weights))
 }
 
-/// Weights as they are given to the engine, in 32 bits.
-fn read(shape: &[usize], stored: Stored, bytes: &[u8]) -> Option<Tensor> {
+/// What `f` gives for each of `all`, in order, on several processors: there are tens of millions of
+/// weights, and someone waits.
+fn each<T: Sync, R: Send>(all: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let some = || {
+        let mine = std::iter::repeat_with(|| next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)).map_while(|i| Some((i, f(all.get(i)?))));
+        mine.collect::<Vec<_>>()
+    };
+    let mut done = std::thread::scope(|s| {
+        let others: Vec<_> = (1..std::thread::available_parallelism().map_or(1, |n| n.get().min(8))).map(|_| s.spawn(some)).collect();
+        let mut done = some();
+        for other in others {
+            done.extend(other.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
+        }
+        done
+    });
+    done.sort_unstable_by_key(|d| d.0);
+    done.into_iter().map(|d| d.1).collect()
+}
+
+/// Weights as they are given to the engine: in `halves`, or in 32 bits.
+fn read(shape: &[usize], stored: Stored, bytes: &[u8], halves: bool) -> Option<Tensor> {
     let n = shape.iter().try_fold(1usize, |n, side| n.checked_mul(*side))?;
-    let numbers = |b: &[u8]| b.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect::<Vec<f32>>();
+    let halves_of = |b: &[u8]| b.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect::<Vec<u16>>();
     match stored {
         Stored::Halves => {
-            let v: Vec<f32> = bytes.chunks_exact(2).map(|b| whole(u16::from_le_bytes([b[0], b[1]]))).collect();
-            (v.len() == n).then(|| Tensor::f32(shape, &v))
+            let v = halves_of(bytes);
+            (v.len() == n).then(|| if halves { Tensor::f16(shape, &v) } else { Tensor::f32(shape, &v.iter().map(|h| whole(*h)).collect::<Vec<_>>()) })
         }
         Stored::Eighths(first) => {
             if shape.is_empty() || n == 0 {
@@ -169,8 +196,9 @@ fn read(shape: &[usize], stored: Stored, bytes: &[u8]) -> Option<Tensor> {
             }
             let (scales, of) = scale_of(shape, first);
             let (scale, v) = bytes.split_at_checked(scales * 4)?;
-            let scale = numbers(scale);
-            (v.len() == n).then(|| Tensor::f32(shape, &v.iter().enumerate().map(|(i, v)| f32::from(*v as i8) * scale[of(i)]).collect::<Vec<_>>()))
+            let scale: Vec<f32> = scale.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+            let all = v.iter().enumerate().map(|(i, v)| f32::from(*v as i8) * scale[of(i)]);
+            (v.len() == n).then(|| if halves { Tensor::f16(shape, &all.map(half).collect::<Vec<_>>()) } else { Tensor::f32(shape, &all.collect::<Vec<_>>()) })
         }
         Stored::Same(kind) => {
             let mut t = Tensor::zeros(kind, shape);
@@ -286,6 +314,8 @@ mod tests {
         g.tidy().unwrap();
         assert_eq!(g.nodes.iter().map(|n| n.op.as_str()).collect::<Vec<_>>(), ["MatMul", "Add", "Cast", "Reshape"]);
         let file = pack(&[("other", Graph::read(&small()).unwrap()), ("small", g)]).unwrap();
+        // Both have the same table: it is there once, on 8 bits.
+        assert!((64 * 80..2 * 64 * 80).contains(&file.len()), "{}", file.len());
         for halves in [false, true] {
             let kind = if halves { Kind::F16 } else { Kind::F32 };
             let g = Graph::read(&unpack(&file, "small", halves).unwrap()).unwrap();

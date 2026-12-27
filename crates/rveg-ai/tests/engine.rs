@@ -133,6 +133,37 @@ fn a_stop_is_obeyed_at_once_or_the_program_is_ended() {
 }
 
 #[test]
+fn what_is_asked_ahead_is_answered_in_its_turn() {
+    let engine = toy(20_000);
+    let one = |n: f32| Tensor::f32(&[1], &[n]);
+    let who_did = engine.work(&GO, |j| {
+        let echo = j.load(Path::new("echo"))?;
+        let mut asked = Vec::new();
+        for n in 0..5 {
+            asked.push(j.ask(&echo, &[("x", Feed::Data(&one(n as f32)))], &[("y", Want::Back)])?);
+        }
+        // Nobody wants the first ones any more; those passed over are lost.
+        let (last, passed) = (asked.pop().unwrap(), asked.pop().unwrap());
+        let got = j.answer(last)?.swap_remove(0).data().unwrap();
+        assert_eq!(got, one(4.0));
+        assert!(matches!(j.answer(passed), Err(Trouble::Refused(_))));
+        assert_eq!(run(j, "echo")?, numbers(), "and the next one gets its own");
+        Ok(who(j))
+    }).unwrap();
+    // Stopped with something else asked for already: neither is answered, and the next work is as new.
+    let stop = AtomicBool::new(false);
+    let stopped = engine.work(&stop, |j| {
+        let (slow, echo) = (j.load(Path::new("slow"))?, j.load(Path::new("echo"))?);
+        let first = j.ask(&slow, &[("x", Feed::Data(&numbers()))], &[("y", Want::Back)])?;
+        let _then = j.ask(&echo, &[("x", Feed::Data(&numbers()))], &[("y", Want::Back)])?;
+        stop.store(true, Ordering::Relaxed);
+        j.answer(first).map(drop)
+    });
+    assert_eq!(stopped, Err(Trouble::Stopped));
+    assert_eq!(engine.work(&GO, |j| Ok((run(j, "echo")?, who(j)))).unwrap(), (numbers(), who_did), "by the same program");
+}
+
+#[test]
 fn a_program_that_no_longer_answers_is_not_waited_for() {
     let engine = toy(700);
     engine.set_device(Device::Processor);

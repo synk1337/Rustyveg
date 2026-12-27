@@ -103,6 +103,13 @@ impl Drop for Kept {
     }
 }
 
+/// A model asked to run ([`Job::ask`]), whose results are to be waited for ([`Job::answer`]).
+#[must_use]
+pub struct Asked {
+    id: u64,
+    wanted: usize,
+}
+
 /// A model read by the engine, for one piece of work.
 #[derive(Clone, Debug)]
 pub struct Model {
@@ -273,7 +280,9 @@ struct Process {
     silent: Receiver<()>,
     card: bool,
     about: About,
+    /// How many requests it was sent, and how many answers it gave: one for each, in their order.
     count: u64,
+    answered: u64,
     /// What it should do, and what it was told.
     give_way: Arc<Mutex<Instant>>,
     gives_way: bool,
@@ -291,7 +300,7 @@ impl Process {
         let said = Arc::new(Mutex::new(VecDeque::new()));
         let kept = said.clone();
         let (over, silent) = channel();
-        let mut process = Process { child, to, from, said, silent, card, about: About::default(), count: 0, give_way: engine.give_way.clone(), gives_way: false };
+        let mut process = Process { child, to, from, said, silent, card, about: About::default(), count: 0, answered: 0, give_way: engine.give_way.clone(), gives_way: false };
         let thread = |name: &str| std::thread::Builder::new().name(name.into());
         thread("AI answers").spawn(move || {
             while let Some(message) = answers.as_mut().and_then(|a| receive(a).ok()) {
@@ -313,7 +322,9 @@ impl Process {
             }
             let _ = over.send(());
         }).map_err(fallen)?;
-        match process.wait(stop, engine.patience)? {
+        // Its first word answers nothing.
+        process.count = 1;
+        match process.wait(1, stop, engine.patience)? {
             (Answer::Ready(about), _) => process.about = about,
             (Answer::Failed { why, .. }, _) => return Err(Trouble::Refused(why)),
             _ => return Err(Trouble::Fallen(tr!("an unexpected answer").into())),
@@ -321,9 +332,13 @@ impl Process {
         Ok(process)
     }
 
-    /// The next answer. A stop asked for meanwhile is passed on; not obeyed soon, the program is ended.
-    fn wait(&mut self, stop: &AtomicBool, patience: Duration) -> Result<(Answer, Vec<Memory>), Trouble> {
+    /// The answer to request `id`; those before that nobody waited for are let go. A stop asked for
+    /// meanwhile is passed on; not obeyed soon, the program is ended.
+    fn wait(&mut self, id: u64, stop: &AtomicBool, patience: Duration) -> Result<(Answer, Vec<Memory>), Trouble> {
         const TO_STOP: Duration = Duration::from_secs(2);
+        if self.answered >= id {
+            return Err(Trouble::Refused("an answer that was passed over".into()));
+        }
         let mut until = Instant::now() + patience;
         let mut stopping = false;
         loop {
@@ -332,7 +347,10 @@ impl Process {
                 self.gives_way = give_way;
                 self.to.as_mut().and_then(|to| send(to, &Letter::GiveWay(give_way), &[]).ok());
             }
-            match self.from.recv_timeout(Duration::from_millis(if stopping { 5 } else { 20 })) {
+            let answer = self.from.recv_timeout(Duration::from_millis(if stopping { 5 } else { 20 }));
+            self.answered += u64::from(answer.is_ok());
+            match answer {
+                Ok(_) if self.answered < id => {}
                 Ok((Answer::Stopped, _)) => return Err(Trouble::Stopped),
                 Ok(_) if stopping => return Err(Trouble::Stopped),
                 Ok(answer) => return Ok(answer),
@@ -342,8 +360,8 @@ impl Process {
             if !stopping && stop.load(Ordering::Relaxed) {
                 stopping = true;
                 until = Instant::now() + TO_STOP;
-                let id = self.count;
-                self.to.as_mut().and_then(|to| send(to, &Letter::Stop(id), &[]).ok());
+                let last = self.count;
+                self.to.as_mut().and_then(|to| send(to, &Letter::Stop(last), &[]).ok());
             }
             if Instant::now() > until {
                 self.end();
@@ -353,13 +371,19 @@ impl Process {
     }
 
     fn ask(&mut self, ask: Ask, parts: &[&[u8]], stop: &AtomicBool, patience: Duration) -> Result<(Answer, Vec<Memory>), Trouble> {
+        let id = self.send(ask, parts)?;
+        self.answer(id, stop, patience)
+    }
+
+    fn send(&mut self, ask: Ask, parts: &[&[u8]]) -> Result<u64, Trouble> {
         self.count += 1;
         let letter = Letter::Ask(self.count, ask);
         let sent = self.to.as_mut().is_some_and(|to| send(to, &letter, parts).is_ok());
-        if !sent {
-            return Err(self.fall());
-        }
-        match self.wait(stop, patience)? {
+        if sent { Ok(self.count) } else { Err(self.fall()) }
+    }
+
+    fn answer(&mut self, id: u64, stop: &AtomicBool, patience: Duration) -> Result<(Answer, Vec<Memory>), Trouble> {
+        match self.wait(id, stop, patience)? {
             (Answer::Failed { why, lost: true }, _) => Err(Trouble::Fallen(why)),
             (Answer::Failed { why, .. }, _) => Err(Trouble::Refused(why)),
             answer => Ok(answer),
@@ -447,6 +471,13 @@ impl Job<'_> {
     /// Numbers in 32 bits are given in halves to a model that takes them so. The results are in the
     /// order of `outputs`.
     pub fn run(&mut self, model: &Model, inputs: &[(&str, Feed)], outputs: &[(&str, Want)]) -> Result<Vec<Got>, Trouble> {
+        let asked = self.ask(model, inputs, outputs)?;
+        self.answer(asked)
+    }
+
+    /// The same without waiting for it: something else can be asked for meanwhile, and the engine goes from
+    /// one to the other without a pause.
+    pub fn ask(&mut self, model: &Model, inputs: &[(&str, Feed)], outputs: &[(&str, Want)]) -> Result<Asked, Trouble> {
         // Kept by an engine that fell, or during an earlier work: these numbers are gone.
         if let Some((name, _)) = inputs.iter().find(|(_, f)| matches!(f, Feed::Kept(k) if !Arc::ptr_eq(&k.unused, &self.unused))) {
             return Err(Trouble::Refused(format!("{name}: from an earlier work")));
@@ -474,13 +505,18 @@ impl Job<'_> {
             outputs: outputs.iter().map(|(name, want)| (name.to_string(), *want == Want::Stay)).collect(),
             forget: std::mem::take(&mut *lock(&self.unused)),
         };
+        Ok(Asked { id: self.process.send(ask, &parts)?, wanted: outputs.len() })
+    }
+
+    /// What was asked for, in the order it was: an answer that is passed over is lost.
+    pub fn answer(&mut self, asked: Asked) -> Result<Vec<Got>, Trouble> {
         let unexpected = || Trouble::Fallen(tr!("an unexpected answer").into());
-        let (Answer::Ran(gave), sent) = self.process.ask(ask, &parts, self.stop, self.patience)? else { return Err(unexpected()) };
+        let (Answer::Ran(gave), sent) = self.process.answer(asked.id, self.stop, self.patience)? else { return Err(unexpected()) };
         let mut sent = sent.into_iter();
         let got: Option<Vec<Got>> = gave.into_iter().map(|g| match g {
             Gave::Sent(kind, shape) => Tensor::new(kind, shape, sent.next()?).map(Got::Data),
             Gave::Kept(id, _, shape) => Some(Got::Kept(Kept { id, shape, unused: self.unused.clone() })),
         }).collect();
-        got.filter(|g| g.len() == outputs.len()).ok_or_else(unexpected)
+        got.filter(|g| g.len() == asked.wanted).ok_or_else(unexpected)
     }
 }

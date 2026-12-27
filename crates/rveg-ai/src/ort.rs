@@ -200,6 +200,8 @@ mod windows {
         here: Thing,
         there: Thing,
         models: Vec<Model>,
+        /// The last file several models were read from, for the next ones: until the work is over.
+        file: Option<(PathBuf, Vec<u8>)>,
         kept: HashMap<u64, Owned>,
         count: u64,
         about: About,
@@ -280,7 +282,7 @@ mod windows {
                 // It would hold twice the memory each time it needs more, and never give it back.
                 call!(api, DISABLE_CPU_ARENA, options => Thing)?;
             }
-            Ok(Runtime { api, env, options, run, allocator, here, there, models: Vec::new(), kept: HashMap::new(), count: 0, about })
+            Ok(Runtime { api, env, options, run, allocator, here, there, models: Vec::new(), file: None, kept: HashMap::new(), count: 0, about })
         }
 
         pub fn about(&self) -> About {
@@ -342,9 +344,11 @@ mod windows {
                     match &part {
                         None => call!(self.api, CREATE_SESSION, self.env => Thing, wide(path).as_ptr() => *const u16, self.options => Thing, &mut session => *mut Thing)?,
                         Some(part) => {
-                            let file = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-                            let model = unpack(&file, part, self.about.card.is_some())?;
-                            drop(file);
+                            if self.file.as_ref().is_none_or(|f| f.0 != path) {
+                                let file = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+                                self.file = Some((path.to_owned(), file));
+                            }
+                            let model = self.file.as_ref().map_or_else(|| Err(String::new()), |f| unpack(&f.1, part, self.about.card.is_some()))?;
                             // It copies what it needs of these bytes.
                             call!(self.api, CREATE_SESSION_FROM_MEMORY, self.env => Thing, model.as_ptr() => *const u8, model.len() => usize, self.options => Thing, &mut session => *mut Thing).map_err(|e| format!("{part}: {e}"))?;
                         }
@@ -432,7 +436,10 @@ mod windows {
         pub fn forget(&mut self, ids: Option<&[u64]>) {
             match ids {
                 Some(ids) => ids.iter().for_each(|id| drop(self.kept.remove(id))),
-                None => self.kept.clear(),
+                None => {
+                    self.kept.clear();
+                    self.file = None;
+                }
             }
         }
     }

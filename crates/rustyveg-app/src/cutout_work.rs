@@ -2,12 +2,15 @@
 //! under the mouse in a picture ([`Looker`]), and an object followed over the pictures of its media
 //! ([`follow`]), or followed anew from a picture where it was changed.
 
+use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, sync_channel};
+use std::time::Duration;
 
 use eframe::egui;
-use rveg_ai::cutout::{Eye, MODELS, Memory, PICTURE_SIDE, Seen, Told};
+use rveg_ai::cutout::{CLICKED_MOST, Eye, MODELS, Memory, PICTURE_SIDE, Seen, Told};
 use rveg_ai::{Engine, Trouble};
 use rveg_core::outline::Outline;
 use rveg_engine::Id;
@@ -94,6 +97,9 @@ pub enum Heard {
     Failed(Trouble),
 }
 
+/// The mouse does not move for so long: there is time for something else.
+const PAUSE: Duration = Duration::from_millis(150);
+
 /// Looks at the picture under the mouse, and says what is there. It has the engine to itself.
 pub struct Looker {
     orders: Option<Sender<Order>>,
@@ -118,7 +124,20 @@ impl Looker {
                 let mut eye = Eye::open(job, &engine.file(MODELS))?;
                 let mut seen = None;
                 loop {
-                    let Some(order) = current.take().or_else(|| rx.recv().ok()) else { return Ok(()) };
+                    let next = match current.take() {
+                        Some(order) => Ok(order),
+                        None if eye.is_ready() => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+                        None => rx.recv_timeout(PAUSE),
+                    };
+                    let order = match next {
+                        Ok(order) => order,
+                        Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                        // Nothing is asked for: what is needed to follow the object is read meanwhile.
+                        Err(RecvTimeoutError::Timeout) => {
+                            eye.get_ready()?;
+                            continue;
+                        }
+                    };
                     // Only the last one matters: the mouse went on.
                     let order = rx.try_iter().last().unwrap_or(order);
                     current = Some(order.clone());
@@ -247,11 +266,13 @@ pub fn left(c: &Cutout, wanted: Option<[i64; 2]>) -> usize {
 /// How many of the last pictures are looked at again to know the object anew, before it goes further.
 const AGAIN: i64 = 3;
 /// Of the pictures where it was shown, how many say what it is.
-const TOLD: usize = 3;
-/// Pictures read ahead of the engine.
+const TOLD: usize = CLICKED_MOST;
+/// Pictures read ahead of the engine. Going back, it is a whole batch: the next one takes a while.
 const AHEAD: usize = 6;
-/// Going back, pictures are read from the first to the last by this many: a video is only read that way.
+/// Going back, pictures are read from the first to the last by up to this many: a video is only read that
+/// way. The first ones are fewer: the engine waits for them.
 const BATCH: usize = 32;
+const FIRST_BATCH: usize = 4;
 /// Where a change makes no difference any more, outlines are skipped: how many it goes forward by, and
 /// after how many that are alike it goes faster.
 const STRIDES: [(i64, usize); 3] = [(1, 8), (4, 4), (15, usize::MAX)];
@@ -263,7 +284,7 @@ pub fn follow(engine: Arc<Engine>, task: Task, stop: Arc<AtomicBool>, tx: Sender
         let mut known = task.known;
         let done = engine.work(&stop, |job| {
             let eye = Eye::open(job, &engine.file(MODELS))?;
-            let mut walker = Walker { eye, source: &task.source, stop: &stop, known: &mut known, tell: &mut |news| {
+            let mut walker = Walker { eye, source: &task.source, stop: &stop, known: &mut known, near: HashMap::new(), coming: None, tell: &mut |news| {
                 let _ = tx.send(news);
                 ctx.request_repaint();
             } };
@@ -280,16 +301,23 @@ struct Walker<'w, 'a, 'b> {
     stop: &'w Arc<AtomicBool>,
     known: &'w mut Cutout,
     tell: &'w mut dyn FnMut(News),
+    /// The pictures around the one it left from: it leaves the other way from there as well.
+    near: HashMap<i64, Rc<Seen>>,
+    /// The pictures of the next leg, being read already, with where it leaves from and goes to.
+    coming: Option<(i64, i64, Pictures)>,
 }
+
+type Pictures = Receiver<(i64, Vec<u8>)>;
 
 impl Walker<'_, '_, '_> {
     fn go(&mut self, wanted: Option<[i64; 2]>) -> Result<(), Trouble> {
         loop {
-            let next = legs(self.known, wanted).first().copied();
+            let legs = legs(self.known, wanted);
+            let next = legs.first().copied();
             match self.known.pending().map(|s| s.picture).filter(|p| next.is_none_or(|l| l.of != Some(*p))) {
                 Some(picture) => self.say(News::Carried(picture)),
                 None => match next {
-                    Some(leg) => self.walk(leg)?,
+                    Some(leg) => self.walk(leg, legs.get(1).copied())?,
                     None => return Ok(()),
                 },
             }
@@ -301,8 +329,14 @@ impl Walker<'_, '_, '_> {
         (self.tell)(news);
     }
 
-    fn look(&mut self, picture: i64) -> Result<Seen, Trouble> {
-        self.eye.look(&read(self.source.as_ref(), picture))
+    /// Looks at some pictures, those that were not just seen: they are read the way of the file.
+    fn look(&mut self, mut pictures: Vec<i64>) -> Result<HashMap<i64, Rc<Seen>>, Trouble> {
+        pictures.sort_unstable();
+        pictures.dedup();
+        pictures.into_iter().map(|p| Ok((p, match self.near.get(&p) {
+            Some(seen) => seen.clone(),
+            None => Rc::new(self.eye.look(&read(self.source.as_ref(), p))?),
+        }))).collect()
     }
 
     /// The pictures where it was shown that say what it is on this leg: they all agree by now.
@@ -316,51 +350,69 @@ impl Walker<'_, '_, '_> {
         all
     }
 
-    /// Knows the object anew at picture `at`, from its last outlines there.
-    fn recollect(&mut self, memory: &mut Memory, leg: Leg, at: i64) -> Result<(), Trouble> {
+    /// Knows the object anew at picture `at`, from its last outlines there; and in the pictures `told`.
+    fn recollect(&mut self, memory: &mut Memory, leg: Leg, at: i64, told: &[i64]) -> Result<(), Trouble> {
         memory.restart();
-        let step = self.known.step.max(1) * (leg.to - leg.from).signum();
-        for ago in (0..AGAIN).rev() {
-            let picture = at - ago * step;
-            // The one where it was changed is known already, and before it is another way.
-            if leg.of.is_some_and(|of| (picture - of) * step <= 0) {
-                continue;
+        let step = self.known.step.max(1);
+        let back = step * (leg.to - leg.from).signum();
+        // The one where it was changed is known already, and before it is another way.
+        let last: Vec<i64> = (0..AGAIN).rev().map(|ago| at - ago * back).filter(|p| leg.of.is_none_or(|of| (p - of) * back > 0)).collect();
+        let outline = |c: &Cutout, p: i64| c.outline(p).filter(|o| !o.is_nothing()).map(Outline::values);
+        let seen = self.look(told.iter().chain(&last).copied().filter(|p| outline(self.known, *p).is_some()).collect())?;
+        self.near.extend(seen.iter().filter(|s| *s.0 == leg.from).map(|(p, seen)| (*p, seen.clone())));
+        for p in told {
+            if let (Some(seen), Some(mask)) = (seen.get(p), outline(self.known, *p)) {
+                self.eye.know(memory, p.div_euclid(step), seen, &mask)?;
             }
-            match self.known.outline(picture).filter(|o| !o.is_nothing()).map(Outline::values) {
-                Some(mask) => {
-                    let seen = self.look(picture)?;
-                    self.eye.recollect(memory, &seen, &mask)?;
-                }
-                None => memory.lose(),
+        }
+        for p in &last {
+            match (seen.get(p), outline(self.known, *p)) {
+                (Some(seen), Some(mask)) => self.eye.recollect(memory, seen, &mask)?,
+                _ => memory.lose(),
             }
         }
         Ok(())
     }
 
-    fn walk(&mut self, leg: Leg) -> Result<(), Trouble> {
+    /// Starts to read the pictures from `from` (not included) to `to`, every `stride` outlines. When someone
+    /// waits for them, the first ones come sooner.
+    fn read(&self, from: i64, to: i64, stride: i64, waited: bool) -> Pictures {
+        let back = to < from;
+        let (tx, rx) = sync_channel(if back { BATCH } else { AHEAD });
+        let (source, stop, pictures) = (self.source.clone(), self.stop.clone(), steps(from, to, stride * self.known.step.max(1)));
+        let batch = if back { [if waited { FIRST_BATCH } else { BATCH }, BATCH].map(|n| (n / stride as usize).max(1)) } else { [1, 1] };
+        std::thread::spawn(move || read_on(&pictures, batch, |n| read(source.as_ref(), n), &stop, &tx));
+        rx
+    }
+
+    /// Follows the object over a leg; `then`: the one after it.
+    fn walk(&mut self, leg: Leg, then: Option<Leg>) -> Result<(), Trouble> {
         let step = self.known.step.max(1);
         let way = (leg.to - leg.from).signum();
         let mut memory = Memory::default();
-        for picture in self.told(leg) {
-            let mask = self.known.outline(picture).map(Outline::values).unwrap_or_default();
-            let seen = self.look(picture)?;
-            self.eye.know(&mut memory, picture.div_euclid(step), &seen, &mask)?;
-        }
-        if memory.is_empty() {
+        let told = self.told(leg);
+        if told.is_empty() {
             return Err(Trouble::Refused("no picture shows the object".into()));
         }
-        self.recollect(&mut memory, leg, leg.from)?;
+        let near = |p: i64| (p - leg.from).abs() < AGAIN * step;
+        self.near.retain(|p, _| near(*p));
+        // Another way than the one expected: something else was changed meanwhile.
+        self.coming.take_if(|c| (c.0, c.1) != (leg.from, leg.to));
+        self.recollect(&mut memory, leg, leg.from, &told)?;
         let (mut at, mut pace, mut alike) = (leg.from, 0, 0);
         // What was outlined in the last picture was something else than the object.
         let mut wrong = false;
         'pace: while at != leg.to {
-            let (tx, rx) = sync_channel(AHEAD);
-            let (source, stop, pictures) = (self.source.clone(), self.stop.clone(), steps(at, leg.to, STRIDES[pace].0 * step));
-            let batch = if way < 0 { (BATCH / STRIDES[pace].0 as usize).max(1) } else { 1 };
-            std::thread::spawn(move || read_on(&pictures, batch, |n| read(source.as_ref(), n), &stop, &tx));
-            for (picture, rgb) in rx {
-                let seen = self.eye.look(&rgb)?;
-                let found = self.eye.follow(&mut memory, picture.div_euclid(step), way, &seen)?;
+            let coming = self.coming.take_if(|c| (c.0, c.1, 0) == (at, leg.to, pace));
+            let rx = coming.map_or_else(|| self.read(at, leg.to, STRIDES[pace].0, true), |c| c.2);
+            let (mut next, mut ahead) = (rx.recv().ok(), None);
+            while let Some((picture, rgb)) = next.take() {
+                let seen = ahead.take().map_or_else(|| self.eye.look(&rgb), Ok)?;
+                // The one after, if it is read already: the engine does not wait for it.
+                next = rx.try_recv().ok();
+                let found;
+                (found, ahead) = self.eye.follow(&mut memory, picture.div_euclid(step), way, &seen, next.as_ref().map(|n| &n.1[..]))?;
+                next = next.or_else(|| rx.recv().ok());
                 let mut mask = if found.there > 0.0 { Some(found.mask) } else { None };
                 let before = self.known.outline(picture).cloned().filter(|_| leg.of.is_some());
                 if let Some(shown) = self.known.shown.iter().find(|s| s.picture == picture).cloned()
@@ -389,8 +441,17 @@ impl Walker<'_, '_, '_> {
                 if !same && pace > 0 {
                     // Something changes since the last one: from there, one by one again.
                     (pace, alike) = (0, 0);
-                    self.recollect(&mut memory, leg, at)?;
+                    self.recollect(&mut memory, leg, at, &[])?;
                     continue 'pace;
+                }
+                if let Some(then) = then
+                    && self.coming.is_none()
+                    && (leg.to - picture).abs() <= BATCH as i64 * step
+                {
+                    self.coming = Some((then.from, then.to, self.read(then.from, then.to, 1, false)));
+                }
+                if near(picture) {
+                    self.near.insert(picture, Rc::new(seen));
                 }
                 self.say(News::Reached { of: leg.of, picture, outline: (!same).then_some(outline) });
                 (at, alike) = (picture, if same { alike + 1 } else { 0 });
@@ -431,9 +492,13 @@ fn steps(from: i64, to: i64, step: i64) -> Vec<i64> {
     (1..=(far + step - 1) / step).map(|k| from + way * (k * step).min(far)).collect()
 }
 
-/// Reads pictures for the engine, by batches when they go back in the file.
-fn read_on<T>(pictures: &[i64], batch: usize, read: impl Fn(i64) -> T, stop: &AtomicBool, tx: &SyncSender<(i64, T)>) {
-    for some in pictures.chunks(batch.max(1)) {
+/// Reads pictures for the engine, by batches when they go back in the file: each twice the one before,
+/// from the first size to the last.
+fn read_on<T>(mut pictures: &[i64], [mut batch, most]: [usize; 2], read: impl Fn(i64) -> T, stop: &AtomicBool, tx: &SyncSender<(i64, T)>) {
+    while !pictures.is_empty() {
+        let some;
+        (some, pictures) = pictures.split_at(batch.clamp(1, pictures.len()));
+        batch = most.min(batch * 2);
         let mut all = Vec::with_capacity(some.len());
         for n in some.iter().rev() {
             if stop.load(Ordering::Relaxed) {
@@ -462,7 +527,7 @@ mod tests {
 
     #[test]
     fn pictures_are_read_the_way_of_the_file_and_given_the_way_of_the_object() {
-        for (from, to, batch) in [(0, 5, 1), (70, 2, 32), (1, 0, 32), (900, 300, 8), (3, 3, 1)] {
+        for (from, to, batch, runs) in [(0, 5, [1, 1], &[1; 5][..]), (70, 2, [4, 32], &[4, 8, 16, 32, 8]), (1, 0, [4, 32], &[1]), (90, 60, [8, 8], &[8, 8, 8, 6]), (3, 3, [1, 1], &[])] {
             let read = Mutex::new(Vec::new());
             let (tx, rx) = sync_channel(1000);
             let pictures = steps(from, to, 1);
@@ -470,17 +535,64 @@ mod tests {
             drop(tx);
             assert_eq!(rx.iter().map(|(n, ())| n).collect::<Vec<_>>(), pictures);
             // Going back, the furthest one is the first in the file.
-            let read = read.into_inner().unwrap();
-            assert!(read.chunks(batch).all(|c| c.is_sorted()), "{read:?}");
+            let (read, mut at) = (read.into_inner().unwrap(), 0);
+            for n in runs {
+                assert!(read[at..at + n].is_sorted(), "{read:?}");
+                at += n;
+            }
+            assert_eq!(at, read.len());
         }
         let (tx, rx) = sync_channel(1000);
-        read_on(&steps(50, 0, 1), 32, |n| n, &AtomicBool::new(true), &tx);
+        read_on(&steps(50, 0, 1), [4, 32], |n| n, &AtomicBool::new(true), &tx);
         drop(tx);
         assert_eq!(rx.iter().count(), 0);
         assert_eq!((steps(10, 45, 10), steps(10, -1, 5), steps(4, 4, 3)), (vec![20, 30, 40, 45], vec![5, 0, -1], vec![]));
     }
 
     /// Known in picture 101, then over these numbers of outlines after and before it.
+    #[test]
+    #[ignore = "a measure, on a video given by CUTOUT_VIDEO and a place in it by CUTOUT_AT (its picture, then x and y from 0 to 1)"]
+    fn measure() {
+        let var = |n: &str| std::env::var(n).unwrap_or_else(|_| panic!("{n} is not set"));
+        let engine = Arc::new(Engine::new(var("CUTOUT_PROGRAM").into(), var("CUTOUT_ENGINE").into()));
+        let source: Source = rveg_media::open(std::path::Path::new(&var("CUTOUT_VIDEO")), 48_000, 2, rveg_core::FrameRate::new(60, 1)).unwrap().video.unwrap();
+        let end = var("CUTOUT_END").parse::<i64>().unwrap() - 1;
+        let at: Vec<f32> = var("CUTOUT_AT").split(',').map(|v| v.parse().unwrap()).collect();
+        let (picture, at) = (at[0] as i64, [(at[1] - 0.5) * aspect(source.as_ref()), at[2] - 0.5]);
+        let shown = shown_at(picture, at);
+        for turn in ["cold", "warm"] {
+            let start = std::time::Instant::now();
+            let looker = Looker::new(engine.clone(), egui::Context::default());
+            looker.ask(Place { media: rveg_core::Id(1), picture }, source.clone(), Question::Object(shown.clone()));
+            let outline = match looker.heard.recv().unwrap() {
+                Heard::Guessed(_, _, guesses) => Outline::of(&guesses[0].mask),
+                Heard::Failed(e) => panic!("{e}"),
+                Heard::Ready => unreachable!(),
+            };
+            println!("{turn}: guessed after {:.2} s", start.elapsed().as_secs_f64());
+            if turn == "warm" {
+                std::thread::sleep(PAUSE + Duration::from_secs(2));
+            }
+            looker.leave();
+            let mut known = Cutout::new(rveg_core::Id(1), shown.clone(), rveg_engine::cutout::step(source.frame_rate().fps()), outline);
+            let wanted = Some(reach(&known, (0, end), end));
+            let (all, start) = (left(&known, wanted), std::time::Instant::now());
+            let (tx, rx) = channel();
+            follow(engine.clone(), Task { source: source.clone(), known: known.clone(), wanted }, Arc::default(), tx, egui::Context::default());
+            for (n, news) in rx.iter().enumerate() {
+                if n % 50 == 0 || matches!(news, News::Over(_)) {
+                    println!("  {n} of {all} after {:.2} s", start.elapsed().as_secs_f64());
+                }
+                news.enter(&mut known);
+                if let News::Over(done) = news {
+                    done.unwrap();
+                }
+            }
+            let there = (0..=end).filter(|p| known.is_seen(*p)).count();
+            println!("  seen in {there} pictures of {}", end + 1);
+        }
+    }
+
     fn object(ahead: usize, back: usize) -> Cutout {
         let outline = Outline::of(&[1.0; MASK_SIDE * MASK_SIDE]);
         let mut c = Cutout::new(rveg_core::Id(1), shown_at(101, [0.0, 0.0]), 2, outline.clone());

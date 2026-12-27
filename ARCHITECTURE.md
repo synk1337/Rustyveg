@@ -2399,14 +2399,29 @@ tracks beneath show around it. The model is SAM 2.1 (tiny), by Meta, under the A
 
 **What the model does, and what the editor does.** SAM 2.1 is four graphs: *look* at a picture, *find* the object in it,
 *keep* what is worth remembering of it, *recall* that in the next picture. They come from a public ONNX export. What makes
-them follow an object, the memory of the pictures before, is `rveg_ai::cutout`: the pictures clicked on, the last three
-where the object was found, and what it looked like in the last fifteen. The model learned to remember six pictures: with three,
-the masks are the same at 99.6 % on average or better, in three quarters of the time. All of that stays on the graphics card from one
-graph to the next (`sam.rs` changes the graphs for it); only the masks come back.
+them follow an object, the memory of the pictures before, is `rveg_ai::cutout`: a picture or two clicked on, the last ones
+where the object was found, and what it looked like in the last fifteen. The model learned to remember six pictures; three are
+enough. All of that stays on the graphics card from one graph to the next (`sam.rs` changes the graphs for it); only the masks
+come back.
 
-**45 MB instead of 165.** `rveg-ai-pack` writes the four graphs in one file: the weights on 8 bits, with a scale for each number
-they give, and only the parts that are used. The engine makes whole models of them again when it reads the file, in 16 bits for a
-graphics card, in 32 bits for a processor. The file ships in the folder `ai-engine`.
+**Following is one graph.** Most of the time goes into each place of the picture asking each place remembered. So:
+- Two of the pictures remembered keep all their places, 64 × 64: the nearest one clicked on and the last one. Without the first,
+  one of two people cut out together is soon lost; without the second, the outline gets rough once the click is far behind. A
+  third one, clicked on as well or the one before the last, has a quarter of its places, each worth four.
+- *Recall*, *find* and *keep* are joined in one graph, `follow`, always of the same sizes (what is not there weighs nothing), so that
+  DirectML prepares the whole of it once. What the pictures ask each other is written as `MultiHeadAttention` of ONNX Runtime,
+  the turning of each place as two products.
+- The next picture is asked for while the outline of this one is on its way back (`Job::ask`), so that the card never waits.
+- The way back starts without a pause: the pictures around the click are kept for it, and its first ones are read during the
+  last second of the way forward.
+
+The masks are the same as before at 99.8 % on average. On pictures made for it, whose outline is known (people pasted over others, one
+or two at a time, up to 8 s), it is as right as before, within 0.7 %.
+
+**47 MB instead of 165.** `rveg-ai-pack` writes four graphs in one file (*look*, *find*, *keep*, *follow*): the weights on 8 bits, with a
+scale for each number they give, once when several graphs have them, and only the parts that are used. The engine makes whole models of
+them again when it reads the file, in 16 bits for a graphics card, in 32 bits for a processor. The file ships in the folder
+`ai-engine`.
 
 **What one click means.** The model answers with three masks: the whole of something, a part, a detail. The whole comes first,
 even when the model is surer of a part: a person, before their coat. A right-click goes to the next one. A frame drawn
@@ -2456,15 +2471,17 @@ when the mouse has rested for 0.6 s.
 
 | Measured on an RTX 5070 | |
 |---|---|
-| The models read, once | 1.1 s |
-| A picture looked at when the mouse arrives, then each move of the mouse | 17 ms, then 6 ms |
-| A picture followed, 1080p | 36 ms |
-| A correction carried over the 120 pictures of a 5 s clip | 5.4 s |
-| A 10 s clip at 60 pictures per second, engine started and models read included: 1080p, 1440p | 12.5 s, 13.3 s |
-| The same picture on the processor (Ryzen 9 9900X) | 1 s |
+| The engine started and the models read, once | 0.9 s |
+| A picture looked at when the mouse arrives, then each move of the mouse | 15 ms, then 6 ms |
+| A picture followed | 33 ms |
+| A 10 s clip at 60 pictures per second, 1080p or 1440p, from the click: right after the engine started, then later | 10.1 to 10.6 s, then 9.7 to 10.4 s |
+| The same clip before following was one graph | 13.1 to 14.0 s, then 12.6 to 13.4 s |
+| A picture followed on the processor (Ryzen 9 9900X), and on the small graphics chip inside it | 0.9 s, 2.9 s |
 
-Tried without success to go faster: fewer remembered pictures loses thin slivers of a subject almost hidden; the attention of
-the model as one operation of ONNX Runtime is quicker alone, but slower inside the model with DirectML.
+Tried without success to go faster: fewer remembered pictures loses thin slivers of a subject almost hidden; only one picture with
+all its places, whichever it is; four places in one inside *look* (1.4 ms less, but it takes a coat without its sleeves, and loses
+one of two people more often) or where a picture asks itself; `MultiHeadAttention` inside *look*, and two or four pictures at a
+time, are no quicker.
 
 **Checks.** `tests/cutout.rs` (ignored: it needs the models) measures it on pictures given to it, corrections included. The outlines,
 what a click adds or takes away, the order in which corrections are carried, the object on a clip that is cut, sped up, reversed, reframed or stabilized, and the undo steps have ordinary tests.

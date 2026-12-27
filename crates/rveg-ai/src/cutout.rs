@@ -4,11 +4,12 @@
 //! reminded of: the pictures where the object was clicked on, the last few where it was found, and what
 //! it looked like in a few more. That memory is here ([`Memory`]). It stays on the graphics card.
 
-use std::collections::VecDeque;
-use std::path::Path;
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
-use crate::client::{Feed, Got, Job, Kept, Model, Trouble, Want};
-use crate::sam::{DEEP, MASK, PICTURE, Tables, WIDE};
+use crate::client::{Asked, Feed, Got, Job, Kept, Model, Trouble, Want};
+use crate::sam::{DEEP, FINES, MASK, PICTURE, PIECES, PLACES, REMEMBERED, SMALL_PLACES, SMALLS, Tables, WIDE, names};
 use crate::tensor::{Kind, Tensor};
 
 /// The file of its models, beside the libraries of the engine ([`crate::Engine::file`]).
@@ -18,13 +19,15 @@ pub const MODELS: &str = "cutout.models";
 pub const PICTURE_SIDE: usize = PICTURE;
 pub const MASK_SIDE: usize = MASK;
 
-/// Pictures before that it remembers, besides those clicked on. It learned to remember up to six:
-/// three follow as well (masks alike at 99.8 %), in three quarters of the time.
-const RECENT: usize = 3;
+/// The last pictures that it remembers, with those clicked on. It learned to remember more: it follows as
+/// well with these, in much less time.
+const RECENT: usize = 1 + SMALLS;
 /// Which age, in the table of the model, is that of a picture clicked on.
 const CLICKED: usize = 6;
 /// Of those it remembers this many, the nearest ones.
-const CLICKED_MOST: usize = 3;
+pub const CLICKED_MOST: usize = 2;
+/// Its models, as they are named in their file, in the order they are needed.
+const ALL: [&str; 4] = ["look", "find", "keep", "follow"];
 /// Of how many it remembers what the object looked like.
 const LOOKS: usize = 15;
 
@@ -152,13 +155,19 @@ pub struct Seen {
     alone: Kept,
 }
 
+/// A picture as it is remembered with an object in it: with all its places, and in small.
+struct Print {
+    fine: Kept,
+    small: Kept,
+}
+
 /// What is remembered of an object.
 #[derive(Default)]
 pub struct Memory {
     /// The pictures where it was clicked on, by their numbers.
-    clicked: Vec<(i64, Kept, Vec<f32>)>,
-    /// The last pictures where it was looked for, the oldest first, in one piece, and how many.
-    recent: Option<(Kept, usize)>,
+    clicked: Vec<(i64, Print, Vec<f32>)>,
+    /// The last pictures where it was seen, the last one first.
+    recent: VecDeque<Print>,
     /// What it looked like in the last ones, the last one first.
     looks: VecDeque<Vec<f32>>,
     /// It was not in the last picture.
@@ -168,7 +177,7 @@ pub struct Memory {
 impl Memory {
     /// To follow it another way from a picture clicked on: what came after is forgotten.
     pub fn restart(&mut self) {
-        self.recent = None;
+        self.recent.clear();
         self.looks.clear();
         self.lost = false;
     }
@@ -177,22 +186,13 @@ impl Memory {
     pub fn lose(&mut self) {
         self.lost = true;
     }
-
-    /// No picture says what the object is.
-    pub fn is_empty(&self) -> bool {
-        self.clicked.is_empty()
-    }
 }
 
-/// The models, read for one piece of work.
+/// The models, read for one piece of work, each when it is needed.
 pub struct Eye<'a, 'b> {
     job: &'a mut Job<'b>,
-    look: Model,
-    find: Model,
-    keep: Model,
-    both: Model,
-    next: Model,
-    recall: Model,
+    file: PathBuf,
+    models: HashMap<&'static str, Rc<Model>>,
     tables: Tables,
 }
 
@@ -211,20 +211,48 @@ fn floats(got: Got) -> Vec<f32> {
 impl<'a, 'b> Eye<'a, 'b> {
     /// `file`: that of the models ([`crate::pack_sam`]).
     pub fn open(job: &'a mut Job<'b>, file: &Path) -> Result<Eye<'a, 'b>, Trouble> {
-        let mut read = |name: &str| job.load_part(file, name);
-        let (look, find, recall, keep, both, next) = (read("look")?, read("find")?, read("recall")?, read("keep")?, read("both")?, read("next")?);
-        Ok(Eye { job, look, find, recall, keep, both, next, tables: Tables::read() })
+        let mut eye = Eye { job, file: file.to_owned(), models: HashMap::new(), tables: Tables::read() };
+        eye.model("look")?;
+        Ok(eye)
+    }
+
+    /// Whether all its models are at hand.
+    pub fn is_ready(&self) -> bool {
+        self.models.len() == ALL.len()
+    }
+
+    /// Reads those that are not, for what comes next.
+    pub fn get_ready(&mut self) -> Result<(), Trouble> {
+        ALL.iter().try_for_each(|name| self.model(name).map(drop))
+    }
+
+    fn model(&mut self, name: &'static str) -> Result<Rc<Model>, Trouble> {
+        if let Some(model) = self.models.get(name) {
+            return Ok(model.clone());
+        }
+        let model = Rc::new(self.job.load_part(&self.file, name)?);
+        self.models.insert(name, model.clone());
+        Ok(model)
     }
 
     /// Looks at a picture: `rgb`, its `PICTURE_SIDE` rows of as many pixels, three bytes each.
     pub fn look(&mut self, rgb: &[u8]) -> Result<Seen, Trouble> {
+        let asked = self.ask_to_look(rgb)?;
+        self.seen(asked)
+    }
+
+    fn ask_to_look(&mut self, rgb: &[u8]) -> Result<Asked, Trouble> {
         let mut picture = Tensor::zeros(Kind::U8, &[1, PICTURE, PICTURE, 3]);
         if rgb.len() != picture.bytes().len() {
             return Err(Trouble::Refused(format!("a picture of {} bytes", rgb.len())));
         }
         picture.bytes_mut().copy_from_slice(rgb);
-        let got = self.job.run(&self.look, &[("picture", Feed::Data(&picture))], &["feats0", "feats1", "feats2", "start"].map(|n| (n, Want::Stay)))?;
-        let mut got = got.into_iter().map(kept);
+        let model = self.model("look")?;
+        self.job.ask(&model, &[("picture", Feed::Data(&picture))], &["feats0", "feats1", "feats2", "start"].map(|n| (n, Want::Stay)))
+    }
+
+    fn seen(&mut self, asked: Asked) -> Result<Seen, Trouble> {
+        let mut got = self.job.answer(asked)?.into_iter().map(kept);
         let mut next = || got.next().unwrap_or_else(|| Err(Trouble::Refused("nothing came back".into())));
         Ok(Seen { fine: [next()?, next()?], whole: next()?, alone: next()? })
     }
@@ -232,7 +260,8 @@ impl<'a, 'b> Eye<'a, 'b> {
     /// Everything it may be, in the order of the model: the first one is for what is told precisely.
     fn find(&mut self, seen: &Seen, whole: &Kept, (places, kinds): (Tensor, Tensor)) -> Result<Vec<Found>, Trouble> {
         let inputs = [("feats0", Feed::Kept(&seen.fine[0])), ("feats1", Feed::Kept(&seen.fine[1])), ("feats2", Feed::Kept(whole)), ("input_points", Feed::Data(&places)), ("input_labels", Feed::Data(&kinds))];
-        let got = self.job.run(&self.find, &inputs, &["masks", "scores", "looks", "there"].map(|n| (n, Want::Back)))?;
+        let model = self.model("find")?;
+        let got = self.job.run(&model, &inputs, &["masks", "scores", "looks", "there"].map(|n| (n, Want::Back)))?;
         let [masks, scores, looks, there] = <[Got; 4]>::try_from(got).map_err(|_| Trouble::Refused("not all came back".into()))?.map(floats);
         let there = there.first().copied().unwrap_or(-1.0);
         if masks.len() != scores.len() * MASK * MASK || looks.len() != scores.len() * WIDE {
@@ -328,9 +357,9 @@ impl<'a, 'b> Eye<'a, 'b> {
     /// Remembers an object whose outline is known in a picture (above 0 inside), as if it had been clicked
     /// on there. When more than `CLICKED_MOST` are, the farthest one is forgotten.
     pub fn know(&mut self, memory: &mut Memory, picture: i64, seen: &Seen, mask: &[f32]) -> Result<(), Trouble> {
-        let (tokens, look) = self.known(seen, mask, true)?;
+        let (print, look) = self.known(seen, mask, true)?;
         memory.clicked.retain(|c| c.0 != picture);
-        memory.clicked.push((picture, tokens, look));
+        memory.clicked.push((picture, print, look));
         if memory.clicked.len() > CLICKED_MOST
             && let Some(k) = (0..memory.clicked.len()).max_by_key(|k| (memory.clicked[*k].0 - picture).abs())
         {
@@ -343,41 +372,39 @@ impl<'a, 'b> Eye<'a, 'b> {
     /// in, as if it had just been followed there.
     pub fn recollect(&mut self, memory: &mut Memory, seen: &Seen, mask: &[f32]) -> Result<(), Trouble> {
         memory.lost = false;
-        let (tokens, look) = self.known(seen, mask, false)?;
-        self.just_seen(memory, tokens, look)
+        let (print, look) = self.known(seen, mask, false)?;
+        just_seen(memory, print, look);
+        Ok(())
     }
 
-    fn known(&mut self, seen: &Seen, mask: &[f32], clicked: bool) -> Result<(Kept, Vec<f32>), Trouble> {
+    fn known(&mut self, seen: &Seen, mask: &[f32], clicked: bool) -> Result<(Print, Vec<f32>), Trouble> {
         let found = Found { mask: mask.to_vec(), score: 1.0, there: 10.0, look: Vec::new() };
         // What it looks like: found again in the same picture.
         let own = Memory { clicked: vec![(0, self.keep(seen, &found, true)?, Vec::new())], ..Memory::default() };
-        let recalled = self.recall(&own, 0, 1, seen)?;
-        let look = self.best(seen, &recalled)?.look;
-        let tokens = if clicked { own.clicked.into_iter().next().map(|c| c.1) } else { None };
-        Ok((tokens.map_or_else(|| self.keep(seen, &found, false), Ok)?, look))
+        let asked = self.ask_again(&own, 0, 1, seen)?;
+        let look = self.found_again(asked)?.0.look;
+        let print = if clicked { own.clicked.into_iter().next().map(|c| c.1) } else { None };
+        Ok((print.map_or_else(|| self.keep(seen, &found, false), Ok)?, look))
     }
 
-    /// The object of `recalled`, the best mask of it.
-    fn best(&mut self, seen: &Seen, recalled: &Kept) -> Result<Found, Trouble> {
-        // Nothing is told: a place that is none.
-        let nowhere = (Tensor::zeros(Kind::F32, &[1, 1, 1, 2]), Tensor::i32(&[1, 1, 1], &[-1]));
-        let mut all = self.find(seen, recalled, nowhere)?;
-        all.remove(0);
-        all.into_iter().max_by(|a, b| a.score.total_cmp(&b.score)).ok_or_else(|| Trouble::Refused("no mask".into()))
-    }
-
-    fn keep(&mut self, seen: &Seen, found: &Found, clicked: bool) -> Result<Kept, Trouble> {
+    fn keep(&mut self, seen: &Seen, found: &Found, clicked: bool) -> Result<Print, Trouble> {
         let (mask, there, clicked) = (Tensor::f32(&[1, 1, MASK, MASK], &found.mask), Tensor::f32(&[1, 1], &[found.there]), Tensor::bool(&[1], &[clicked]));
         let inputs = [("vision_features", Feed::Kept(&seen.whole)), ("mask", Feed::Data(&mask)), ("object_score_logits", Feed::Data(&there)), ("is_mask_from_pts", Feed::Data(&clicked))];
-        kept(one(self.job.run(&self.keep, &inputs, &[("kept", Want::Stay)])?)?)
+        let model = self.model("keep")?;
+        let mut got = self.job.run(&model, &inputs, &[("kept", Want::Stay), ("small", Want::Stay)])?;
+        let small = got.pop().map_or_else(|| Err(Trouble::Refused("nothing came back".into())), kept)?;
+        Ok(Print { fine: kept(one(got)?)?, small })
     }
 
     /// Finds the object of `memory` in picture number `picture`, the next one `way` (1 or −1) after the
-    /// last, and remembers it.
-    pub fn follow(&mut self, memory: &mut Memory, picture: i64, way: i64, seen: &Seen) -> Result<Found, Trouble> {
-        let recalled = self.recall(memory, picture, way, seen)?;
-        let mut found = self.best(seen, &recalled)?.tidied();
-        drop(recalled);
+    /// last, and remembers it. The picture after that one, if it is known already (`next`), is looked at
+    /// meanwhile, so that the graphics card never waits.
+    pub fn follow(&mut self, memory: &mut Memory, picture: i64, way: i64, seen: &Seen, next: Option<&[u8]>) -> Result<(Found, Option<Seen>), Trouble> {
+        let asked = self.ask_again(memory, picture, way, seen)?;
+        let next = next.map(|rgb| self.ask_to_look(rgb)).transpose()?;
+        let (found, print) = self.found_again(asked)?;
+        let next = next.map(|asked| self.seen(asked)).transpose()?;
+        let mut found = found.tidied();
         // Something else may look a bit like it once it is gone, after a cut for instance: it takes more
         // to believe it is back than to believe it is still there.
         memory.lost = if memory.lost { found.there < 3.0 || found.score < 0.8 } else { found.there < 1.0 };
@@ -387,54 +414,72 @@ impl<'a, 'b> Eye<'a, 'b> {
             found.mask.fill(AWAY);
             found.there = found.there.min(0.0);
             found.look.clone_from(&self.tables.nothing);
-            return Ok(found);
+            return Ok((found, next));
         }
-        let tokens = self.keep(seen, &found, false)?;
-        self.just_seen(memory, tokens, found.look.clone())?;
-        Ok(found)
+        just_seen(memory, print, found.look.clone());
+        Ok((found, next))
     }
 
-    /// The last picture where it was seen, for the next ones.
-    fn just_seen(&mut self, memory: &mut Memory, tokens: Kept, look: Vec<f32>) -> Result<(), Trouble> {
-        memory.recent = Some(match memory.recent.take() {
-            None => (tokens, 1),
-            Some((all, n)) => {
-                let (model, n) = if n < RECENT { (&self.both, n + 1) } else { (&self.next, n) };
-                (kept(one(self.job.run(model, &[("a", Feed::Kept(&all)), ("b", Feed::Kept(&tokens))], &[("ab", Want::Stay)])?)?)?, n)
-            }
-        });
-        memory.looks.push_front(look);
-        memory.looks.truncate(LOOKS);
-        Ok(())
-    }
-
-    fn recall(&mut self, memory: &Memory, picture: i64, way: i64, seen: &Seen) -> Result<Kept, Trouble> {
-        let ages = &self.tables.ages;
-        let (mut all, mut old): (Option<Kept>, Vec<f32>) = (None, Vec::new());
-        let mut held = Vec::new();
-        for (_, tokens, _) in &memory.clicked {
-            old.extend(ages[CLICKED]);
-            held.push(tokens);
-        }
-        if let Some((tokens, n)) = &memory.recent {
-            (0..*n).rev().for_each(|ago| old.extend(ages[ago]));
-            held.push(tokens);
-        }
-        let mut held = held.into_iter();
-        let Some(first) = held.next() else { return Err(Trouble::Refused("nothing to follow".into())) };
-        for tokens in held {
-            all = Some(kept(one(self.job.run(&self.both, &[("a", Feed::Kept(all.as_ref().unwrap_or(first))), ("b", Feed::Kept(tokens))], &[("ab", Want::Stay)])?)?)?);
+    /// Where is the object of `memory` in a picture? [`found_again`](Self::found_again) tells.
+    fn ask_again(&mut self, memory: &Memory, picture: i64, way: i64, seen: &Seen) -> Result<Asked, Trouble> {
+        /// What is not there: it is not looked at.
+        const ABSENT: f32 = -4_000.0;
+        // Two of them have all their places. The nearest one where it was clicked on: without, one of two
+        // people shown together is soon lost. And the last one: without, the outline gets rough once the
+        // other is far.
+        let mut clicked: Vec<_> = memory.clicked.iter().map(|c| ((c.0 - picture).abs(), &c.1)).collect();
+        clicked.sort_by_key(|c| c.0);
+        let mut clicked = clicked.into_iter().map(|c| (c.1, CLICKED));
+        let Some(first) = clicked.next() else { return Err(Trouble::Refused("nothing to follow".into())) };
+        let mut recent = memory.recent.iter().zip(0..);
+        let (fines, smalls) = ([Some(first), recent.next()], clicked.chain(recent).map(Some).chain(std::iter::repeat(None)).take(SMALLS));
+        let (mut ages, mut weights, mut held) = (Vec::new(), Vec::new(), Vec::new());
+        // Each place of a small one is worth four.
+        for (print, places, worth) in fines.into_iter().map(|p| (p, PLACES, 0.0)).chain(smalls.map(|p| (p, SMALL_PLACES, 4f32.ln()))) {
+            let (print, age) = print.map_or((first.0, None), |(print, age)| (print, Some(age)));
+            ages.extend(age.map_or([0.0; DEEP], |age| self.tables.ages[age]));
+            weights.resize(weights.len() + places, if age.is_some() { worth } else { ABSENT });
+            held.push(Feed::Kept(if places == PLACES { &print.fine } else { &print.small }));
         }
         let since = memory.clicked.iter().map(|c| ((picture - c.0) * way, &c.2)).filter(|c| c.0 >= 0 && !c.1.is_empty());
-        let looks: Vec<(i64, &Vec<f32>)> = since.chain(memory.looks.iter().enumerate().map(|(k, l)| (k as i64 + 1, l))).collect();
+        let looks: Vec<(i64, &Vec<f32>)> = since.chain(memory.looks.iter().enumerate().map(|(k, l)| (k as i64 + 1, l))).take(PIECES * DEEP / WIDE).collect();
         // Four pieces for each look.
-        let when: Vec<f32> = looks.iter().flat_map(|(ago, _)| std::iter::repeat_n(self.tables.when(*ago as f32), WIDE / DEEP).flatten()).collect();
-        let pieces: Vec<f32> = looks.iter().flat_map(|l| l.1.iter().copied()).collect();
-        let (blocks, n) = (old.len() / DEEP, pieces.len() / DEEP);
-        let (ages, looks, when) = (Tensor::f32(&[blocks, 1, DEEP], &old), Tensor::f32(&[n, 1, DEEP], &pieces), Tensor::f32(&[n, 1, DEEP], &when));
-        let inputs = [("feats2", Feed::Kept(&seen.whole)), ("memory", Feed::Kept(all.as_ref().unwrap_or(first))), ("ages", Feed::Data(&ages)), ("looks", Feed::Data(&looks)), ("when", Feed::Data(&when))];
-        kept(one(self.job.run(&self.recall, &inputs, &[("recalled", Want::Stay)])?)?)
+        let mut when: Vec<f32> = looks.iter().flat_map(|(ago, _)| std::iter::repeat_n(self.tables.when(*ago as f32), WIDE / DEEP).flatten()).collect();
+        let mut pieces: Vec<f32> = looks.iter().flat_map(|l| l.1.iter().copied()).collect();
+        weights.resize(weights.len() + pieces.len() / DEEP, 0.0);
+        weights.resize(REMEMBERED, ABSENT);
+        when.resize(PIECES * DEEP, 0.0);
+        pieces.resize(PIECES * DEEP, 0.0);
+        let (ages, looks, when, weights) = (Tensor::f32(&[FINES + SMALLS, 1, DEEP], &ages), Tensor::f32(&[PIECES, 1, DEEP], &pieces), Tensor::f32(&[PIECES, 1, DEEP], &when), Tensor::f32(&[1, REMEMBERED, 1], &weights));
+        let names: Vec<String> = names("fine", FINES).into_iter().chain(names("small", SMALLS)).collect();
+        let mut inputs = vec![
+            ("feats0", Feed::Kept(&seen.fine[0])), ("feats1", Feed::Kept(&seen.fine[1])), ("whole", Feed::Kept(&seen.whole)),
+            ("ages", Feed::Data(&ages)), ("looks", Feed::Data(&looks)), ("when", Feed::Data(&when)), ("weights", Feed::Data(&weights)),
+        ];
+        inputs.extend(names.iter().map(String::as_str).zip(held));
+        let model = self.model("follow")?;
+        self.job.ask(&model, &inputs, &[("mask", Want::Back), ("score", Want::Back), ("look", Want::Back), ("there", Want::Back), ("kept", Want::Stay), ("small", Want::Stay)])
     }
+
+    /// The best mask of it, and what to remember of it.
+    fn found_again(&mut self, asked: Asked) -> Result<(Found, Print), Trouble> {
+        let got = self.job.answer(asked)?;
+        let [mask, score, look, there, fine, small] = <[Got; 6]>::try_from(got).map_err(|_| Trouble::Refused("not all came back".into()))?;
+        let [mask, score, look, there] = [mask, score, look, there].map(floats);
+        if mask.len() != MASK * MASK || look.len() != WIDE {
+            return Err(Trouble::Refused("not the mask expected".into()));
+        }
+        let first = |v: &[f32]| v.first().copied().unwrap_or(-1.0);
+        Ok((Found { mask, score: first(&score), there: first(&there), look }, Print { fine: kept(fine)?, small: kept(small)? }))
+    }
+}
+
+/// The last picture where it was seen, for the next ones.
+fn just_seen(memory: &mut Memory, print: Print, look: Vec<f32>) {
+    memory.recent.push_front(print);
+    memory.recent.truncate(RECENT);
+    memory.looks.push_front(look);
+    memory.looks.truncate(LOOKS);
 }
 
 /// How much two masks have in common, from 0 to 1.

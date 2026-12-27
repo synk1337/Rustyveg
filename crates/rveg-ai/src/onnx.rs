@@ -16,6 +16,7 @@ pub struct Node<'a> {
 pub enum Setting<'a> {
     Int(i64),
     Ints(&'a [i64]),
+    Real(f32),
     Text(&'a str),
 }
 
@@ -38,10 +39,16 @@ impl Fields {
         self
     }
 
-    pub fn bytes(mut self, field: u64, bytes: &[u8]) -> Fields {
+    pub fn bytes(self, field: u64, bytes: &[u8]) -> Fields {
+        let mut f = self.head(field, bytes.len());
+        f.0.extend(bytes);
+        f
+    }
+
+    /// What comes before the `size` bytes of a field.
+    fn head(mut self, field: u64, size: usize) -> Fields {
         self.varint(field << 3 | 2);
-        self.varint(bytes.len() as u64);
-        self.0.extend(bytes);
+        self.varint(size as u64);
         self
     }
 
@@ -258,6 +265,28 @@ impl Graph {
         Ok(g)
     }
 
+    /// Takes in another graph, whose names get `prefix` before them, but for those of `same`: they are
+    /// those of this one.
+    pub fn take(&mut self, mut other: Graph, prefix: &str, same: &[(&str, &str)]) -> Result<(), String> {
+        let named = |name: &mut String| {
+            if let Some((_, here)) = same.iter().find(|s| s.0 == *name) {
+                *name = (*here).to_owned();
+            } else if !name.is_empty() {
+                name.insert_str(0, prefix);
+            }
+        };
+        for n in &mut other.nodes {
+            if !n.hidden_inputs().is_empty() {
+                return Err(format!("{}: reads names out of reach", n.op));
+            }
+            n.inputs.iter_mut().chain(&mut n.outputs).for_each(named);
+        }
+        other.weights.iter_mut().for_each(|w| named(&mut w.0));
+        self.nodes.append(&mut other.nodes);
+        self.weights.append(&mut other.weights);
+        Ok(())
+    }
+
     /// Adds an operation; [`tidy`](Self::tidy) puts it in its place.
     pub fn add(&mut self, n: Node) {
         self.nodes.push(Op::read(&node(&n).0));
@@ -320,16 +349,21 @@ impl Graph {
     }
 }
 
-/// A model whose weights were taken out, and its weights: two halves of a message are one.
-pub(crate) fn with_weights<'a>(model: &[u8], weights: impl IntoIterator<Item = (&'a str, Tensor)>) -> Vec<u8> {
-    let graph = weights.into_iter().fold(Fields::default(), |f, (name, t)| f.inner(5, weight(name, &t)));
-    let mut out = Fields(model.to_vec());
-    out = out.inner(7, graph);
+/// A model whose weights were taken out, and its weights ([`weight`]): two halves of a message are one.
+pub(crate) fn with_weights(model: Vec<u8>, weights: &[Vec<u8>]) -> Vec<u8> {
+    let heads: Vec<Fields> = weights.iter().map(|w| Fields::default().head(5, w.len())).collect();
+    let size = weights.iter().zip(&heads).map(|(w, head)| w.len() + head.0.len()).sum();
+    let mut out = Fields(model).head(7, size);
+    out.0.reserve_exact(size);
+    for (w, head) in weights.iter().zip(&heads) {
+        out.0.extend(&head.0);
+        out.0.extend(w);
+    }
     out.0
 }
 
 fn whole(graph: Fields) -> Fields {
-    Fields::default().int(1, 8).text(2, "rustyveg").inner(7, graph).inner(8, Fields::default().text(1, "").int(2, 17))
+    Fields::default().int(1, 8).text(2, "rustyveg").inner(7, graph).inner(8, Fields::default().text(1, "").int(2, 17)).inner(8, Fields::default().text(1, "com.microsoft").int(2, 1))
 }
 
 fn element(kind: Kind) -> i64 {
@@ -351,12 +385,15 @@ pub(crate) fn port(name: &str, kind: Kind, shape: &[i64]) -> Fields {
 }
 
 fn node(n: &Node) -> Fields {
-    let node = Fields::default().each(n.inputs, |f, i| f.text(1, i)).each(n.outputs, |f, o| f.text(2, o)).text(3, n.outputs[0]).text(4, n.op);
+    let (domain, op) = n.op.split_once(':').unwrap_or(("", n.op));
+    let node = Fields::default().each(n.inputs, |f, i| f.text(1, i)).each(n.outputs, |f, o| f.text(2, o)).text(3, n.outputs[0]).text(4, op);
+    let node = if domain.is_empty() { node } else { node.text(7, domain) };
     node.each(n.settings, |f, (name, setting)| {
         let s = Fields::default().text(1, name);
         f.inner(5, match *setting {
             Setting::Int(v) => s.int(3, v).int(20, 2),
             Setting::Text(v) => s.text(4, v).int(20, 3),
+            Setting::Real(v) => s.same(2, Value::Word(&v.to_le_bytes())).int(20, 1),
             Setting::Ints(all) => s.each(all, |f, &v| f.int(8, v)).int(20, 7),
         })
     })

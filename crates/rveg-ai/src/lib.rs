@@ -32,7 +32,7 @@ mod tensor;
 mod wire;
 
 pub use check::{Checked, check};
-pub use client::{Device, Engine, Feed, Got, Job, Kept, Model, Trouble, Want};
+pub use client::{Asked, Device, Engine, Feed, Got, Job, Kept, Model, Trouble, Want};
 pub use sam::pack_sam;
 pub use serve::serve_if_asked;
 pub use tensor::{Kind, Tensor};

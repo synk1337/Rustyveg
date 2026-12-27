@@ -47,16 +47,17 @@ fn measure() {
             (0..10).try_for_each(|_| eye.guess(&seen, &told).map(|_| ()))?;
             println!("a guess: {:.1} ms", ms(t) / 10.0);
         }
-        for (i, p) in pictures.iter().enumerate().skip(1) {
+        let mut seen = eye.look(pictures[1])?;
+        for i in 1..pictures.len() {
             let t = Instant::now();
-            let seen = eye.look(p)?;
-            let looked = ms(t);
-            out.push(eye.follow(&mut memory, i as i64, 1, &seen).inspect_err(|e| println!("{e}"))?);
-            times.push((looked, ms(t)));
+            let (found, next) = eye.follow(&mut memory, i as i64, 1, &seen, pictures.get(i + 1).copied()).inspect_err(|e| println!("{e}"))?;
+            out.push(found);
+            times.push(ms(t));
+            next.into_iter().for_each(|next| seen = next);
         }
-        let mut sorted: Vec<f64> = times.iter().skip(times.len() / 2).map(|t| t.1).collect();
+        let mut sorted: Vec<f64> = times[times.len() / 2..].to_vec();
         sorted.sort_by(f64::total_cmp);
-        println!("a picture: {:.1} ms (asked to look in {:.1}); the first ones {:?}", sorted[sorted.len() / 2], times.last().unwrap().0, times.iter().take(9).map(|t| t.1.round()).collect::<Vec<_>>());
+        println!("a picture: {:.1} ms; the first ones {:?}", sorted[sorted.len() / 2], times.iter().take(9).map(|t| t.round()).collect::<Vec<_>>());
         Ok(out)
     }).unwrap();
     println!("there: {}", all.iter().map(|f| format!("{:.0}/{:.2}", f.there, f.score)).collect::<Vec<_>>().join(" "));
@@ -106,7 +107,7 @@ fn what_is_changed_in_a_picture_is_followed_too() {
         eye.know(&mut memory, 0, &seen, &mask)?;
         for (i, p) in pictures.iter().enumerate().take(at + 1).skip(1) {
             seen = eye.look(p)?;
-            mask = eye.follow(&mut memory, i as i64, 1, &seen)?.mask;
+            mask = eye.follow(&mut memory, i as i64, 1, &seen, None)?.0.mask;
         }
         // Each click alone, then one after the other.
         let mut parts = vec![mask.clone()];
@@ -129,7 +130,7 @@ fn what_is_changed_in_a_picture_is_followed_too() {
             memory.restart();
             for i in order {
                 let seen = eye.look(pictures[i])?;
-                all[i] = eye.follow(&mut memory, i as i64, way, &seen)?.mask;
+                all[i] = eye.follow(&mut memory, i as i64, way, &seen, None)?.0.mask;
             }
         }
         Ok((parts, all))
