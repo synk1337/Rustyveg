@@ -269,6 +269,11 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
         effects_go(&mut t.fx, map);
         t.sort();
     }
+    for b in &mut p.buses {
+        b.volume_db = b.volume_db.retimed(|t| map.at(t));
+        b.pan = b.pan.retimed(|t| map.at(t));
+        effects_go(&mut b.fx, map);
+    }
     effects_go(&mut p.video_output_fx, map);
     windows_go(p.video_output_grade.as_mut(), map);
     effects_go(&mut p.master_fx, map);

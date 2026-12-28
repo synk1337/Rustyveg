@@ -135,7 +135,8 @@ impl Project {
             let video = p.each_timeline().flat_map(|t| t.video).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(e.slot.map(|s| s.id.0)).chain(take_ids(&e.takes)))));
             let audio = p.each_timeline().flat_map(|t| t.audio).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(take_ids(&e.takes)))));
             let folders = p.folders.iter().chain(p.timelines.iter().flat_map(|t| &t.folders)).map(|f| f.id.0);
-            media.chain(video).chain(audio).chain(folders).max().unwrap_or(0)
+            let buses = p.buses.iter().chain(p.timelines.iter().flat_map(|t| &t.buses)).map(|b| b.id.0);
+            media.chain(video).chain(audio).chain(folders).chain(buses).max().unwrap_or(0)
         };
         self.next_id = self.next_id.max(largest(self) + 1);
         let (mut seen, mut next) = (HashSet::new(), self.next_id);
@@ -253,7 +254,7 @@ impl Project {
             t.fx.iter_mut().chain(events)
         });
         let audio = self.audio_tracks.iter_mut().flat_map(|t| t.fx.iter_mut().chain(t.events.iter_mut().flat_map(|e| &mut e.fx)));
-        let outputs = self.video_output_fx.iter_mut().chain(&mut self.master_fx);
+        let outputs = self.video_output_fx.iter_mut().chain(&mut self.master_fx).chain(self.buses.iter_mut().flat_map(|b| &mut b.fx));
         video.chain(audio).chain(outputs).for_each(|fx| r.effect(known, fx));
         let grades = self.video_tracks.iter_mut().flat_map(|t| t.events.iter_mut().map(|e| &mut e.grade).chain([&mut t.grade]));
         grades.chain([&mut self.video_output_grade]).flatten().for_each(|g| r.grade(g));
@@ -302,7 +303,7 @@ impl Project {
                 r.values(v, |v| v.min(LOUD));
             }
         }
-        r.0 += crate::takes::tidy(self) + crate::folders::tidy(self);
+        r.0 += crate::takes::tidy(self) + crate::folders::tidy(self) + crate::buses::tidy(self);
         for t in &mut self.video_tracks {
             r.values(&mut t.opacity, |v| v.clamp(0.0, 1.0));
             r.keep(&mut t.events, |e| e.length > Time::ZERO);
@@ -313,6 +314,10 @@ impl Project {
             r.values(&mut t.pan, |v| v.clamp(-1.0, 1.0));
             r.keep(&mut t.events, |e| e.length > Time::ZERO);
             t.sort();
+        }
+        for b in &mut self.buses {
+            r.values(&mut b.volume_db, |v| v.min(LOUD));
+            r.values(&mut b.pan, |v| v.clamp(-1.0, 1.0));
         }
         r.values(&mut self.master_volume_db, |v| v.min(LOUD));
         for m in &mut self.markers {

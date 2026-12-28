@@ -17,6 +17,7 @@ pub mod attached;
 pub mod attaching;
 pub mod beats;
 pub mod between;
+pub mod buses;
 pub mod by_text;
 pub mod cameras;
 pub mod cross;

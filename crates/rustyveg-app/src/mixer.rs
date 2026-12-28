@@ -1,21 +1,30 @@
-//! Audio mixer: one strip per audio track and the master bus.
+//! Audio mixer: one strip per audio track, one per bus, and the master bus.
 //!
 //! Each strip has a volume fader (in dB, at the cursor instant if the volume is animated;
 //! double-click: 0 dB), a stereo VU meter with peak hold and a clipping indicator
 //! (click to clear it), pan, mute / solo and access to its effects. The levels
 //! come from the mix actually played (see `Playback::take_levels`).
+//!
+//! The buses stay in sight beside the master bus while the tracks scroll. As soon as there is one,
+//! each track shows where it goes, and a click there sends it elsewhere ([`crate::buses_ui`]). An
+//! audio effect dropped on a strip goes into its chain.
 
 use std::time::Instant;
 
 use rveg_core::i18n::n_;
-use rveg_core::tr;
-use rveg_engine::{Id, Levels};
+use rveg_core::{tr, trn};
+use rveg_core::Envelope;
+use rveg_engine::edit::Kind;
+use rveg_engine::{Id, Levels, Project, buses};
 use eframe::egui::{self, Align2, Color32, CursorIcon, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 
-use crate::app::{FxTarget, State};
+use crate::app::{FxTarget, Payload, State};
+use crate::audio_library::{self, Target};
+use crate::buses_ui;
 use crate::dock::Tab;
 use crate::inspector::{half_frame, set_at};
-use crate::theme;
+use crate::timeline::tracks::{Naming, name_field};
+use crate::{icons, theme};
 
 /// Silence shown (below it: VU meter off).
 pub(crate) const FLOOR_DB: f32 = -60.0;
@@ -119,11 +128,13 @@ impl Meter {
 pub struct Mixer {
     meters: Vec<Meter>,
     last: Instant,
+    /// The name of a track or of a bus being typed.
+    naming: Naming,
 }
 
 impl Default for Mixer {
     fn default() -> Self {
-        Mixer { meters: vec![Meter::new(None)], last: Instant::now() }
+        Mixer { meters: vec![Meter::new(None)], last: Instant::now(), naming: None }
     }
 }
 
@@ -131,8 +142,55 @@ impl Default for Mixer {
 #[derive(Clone, Copy, PartialEq)]
 enum Strip {
     Track(usize, Id),
+    Bus(Id),
     Master,
 }
+
+impl Strip {
+    fn id(self) -> Option<Id> {
+        match self {
+            Strip::Track(_, id) | Strip::Bus(id) => Some(id),
+            Strip::Master => None,
+        }
+    }
+
+    fn fx(self) -> FxTarget {
+        match self {
+            Strip::Track(_, id) => FxTarget::AudioTrack(id),
+            Strip::Bus(id) => FxTarget::Bus(id),
+            Strip::Master => FxTarget::Master,
+        }
+    }
+
+    fn target(self) -> Target {
+        match self {
+            Strip::Track(_, id) => Target::Track(id),
+            Strip::Bus(id) => Target::Bus(id),
+            Strip::Master => Target::Master,
+        }
+    }
+
+    fn volume(self, p: &mut Project) -> Option<&mut Envelope<f32>> {
+        match self {
+            Strip::Track(i, _) => p.audio_tracks.get_mut(i).map(|t| &mut t.volume_db),
+            Strip::Bus(id) => p.bus_mut(id).map(|b| &mut b.volume_db),
+            Strip::Master => Some(&mut p.master_volume_db),
+        }
+    }
+
+    fn pan(self, p: &mut Project) -> Option<&mut Envelope<f32>> {
+        match self {
+            Strip::Track(i, _) => p.audio_tracks.get_mut(i).map(|t| &mut t.pan),
+            Strip::Bus(id) => p.bus_mut(id).map(|b| &mut b.pan),
+            Strip::Master => None,
+        }
+    }
+}
+
+/// Width of a strip, and the least one when that makes them all fit; the space after it.
+const STRIP_W: f32 = 84.0;
+const LEAST_W: f32 = 74.0;
+const GAP: f32 = 4.0;
 
 impl Mixer {
     /// New peaks (every frame, even with the mixer hidden); `true` if a VU meter is still moving.
@@ -175,17 +233,55 @@ impl Mixer {
         }
         let master_w = 104.0;
         let master = Rect::from_min_max(pos2(area.right() - master_w, area.top()), area.max);
-        let tracks = Rect::from_min_max(area.min, pos2(master.left() - 6.0, area.bottom()));
+        // A bus just made: its name is typed at once.
+        if let Some(id) = st.name_bus.take() {
+            self.rename(&st.doc.project, id);
+        }
+        // The buses beside the master bus, on half the panel at most; before them, the key that adds one.
+        let all: Vec<Id> = st.doc.project.buses.iter().map(|b| b.id).collect();
+        let adder_w = if area.width() > 220.0 { 24.0 } else { 0.0 };
+        let room = master.left() - area.left() - adder_w - 2.0;
+        let step = (room / (all.len() + st.doc.project.audio_tracks.len()).max(1) as f32).floor();
+        let step = if step >= LEAST_W + GAP { step.min(STRIP_W + GAP) } else { STRIP_W + GAP };
+        let wanted = all.len() as f32 * step;
+        let fits = wanted + st.doc.project.audio_tracks.len() as f32 * step <= room;
+        let buses_w = if fits { wanted } else { wanted.min((room / 2.0).max(step).min(room)) };
+        let buses = Rect::from_min_max(pos2(master.left() - buses_w, area.top()), pos2(master.left(), area.bottom()));
+        let adder = Rect::from_min_max(pos2(buses.left() - adder_w, area.top()), pos2(buses.left(), area.bottom()));
+        let tracks = Rect::from_min_max(area.min, pos2(adder.left() - 2.0, area.bottom()));
+        if adder_w > 0.0 {
+            let key = Rect::from_min_size(pos2(adder.left(), adder.top() + 1.0), vec2(20.0, 20.0));
+            let resp = ui.interact(key, egui::Id::unique("rveg_mixer_new_bus"), Sense::click());
+            theme::small_key(ui.painter(), key, icons::PLUS, None, resp.hovered());
+            if resp.on_hover_text(tr!("New bus: one volume and the same effects for several tracks. The audio tracks chosen go to it at once")).clicked() {
+                buses_ui::create(st);
+            }
+            ui.painter().vline(adder.left() + 9.5, (key.bottom() + 5.0)..=adder.bottom(), Stroke::new(1.0, theme::LINE));
+        }
+        if buses_w > 0.0 {
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(buses).id_salt("rveg_mixer_buses"));
+            egui::ScrollArea::horizontal().id_salt("rveg_mixer_buses_scroll").auto_shrink(false).show(&mut child, |ui| {
+                let h = ui.available_height();
+                let (row, _) = ui.allocate_exact_size(vec2(step * all.len() as f32, h), Sense::hover());
+                for (i, id) in all.iter().enumerate() {
+                    let r = Rect::from_min_size(pos2(row.left() + i as f32 * step, row.top()), vec2(step - GAP, h));
+                    if self.naming.as_ref().is_some_and(|n| n.0 == *id && !n.2) {
+                        ui.scroll_to_rect(r, None);
+                    }
+                    self.strip(ui, st, r, Strip::Bus(*id));
+                }
+            });
+        }
         // Track strips: horizontal scrolling if there are many.
-        let strip_w = 84.0;
         let n = st.doc.project.audio_tracks.len();
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(tracks).id_salt("rveg_mixer_pistes"));
         egui::ScrollArea::horizontal().id_salt("rveg_mixer_scroll").auto_shrink(false).show(&mut child, |ui| {
             let h = ui.available_height();
-            let (row, _) = ui.allocate_exact_size(vec2((strip_w + 4.0) * n as f32, h), Sense::hover());
+            let (row, _) = ui.allocate_exact_size(vec2(step * n as f32, h), Sense::hover());
             for i in 0..n {
-                let id = st.doc.project.audio_tracks[i].id;
-                let r = Rect::from_min_size(pos2(row.left() + i as f32 * (strip_w + 4.0), row.top()), vec2(strip_w, h));
+                // One less, if a strip before this one took it away.
+                let Some(id) = st.doc.project.audio_tracks.get(i).map(|t| t.id) else { break };
+                let r = Rect::from_min_size(pos2(row.left() + i as f32 * step, row.top()), vec2(step - GAP, h));
                 self.strip(ui, st, r, Strip::Track(i, id));
             }
             if n == 0 {
@@ -195,18 +291,76 @@ impl Mixer {
         self.strip(ui, st, master, Strip::Master);
     }
 
+    /// The name of a track or of a bus is to be typed.
+    fn rename(&mut self, p: &Project, id: Id) {
+        let track = p.audio_tracks.iter().find(|t| t.id == id).map(|t| &t.name);
+        self.naming = track.or(p.bus(id).map(|b| &b.name)).map(|name| (id, name.clone(), false));
+    }
+
+    /// The menu of a track or of a bus.
+    fn strip_menu(&mut self, resp: &egui::Response, st: &mut State, which: Strip, ids: &[Id]) {
+        let Some(id) = which.id() else { return };
+        let mut to = None;
+        let mut delete = false;
+        resp.context_menu(|ui| {
+            if ui.button(tr!("Rename")).clicked() {
+                self.rename(&st.doc.project, id);
+                ui.close();
+            }
+            if ui.button(tr!("FX…")).clicked() {
+                st.fx_target = Some(which.fx());
+                st.show_tab(Tab::Fx);
+                ui.close();
+            }
+            ui.separator();
+            if let Strip::Track(..) = which {
+                ui.menu_button(tr!("Send to a bus"), |ui| to = buses_ui::menu(ui, &st.doc.project, ids));
+            } else if ui.button(tr!("Delete the bus")).on_hover_text(tr!("Its tracks stay: they go to the master bus")).clicked() {
+                delete = true;
+                ui.close();
+            }
+        });
+        if let Some(to) = to {
+            buses_ui::send(st, ids, to);
+        }
+        if delete {
+            buses_ui::remove(st, id);
+        }
+    }
+
     fn strip(&mut self, ui: &mut egui::Ui, st: &mut State, r: Rect, which: Strip) {
         let painter = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
         let salt = match which {
             Strip::Track(_, id) => ("piste", id.0),
+            Strip::Bus(id) => ("bus", id.0),
             Strip::Master => ("maitre", 0),
         };
         let uid = egui::Id::unique(("rveg_mixer", salt));
-        let selected = matches!(which, Strip::Track(i, _) if st.selected_track == Some((rveg_engine::edit::Kind::Audio, i)));
+        // Those it acts with: all the tracks chosen, if it is one of them.
+        let picked = st.picked_tracks();
+        let selected = match which {
+            Strip::Track(_, id) => picked.contains(&id),
+            Strip::Bus(id) => st.selected_bus == Some(id),
+            Strip::Master => false,
+        };
+        // The whole strip first: what is on it comes in front of it.
+        let back = ui.interact(r, uid.with("strip"), Sense::click());
+        let brought = back.dnd_hover_payload::<Payload>().is_some_and(|p| matches!(*p, Payload::AudioFx(_)));
         painter.rect_filled(r, theme::ROUND, theme::BAR);
-        if selected {
-            painter.rect_stroke(r, theme::ROUND, Stroke::new(1.0, theme::ACCENT), StrokeKind::Inside);
+        if selected || brought {
+            painter.rect_stroke(r, theme::ROUND, Stroke::new(1.0, if brought { theme::MARK } else { theme::ACCENT }), StrokeKind::Inside);
         }
+        if brought
+            && let Some(payload) = back.dnd_release_payload::<Payload>()
+            && let Payload::AudioFx(pick) = &*payload
+        {
+            audio_library::apply(st, &which.target(), pick);
+        }
+        let ids: Vec<Id> = match which {
+            Strip::Track(_, id) if !picked.contains(&id) => vec![id],
+            Strip::Track(..) => picked,
+            _ => Vec::new(),
+        };
 
         let cursor = st.cursor;
         let rate = st.doc.project.settings.frame_rate;
@@ -216,20 +370,41 @@ impl Mixer {
                 let t = &p.audio_tracks[i];
                 (format!("{}  {}", i + 1, t.name), theme::AUDIO, t.volume_db.value_at(cursor), Some(t.pan.value_at(cursor)), t.muted, t.solo, !t.fx.is_empty())
             }
+            Strip::Bus(id) => {
+                let Some(b) = p.bus(id) else { return };
+                (b.name.clone(), theme::BUS, b.volume_db.value_at(cursor), Some(b.pan.value_at(cursor)), b.muted, b.solo, !b.fx.is_empty())
+            }
             Strip::Master => (tr!("Master").to_owned(), theme::MARK, p.master_volume_db.value_at(cursor), None, false, false, !p.master_fx.is_empty()),
         };
 
-        // ---- Header: name (click: selects the track) ----
+        // ---- Header: name (click: chosen; double-click: another name) ----
         let head = Rect::from_min_size(r.min, vec2(r.width(), 20.0));
         painter.rect_filled(Rect::from_min_size(r.min, vec2(r.width(), 2.0)), egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, accent);
-        let shown = theme::cut(&painter, &name, theme::bold(12.0), theme::BRIGHT, head.width() - 8.0);
-        painter.galley(head.center() + vec2(0.0, 2.0) - shown.size() / 2.0, shown, theme::BRIGHT);
-        if let Strip::Track(i, _) = which {
-            let resp = ui.interact(head, uid.with("nom"), Sense::click()).on_hover_text(&name);
-            if resp.clicked() {
-                st.selected_track = Some((rveg_engine::edit::Kind::Audio, i));
-                st.selection.clear();
-                st.selected_media = None;
+        if let Some(id) = which.id().filter(|id| self.naming.as_ref().is_some_and(|n| n.0 == *id)) {
+            if let Some(Some(name)) = name_field(ui, &mut self.naming, id, head.shrink2(vec2(2.0, 0.0)).translate(vec2(0.0, 2.0))) {
+                st.doc.edit(n_("Rename"), |p| match which {
+                    Strip::Track(i, _) => p.audio_tracks[i].name = name,
+                    _ => p.bus_mut(id).into_iter().for_each(|b| b.name.clone_from(&name)),
+                });
+            }
+        } else {
+            let shown = theme::cut(&painter, &name, theme::bold(12.0), theme::BRIGHT, head.width() - 8.0);
+            painter.galley(head.center() + vec2(0.0, 2.0) - shown.size() / 2.0, shown, theme::BRIGHT);
+            if let Some(id) = which.id() {
+                let resp = ui.interact(head, uid.with("nom"), Sense::click()).on_hover_text(&name);
+                if resp.double_clicked() {
+                    self.rename(&st.doc.project, id);
+                } else if resp.clicked() || back.clicked() {
+                    match which {
+                        Strip::Track(i, _) => {
+                            st.selected_track = Some((Kind::Audio, i));
+                            st.selection.clear();
+                            st.selected_media = None;
+                        }
+                        _ => st.select_bus(id),
+                    }
+                }
+                self.strip_menu(&resp.union(back), st, which, &ids);
             }
         }
 
@@ -237,7 +412,7 @@ impl Mixer {
         let mut y = head.bottom() + 3.0;
         let bw = 22.0;
         let buttons: &[(&str, bool, Color32)] = match which {
-            Strip::Track(..) => &[("FX", fx, theme::FX), ("M", muted, theme::MUTE), ("S", solo, theme::SOLO)],
+            Strip::Track(..) | Strip::Bus(_) => &[("FX", fx, theme::FX), ("M", muted, theme::MUTE), ("S", solo, theme::SOLO)],
             Strip::Master => &[("FX", fx, theme::FX)],
         };
         let total = buttons.len() as f32 * bw + (buttons.len() as f32 - 1.0) * 3.0;
@@ -247,20 +422,18 @@ impl Mixer {
             let tip = match label {
                 "FX" => tr!("FX (opens the Effects panel)"),
                 "M" => tr!("Mute"),
+                _ if matches!(which, Strip::Bus(_)) => tr!("Solo: only the tracks of this bus play"),
                 _ => tr!("Solo: only soloed audio tracks play"),
             };
             let resp = ui.interact(b, uid.with(label), Sense::click()).on_hover_text(tip);
             theme::small_key(&painter, b, label, on.then_some(color), resp.hovered());
             if resp.clicked() {
                 match (label, which) {
-                    ("FX", Strip::Track(_, id)) => {
-                        st.fx_target = Some(FxTarget::AudioTrack(id));
+                    ("FX", _) => {
+                        st.fx_target = Some(which.fx());
                         st.show_tab(Tab::Fx);
                     }
-                    ("FX", Strip::Master) => {
-                        st.fx_target = Some(FxTarget::Master);
-                        st.show_tab(Tab::Fx);
-                    }
+                    (_, Strip::Bus(id)) => buses_ui::toggle(st, id, label == "S", false),
                     ("M", Strip::Track(i, _)) => {
                         st.doc.edit(n_("Mute track"), |p| p.audio_tracks[i].muted ^= true);
                     }
@@ -278,8 +451,37 @@ impl Mixer {
         // their name.
         let low = r.height() < 170.0;
 
+        // ---- Where it goes, once there is a bus; under a bus, how many tracks come to it ----
+        if !st.doc.project.buses.is_empty() && r.height() >= 150.0 && which != Strip::Master {
+            let p = &st.doc.project;
+            let row = Rect::from_min_size(pos2(r.left() + 6.0, y - 1.0), vec2(r.width() - 12.0, 15.0));
+            match which {
+                Strip::Track(i, _) => {
+                    let bus = buses::of(&p.buses, &p.audio_tracks[i]).map(|b| b.name.as_str());
+                    let resp = ui.interact(row, uid.with("to"), Sense::click());
+                    let color = if resp.hovered() { theme::BRIGHT } else if bus.is_some() { theme::BUS } else { theme::DIM };
+                    painter.rect_filled(row, theme::ROUND, if resp.hovered() { theme::HOVER } else { theme::FIELD });
+                    let text = theme::cut(&painter, &icons::with(icons::ARROW_RIGHT, bus.unwrap_or(tr!("Master"))), theme::font(theme::TINY), color, row.width() - 8.0);
+                    painter.galley(row.center() - text.size() / 2.0, text, color);
+                    let resp = resp.on_hover_text(tr!("Where its sound goes: {name}. Click to send it to a bus", name = bus.unwrap_or(tr!("the master bus"))));
+                    let to = egui::Popup::menu(&resp).show(|ui| buses_ui::menu(ui, p, &ids)).and_then(|r| r.inner);
+                    if let Some(to) = to {
+                        buses_ui::send(st, &ids, to);
+                    }
+                }
+                Strip::Bus(id) => {
+                    let names: Vec<&str> = p.audio_tracks.iter().filter(|t| t.bus == Some(id)).map(|t| t.name.as_str()).collect();
+                    painter.text(row.center(), Align2::CENTER_CENTER, trn!("{n} track", "{n} tracks", names.len()), theme::font(theme::TINY), theme::DIM);
+                    let tip = if names.is_empty() { tr!("No track goes to it yet: the arrow of a track sends it there").to_owned() } else { names.join("\n") };
+                    ui.interact(row, uid.with("from"), Sense::hover()).on_hover_text(tip);
+                }
+                Strip::Master => {}
+            }
+            y += if low { 16.0 } else { 19.0 };
+        }
+
         // ---- Pan ----
-        if let (Some(pan), Strip::Track(i, _)) = (pan, which) {
+        if let Some(pan) = pan {
             let bar = Rect::from_min_size(pos2(r.left() + 8.0, y + 2.0), vec2(r.width() - 16.0, 10.0));
             let resp = ui.interact(bar.expand2(vec2(0.0, 3.0)), uid.with("pan"), Sense::click_and_drag()).on_hover_cursor(CursorIcon::ResizeHorizontal);
             let label = balance_text(pan);
@@ -298,8 +500,8 @@ impl Mixer {
                 let fine = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.2 } else { 1.0 };
                 new_pan = Some((pan + crate::grip::by(&resp).x / (bar.width() / 2.0) * fine).clamp(-1.0, 1.0));
             }
-            if let Some(v) = new_pan {
-                set_at(&mut st.doc.project.audio_tracks[i].pan, cursor, half_frame(rate), v);
+            if let (Some(v), Some(e)) = (new_pan, which.pan(&mut st.doc.project)) {
+                set_at(e, cursor, half_frame(rate), v);
                 st.live(n_("Pan"));
             }
             if low {
@@ -352,11 +554,7 @@ impl Mixer {
             painter.text(pos2(scale_x, yy), Align2::RIGHT_CENTER, txt, theme::digits(9.5), if strong { theme::TEXT } else { theme::DIM });
         }
         // Stereo VU meter.
-        let key = match which {
-            Strip::Track(_, id) => Some(id),
-            Strip::Master => None,
-        };
-        let meter = self.meter(key);
+        let meter = self.meter(which.id());
         for (c, n) in meter.needles.iter().enumerate() {
             let bar = Rect::from_min_max(pos2(meter_left + c as f32 * (meter_w + 2.0), zone.top()), pos2(meter_left + c as f32 * (meter_w + 2.0) + meter_w, zone.bottom()));
             painter.rect_filled(bar, 1.0, theme::FIELD);
@@ -391,7 +589,11 @@ impl Mixer {
         let hot = fresp.hovered() || fresp.dragged();
         painter.rect_filled(cap, 2.0, if hot { theme::BRIGHT } else { theme::TEXT });
         painter.hline(cap.shrink2(vec2(3.0, 0.0)).x_range(), cap.center().y, Stroke::new(1.5, theme::FIELD));
-        let what = if which == Strip::Master { tr!("Master volume") } else { tr!("Track volume") };
+        let what = match which {
+            Strip::Track(..) => tr!("Track volume"),
+            Strip::Bus(_) => tr!("Bus volume"),
+            Strip::Master => tr!("Master volume"),
+        };
         let fresp = fresp.on_hover_text(tr!("{what}: {value} dB (double-click: 0 dB; Ctrl: fine adjustment)", what = what, value = db_text(volume)));
         let mut new_volume = None;
         crate::grip::point(&fresp);
@@ -402,18 +604,9 @@ impl Mixer {
             let fine = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.2 } else { 1.0 };
             new_volume = Some(db_of(pos_of(volume) - crate::grip::by(&fresp).y / zone.height() * fine).clamp(FLOOR_DB, TOP_DB));
         }
-        if let Some(v) = new_volume {
-            let tolerance = half_frame(rate);
-            match which {
-                Strip::Track(i, _) => {
-                    set_at(&mut st.doc.project.audio_tracks[i].volume_db, cursor, tolerance, v);
-                    st.live(n_("Volume"));
-                }
-                Strip::Master => {
-                    set_at(&mut st.doc.project.master_volume_db, cursor, tolerance, v);
-                    st.live(n_("Master volume"));
-                }
-            }
+        if let (Some(v), Some(e)) = (new_volume, which.volume(&mut st.doc.project)) {
+            set_at(e, cursor, half_frame(rate), v);
+            st.live(if which == Strip::Master { n_("Master volume") } else { n_("Volume") });
         }
 
         // ---- Values: volume (left) and peak (right) ----

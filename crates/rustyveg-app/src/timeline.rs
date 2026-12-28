@@ -41,7 +41,7 @@ use rveg_audio::outline::CELL;
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::pace::Pace;
 use rveg_engine::pieces;
-use rveg_engine::{sounds, streams};
+use rveg_engine::{buses, sounds, streams};
 use rveg_engine::transitions::{self, Overlap, overlap_of};
 use rveg_engine::{AudioEvent, Fade, Id, Project, VideoEvent};
 use rveg_video::animate::Motion;
@@ -57,7 +57,7 @@ use crate::thumbs::Thumbs;
 use crate::tools::{self, Glyph, Mode, Tool};
 use crate::{icons, theme, transition_ui};
 
-mod tracks;
+pub(crate) mod tracks;
 mod volume;
 
 pub(crate) use volume::LOUDEST as LOUDEST_CLIP;
@@ -1644,16 +1644,30 @@ impl Timeline {
                 }
                 Kind::Audio => {
                     let t = &st.doc.project.audio_tracks[row.track];
-                    {
-                        let v = t.pan.value_at(st.cursor);
-                        let b = if v.abs() < 0.005 { tr!("center").to_owned() } else { crate::mixer::balance_text(v) };
-                        tr!("{volume} dB   pan {pan}", volume = format!("{:+.1}", t.volume_db.value_at(st.cursor)), pan = b)
+                    let (volume, v) = (format!("{:+.1}", t.volume_db.value_at(st.cursor)), t.pan.value_at(st.cursor));
+                    let centered = v.abs() < 0.005;
+                    // The bus it goes to takes the room of the words.
+                    match (buses::of(&st.doc.project.buses, t).is_some(), centered) {
+                        (true, true) => tr!("{volume} dB", volume = volume),
+                        (true, false) => tr!("{volume} dB   {pan}", volume = volume, pan = crate::mixer::balance_text(v)),
+                        _ => tr!("{volume} dB   pan {pan}", volume = volume, pan = if centered { tr!("center").to_owned() } else { crate::mixer::balance_text(v) }),
                     }
                 }
             };
+            let mut route = None;
             if r.height() >= 44.0 {
                 let detail = theme::cut(painter, &detail, theme::font(theme::SMALL), DIM, r.right() - 6.0 - column);
-                painter.galley(pos2(column, r.top() + 35.0 - detail.size().y / 2.0), detail, DIM);
+                painter.galley(pos2(column, r.top() + 35.0 - detail.size().y / 2.0), detail.clone(), DIM);
+                // The bus it goes to, at the end of the line, in the room that is left.
+                let to = (row.kind == Kind::Audio).then(|| buses::of(&st.doc.project.buses, &st.doc.project.audio_tracks[row.track])).flatten();
+                if let Some(b) = to {
+                    let left = column + detail.size().x + 10.0;
+                    let text = theme::cut(painter, &icons::with(icons::ARROW_RIGHT, &b.name), theme::font(theme::SMALL), theme::BUS, r.right() - 6.0 - left);
+                    if r.right() - left > 30.0 {
+                        route = Some((b.id, b.name.clone(), Rect::from_min_size(pos2(r.right() - 6.0 - text.size().x, r.top() + 35.0 - text.size().y / 2.0), text.size())));
+                        painter.galley(pos2(r.right() - 6.0 - text.size().x, r.top() + 35.0 - text.size().y / 2.0), text, theme::BUS);
+                    }
+                }
             }
 
             // Buttons: FX (track effects), M (mute), S (solo).
@@ -1663,6 +1677,13 @@ impl Timeline {
             let id = ui.scope_id().with(("entete", row.kind as u8, row.track));
             // The whole header first: the buttons, registered afterwards, come in front of it.
             let hresp = ui.interact(r, id, Sense::click_and_drag());
+            if let Some((bus, name, place)) = route {
+                let resp = ui.interact(place.expand(2.0), id.with("bus"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+                if resp.on_hover_text(tr!("Goes to the bus “{name}”: click to see it in the mixer", name = name)).clicked() {
+                    st.select_bus(bus);
+                    st.show_tab(Tab::Mixer);
+                }
+            }
             let named = Rect::from_min_max(pos2(column - 5.0, r.top() + 5.0), pos2(column + room, r.top() + 26.0));
             if !self.naming_field(ui, row.id, named, &mut asked) {
                 let title = theme::cut(painter, &name, theme::bold(13.0), if selected { theme::BRIGHT } else { TEXT }, room);
@@ -1908,7 +1929,7 @@ impl Timeline {
         self.thumbs.receive(ctx);
         let zone_of = |id: Id| hover.filter(|h| h.id == id).map(|h| h.zone);
         let video_solo = project.video_tracks.iter().any(|t| t.solo);
-        let audio_solo = project.audio_tracks.iter().any(|t| t.solo);
+        let heard = project.heard();
         for row in rows {
             if row.top > clip.bottom() || row.top + row.height < clip.top() {
                 continue;
@@ -1923,7 +1944,8 @@ impl Timeline {
                 }
                 Kind::Audio => {
                     let t = &project.audio_tracks[row.track];
-                    (!t.plays(audio_solo)).then_some(if t.muted { tr!("Muted") } else { tr!("Not soloed") })
+                    let muted = t.muted || buses::of(&project.buses, t).is_some_and(|b| b.muted);
+                    (!heard(t)).then_some(if muted { tr!("Muted") } else { tr!("Not soloed") })
                 }
             };
             match row.kind {
@@ -2870,7 +2892,7 @@ impl Timeline {
                         None => {
                             st.selection.clear();
                             st.transitions.ids.clear();
-                            st.selected_track = None;
+                            (st.selected_track, st.selected_bus) = (None, None);
                         }
                     }
                     // As in Vegas, a click in the timeline also places the cursor.

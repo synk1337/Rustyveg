@@ -7,7 +7,7 @@
 //! seconds through the effect, on a second output, without changing the project (a demo tune
 //! when there is nothing to hear there). Dragging an entry onto an audio clip, an audio track,
 //! or outside the tracks (master bus) applies it there; double-clicking applies it to
-//! [`target`]: the selected audio clips, the selected audio track, the audio clip at the
+//! [`target`]: the selected audio clips, the selected audio track or bus, the audio clip at the
 //! cursor, or else the master bus.
 
 use std::sync::Arc;
@@ -40,6 +40,7 @@ pub struct Pick {
 pub enum Target {
     Clips(Vec<Id>),
     Track(Id),
+    Bus(Id),
     Master,
 }
 
@@ -73,7 +74,7 @@ pub struct Audition {
     pub until: Time,
 }
 
-/// Where a double-click applies: the selected audio clips, the selected audio track, the audio
+/// Where a double-click applies: the selected audio clips, the selected audio track or bus, the audio
 /// clip at the cursor, or else the master bus.
 pub fn target(st: &State) -> Target {
     let p = &st.doc.project;
@@ -85,6 +86,9 @@ pub fn target(st: &State) -> Target {
         if let Some(t) = p.audio_tracks.get(i) {
             return Target::Track(t.id);
         }
+    }
+    if let Some(bus) = st.selected_bus.filter(|id| p.bus(*id).is_some()) {
+        return Target::Bus(bus);
     }
     match p.audio_tracks.iter().flat_map(|t| &t.events).find(|e| e.start <= st.cursor && st.cursor < e.end()) {
         Some(e) => Target::Clips(vec![e.id]),
@@ -104,6 +108,7 @@ fn target_name(p: &Project, target: &Target) -> String {
             Some((i, t)) => tr!("audio track {number} · {name}", number = i + 1, name = t.name),
             None => tr!("the master bus").into(),
         },
+        Target::Bus(id) => p.bus(*id).map_or_else(|| tr!("the master bus").into(), |b| tr!("the bus “{name}”", name = b.name)),
         Target::Master => tr!("the master bus").into(),
     }
 }
@@ -123,6 +128,11 @@ pub fn add_to(p: &mut Project, target: &Target, chain: &[PluginRef]) {
                 t.fx.extend(chain.iter().cloned());
             }
         }
+        Target::Bus(id) => {
+            if let Some(b) = p.bus_mut(*id) {
+                b.fx.extend(chain.iter().cloned());
+            }
+        }
         Target::Master => p.master_fx.extend(chain.iter().cloned()),
     }
 }
@@ -135,6 +145,7 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
     let label = match target {
         Target::Clips(_) => n_("Add clip effect"),
         Target::Track(_) => n_("Add track effect"),
+        Target::Bus(_) => n_("Add bus effect"),
         Target::Master => n_("Add master effect"),
     };
     st.doc.edit(label, |p| add_to(p, target, &pick.chain));
@@ -149,6 +160,10 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
             st.fx_target = Some(FxTarget::AudioTrack(*id));
             tr!("“{name}” added to the audio track", name = name)
         }
+        Target::Bus(id) => {
+            st.fx_target = Some(FxTarget::Bus(*id));
+            tr!("“{name}” added to the bus", name = name)
+        }
         Target::Master => {
             st.fx_target = Some(FxTarget::Master);
             tr!("“{name}” added to the master bus", name = name)
@@ -157,11 +172,15 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
 }
 
 /// What ▶ plays: a copy of the project with `chain` added to `target`, keeping only what the
-/// target hears (its clips, or its track), from the cursor (or the clip's start) for
+/// target hears (its clips, its track, or the tracks of its bus), from the cursor (or the clip's start) for
 /// [`LISTEN`] seconds. `None` when there is nothing to hear there.
 pub fn audition(p: &Project, target: &Target, chain: &[PluginRef], cursor: Time) -> Option<(Project, Time, Time)> {
     let mut q = p.clone();
     let listen = Time::from_seconds(LISTEN);
+    if *target != Target::Master {
+        // What is listened to is heard, whatever is muted or soloed around it.
+        q.buses.iter_mut().for_each(|b| (b.muted, b.solo) = (false, false));
+    }
     let (from, until) = match target {
         Target::Clips(ids) => {
             let first = edit::audio_event(p, *ids.first()?)?;
@@ -181,13 +200,21 @@ pub fn audition(p: &Project, target: &Target, chain: &[PluginRef], cursor: Time)
             add_to(&mut q, target, chain);
             (cursor, cursor + listen)
         }
+        Target::Bus(id) => {
+            q.audio_tracks.retain(|t| t.bus == Some(*id));
+            q.audio_tracks.iter_mut().for_each(|t| t.solo = false);
+            add_to(&mut q, target, chain);
+            (cursor, cursor + listen)
+        }
         Target::Master => {
             add_to(&mut q, target, chain);
             (cursor, cursor + listen)
         }
     };
-    let solo = q.audio_tracks.iter().any(|t| t.solo);
-    let audible = q.audio_tracks.iter().filter(|t| t.plays(solo)).flat_map(|t| &t.events).any(|e| e.start < until && e.end() > from);
+    let audible = {
+        let heard = q.heard();
+        q.audio_tracks.iter().filter(|t| heard(t)).flat_map(|t| &t.events).any(|e| e.start < until && e.end() > from)
+    };
     audible.then_some((q, from, until))
 }
 
@@ -534,6 +561,15 @@ mod tests {
         st.selected_track = Some((Kind::Audio, 1));
         assert_eq!(target(&st), Target::Track(st.doc.project.audio_tracks[1].id));
         st.selected_track = None;
+        // A bus: all that goes to it, but for what is muted before it.
+        let (first, second) = (st.doc.project.audio_tracks[0].id, st.doc.project.audio_tracks[1].id);
+        crate::buses_ui::send(&mut st, &[first, second], crate::buses_ui::To::New);
+        let bus = st.selected_bus.unwrap();
+        assert_eq!(target(&st), Target::Bus(bus));
+        crate::buses_ui::toggle(&mut st, bus, false, false);
+        let (q, ..) = audition(&st.doc.project, &Target::Bus(bus), &robot(), s(1.5)).expect("heard");
+        assert_eq!((q.audio_tracks.len(), q.buses[0].fx.len(), q.buses[0].muted), (2, 2, false));
+        crate::buses_ui::remove(&mut st, bus);
         st.cursor = s(1.5);
         assert_eq!(target(&st), Target::Clips(vec![a]));
         st.cursor = s(9.0);

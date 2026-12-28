@@ -64,6 +64,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         track_ui(ui, st, kind, track)
     } else if let Some(media) = st.selected_media {
         media_ui(ui, st, media)
+    } else if let Some(bus) = st.selected_bus {
+        crate::buses_ui::settings(ui, st, bus)
     } else {
         project_ui(ui, st)
     };
@@ -92,7 +94,7 @@ pub(crate) fn half_frame(rate: FrameRate) -> Time {
 }
 
 /// An animatable real: slider + keyframe button.
-fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, range: (f32, f32, f32), unit: &str, t: Time, rate: FrameRate) -> bool {
+pub(crate) fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, range: (f32, f32, f32), unit: &str, t: Time, rate: FrameRate) -> bool {
     float_value(ui, env, range, unit, t, Some(rate))
 }
 
@@ -1552,7 +1554,7 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                     changed = Some(n_("Rename track"));
                 }
                 ui.end_row();
-                if mute_solo(ui, &mut tr.muted, &mut tr.solo) {
+                if mute_solo(ui, &mut tr.muted, &mut tr.solo, tr!("Only solo tracks play (video and audio separately)")) {
                     changed = Some(n_("Mute / solo"));
                 }
                 theme::name(ui, tr!("Level (opacity)"));
@@ -1576,15 +1578,17 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
             }
         }
         Kind::Audio => {
-            let tr = st.doc.project.audio_tracks.get_mut(track)?;
+            let id = st.doc.project.audio_tracks.get(track)?.id;
             theme::title(ui, icons::TRACKS, &tr!("Audio track {number}", number = track + 1), "");
+            let (project, mut to) = (&mut st.doc.project, None);
             grid(ui, "piste_a", |ui| {
+                let tr = &mut project.audio_tracks[track];
                 theme::name(ui, tr!("Name"));
                 if ui.text_edit_singleline(&mut tr.name).changed() {
                     changed = Some(n_("Rename track"));
                 }
                 ui.end_row();
-                if mute_solo(ui, &mut tr.muted, &mut tr.solo) {
+                if mute_solo(ui, &mut tr.muted, &mut tr.solo, tr!("Only solo tracks play (video and audio separately)")) {
                     changed = Some(n_("Mute / solo"));
                 }
                 theme::name(ui, tr!("Volume"));
@@ -1597,7 +1601,15 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                     changed = Some(n_("Pan"));
                 }
                 ui.end_row();
+                theme::name(ui, tr!("Goes to")).on_hover_text(tr!("A bus gathers several tracks under one volume and the same effects, before the master bus"));
+                to = crate::buses_ui::choice(ui, project, id);
+                ui.end_row();
             });
+            if let Some(to) = to {
+                crate::buses_ui::send(st, &[id], to);
+                return None;
+            }
+            let tr = &st.doc.project.audio_tracks[track];
             if fx_section(ui, "track effects", tr!("Track FX (audio)"), &rt.registry, &tr.fx) {
                 open_fx = Some(FxTarget::AudioTrack(tr.id));
             }
@@ -1611,18 +1623,18 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
 }
 
 /// "Mute" and "Solo" checkboxes of a track (two grid rows).
-fn mute_solo(ui: &mut egui::Ui, muted: &mut bool, solo: &mut bool) -> bool {
+pub(crate) fn mute_solo(ui: &mut egui::Ui, muted: &mut bool, solo: &mut bool, solo_tip: &str) -> bool {
     theme::name(ui, tr!("Mute"));
     let a = ui.checkbox(muted, "").changed();
     ui.end_row();
     theme::name(ui, tr!("Solo"));
-    let b = ui.checkbox(solo, "").on_hover_text(tr!("Only solo tracks play (video and audio separately)")).changed();
+    let b = ui.checkbox(solo, "").on_hover_text(solo_tip).changed();
     ui.end_row();
     a || b
 }
 
 /// Section with the summary of an effect chain, and a button to open it in the "Effects" panel.
-fn fx_section(ui: &mut egui::Ui, key: &str, title: &str, registry: &Registry, chain: &[PluginRef]) -> bool {
+pub(crate) fn fx_section(ui: &mut egui::Ui, key: &str, title: &str, registry: &Registry, chain: &[PluginRef]) -> bool {
     let count = (!chain.is_empty()).then(|| chain.len().to_string());
     if !theme::fold(ui, key, title, count.as_deref(), true) {
         return false;
@@ -1844,6 +1856,7 @@ pub(crate) fn fx_target(st: &State) -> Option<FxTarget> {
         FxTarget::AudioEvent(id) => edit::audio_event(p, id).is_some(),
         FxTarget::VideoTrack(id) => p.video_tracks.iter().any(|t| t.id == id),
         FxTarget::AudioTrack(id) => p.audio_tracks.iter().any(|t| t.id == id),
+        FxTarget::Bus(id) => p.bus(id).is_some(),
         FxTarget::VideoOutput | FxTarget::Master => true,
     };
     st.fx_target.filter(exists).or_else(|| match (st.selection.as_slice(), st.selected_track) {
@@ -1851,6 +1864,7 @@ pub(crate) fn fx_target(st: &State) -> Option<FxTarget> {
         ([id], _) if edit::audio_event(p, *id).is_some() => Some(FxTarget::AudioEvent(*id)),
         ([], Some((Kind::Video, i))) => p.video_tracks.get(i).map(|t| FxTarget::VideoTrack(t.id)),
         ([], Some((Kind::Audio, i))) => p.audio_tracks.get(i).map(|t| FxTarget::AudioTrack(t.id)),
+        ([], None) => st.selected_bus.map(FxTarget::Bus),
         _ => None,
     })
 }
@@ -1858,9 +1872,11 @@ pub(crate) fn fx_target(st: &State) -> Option<FxTarget> {
 /// Other targets, always reachable: the output buses.
 fn buses(ui: &mut egui::Ui, st: &mut State) {
     let mut shown = fx_target(st);
+    let mut all = vec![(Some(FxTarget::VideoOutput), tr!("Video output"), ""), (Some(FxTarget::Master), tr!("Audio master"), "")];
+    all.extend(st.doc.project.buses.iter().map(|b| (Some(FxTarget::Bus(b.id)), b.name.as_str(), "")));
     ui.horizontal(|ui| {
         ui.label(theme::note(tr!("Bus:")));
-        if theme::choice(ui, &mut shown, &[(Some(FxTarget::VideoOutput), tr!("Video output"), ""), (Some(FxTarget::Master), tr!("Audio master"), "")]) {
+        if theme::choice(ui, &mut shown, &all) {
             st.fx_target = shown;
         }
     });
@@ -1928,6 +1944,10 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
         FxTarget::AudioTrack(id) => {
             let Some((i, tr)) = p.audio_tracks.iter_mut().enumerate().find(|(_, t)| t.id == id) else { return };
             (tr!("Audio track {number} · {name}", number = i + 1, name = tr.name), &mut tr.fx, ChainKind::Audio, cursor, "fxp_pa")
+        }
+        FxTarget::Bus(id) => {
+            let Some(b) = p.bus_mut(id) else { return };
+            (tr!("Audio bus · {name}", name = b.name), &mut b.fx, ChainKind::Audio, cursor, "fxp_bus")
         }
         FxTarget::VideoOutput => (tr!("Video output (whole frame)").to_owned(), &mut p.video_output_fx, ChainKind::Video, cursor, "fxp_sortie"),
         FxTarget::Master => (tr!("Audio master bus").to_owned(), &mut p.master_fx, ChainKind::Audio, cursor, "fxp_maitre"),

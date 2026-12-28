@@ -115,13 +115,13 @@ const VOICES: [&str; 26] = [
 
 /// The track the voice most likely is on, among those with one of `events` (all, if there are none).
 pub fn voice_track(p: &Project, rt: &Runtime, events: &[Id]) -> Option<Id> {
-    let solo = p.audio_tracks.iter().any(|t| t.solo);
+    let heard = p.heard();
     let score = |t: &rveg_engine::AudioTrack| {
         let names = |e: &AudioEvent| crate::clip_sounds::clip_name(p, rt, e);
         let called = |name: &str| VOICES.iter().any(|v| name.to_lowercase().contains(v));
         let named = called(&t.name) || t.events.iter().take(20).any(|e| called(&names(e)));
         let filmed = t.events.iter().any(|e| rt.has_video(e.media));
-        (t.plays(solo), named, filmed)
+        (heard(t), named, filmed)
     };
     let with = |t: &&rveg_engine::AudioTrack| !t.events.is_empty() && (events.is_empty() || t.events.iter().any(|e| events.contains(&e.id)));
     // The first of the best ones.

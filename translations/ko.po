@@ -207,6 +207,10 @@ msgstr "가장 가까운 두 프레임의 혼합: 더 부드럽지만 이중 이
 msgid "A bright crescent, the light bent by the edge of a lens"
 msgstr "밝은 초승달 모양, 렌즈 가장자리에서 휘어진 빛"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "A bus gathers several tracks under one volume and the same effects, before the master bus"
+msgstr "버스는 마스터 버스 앞에서 여러 트랙을 하나의 볼륨과 같은 효과로 묶습니다"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A camera move on {n} clip"
 msgid_plural "Camera moves on {n} clips, a different one each"
@@ -482,6 +486,10 @@ msgid "Add an adjustment clip (its effects change every track beneath)"
 msgstr "조정 클립 추가 (효과가 아래의 모든 트랙에 적용됨)"
 
 #: crates/rustyveg-app/src/keys.rs
+msgid "Add an audio bus, for the chosen tracks"
+msgstr "선택한 트랙의 오디오 버스 추가"
+
+#: crates/rustyveg-app/src/keys.rs
 msgid "Add an audio track"
 msgstr "오디오 트랙 추가"
 
@@ -496,6 +504,10 @@ msgstr "끝에 추가"
 #: crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Add audio track"
 msgstr "오디오 트랙 추가"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add bus effect"
+msgstr "버스 효과 추가"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Add clip effect"
@@ -1119,6 +1131,14 @@ msgstr "오디오 효과 (플러그인)"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Audio FX, applied from top to bottom."
 msgstr "오디오 효과, 위에서 아래 순서로 적용됩니다."
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/buses_ui.rs
+msgid "Audio bus"
+msgstr "오디오 버스"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio bus · {name}"
+msgstr "오디오 버스 · {name}"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Audio event"
@@ -1787,6 +1807,42 @@ msgstr "광선 폭발"
 #: crates/rveg-video/src/fx.rs
 msgid "Burst out"
 msgstr "터지며 퇴장"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus FX (audio)"
+msgstr "버스 효과 (오디오)"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Bus volume"
+msgstr "버스 볼륨"
+
+#: crates/rveg-engine/src/buses.rs
+msgid "Bus {n}"
+msgstr "버스 {n}"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” added: choose what goes to it with the arrow of a track, in the mixer"
+msgstr "버스 “{name}” 추가됨: 믹서에서 트랙의 화살표로 보낼 것을 고르세요"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” deleted: its tracks go to the master bus"
+msgstr "버스 “{name}” 삭제됨: 트랙은 마스터 버스로 갑니다"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” muted"
+msgstr "버스 “{name}” 음소거"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” soloed"
+msgstr "버스 “{name}” 솔로"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” unmuted"
+msgstr "버스 “{name}” 음소거 해제"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” unsoloed"
+msgstr "버스 “{name}” 솔로 해제"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Bus:"
@@ -3346,6 +3402,10 @@ msgstr "삭제"
 msgid "Delete\tDelete"
 msgstr "삭제\tDelete"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Delete a bus"
+msgstr "버스 삭제"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "Delete all"
 msgstr "모두 삭제"
@@ -3418,6 +3478,10 @@ msgstr "포인트 삭제"
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "프리셋 삭제"
+
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+msgid "Delete the bus"
+msgstr "이 버스 삭제"
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete the folder and its tracks"
@@ -4701,7 +4765,7 @@ msgstr "FINAL MIX - LEFT / RIGHT CHANNEL  (W = WHOOSH, I = IMPACT)"
 msgid "FX (opens the Effects panel)"
 msgstr "FX (효과 패널 열기)"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
 msgid "FX…"
 msgstr "효과…"
 
@@ -5801,6 +5865,14 @@ msgstr "적용 대상: {target}"
 msgid "Goes out"
 msgstr "퇴장"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Goes to"
+msgstr "보내는 곳"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Goes to the bus “{name}”: click to see it in the mixer"
+msgstr "버스 “{name}”(으)로 갑니다: 클릭하면 믹서에서 볼 수 있습니다"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Goes with"
 msgstr "함께 움직임"
@@ -6717,6 +6789,10 @@ msgstr "열려 있는 타임라인의 클립이 됩니다. 탭을 트랙으로 �
 msgid "It does not work here: {error}"
 msgstr "여기서는 작동하지 않습니다: {error}"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "It goes to the bus “{name}” for now"
+msgstr "지금은 버스 “{name}”(으)로 갑니다"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "다른 클립의 대상과 함께 움직입니다. 미리보기에서 대상을 클릭하면 자동으로 추적합니다"
@@ -6856,6 +6932,10 @@ msgstr "프록시는 다른 것 다음에 만들어집니다"
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Its sound could not be read"
 msgstr "소리를 읽을 수 없습니다"
+
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+msgid "Its tracks stay: they go to the master bus"
+msgstr "트랙은 남아 마스터 버스로 갑니다"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
@@ -7917,7 +7997,7 @@ msgid "Mask · {n} window"
 msgid_plural "Mask · {n} windows"
 msgstr[0] "마스크 · 윈도우 {n}개"
 
-#: crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master"
 msgstr "마스터"
 
@@ -8379,9 +8459,13 @@ msgstr "음악"
 msgid "Mute"
 msgstr "음소거"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Mute / solo"
 msgstr "음소거 / 솔로"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Mute a bus"
+msgstr "버스 음소거"
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Mute a folder of tracks"
@@ -8459,7 +8543,7 @@ msgstr "나의 톱 5"
 msgid "My {place} {n}"
 msgstr "내 {place} {n}"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Name"
 msgstr "이름"
 
@@ -8534,6 +8618,14 @@ msgstr "중립 커브"
 #: crates/rustyveg-app/src/proxies.rs
 msgid "Never use them"
 msgstr "사용 안 함"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/buses_ui.rs
+msgid "New bus"
+msgstr "새 버스"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "New bus: one volume and the same effects for several tracks. The audio tracks chosen go to it at once"
+msgstr "새 버스: 여러 트랙에 하나의 볼륨과 같은 효과를 줍니다. 선택한 오디오 트랙은 바로 이 버스로 갑니다"
 
 #: crates/rveg-video/src/creative.rs
 msgid "New color"
@@ -8882,6 +8974,10 @@ msgstr "이 이벤트들을 옮길 위 트랙이 없습니다"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No track below for these events"
 msgstr "이 이벤트들을 옮길 아래 트랙이 없습니다"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "No track goes to it yet: the arrow of a track sends it there"
+msgstr "아직 이 버스로 오는 트랙이 없습니다: 트랙의 화살표로 보냅니다"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "No transition matches “{query}”"
@@ -9405,6 +9501,10 @@ msgstr "박마다 한 단계씩 다가가고 네 박 뒤 복귀"
 msgid "One that was given to you: it joins yours"
 msgstr "받은 파일: 내 템플릿에 추가됩니다"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "One volume and the same effects for all the tracks that go to it"
+msgstr "이 버스로 가는 모든 트랙에 하나의 볼륨과 같은 효과"
+
 #: crates/rustyveg-app/src/timeline/volume.rs
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr "클립 전체에 하나의 볼륨: 커서 위치의 볼륨"
@@ -9795,7 +9895,7 @@ msgstr "페이지 넘기기"
 msgid "Palette"
 msgstr "팔레트"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
 msgid "Pan"
 msgstr "팬"
 
@@ -11363,9 +11463,13 @@ msgstr "50 또는 60 Hz 전원 험과 그 배음을 제거합니다."
 msgid "Removing what was copied…"
 msgstr "복사한 것을 지우는 중…"
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
 msgstr "이름 바꾸기"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Rename a bus"
+msgstr "버스 이름 바꾸기"
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Rename a take"
@@ -12276,6 +12380,10 @@ msgstr "약간 굵게 (600)"
 msgid "Semitones"
 msgstr "반음"
 
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Send to a bus"
+msgstr "버스로 보내기"
+
 #: crates/rveg-audio/src/effects.rs crates/rveg-video/src/repair.rs
 msgid "Sensitivity"
 msgstr "감도"
@@ -12973,7 +13081,7 @@ msgstr "솔라리제이션 효과"
 msgid "Solid color"
 msgstr "단색"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Solo"
 msgstr "솔로"
 
@@ -12988,6 +13096,10 @@ msgstr "선택한 트랙 솔로"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Solo: only soloed audio tracks play"
 msgstr "솔로: 솔로로 지정한 오디오 트랙만 재생됩니다"
+
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+msgid "Solo: only the tracks of this bus play"
+msgstr "솔로: 이 버스의 트랙만 재생"
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Solo: only the tracks of this folder play"
@@ -15353,6 +15465,10 @@ msgstr "트랙 최소화됨 ({key} 키로 복원)"
 msgid "Tracks out of a folder"
 msgstr "트랙을 폴더에서 꺼내기"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Tracks that go to it"
+msgstr "이 버스로 가는 트랙"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)"
 msgstr "트랙: M = 음소거, S = 솔로, FX = 트랙 효과. 높이: 헤더의 아래쪽 가장자리를 드래그 (더블클릭: 기본 높이)"
@@ -15978,7 +16094,7 @@ msgstr "목소리, 음악, 효과음"
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr "목소리는 말한 자리에 저절로 놓입니다. 일부 무선 마이크와 목소리를 바꾸는 일부 프로그램은 알리지 않고 늦습니다: 항상 늦게 들어오면 얼마나 늦는지 여기에 적으세요"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "볼륨"
 
@@ -16266,6 +16382,10 @@ msgstr "축에서의 위치: 0%는 빛, 100%는 렌즈 중심, 200%는 반대쪽
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)"
 msgstr "가장 느린 곳에서 이 클립 자체의 프레임이 프로젝트에 비해 부족합니다. 부족한 프레임을 만듭니다(옵티컬 플로우)"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Where its sound goes: {name}. Click to send it to a bus"
+msgstr "소리가 가는 곳: {name}. 클릭하면 버스로 보낼 수 있습니다"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
@@ -17170,6 +17290,10 @@ msgid "the best that fits in the size below"
 msgstr "아래 크기에 들어가는 최상"
 
 #: crates/rustyveg-app/src/audio_library.rs
+msgid "the bus “{name}”"
+msgstr "버스 “{name}”"
+
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "the clip “{name}”"
 msgstr "클립 “{name}”"
 
@@ -17218,7 +17342,7 @@ msgstr "그래픽 드라이버가 여는 중에 충돌했습니다"
 msgid "the installer checksum does not match ({actual} instead of {expected}): file deleted"
 msgstr "설치 프로그램 체크섬이 일치하지 않습니다 ({expected} 대신 {actual}): 파일을 삭제했습니다"
 
-#: crates/rustyveg-app/src/audio_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/mixer.rs
 msgid "the master bus"
 msgstr "마스터 버스"
 
@@ -18085,10 +18209,20 @@ msgid "{n} too short: it starts again"
 msgid_plural "{n} too short: they start again"
 msgstr[0] "{n}개는 너무 짧아 반복됨"
 
-#: crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "{n} track"
 msgid_plural "{n} tracks"
 msgstr[0] "트랙 {n}개"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "{n} track goes straight to the master bus"
+msgid_plural "{n} tracks go straight to the master bus"
+msgstr[0] "트랙 {n}개가 마스터 버스로 바로 갑니다"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "{n} track goes to the bus “{name}”"
+msgid_plural "{n} tracks go to the bus “{name}”"
+msgstr[0] "트랙 {n}개가 버스 “{name}”(으)로 갑니다"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} track muted{others}"
@@ -18231,8 +18365,16 @@ msgid "{value}% right"
 msgstr "오른쪽 {value}%"
 
 #: crates/rustyveg-app/src/timeline.rs
+msgid "{volume} dB"
+msgstr "{volume} dB"
+
+#: crates/rustyveg-app/src/timeline.rs
 msgid "{volume} dB   pan {pan}"
 msgstr "{volume} dB   팬 {pan}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{volume} dB   {pan}"
+msgstr "{volume} dB   {pan}"
 
 #: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/gather_ui.rs
 msgid "{what} — about {time} left"
@@ -18289,6 +18431,10 @@ msgstr "“{name}”을(를) 오디오 클립에 추가했습니다"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "“{name}” added to the audio track"
 msgstr "“{name}”을(를) 오디오 트랙에 추가했습니다"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "“{name}” added to the bus"
+msgstr "“{name}”을(를) 버스에 추가했습니다"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the event"
@@ -18538,7 +18684,7 @@ msgstr "“{text}”: 1~{max} fps 사이의 프레임 속도를 입력하세요"
 msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "“{text}”: 타임코드(00:01:30:12) 또는 초(90.5)를 입력하세요"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1: 완전히 왼쪽 · 0: 중앙 · 1: 완전히 오른쪽"
 

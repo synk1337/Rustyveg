@@ -215,6 +215,10 @@ msgstr "En yakın iki karenin karışımı: daha akıcı ama çift görüntülü
 msgid "A bright crescent, the light bent by the edge of a lens"
 msgstr "Parlak bir hilal: bir merceğin kenarında bükülen ışık"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "A bus gathers several tracks under one volume and the same effects, before the master bus"
+msgstr "Grup kanalı, birkaç parçayı ana çıkıştan önce tek ses düzeyi ve aynı efektler altında toplar"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A camera move on {n} clip"
 msgid_plural "Camera moves on {n} clips, a different one each"
@@ -492,6 +496,10 @@ msgid "Add an adjustment clip (its effects change every track beneath)"
 msgstr "Ayar klibi ekle (efektleri altındaki tüm parçaları değiştirir)"
 
 #: crates/rustyveg-app/src/keys.rs
+msgid "Add an audio bus, for the chosen tracks"
+msgstr "Seçilen parçalar için grup kanalı ekle"
+
+#: crates/rustyveg-app/src/keys.rs
 msgid "Add an audio track"
 msgstr "Ses parçası ekle"
 
@@ -506,6 +514,10 @@ msgstr "Sona ekle"
 #: crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Add audio track"
 msgstr "Ses parçası ekle"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add bus effect"
+msgstr "Grup efekti ekle"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Add clip effect"
@@ -1132,6 +1144,14 @@ msgstr "Ses efektleri (eklentiler)"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Audio FX, applied from top to bottom."
 msgstr "Ses efektleri yukarıdan aşağıya uygulanır."
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/buses_ui.rs
+msgid "Audio bus"
+msgstr "Grup kanalı"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio bus · {name}"
+msgstr "Grup kanalı · {name}"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Audio event"
@@ -1800,6 +1820,42 @@ msgstr "Işın patlaması"
 #: crates/rveg-video/src/fx.rs
 msgid "Burst out"
 msgstr "Patlayarak çıkış"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus FX (audio)"
+msgstr "Grup efektleri (ses)"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Bus volume"
+msgstr "Grup ses düzeyi"
+
+#: crates/rveg-engine/src/buses.rs
+msgid "Bus {n}"
+msgstr "Grup {n}"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” added: choose what goes to it with the arrow of a track, in the mixer"
+msgstr "“{name}” grubu eklendi: gruba nelerin gideceğini mikserde bir parçanın okuyla seçin"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” deleted: its tracks go to the master bus"
+msgstr "“{name}” grubu silindi: parçaları ana çıkışa gidiyor"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” muted"
+msgstr "“{name}” grubu sessize alındı"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” soloed"
+msgstr "“{name}” grubu solo yapıldı"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” unmuted"
+msgstr "“{name}” grubunun sesi açıldı"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” unsoloed"
+msgstr "“{name}” grubunun solosu kaldırıldı"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Bus:"
@@ -3363,6 +3419,10 @@ msgstr "Sil"
 msgid "Delete\tDelete"
 msgstr "Sil\tDelete"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Delete a bus"
+msgstr "Grubu sil"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "Delete all"
 msgstr "Tümünü sil"
@@ -3436,6 +3496,10 @@ msgstr "Noktaları sil"
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "Ön ayarı sil"
+
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+msgid "Delete the bus"
+msgstr "Bu grubu sil"
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete the folder and its tracks"
@@ -4723,7 +4787,7 @@ msgstr "SON MIKS - SOL / SAG KANAL  (W = WHOOSH, I = IMPACT)"
 msgid "FX (opens the Effects panel)"
 msgstr "FX (Efektler panelini açar)"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
 msgid "FX…"
 msgstr "FX…"
 
@@ -5827,6 +5891,14 @@ msgstr "Hedef: {target}"
 msgid "Goes out"
 msgstr "Çıkış"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Goes to"
+msgstr "Gittiği yer"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Goes to the bus “{name}”: click to see it in the mixer"
+msgstr "“{name}” grubuna gidiyor: mikserde görmek için tıklayın"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Goes with"
 msgstr "Birlikte gider"
@@ -6745,6 +6817,10 @@ msgstr "Açık zaman çizelgesinin bir klibi olur; ya da sekmesini izlere sürü
 msgid "It does not work here: {error}"
 msgstr "Burada çalışmıyor: {error}"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "It goes to the bus “{name}” for now"
+msgstr "Şimdilik “{name}” grubuna gidiyor"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "Başka bir klipteki nesneyle birlikte gider: önizlemede nesneye tıklayın, kendiliğinden izlenir"
@@ -6884,6 +6960,10 @@ msgstr "Proxy’si diğerlerinden sonra oluşturulacak"
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Its sound could not be read"
 msgstr "Sesi okunamadı"
+
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+msgid "Its tracks stay: they go to the master bus"
+msgstr "Parçaları kalır: ana çıkışa giderler"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
@@ -7949,7 +8029,7 @@ msgid_plural "Mask · {n} windows"
 msgstr[0] "Maske · {n} pencere"
 msgstr[1] "Maske · {n} pencere"
 
-#: crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master"
 msgstr "Ana çıkış"
 
@@ -8413,9 +8493,13 @@ msgstr "Müzik"
 msgid "Mute"
 msgstr "Sessiz"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Mute / solo"
 msgstr "Sessiz / solo"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Mute a bus"
+msgstr "Grubu sessize al"
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Mute a folder of tracks"
@@ -8493,7 +8577,7 @@ msgstr "En iyi 5'im"
 msgid "My {place} {n}"
 msgstr "{place} ayarım {n}"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Name"
 msgstr "Ad"
 
@@ -8568,6 +8652,14 @@ msgstr "Nötr eğri"
 #: crates/rustyveg-app/src/proxies.rs
 msgid "Never use them"
 msgstr "Hiç kullanma"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/buses_ui.rs
+msgid "New bus"
+msgstr "Yeni grup kanalı"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "New bus: one volume and the same effects for several tracks. The audio tracks chosen go to it at once"
+msgstr "Yeni grup kanalı: birkaç parça için tek ses düzeyi ve aynı efektler. Seçilen ses parçaları hemen bu gruba gider"
 
 #: crates/rveg-video/src/creative.rs
 msgid "New color"
@@ -8916,6 +9008,10 @@ msgstr "Bu klipler için üstte parça yok"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No track below for these events"
 msgstr "Bu klipler için altta parça yok"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "No track goes to it yet: the arrow of a track sends it there"
+msgstr "Henüz hiçbir parça gelmiyor: bir parçanın oku onu buraya gönderir"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "No transition matches “{query}”"
@@ -9449,6 +9545,10 @@ msgstr "Her vuruşta bir adım yakın, dörtten sonra geri"
 msgid "One that was given to you: it joins yours"
 msgstr "Size verilen bir şablon: sizinkilere katılır"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "One volume and the same effects for all the tracks that go to it"
+msgstr "Bu gruba giden tüm parçalar için tek ses düzeyi ve aynı efektler"
+
 #: crates/rustyveg-app/src/timeline/volume.rs
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr "Tüm klip için tek ses düzeyi: imleçteki"
@@ -9841,7 +9941,7 @@ msgstr "Sayfa çevirme"
 msgid "Palette"
 msgstr "Palet"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
 msgid "Pan"
 msgstr "Pan"
 
@@ -11417,9 +11517,13 @@ msgstr "50 veya 60 Hz şebeke uğultusunu ve harmoniklerini giderir."
 msgid "Removing what was copied…"
 msgstr "Kopyalananlar kaldırılıyor…"
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
 msgstr "Yeniden adlandır"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Rename a bus"
+msgstr "Grubu yeniden adlandır"
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Rename a take"
@@ -12331,6 +12435,10 @@ msgstr "Yarı kalın (600)"
 msgid "Semitones"
 msgstr "Yarım ton"
 
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Send to a bus"
+msgstr "Gruba gönder"
+
 #: crates/rveg-audio/src/effects.rs crates/rveg-video/src/repair.rs
 msgid "Sensitivity"
 msgstr "Hassasiyet"
@@ -13029,7 +13137,7 @@ msgstr "Solarize edilmiş"
 msgid "Solid color"
 msgstr "Düz renk"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Solo"
 msgstr "Solo"
 
@@ -13044,6 +13152,10 @@ msgstr "Seçili parçayı solo yap"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Solo: only soloed audio tracks play"
 msgstr "Solo: yalnızca solo ses parçaları çalar"
+
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+msgid "Solo: only the tracks of this bus play"
+msgstr "Solo: yalnızca bu grubun parçaları çalar"
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Solo: only the tracks of this folder play"
@@ -15413,6 +15525,10 @@ msgstr "Parçalar küçültüldü (geri yüklemek için {key})"
 msgid "Tracks out of a folder"
 msgstr "Parçalar klasör dışında"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Tracks that go to it"
+msgstr "Bu gruba giden parçalar"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)"
 msgstr "Parçalar: M = sessiz, S = solo, FX = parça efektleri; yükseklik: başlığın alt kenarını sürükleyin (çift tık: normal)"
@@ -16039,7 +16155,7 @@ msgstr "İnsan sesi, müzik ve efekt sesleri"
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr "Sesler, söylediğin yere kendiliğinden yerleşir. Bazı kablosuz mikrofonlar ve sesi değiştiren bazı programlar haber vermeden gecikir: seninki hep geç geliyorsa ne kadar olduğunu buraya yaz"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "Ses düzeyi"
 
@@ -16328,6 +16444,10 @@ msgstr "Eksendeki yeri: %0 ışıkta, %100 mercek merkezinde, %200 öteki yanda 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)"
 msgstr "En yavaş olduğu yerde bu klibin kendi kareleri projeye yetmez: eksik kareler oluşturulur (optik akış)"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Where its sound goes: {name}. Click to send it to a bus"
+msgstr "Sesin gittiği yer: {name}. Bir gruba göndermek için tıklayın"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
@@ -17234,6 +17354,10 @@ msgid "the best that fits in the size below"
 msgstr "aşağıdaki boyuta sığan en iyisi"
 
 #: crates/rustyveg-app/src/audio_library.rs
+msgid "the bus “{name}”"
+msgstr "“{name}” grubu"
+
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "the clip “{name}”"
 msgstr "“{name}” klibi"
 
@@ -17283,7 +17407,7 @@ msgstr "grafik sürücüsü açılırken çöktü"
 msgid "the installer checksum does not match ({actual} instead of {expected}): file deleted"
 msgstr "yükleyicinin sağlama toplamı eşleşmiyor ({expected} yerine {actual}): dosya silindi"
 
-#: crates/rustyveg-app/src/audio_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/mixer.rs
 msgid "the master bus"
 msgstr "ana çıkış"
 
@@ -18241,11 +18365,23 @@ msgid_plural "{n} too short: they start again"
 msgstr[0] "{n} tanesi çok kısa: baştan başlar"
 msgstr[1] "{n} tanesi çok kısa: baştan başlar"
 
-#: crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "{n} track"
 msgid_plural "{n} tracks"
 msgstr[0] "{n} parça"
 msgstr[1] "{n} parça"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "{n} track goes straight to the master bus"
+msgid_plural "{n} tracks go straight to the master bus"
+msgstr[0] "{n} parça doğrudan ana çıkışa gidiyor"
+msgstr[1] "{n} parça doğrudan ana çıkışa gidiyor"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "{n} track goes to the bus “{name}”"
+msgid_plural "{n} tracks go to the bus “{name}”"
+msgstr[0] "{n} parça “{name}” grubuna gidiyor"
+msgstr[1] "{n} parça “{name}” grubuna gidiyor"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} track muted{others}"
@@ -18396,8 +18532,16 @@ msgid "{value}% right"
 msgstr "%{value} sağ"
 
 #: crates/rustyveg-app/src/timeline.rs
+msgid "{volume} dB"
+msgstr "{volume} dB"
+
+#: crates/rustyveg-app/src/timeline.rs
 msgid "{volume} dB   pan {pan}"
 msgstr "{volume} dB   pan {pan}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{volume} dB   {pan}"
+msgstr "{volume} dB   {pan}"
 
 #: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/gather_ui.rs
 msgid "{what} — about {time} left"
@@ -18454,6 +18598,10 @@ msgstr "“{name}” ses klibine eklendi"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "“{name}” added to the audio track"
 msgstr "“{name}” ses parçasına eklendi"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "“{name}” added to the bus"
+msgstr "“{name}” gruba eklendi"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the event"
@@ -18711,7 +18859,7 @@ msgstr "“{text}”: 1 ile {max} fps arasında bir kare hızı yazın"
 msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "“{text}”: bir zaman kodu (00:01:30:12) veya saniye (90,5) yazın"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1: tam sol · 0: orta · 1: tam sağ"
 

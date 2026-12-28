@@ -217,6 +217,10 @@ msgstr "最近两帧的混合：更流畅，但有重影"
 msgid "A bright crescent, the light bent by the edge of a lens"
 msgstr "明亮的月牙，被镜片边缘弯折的光"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "A bus gathers several tracks under one volume and the same effects, before the master bus"
+msgstr "总线把多条轨道汇集在一起，在主总线之前使用同一个音量和相同的特效"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A camera move on {n} clip"
 msgid_plural "Camera moves on {n} clips, a different one each"
@@ -492,6 +496,10 @@ msgid "Add an adjustment clip (its effects change every track beneath)"
 msgstr "添加调整剪辑（其效果作用于下方所有轨道）"
 
 #: crates/rustyveg-app/src/keys.rs
+msgid "Add an audio bus, for the chosen tracks"
+msgstr "为所选轨道添加音频总线"
+
+#: crates/rustyveg-app/src/keys.rs
 msgid "Add an audio track"
 msgstr "添加音频轨道"
 
@@ -506,6 +514,10 @@ msgstr "添加到末尾"
 #: crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Add audio track"
 msgstr "添加音频轨道"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add bus effect"
+msgstr "添加总线特效"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Add clip effect"
@@ -1129,6 +1141,14 @@ msgstr "音频特效（插件）"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Audio FX, applied from top to bottom."
 msgstr "音频特效，从上到下依次应用。"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/buses_ui.rs
+msgid "Audio bus"
+msgstr "音频总线"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio bus · {name}"
+msgstr "音频总线 · {name}"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Audio event"
@@ -1797,6 +1817,42 @@ msgstr "光芒迸发"
 #: crates/rveg-video/src/fx.rs
 msgid "Burst out"
 msgstr "爆散出场"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus FX (audio)"
+msgstr "总线特效（音频）"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Bus volume"
+msgstr "总线音量"
+
+#: crates/rveg-engine/src/buses.rs
+msgid "Bus {n}"
+msgstr "总线 {n}"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” added: choose what goes to it with the arrow of a track, in the mixer"
+msgstr "已添加总线“{name}”：在混音器中用轨道的箭头选择哪些轨道送往它"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” deleted: its tracks go to the master bus"
+msgstr "已删除总线“{name}”：其轨道送往主总线"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” muted"
+msgstr "已静音总线“{name}”"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” soloed"
+msgstr "已独奏总线“{name}”"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” unmuted"
+msgstr "已取消静音总线“{name}”"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Bus “{name}” unsoloed"
+msgstr "已取消独奏总线“{name}”"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Bus:"
@@ -3356,6 +3412,10 @@ msgstr "删除"
 msgid "Delete\tDelete"
 msgstr "删除\tDelete"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Delete a bus"
+msgstr "删除总线"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "Delete all"
 msgstr "全部删除"
@@ -3428,6 +3488,10 @@ msgstr "删除点"
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "删除预设"
+
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+msgid "Delete the bus"
+msgstr "删除此总线"
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete the folder and its tracks"
@@ -4711,7 +4775,7 @@ msgstr "FINAL MIX - LEFT / RIGHT CHANNEL  (W = WHOOSH, I = IMPACT)"
 msgid "FX (opens the Effects panel)"
 msgstr "特效（打开“特效”面板）"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
 msgid "FX…"
 msgstr "特效…"
 
@@ -5811,6 +5875,14 @@ msgstr "应用到：{target}"
 msgid "Goes out"
 msgstr "出场"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Goes to"
+msgstr "送往"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Goes to the bus “{name}”: click to see it in the mixer"
+msgstr "送往总线“{name}”：点击可在混音器中查看"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Goes with"
 msgstr "随同"
@@ -6727,6 +6799,10 @@ msgstr "它会成为当前打开的时间线中的一个剪辑；也可以把它
 msgid "It does not work here: {error}"
 msgstr "在这里无法运行：{error}"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "It goes to the bus “{name}” for now"
+msgstr "目前送往总线“{name}”"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "随另一剪辑中的对象移动：在预览中单击该对象，即会自动跟踪"
@@ -6866,6 +6942,10 @@ msgstr "其代理将在其他代理之后制作"
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Its sound could not be read"
 msgstr "无法读取其声音"
+
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+msgid "Its tracks stay: they go to the master bus"
+msgstr "其轨道会保留：它们送往主总线"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
@@ -7927,7 +8007,7 @@ msgid "Mask · {n} window"
 msgid_plural "Mask · {n} windows"
 msgstr[0] "蒙版 · {n} 个窗口"
 
-#: crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master"
 msgstr "主控"
 
@@ -8389,9 +8469,13 @@ msgstr "音乐"
 msgid "Mute"
 msgstr "静音"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Mute / solo"
 msgstr "静音 / 独奏"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Mute a bus"
+msgstr "将总线静音"
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Mute a folder of tracks"
@@ -8469,7 +8553,7 @@ msgstr "我的五佳"
 msgid "My {place} {n}"
 msgstr "我的 {place} {n}"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Name"
 msgstr "名称"
 
@@ -8544,6 +8628,14 @@ msgstr "中性曲线"
 #: crates/rustyveg-app/src/proxies.rs
 msgid "Never use them"
 msgstr "从不使用"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/buses_ui.rs
+msgid "New bus"
+msgstr "新建总线"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "New bus: one volume and the same effects for several tracks. The audio tracks chosen go to it at once"
+msgstr "新建总线：多条轨道使用同一个音量和相同的特效。所选音频轨道会立即送往它"
 
 #: crates/rveg-video/src/creative.rs
 msgid "New color"
@@ -8892,6 +8984,10 @@ msgstr "这些事件上方没有轨道"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No track below for these events"
 msgstr "这些事件下方没有轨道"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "No track goes to it yet: the arrow of a track sends it there"
+msgstr "还没有轨道送往它：用轨道的箭头送到这里"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "No transition matches “{query}”"
@@ -9415,6 +9511,10 @@ msgstr "每拍靠近一步，四拍后返回"
 msgid "One that was given to you: it joins yours"
 msgstr "别人给你的模板：它会加入你的模板"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "One volume and the same effects for all the tracks that go to it"
+msgstr "送往它的所有轨道使用同一个音量和相同的特效"
+
 #: crates/rustyveg-app/src/timeline/volume.rs
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr "整个片段使用同一音量：光标处的音量"
@@ -9805,7 +9905,7 @@ msgstr "翻页"
 msgid "Palette"
 msgstr "调色板"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
 msgid "Pan"
 msgstr "声像"
 
@@ -11373,9 +11473,13 @@ msgstr "去除 50 或 60 Hz 电源嗡声及其谐波。"
 msgid "Removing what was copied…"
 msgstr "正在删除已复制的内容…"
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
 msgstr "重命名"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Rename a bus"
+msgstr "重命名总线"
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Rename a take"
@@ -12286,6 +12390,10 @@ msgstr "半粗 (600)"
 msgid "Semitones"
 msgstr "半音"
 
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Send to a bus"
+msgstr "送往总线"
+
 #: crates/rveg-audio/src/effects.rs crates/rveg-video/src/repair.rs
 msgid "Sensitivity"
 msgstr "灵敏度"
@@ -12983,7 +13091,7 @@ msgstr "过曝效果"
 msgid "Solid color"
 msgstr "纯色"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Solo"
 msgstr "独奏"
 
@@ -12998,6 +13106,10 @@ msgstr "独奏所选轨道"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Solo: only soloed audio tracks play"
 msgstr "独奏：仅播放独奏的音频轨道"
+
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+msgid "Solo: only the tracks of this bus play"
+msgstr "独奏：仅播放此总线的轨道"
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Solo: only the tracks of this folder play"
@@ -15363,6 +15475,10 @@ msgstr "轨道已最小化（按 {key} 恢复）"
 msgid "Tracks out of a folder"
 msgstr "轨道移出文件夹"
 
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "Tracks that go to it"
+msgstr "送往它的轨道"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)"
 msgstr "轨道：M = 静音，S = 独奏，FX = 轨道特效；高度：拖动轨道头的下边缘（双击：正常高度）"
@@ -15988,7 +16104,7 @@ msgstr "人声、音乐和音效"
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr "人声会自动放在你说出它的位置。有些无线麦克风和变声程序会有延迟却不告知：如果你的声音总是偏晚，请在此填写偏晚多少"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "音量"
 
@@ -16276,6 +16392,10 @@ msgstr "在轴线上的位置：0 % 为光源处，100 % 为镜头中心，200 %
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)"
 msgstr "在最慢的地方，此片段自身的帧不足以满足项目：会生成缺少的帧（光流）"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Where its sound goes: {name}. Click to send it to a bus"
+msgstr "声音送往：{name}。点击可送往总线"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
@@ -17180,6 +17300,10 @@ msgid "the best that fits in the size below"
 msgstr "在下方大小内的最佳质量"
 
 #: crates/rustyveg-app/src/audio_library.rs
+msgid "the bus “{name}”"
+msgstr "总线“{name}”"
+
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "the clip “{name}”"
 msgstr "片段“{name}”"
 
@@ -17228,7 +17352,7 @@ msgstr "显卡驱动程序在打开时崩溃"
 msgid "the installer checksum does not match ({actual} instead of {expected}): file deleted"
 msgstr "安装程序的校验和不匹配（实际为 {actual}，应为 {expected}）：文件已删除"
 
-#: crates/rustyveg-app/src/audio_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/mixer.rs
 msgid "the master bus"
 msgstr "主总线"
 
@@ -18095,10 +18219,20 @@ msgid "{n} too short: it starts again"
 msgid_plural "{n} too short: they start again"
 msgstr[0] "{n} 个太短：会重新开始"
 
-#: crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "{n} track"
 msgid_plural "{n} tracks"
 msgstr[0] "{n} 条轨道"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "{n} track goes straight to the master bus"
+msgid_plural "{n} tracks go straight to the master bus"
+msgstr[0] "{n} 条轨道直接送往主总线"
+
+#: crates/rustyveg-app/src/buses_ui.rs
+msgid "{n} track goes to the bus “{name}”"
+msgid_plural "{n} tracks go to the bus “{name}”"
+msgstr[0] "{n} 条轨道送往总线“{name}”"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} track muted{others}"
@@ -18241,8 +18375,16 @@ msgid "{value}% right"
 msgstr "右 {value}%"
 
 #: crates/rustyveg-app/src/timeline.rs
+msgid "{volume} dB"
+msgstr "{volume} dB"
+
+#: crates/rustyveg-app/src/timeline.rs
 msgid "{volume} dB   pan {pan}"
 msgstr "{volume} dB   声像 {pan}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{volume} dB   {pan}"
+msgstr "{volume} dB   {pan}"
 
 #: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/gather_ui.rs
 msgid "{what} — about {time} left"
@@ -18299,6 +18441,10 @@ msgstr "已将“{name}”添加到音频片段"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "“{name}” added to the audio track"
 msgstr "已将“{name}”添加到音频轨道"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "“{name}” added to the bus"
+msgstr "已将“{name}”添加到总线"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the event"
@@ -18548,7 +18694,7 @@ msgstr "“{text}”：请输入 1 至 {max} fps 之间的帧率"
 msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "“{text}”：请输入时间码（00:01:30:12）或秒数（90.5）"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1：最左 · 0：居中 · 1：最右"
 

@@ -155,6 +155,7 @@ pub fn project(edit: Edit, found: &[Found]) -> Opened {
                 motion_blur: None,
                 video_tracks: video,
                 audio_tracks: audio,
+                buses: Vec::new(),
                 video_output_fx: Vec::new(),
                 video_output_grade: None,
                 master_fx: Vec::new(),

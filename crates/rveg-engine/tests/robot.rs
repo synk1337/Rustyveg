@@ -25,6 +25,7 @@ use rveg_core::{Curve, Envelope, FrameRate, Keyframe, ParamKind, ParamSpec, Para
 use rveg_engine::apart::{self, Apart, Split};
 use rveg_engine::attaching::{self, Host, Thing};
 use rveg_engine::beats::{self, Beats, Every, Lengths};
+use rveg_engine::buses;
 use rveg_engine::cameras;
 use rveg_engine::cross::Cross;
 use rveg_engine::cutout::{self, Change, Click, Cutout, Shown};
@@ -533,7 +534,10 @@ impl Robot<'_> {
                     }
                 }, id, a, b);
             }
-            36 => self.tracks(),
+            36 => {
+                self.tracks();
+                self.buses();
+            }
             37 => {
                 let (t, k) = (self.time().max(Time::ZERO), self.dice.below(3));
                 act!("marker", |p, _rt| {
@@ -802,6 +806,43 @@ impl Robot<'_> {
                 }
             }
         });
+    }
+
+    /// Buses, chosen with the other dice: the gestures of the seeds known before them are the same.
+    fn buses(&mut self) {
+        for _ in 0..self.eye.below(4) {
+            let (how, a, b) = (self.eye.below(9), self.eye.below(8), self.eye.below(8));
+            let (level, pan) = (self.eye.between(-60.0, 12.0) as f32, self.eye.between(-1.0, 1.0) as f32);
+            let moves = self.eye.once_in(3);
+            let fx = {
+                let all: Vec<_> = self.rt.registry.audio_fx.iter().map(|f| f.info()).collect();
+                PluginRef::with_defaults(all[self.eye.below(all.len())])
+            };
+            self.journal.note(format!("bus how={how} a={a} b={b} level={level} pan={pan} moves={moves} fx={}", fx.plugin));
+            let value = |v: f32| if moves { Envelope::ramp(Time::from_seconds(1.0), 0.0, Time::from_seconds(4.0), v, Curve::Smooth) } else { v.into() };
+            self.doc.edit("Bus", |p| {
+                let ids: Vec<Id> = p.audio_tracks.iter().skip(a.min(b)).take(1 + a.abs_diff(b)).map(|t| t.id).collect();
+                let bus = p.buses.get(a % p.buses.len().max(1)).map(|b| b.id);
+                match how {
+                    0 | 1 if p.buses.len() < 5 => {
+                        let name = buses::free_name(p, &ids);
+                        buses::make(p, &ids, &name);
+                    }
+                    2 | 3 => buses::send(p, &ids, bus.filter(|_| b > 1)),
+                    4 => bus.into_iter().for_each(|id| buses::remove(p, id)),
+                    _ => {
+                        if let Some(bus) = bus.and_then(|id| p.bus_mut(id)) {
+                            match how {
+                                5 => bus.volume_db = value(level),
+                                6 => bus.pan = value(pan),
+                                7 => (bus.muted, bus.solo) = (b == 0, b == 1),
+                                _ => bus.fx = vec![fx],
+                            }
+                        }
+                    }
+                }
+            });
+        }
     }
 
     fn tracks(&mut self) {
@@ -1524,6 +1565,15 @@ fn faults(p: &Project) -> Vec<String> {
         if c.outlines.is_empty() || c.step < 1 || c.shown.is_empty() {
             all.push(format!("cut-out object {:?}: {} outlines from {}, every {}, shown {:?}", c.id, c.outlines.len(), c.first, c.step, c.shown));
         }
+    }
+    for (i, b) in p.buses.iter().enumerate() {
+        if p.buses[..i].iter().any(|o| o.id == b.id) {
+            all.push(format!("bus {:?} is there twice", b.id));
+        }
+        all.extend(curve(&b.volume_db, |v| v.is_finite()).into_iter().chain(curve(&b.pan, |v| (-1.0..=1.0).contains(v))).map(|m| format!("bus {:?}: {m}", b.id)));
+    }
+    for t in p.audio_tracks.iter().filter(|t| t.bus.is_some_and(|b| p.bus(b).is_none())) {
+        all.push(format!("track {:?} goes to {:?}, which is not there", t.id, t.bus));
     }
     for thing in attaching::all(p) {
         if let Some(a) = thing.attach(p).filter(|a| !sane(&a.from) || !(0.0..=2.0).contains(&a.smooth)) {

@@ -237,7 +237,7 @@ impl TimelineSound {
     fn new(project: Arc<Project>, rt: Runtime) -> TimelineSound {
         let events = || project.audio_tracks.iter().flat_map(|t| &t.events);
         let nested = |id: Id| rt.nested_depth(id).is_some();
-        let remembers = !project.master_fx.is_empty() || project.audio_tracks.iter().any(|t| !t.fx.is_empty()) || events().any(|e| !e.fx.is_empty() || !e.at_own_speed() || !e.shift().is_none() || nested(e.media));
+        let remembers = !project.master_fx.is_empty() || project.audio_tracks.iter().any(|t| !t.fx.is_empty()) || project.buses.iter().any(|b| !b.fx.is_empty()) || events().any(|e| !e.fx.is_empty() || !e.at_own_speed() || !e.shift().is_none() || nested(e.media));
         TimelineSound { project, rt, rendered: Mutex::default(), remembers }
     }
 

@@ -338,7 +338,11 @@ mod tests {
         t.pan = Envelope::constant(-0.5);
         t.muted = true;
         p.audio_tracks.push(t);
-        p.master_volume_db = Envelope::constant(-1.0);
+        // One decibel less on the bus it goes through, two at the end.
+        p.master_volume_db = Envelope::constant(-2.0);
+        let voice = p.audio_tracks[0].id;
+        let bus = crate::buses::make(&mut p, &[voice], "Voices");
+        p.bus_mut(bus).unwrap().volume_db = Envelope::constant(1.0);
         let (d, back, made) = trip(&p, &facts);
         assert_eq!((d.left.pans, d.left.loud), (1, 0));
         // One clip again, with its picture.
@@ -365,7 +369,7 @@ mod tests {
         track(&mut p, "Two", vec![two]);
         let video_tracks = std::mem::take(&mut p.video_tracks);
         let camera = video_tracks[1].id;
-        p.timelines.push(Shared::new(Timeline { media: inside, width: 1920, height: 1080, motion_blur: None, video_tracks, audio_tracks: Vec::new(), video_output_fx: Vec::new(), video_output_grade: None, master_fx: Vec::new(), master_volume_db: Envelope::constant(0.0), markers: Vec::new(), folders: Vec::new() }));
+        p.timelines.push(Shared::new(Timeline { media: inside, width: 1920, height: 1080, motion_blur: None, video_tracks, audio_tracks: Vec::new(), buses: Vec::new(), video_output_fx: Vec::new(), video_output_grade: None, master_fx: Vec::new(), master_volume_db: Envelope::constant(0.0), markers: Vec::new(), folders: Vec::new() }));
         let whole = clip(&mut p, inside, 0.0, 4.0, 1.0);
         let shot = VideoEvent { camera: Some(camera), ..clip(&mut p, inside, 4.0, 3.0, 5.0) };
         // The camera had not started yet: it stays a timeline.

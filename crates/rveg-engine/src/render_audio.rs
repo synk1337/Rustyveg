@@ -1,5 +1,5 @@
 //! Block-based audio mixing: events (their own FX, gain and fades) → track FX → track
-//! volume/pan → master bus.
+//! volume/pan → the bus of the track, if it has one (FX, volume/pan) → master bus.
 //!
 //! Unlike video, audio has state (reverb, compressor…): rendering is sequential and
 //! [`AudioRenderer::reset`] must be called on every playback jump.
@@ -13,7 +13,7 @@
 
 use rveg_audio::stretch::{Map, Stretch, Taped, tape};
 use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, AudioSource, db_to_gain};
-use rveg_core::{Envelope, Params, PluginRef, Time, VelocityMap};
+use rveg_core::{Envelope, Param, Params, PluginRef, Time, VelocityMap};
 
 use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project};
 use crate::runtime::Runtime;
@@ -46,10 +46,14 @@ pub struct AudioRenderer {
         /// Signature of the structure the processors were created for.
     layout: Vec<(Id, Vec<String>)>,
     format: (u32, usize),
+    /// Each track, and the bus it goes to.
+    routes: Vec<(Id, Option<Id>)>,
     track_fx: Vec<Chain>,
+    bus_fx: Vec<Chain>,
     master_fx: Chain,
     clips: Clips,
     track_buf: AudioBuffer,
+    bus_buf: AudioBuffer,
         /// Peaks measured since the last call to [`AudioRenderer::take_levels`].
     levels: Levels,
 }
@@ -83,7 +87,7 @@ struct Voice {
 pub struct Levels {
         /// Master bus output, after its volume (above 1.0: clipping).
     pub master: [f32; 2],
-        /// Each audio track (by identifier), after effects, volume and pan.
+        /// Each audio track and each bus (by identifier), after effects, volume and pan.
     pub tracks: Vec<(Id, [f32; 2])>,
 }
 
@@ -109,6 +113,14 @@ impl Levels {
     }
 }
 
+/// The peak of a track or a bus: that of the last time it was asked for.
+fn note(levels: &mut Vec<(Id, [f32; 2])>, id: Id, peak: [f32; 2]) {
+    match levels.iter_mut().find(|l| l.0 == id) {
+        Some(l) => l.1 = peak,
+        None => levels.push((id, peak)),
+    }
+}
+
 /// Peak of a buffer, in stereo (a mono buffer gives the same value to both sides).
 fn peaks(buf: &AudioBuffer) -> [f32; 2] {
     let peak = |ch: usize| buf.channel(ch).iter().fold(0.0f32, |m, x| m.max(x.abs()));
@@ -123,6 +135,7 @@ fn layout_of(project: &Project) -> Vec<(Id, Vec<String>)> {
     let ids = |chain: &[PluginRef]| chain.iter().map(|r| r.plugin.clone()).collect();
     let mut l: Vec<_> = project.audio_tracks.iter().map(|t| (t.id, ids(&t.fx))).collect();
     l.push((Id(0), ids(&project.master_fx)));
+    l.extend(project.buses.iter().map(|b| (b.id, ids(&b.fx))));
     l.extend(project.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| !e.fx.is_empty()).map(|e| (e.id, ids(&e.fx))));
     l
 }
@@ -130,6 +143,23 @@ fn layout_of(project: &Project) -> Vec<(Id, Vec<String>)> {
 impl AudioRenderer {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A track that goes elsewhere: the effects of the bus it leaves and of the one it joins have already
+    /// listened further on, those that answer late. They listen again, or it would be heard twice, or not at
+    /// all, for a moment.
+    fn follow_routes(&mut self, project: &Project) {
+        let routes = || project.audio_tracks.iter().map(|t| (t.id, t.bus));
+        if routes().eq(self.routes.iter().copied()) {
+            return;
+        }
+        for (bus, links) in project.buses.iter().zip(&mut self.bus_fx) {
+            let on = |r: &(Id, Option<Id>)| r.1 == Some(bus.id);
+            if !routes().filter(on).eq(self.routes.iter().copied().filter(on)) {
+                links.iter_mut().flatten().for_each(|l| l.next = i64::MIN);
+            }
+        }
+        self.routes = routes().collect();
     }
 
         /// Recreates the processors if the project's structure changed.
@@ -143,6 +173,7 @@ impl AudioRenderer {
             chain.iter().map(|r| rt.registry.audio_fx(&r.plugin).map(|fx| Link::new(fx.instantiate(format.0, format.1)))).collect()
         };
         self.track_fx = project.audio_tracks.iter().map(|t| build(&t.fx)).collect();
+        self.bus_fx = project.buses.iter().map(|b| build(&b.fx)).collect();
         self.master_fx = build(&project.master_fx);
         // An event keeps its processors (and their state) while its chain stays the same.
         let mut old = std::mem::take(&mut self.clips.event_fx);
@@ -161,7 +192,7 @@ impl AudioRenderer {
         /// Forgets the effects' state (to call after a playback jump).
     pub fn reset(&mut self) {
         let clips = self.clips.event_fx.iter_mut().map(|(_, chain)| chain);
-        self.track_fx.iter_mut().chain([&mut self.master_fx]).chain(clips).flatten().flatten().for_each(Link::reset);
+        self.track_fx.iter_mut().chain(&mut self.bus_fx).chain([&mut self.master_fx]).chain(clips).flatten().flatten().for_each(Link::reset);
         self.clips.voices.clear();
     }
 
@@ -180,31 +211,49 @@ impl AudioRenderer {
         /// Renders `out.frames()` samples starting at timeline sample `start`.
     pub fn render(&mut self, project: &Project, rt: &Runtime, start: i64, out: &mut AudioBuffer) {
         self.prepare(project, rt);
+        self.follow_routes(project);
         let s = &project.settings;
         let (sr, n) = (s.sample_rate, out.frames());
         if out.channels() != s.channels {
             out.resize(s.channels, n);
         }
-        let solo = project.audio_tracks.iter().any(|t| t.solo);
-        let AudioRenderer { track_fx, master_fx, clips, track_buf, .. } = self;
+        let heard = project.heard();
+        let AudioRenderer { track_fx, bus_fx, master_fx, clips, track_buf, bus_buf, .. } = self;
         let pass = |chain| Pass { rt, chain, sample_rate: sr, scrub: clips.scrub };
         let (master, passes) = (pass(&project.master_fx), project.audio_tracks.iter().map(|t| pass(&t.fx)).collect::<Vec<_>>());
-        let mut levels = Levels::default();
-        // All the tracks, from any sample: the master effects may ask for them ahead.
-        let mut tracks = |at: i64, out: &mut AudioBuffer| {
-            levels.tracks.clear();
+        let through: Vec<_> = project.buses.iter().map(|b| pass(&b.fx)).collect();
+        // Where each track goes: the number of its bus, or straight to the master bus.
+        let to: Vec<Option<usize>> = project.audio_tracks.iter().map(|t| project.buses.iter().position(|b| t.bus == Some(b.id))).collect();
+        let (mut levels, mut of_buses) = (Levels::default(), Vec::new());
+        // The tracks that go to the same place, from any sample: the effects there may ask for them ahead.
+        let mut tracks = |bus: Option<usize>, at: i64, out: &mut AudioBuffer| {
             out.clear();
-            for ((track, pass), links) in project.audio_tracks.iter().zip(&passes).zip(track_fx.iter_mut()) {
-                if !track.plays(solo) {
-                    levels.tracks.push((track.id, [0.0; 2]));
+            for (i, (track, pass)) in project.audio_tracks.iter().zip(&passes).enumerate().filter(|(i, _)| to[*i] == bus) {
+                if !heard(track) {
+                    note(&mut levels.tracks, track.id, [0.0; 2]);
                     continue;
                 }
                 track_buf.resize(s.channels, out.frames());
-                pass.pull(links, at, track_buf, &mut |at, buf| clips.mix(project, rt, track, at, buf));
-                levels.tracks.push((track.id, apply_volume_pan(track, track_buf, out, &pass.context(at))));
+                pass.pull(&mut track_fx[i], at, track_buf, &mut |at, buf| clips.mix(project, rt, track, at, buf));
+                note(&mut levels.tracks, track.id, apply_volume_pan((&track.volume_db, &track.pan), track_buf, out, &pass.context(at)));
             }
         };
-        master.pull(master_fx, start, out, &mut tracks);
+        let mut all = |at: i64, out: &mut AudioBuffer| {
+            tracks(None, at, out);
+            for (i, (bus, pass)) in project.buses.iter().zip(&through).enumerate() {
+                bus_buf.resize(s.channels, out.frames());
+                if bus.muted {
+                    // None of its tracks is heard: only their levels fall.
+                    tracks(Some(i), at, bus_buf);
+                    note(&mut of_buses, bus.id, [0.0; 2]);
+                    continue;
+                }
+                pass.pull(&mut bus_fx[i], at, bus_buf, &mut |at, buf| tracks(Some(i), at, buf));
+                note(&mut of_buses, bus.id, apply_volume_pan((&bus.volume_db, &bus.pan), bus_buf, out, &pass.context(at)));
+            }
+        };
+        master.pull(master_fx, start, out, &mut all);
+        levels.tracks.append(&mut of_buses);
         let ctx = master.context(start);
         let (g0, g1) = (db_to_gain(project.master_volume_db.value_at(ctx.time)), db_to_gain(project.master_volume_db.value_at(ctx.end(n))));
         for ch in out.channels_mut() {
@@ -398,13 +447,13 @@ fn balance(l: f32, r: f32, pan: f32) -> (f32, f32) {
     if pan < 0.0 { ((l + u * r) * g, (1.0 - u) * r * g) } else { ((1.0 - u) * l * g, (r + u * l) * g) }
 }
 
-/// Track volume and pan ([`balance`]), ramped over the block to avoid clicks when
-/// the envelope moves. Returns the peak of what the track adds (left, right).
-fn apply_volume_pan(track: &AudioTrack, src: &AudioBuffer, out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
+/// Volume and pan ([`balance`]) of a track or a bus, ramped over the block to avoid clicks when
+/// the envelope moves. Returns the peak of what it adds (left, right).
+fn apply_volume_pan((volume, pan): (&Param, &Param), src: &AudioBuffer, out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
     let n = src.frames();
     let t1 = ctx.end(n);
-    let (v0, v1) = (db_to_gain(track.volume_db.value_at(ctx.time)), db_to_gain(track.volume_db.value_at(t1)));
-    let (p0, p1) = (track.pan.value_at(ctx.time).clamp(-1.0, 1.0), track.pan.value_at(t1).clamp(-1.0, 1.0));
+    let (v0, v1) = (db_to_gain(volume.value_at(ctx.time)), db_to_gain(volume.value_at(t1)));
+    let (p0, p1) = (pan.value_at(ctx.time).clamp(-1.0, 1.0), pan.value_at(t1).clamp(-1.0, 1.0));
     let stereo = out.channels() >= 2;
     let mut peak = [0.0f32; 2];
     for i in 0..n {
@@ -670,6 +719,106 @@ mod tests {
         assert!((l.track(p.audio_tracks[1].id)[0] - 0.25).abs() < 5e-3);
         assert!((l.master[0] - 0.25).abs() < 5e-3 && (l.master[1] - 0.25).abs() < 5e-3);
         assert_eq!(r.take_levels().master, [0.0; 2], "reset after reading");
+    }
+
+    /// The tone on three tracks, at −6 dB each, the first two on a bus.
+    fn through_a_bus() -> (Project, Id) {
+        let (mut p, tone, first) = project();
+        let second = p.add_audio_track("A2").id;
+        p.add_audio_track("A3");
+        for t in 0..3 {
+            let id = p.new_id();
+            p.audio_tracks[t].add(AudioEvent::new(id, tone, Time::ZERO, s(2.0)).with_gain(-6.0206));
+        }
+        let bus = crate::buses::make(&mut p, &[first, second], "Both");
+        (p, bus)
+    }
+
+    #[test]
+    fn a_bus_sets_its_tracks_together_and_no_other() {
+        let (mut p, bus) = through_a_bus();
+        let rt = Runtime::for_project(&p);
+        let whole = |p: &Project| render_audio(p, &rt, Time::ZERO, s(1.0));
+        // A bus that does nothing: not a sample of difference with no bus at all.
+        let through = whole(&p);
+        let mut without = p.clone();
+        crate::buses::remove(&mut without, bus);
+        let bare = whole(&without);
+        assert!((0..2).all(|ch| through.channel(ch).iter().zip(bare.channel(ch)).all(|(a, b)| (a - b).abs() < 1e-6)));
+        assert!((peak(&through, 0, 0.1, 0.9) - 0.75).abs() < 5e-3);
+
+        // Its volume is theirs: half of two quarters, and the third untouched.
+        p.bus_mut(bus).unwrap().volume_db = (-6.0206).into();
+        assert!((peak(&whole(&p), 0, 0.1, 0.9) - 0.5).abs() < 5e-3);
+        // All on the left, at the same loudness; the third stays in the middle.
+        p.bus_mut(bus).unwrap().pan = (-1.0).into();
+        let left = whole(&p);
+        assert!((peak(&left, 0, 0.1, 0.9) - (0.25 * 2f32.sqrt() + 0.25)).abs() < 5e-3 && (peak(&left, 1, 0.1, 0.9) - 0.25).abs() < 5e-3);
+        // Muted, soloed.
+        p.bus_mut(bus).unwrap().muted = true;
+        assert!((peak(&whole(&p), 0, 0.1, 0.9) - 0.25).abs() < 5e-3);
+        (p.bus_mut(bus).unwrap().muted, p.bus_mut(bus).unwrap().solo) = (false, true);
+        assert_eq!(peak(&whole(&p), 1, 0.1, 0.9), 0.0);
+
+        // The levels: each track before the bus, the bus after its volume.
+        p.bus_mut(bus).unwrap().pan = 0.0.into();
+        p.bus_mut(bus).unwrap().solo = false;
+        let (mut r, mut block) = (AudioRenderer::new(), AudioBuffer::new(2, BLOCK));
+        r.render(&p, &rt, s(0.5).to_samples(SR), &mut block);
+        let l = r.take_levels();
+        for (id, level) in [(p.audio_tracks[0].id, 0.25), (p.audio_tracks[2].id, 0.25), (bus, 0.25)] {
+            assert!((l.track(id)[0] - level).abs() < 5e-3, "{id:?}: {:?}", l.track(id));
+        }
+        assert!((l.master[0] - 0.5).abs() < 5e-3);
+        // Muted while it plays: the levels fall, those of its tracks too.
+        p.bus_mut(bus).unwrap().muted = true;
+        r.render(&p, &rt, s(0.6).to_samples(SR), &mut block);
+        let l = r.take_levels();
+        assert_eq!((l.track(bus), l.track(p.audio_tracks[0].id)), ([0.0; 2], [0.0; 2]));
+    }
+
+    #[test]
+    fn a_volume_that_moves_on_a_bus_follows_the_time_of_the_project() {
+        let (mut p, bus) = through_a_bus();
+        p.audio_tracks[2].muted = true;
+        let down = [rveg_core::Keyframe::at(0.5, 0.0f32, Curve::Linear), rveg_core::Keyframe::at(1.0, -20.0, Curve::Linear)];
+        p.bus_mut(bus).unwrap().volume_db = Envelope::from_keys(down);
+        let out = render_audio(&p, &Runtime::for_project(&p), Time::ZERO, s(2.0));
+        for (t, db) in [(0.3, 0.0f32), (0.75, -10.0), (1.5, -20.0)] {
+            assert!((level_at(&out, t) - 0.5 * db_to_gain(db)).abs() < 0.01, "{t}: {}", level_at(&out, t));
+        }
+    }
+
+    #[test]
+    fn the_effects_of_a_bus_hear_all_its_tracks_and_stay_in_time() {
+        // One effect hears the two together: the limiter holds what neither reaches alone.
+        let (mut p, bus) = through_a_bus();
+        p.audio_tracks[2].muted = true;
+        p.bus_mut(bus).unwrap().fx.push(PluginRef::new("rveg.limiter", values([("ceiling", (-12.0).into())])));
+        let rt = Runtime::for_project(&p);
+        let held = peak(&render_audio(&p, &rt, Time::ZERO, s(1.0)), 0, 0.3, 0.9);
+        assert!((held - 0.251).abs() < 0.01, "{held}");
+        // Those that answer late, on the bus, on a track before it and on the master bus after it: all in place.
+        let (mut p, bus) = through_a_bus();
+        let bare = render_audio(&p, &rt, Time::ZERO, s(1.0));
+        let fx: Vec<PluginRef> = late().into_iter().map(|(_, r)| r).collect();
+        p.bus_mut(bus).unwrap().fx = fx.clone();
+        p.audio_tracks[0].fx = vec![fx[1].clone()];
+        p.master_fx = vec![fx[0].clone()];
+        let whole = render_audio(&p, &rt, Time::ZERO, s(1.0));
+        let apart = |out: &AudioBuffer, from: usize| (0..out.frames()).filter(|i| from + i > 200).map(|i| (out.channel(0)[i] - bare.channel(0)[from + i]).abs()).fold(0.0, f32::max);
+        assert!(apart(&whole, 0) < 1e-3, "{}", apart(&whole, 0));
+        // A track that changes bus while it plays, a jump: still in place.
+        let (mut r, mut block) = (AudioRenderer::new(), AudioBuffer::new(2, BLOCK));
+        for k in 0..60usize {
+            p.audio_tracks[1].bus = (k % 20 < 10).then_some(bus);
+            p.audio_tracks[2].bus = (k % 30 < 10).then_some(bus);
+            if k == 40 {
+                r.reset();
+            }
+            r.render(&p, &rt, (k * BLOCK) as i64, &mut block);
+            assert!(apart(&block, k * BLOCK) < 1e-3, "block {k}: {}", apart(&block, k * BLOCK));
+        }
     }
 
         /// Two takes of the same sound, in phase, overlapping by one second (from 1 to 2 s).

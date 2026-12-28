@@ -17,9 +17,9 @@ use super::build::{Facts, within};
 use super::names;
 use super::report::{Left, count};
 use super::{Basis, Clip, Edit, Framing, Keys, Media, Pace, Passage, Sequence, Source, Title, Track, Unit};
-use crate::Registry;
-use crate::model::{AudioEvent, AudioTrack, BlendMode, Fade, Id, Marker, MediaSource, Project, VideoEvent, VideoTrack};
+use crate::model::{AudioEvent, AudioTrack, BlendMode, Bus, Fade, Id, Marker, MediaSource, Project, VideoEvent, VideoTrack};
 use crate::subtitles::TITLE;
+use crate::{Registry, buses};
 
 /// The loudest level these files know, +12 dB.
 const LOUDEST: f64 = 3.98107;
@@ -56,6 +56,7 @@ struct Line<'a> {
     size: (u32, u32),
     video: &'a [VideoTrack],
     audio: &'a [AudioTrack],
+    buses: &'a [Bus],
     markers: &'a [Marker],
     volume: &'a Param,
     fx: [&'a [PluginRef]; 2],
@@ -64,10 +65,15 @@ struct Line<'a> {
 
 fn line(p: &Project, media: Option<Id>) -> Option<Line<'_>> {
     if media == p.open_timeline {
-        return Some(Line { size: (p.settings.width, p.settings.height), video: &p.video_tracks, audio: &p.audio_tracks, markers: &p.markers, volume: &p.master_volume_db, fx: [&p.video_output_fx, &p.master_fx], grade: p.video_output_grade.as_ref() });
+        return Some(Line { size: (p.settings.width, p.settings.height), video: &p.video_tracks, audio: &p.audio_tracks, buses: &p.buses, markers: &p.markers, volume: &p.master_volume_db, fx: [&p.video_output_fx, &p.master_fx], grade: p.video_output_grade.as_ref() });
     }
     let t = p.timelines.iter().find(|t| Some(t.media) == media)?;
-    Some(Line { size: (t.width, t.height), video: &t.video_tracks, audio: &t.audio_tracks, markers: &t.markers, volume: &t.master_volume_db, fx: [&t.video_output_fx, &t.master_fx], grade: t.video_output_grade.as_ref() })
+    Some(Line { size: (t.width, t.height), video: &t.video_tracks, audio: &t.audio_tracks, buses: &t.buses, markers: &t.markers, volume: &t.master_volume_db, fx: [&t.video_output_fx, &t.master_fx], grade: t.video_output_grade.as_ref() })
+}
+
+/// The volumes that the sound of a track goes through: its own, that of its bus, that of its timeline.
+fn volumes<'a>(l: Line<'a>, track: &'a AudioTrack) -> Vec<&'a Param> {
+    [Some(&track.volume_db), buses::of(l.buses, track).map(|b| &b.volume_db), Some(l.volume)].into_iter().flatten().collect()
 }
 
 /// How a clip goes through its media.
@@ -195,7 +201,8 @@ impl<'a> Describer<'a> {
         let mut audio = Vec::new();
         if key.1.is_none() {
             self.effects(l.fx[1], true);
-            let solo = l.audio.iter().any(|t| t.solo);
+            l.buses.iter().for_each(|b| self.effects(&b.fx, true));
+            let heard = buses::heard(l.audio, l.buses);
             for t in l.audio {
                 self.effects(&t.fx, true);
                 let mut clips = Vec::new();
@@ -203,9 +210,10 @@ impl<'a> Describer<'a> {
                     self.sound(e, t, l, &mut clips);
                 }
                 let pan = t.pan.value_at(Time::ZERO).clamp(-1.0, 1.0);
-                self.out.left.pans += usize::from((pan != 0.0 || !t.pan.is_constant()) && !clips.is_empty());
+                let through = buses::of(l.buses, t).map(|b| &b.pan);
+                self.out.left.pans += usize::from([Some(&t.pan), through].into_iter().flatten().any(|p| !p.is_constant() || p.value_at(Time::ZERO) != 0.0) && !clips.is_empty());
                 let layers = lay(clips, s.frame_rate);
-                audio.extend(layers.into_iter().filter(|l| !l.is_empty()).map(|clips| Track { name: t.name.clone(), muted: !t.plays(solo), pan, clips, ..Track::default() }));
+                audio.extend(layers.into_iter().filter(|l| !l.is_empty()).map(|clips| Track { name: t.name.clone(), muted: !heard(t), pan, clips, ..Track::default() }));
             }
         }
         let passages = video.iter().flat_map(|t| &t.clips).filter(|c| !matches!(c.source, Source::Titles(_))).flat_map(|c| [&c.fade_in, &c.fade_out, &c.into]);
@@ -521,7 +529,8 @@ impl<'a> Describer<'a> {
         }
         let mut run = Run::of_sound(e);
         let mut stream = e.stream;
-        let mut under: Option<(&AudioEvent, &AudioTrack, &Param)> = None;
+        // The sound it is, on a timeline of its own, and the volumes that one goes through.
+        let mut under: Option<(&AudioEvent, Vec<&Param>)> = None;
         let (source, media) = match &item.source {
             MediaSource::File { .. } => (Source::File(self.file(e.media)), e.media),
             MediaSource::Timeline => {
@@ -530,7 +539,7 @@ impl<'a> Describer<'a> {
                     Some((inner, own)) => {
                         let through = Run::of_sound(inner);
                         run = Run { take: through.at(Time::from_seconds(run.take) - inner.start), rate: run.rate * through.speed(Time::ZERO), velocity: run.velocity };
-                        (stream, under) = (inner.stream, Some((inner, own, l.volume)));
+                        (stream, under) = (inner.stream, Some((inner, volumes(l, own))));
                         (Source::File(self.file(inner.media)), inner.media)
                     }
                     None if self.list => {
@@ -559,15 +568,13 @@ impl<'a> Describer<'a> {
             clip.channels = Some((before, n.clamp(1, 2)));
         }
         let start = Time::from_seconds(Run::of_sound(e).take);
+        let through = volumes(l, track);
+        let gain = |own: f32, through: &[&Param], at: Time| std::iter::once(own).chain(through.iter().map(|v| v.value_at(at))).map(|db| f64::from(db_to_gain(db))).product::<f64>();
         let level = |t: Time| {
-            let mut db = [e.volume_at(t), track.volume_db.value_at(e.start + t), l.volume.value_at(e.start + t)].map(db_to_gain).iter().map(|g| f64::from(*g)).product::<f64>();
-            if let Some((inner, own, master)) = under {
-                let at = start + t;
-                db *= [inner.volume_at(at - inner.start), own.volume_db.value_at(at), master.value_at(at)].map(db_to_gain).iter().map(|g| f64::from(*g)).product::<f64>();
-            }
-            db
+            let inner = under.as_ref().map_or(1.0, |(inner, through)| gain(inner.volume_at(start + t - inner.start), through, start + t));
+            gain(e.volume_at(t), &through, e.start + t) * inner
         };
-        let moves = e.volume.as_ref().is_some_and(|v| !v.is_constant()) || !track.volume_db.is_constant() || !l.volume.is_constant();
+        let moves = e.volume.as_ref().is_some_and(|v| !v.is_constant()) || through.iter().any(|v| !v.is_constant());
         let levels = points(if moves { &times } else { &times[..1] }, |t| [level(t)], |a, b| (a[0] - b[0]).abs() / (0.03 * a[0].max(b[0]) + 0.003));
         self.out.left.loud += usize::from(levels.iter().any(|k| k.1[0] > LOUDEST * 1.001));
         if levels.iter().any(|k| (k.1[0] - 1.0).abs() > 1e-4) {
@@ -586,13 +593,15 @@ impl<'a> Describer<'a> {
     fn take(&self, l: Line<'a>, span: (f64, f64)) -> Option<(&'a AudioEvent, &'a AudioTrack)> {
         let (from, to) = (Time::from_seconds(span.0), Time::from_seconds(span.1));
         let near = Time::from_millis(1);
-        let solo = l.audio.iter().any(|t| t.solo);
-        let mut there = l.audio.iter().filter(|t| t.plays(solo)).flat_map(|t| t.events.iter().map(move |e| (e, t))).filter(|(e, _)| e.start + near < to && e.end() > from + near);
+        let heard = buses::heard(l.audio, l.buses);
+        let mut there = l.audio.iter().filter(|t| heard(t)).flat_map(|t| t.events.iter().map(move |e| (e, t))).filter(|(e, _)| e.start + near < to && e.end() > from + near);
         let (e, track) = there.next().filter(|_| there.next().is_none())?;
         let file = matches!(self.p.media_item(e.media)?.source, MediaSource::File { .. });
         let whole = e.start + e.fade_in.length <= from + near && e.end() - e.fade_out.length + near >= to;
-        let plain = e.volume.is_none() && track.volume_db.is_constant() && l.volume.is_constant() && track.pan.is_constant() && track.pan.value_at(Time::ZERO) == 0.0;
-        let bare = [&e.fx[..], &track.fx, l.fx[1]].iter().all(|fx| !fx.iter().any(|r| r.enabled)) && e.semitones == 0.0;
+        let bus = buses::of(l.buses, track);
+        let centered = |p: &Param| p.is_constant() && p.value_at(Time::ZERO) == 0.0;
+        let plain = e.volume.is_none() && volumes(l, track).iter().all(|v| v.is_constant()) && centered(&track.pan) && bus.is_none_or(|b| centered(&b.pan));
+        let bare = [&e.fx[..], &track.fx, l.fx[1], bus.map_or(&[][..], |b| &b.fx)].iter().all(|fx| !fx.iter().any(|r| r.enabled)) && e.semitones == 0.0;
         (file && whole && plain && bare && Run::of_sound(e).steady().is_some_and(|s| s > 0.0)).then_some((e, track))
     }
 

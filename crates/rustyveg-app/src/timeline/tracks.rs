@@ -41,7 +41,7 @@ pub(super) struct Held {
 }
 
 /// The name of a track or of a folder being typed, and whether its field has the focus yet.
-pub(super) type Naming = Option<(Id, String, bool)>;
+pub(crate) type Naming = Option<(Id, String, bool)>;
 
 /// What is asked of tracks from their headers.
 #[derive(Clone, Debug)]
@@ -58,6 +58,8 @@ pub(super) enum Asked {
     Close(Vec<Id>, bool),
     Mute(Vec<Id>, bool),
     Solo(Vec<Id>, bool),
+    /// Their sound goes there.
+    Send(Vec<Id>, crate::buses_ui::To),
     MuteFolder(Id),
     SoloFolder(Id),
 }
@@ -167,8 +169,19 @@ fn landing(lanes: &[(Id, Option<Id>)], rows: &[Row], heads: &[Head], kind: Kind,
     }
 }
 
+/// Where the sound of the audio tracks among `ids` goes, in the menu of a header.
+fn send_menu(ui: &mut egui::Ui, p: &Project, ids: &[Id], asked: &mut Option<Asked>) {
+    if p.audio_tracks.iter().any(|t| ids.contains(&t.id)) {
+        ui.menu_button(tr!("Send to a bus"), |ui| {
+            if let Some(to) = crate::buses_ui::menu(ui, p, ids) {
+                *asked = Some(Asked::Send(ids.to_vec(), to));
+            }
+        });
+    }
+}
+
 /// A field for a name, in place of it. `Some`: it is done, with the new name if there is one.
-fn name_field(ui: &mut egui::Ui, naming: &mut Naming, id: Id, rect: Rect) -> Option<Option<String>> {
+pub(crate) fn name_field(ui: &mut egui::Ui, naming: &mut Naming, id: Id, rect: Rect) -> Option<Option<String>> {
     let (_, text, focused) = naming.as_mut().filter(|n| n.0 == id)?;
     let field = ui.put(rect, egui::TextEdit::singleline(text).font(theme::font(theme::BODY)).margin(vec2(4.0, 1.0)));
     if !*focused {
@@ -304,6 +317,7 @@ impl Timeline {
                 p.video_tracks.iter_mut().filter(|t| ids.contains(&t.id)).for_each(|t| t.solo = on);
                 p.audio_tracks.iter_mut().filter(|t| ids.contains(&t.id)).for_each(|t| t.solo = on);
             }),
+            Asked::Send(ids, to) => crate::buses_ui::send(st, &ids, to),
             Asked::MuteFolder(id) => st.arrange(n_("Mute a folder of tracks"), |p| folders::toggle_mute(p, id)),
             Asked::SoloFolder(id) => st.arrange(n_("Solo"), |p| folders::toggle_solo(p, id)),
         }
@@ -371,6 +385,7 @@ impl Timeline {
             *asked = Some(Asked::Leave(ids.clone()));
             ui.close();
         }
+        send_menu(ui, p, &ids, asked);
         ui.separator();
         for (text, kind) in [(tr!("Add video track"), Kind::Video), (tr!("Add audio track"), Kind::Audio)] {
             if ui.button(text).clicked() {
@@ -450,6 +465,7 @@ impl Timeline {
                     }
                 }
             }
+            send_menu(ui, &st.doc.project, &folders::tracks(&st.doc.project, h.folder), asked);
             ui.separator();
             if ui.button(tr!("Rename")).clicked() {
                 self.naming = Some((h.folder, name.clone(), false));

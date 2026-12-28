@@ -65,6 +65,8 @@ pub const SOLO: Color32 = rgb(232, 190, 56);
 /// Pictures and sounds: their tracks, their clips.
 pub const VIDEO: Color32 = rgb(122, 150, 240);
 pub const AUDIO: Color32 = rgb(88, 190, 150);
+/// Buses: tracks that sound together.
+pub const BUS: Color32 = rgb(178, 142, 236);
 
 /// `color`, seen through.
 pub fn faded(color: Color32, opacity: f32) -> Color32 {

@@ -561,7 +561,7 @@ fn lower(p: &mut Project, id: Id, from: usize) {
         let new = p.new_id();
         match at.kind {
             Kind::Video => p.video_tracks.insert(from + 1, VideoTrack { folder: p.video_tracks[from].folder, ..VideoTrack::new(new, &tr!("Video {n}", n = count + 1)) }),
-            Kind::Audio => p.audio_tracks.insert(from + 1, AudioTrack { folder: p.audio_tracks[from].folder, ..AudioTrack::new(new, &tr!("Audio {n}", n = count + 1)) }),
+            Kind::Audio => p.audio_tracks.insert(from + 1, AudioTrack { folder: p.audio_tracks[from].folder, bus: p.audio_tracks[from].bus, ..AudioTrack::new(new, &tr!("Audio {n}", n = count + 1)) }),
         }
         from + 1
     });

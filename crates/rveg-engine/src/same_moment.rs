@@ -613,7 +613,7 @@ fn make_room(p: &mut Project, id: Id, ours: &[Id], settled: &HashSet<Id>, crosse
         let new = p.new_id();
         match loc.kind {
             Kind::Video => p.video_tracks.insert(loc.track + 1, VideoTrack::new(new, &tr!("Video {n}", n = count + 1))),
-            Kind::Audio => p.audio_tracks.insert(loc.track + 1, AudioTrack::new(new, &tr!("Audio {n}", n = count + 1))),
+            Kind::Audio => p.audio_tracks.insert(loc.track + 1, AudioTrack { bus: p.audio_tracks[loc.track].bus, ..AudioTrack::new(new, &tr!("Audio {n}", n = count + 1)) }),
         }
         loc.track + 1
     });

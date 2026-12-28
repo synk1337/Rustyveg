@@ -87,7 +87,7 @@ Audio chain (stateful, in blocks of 512 samples):
 
 ```
 events (playback rate, gain, fades, automatic crossfades) ─▶ track FX ─▶ track volume/pan
-      ─▶ master bus ─▶ master FX ─▶ master volume
+      ─▶ (bus of the track: bus FX ─▶ bus volume/pan) ─▶ master bus ─▶ master FX ─▶ master volume
 ```
 
 Foundational choices that matter for what comes next:
@@ -304,6 +304,28 @@ on video tracks; shown with `V` / `P` or the header menu (visibility is saved in
 sit in front of the events: dragging the line moves the segment, double-click = point,
 right-click = curve, round values, deletion.
 
+**Buses** (`rveg_engine::buses`, `buses_ui`). Tracks that sound together, all the voices or all the sounds of
+the game, go through one volume, one pan and the same effects before the master bus. A track names its bus
+(`AudioTrack::bus`), and goes straight to the master without one; a bus goes to the master only. Each timeline
+has its own (`Project::buses`, `Timeline::buses`).
+- **Who is heard** (`buses::heard`, the one rule for the mix, the exports to other programs, the timeline and
+  the search for a voice): neither the track nor its bus is muted, and, as soon as something is soloed, one of
+  the two is.
+- **In the mix**, a bus is one more link between its tracks and the master: what answers late on it asks its
+  tracks for their sound ahead, as everywhere else. Its volume and pan are read at the instant that comes out.
+  Without a bus, the sound is the one of before, to the last bit. A track sent elsewhere while it plays: the
+  effects of the bus it leaves and of the one it joins listen again from just before, otherwise what they had
+  already heard ahead would play twice, or not at all.
+- **Nested timelines** (§ 5.5): when all that is nested goes to one bus, the nested clip goes to it; when
+  there are several, each has a copy inside, and nothing changes to the ear. Taking it out again gives the
+  buses back. One case is refused, as it would sound different: a bus that does something inside, and
+  another outside.
+- **In the interface**, the buses stay beside the master in the mixer while the tracks scroll. Each track shows
+  where it goes there, on its header in the timeline and in the Properties panel; the same menu sends all the
+  chosen tracks elsewhere. A new bus takes the chosen tracks and the name of their folder, if they have one.
+  Everything that acts on a track (effects, presets, listening to an effect before it is applied, keyframes,
+  Z and X, Delete) acts on the bus chosen.
+
 **The volume of a clip is on the clip** (`timeline/volume.rs`): a line over the whole length of each
 sound, at the height of its volume on the scale of the faders, dragged up and down (Shift: finer;
 it stops for a moment at 0 dB); the other selected sounds move by as many dB. A double-click makes it
@@ -422,7 +444,7 @@ others; MIT or Apache 2.0, weights included), computed here without any library;
 **Effects that answer late** (`render_audio::Pass`). The voice cleanup needs 40 ms of what comes next, the
 noise reduction 10.7 ms, the limiter 1.5 ms (`AudioProcessor::latency`). Nothing is late for all that. The
 last effect of a chain asks the one before it for its sound, as far ahead as it is late, and so on to the
-clips, which read their file ahead: on a clip, on a track, on the master bus, or on all three at once, the
+clips, which read their file ahead: on a clip, on a track, on a bus, on the master, or on all of them at once, the
 sound stays on its picture, and each setting is read at the instant that comes out. When an effect does not
 go on from what it last heard (a jump, a clip that begins, a track heard again), it starts from what comes
 just before, as long as it needs to get used to it (`AudioProcessor::habit`): a fifth of a second for the
@@ -452,7 +474,7 @@ Both libraries, audio and video, keep them with the same code (`shelf`), in
 **To do.**
 - Out-of-process **CLAP** and **VST3** hosting (the VST3 SDK moved to the MIT license with
   version 3.8 in late 2025 — to be confirmed at integration time).
-- Aux buses and sends, resampling (`rubato`), a learned noise profile ("learn from a selection").
+- Sends, a bus that goes into another one, resampling (`rubato`), a learned noise profile ("learn from a selection").
 - A pitch that changes along the clip (an envelope of semitones).
 - Online sound banks in the sound effects library.
 
@@ -2695,7 +2717,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), and as version 5 when a sound was taken apart (§ 5.15); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), and as version 6 when it has audio buses (§ 4.2); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older
@@ -2942,7 +2964,7 @@ ruler ticks, Ctrl+G), region (I, O, Backspace = 5 previous regions, Ctrl+T), eve
 trimming (numpad 7 / 9, `[` / `]`, F3 / F9), tracks (Z / X mute and solo, exclusive with Shift,
 Ctrl+Q, level and pan from the keyboard, Shift+V / Shift+P), view (Ctrl+Shift+C / W / E, heights, ²,
 mouse wheel as in Vegas), windows (Alt+3…9, Ctrl+Alt+1…5, Alt+G, Alt+D then D). The features Vegas
-has and Rustyveg does not (takes, recording, bus tracks…) have no
+has and Rustyveg does not (the envelopes of the buses on the timeline…) have no
 key. **Edit tools** (`tools` module: toolbar, menu, help and mouse cursors; gestures in `timeline`;
 the operations are pure functions of `edit`, tested): Vegas's Normal, Envelope, Selection and Zoom
 tools, picked from a small toolbar under the track headers, from Edit → Edit tool, or with D /

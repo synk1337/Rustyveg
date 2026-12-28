@@ -556,6 +556,10 @@ impl App {
                     crate::transition_ui::remove(&mut self.st, &picked);
                     return;
                 }
+                if let Some(bus) = self.st.selected_bus {
+                    crate::buses_ui::remove(&mut self.st, bus);
+                    return;
+                }
                 // No clip selected, but tiles of the media panel: those.
                 let picked = self.st.media.picked.clone();
                 if self.st.selection.is_empty() && self.st.selected_media.is_some() && !picked.is_empty() {
@@ -685,6 +689,7 @@ impl App {
                 let kind = if cmd == Cmd::InsertVideoTrack { Kind::Video } else { Kind::Audio };
                 self.timeline.add_track(&mut self.st, kind);
             }
+            Cmd::InsertBus => crate::buses_ui::create(&mut self.st),
             Cmd::InsertAdjustment => self.insert_adjustment(),
             Cmd::InsertTitle => self.insert_title(),
             Cmd::NewTimeline => crate::timelines_ui::create(&mut self.st),
@@ -1044,6 +1049,10 @@ impl App {
 
     /// Z / X (mute, solo); with Shift, only those tracks.
     fn toggle_track_flag(&mut self, solo: bool, exclusive: bool) {
+        if let Some(bus) = self.st.selected_bus {
+            crate::buses_ui::toggle(&mut self.st, bus, solo, exclusive);
+            return;
+        }
         let targets = self.track_targets();
         if targets.is_empty() {
             self.st.status = tr!("Choose a track (click its header) or one of its events").into();
@@ -1073,6 +1082,10 @@ impl App {
                 } else if exclusive {
                     *f = false;
                 }
+            }
+            // A bus soloed would still be heard beside them.
+            if exclusive && solo {
+                p.buses.iter_mut().for_each(|b| b.solo = false);
             }
         });
         let others = if exclusive { tr!(" (others off)") } else { "" };

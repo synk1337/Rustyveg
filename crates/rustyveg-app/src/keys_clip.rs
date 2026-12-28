@@ -115,7 +115,7 @@ fn instant(st: &State, kept: &Kept, target: FxTarget, n: usize, place: Place) ->
     if kept.whole && (kept.away || target != kept.from) || n > 1 {
         return None;
     }
-    let sound = matches!(target, FxTarget::AudioEvent(_) | FxTarget::AudioTrack(_) | FxTarget::Master);
+    let sound = target.is_sound();
     let cursor = if sound { st.cursor } else { snap_to_frame(st.cursor, st.doc.project.settings.frame_rate) };
     match clip(st, target) {
         // Away from the clip, the cursor says nothing.
@@ -135,8 +135,8 @@ pub fn paste(st: &mut State, shown: Option<FxTarget>, place: Place) -> Vec<(FxTa
 
 fn give(st: &mut State, kept: &Kept, shown: Option<FxTarget>, place: Place) -> Vec<(FxTarget, Vec<Time>)> {
     let p = &st.doc.project;
-    let sound = matches!(kept.from, FxTarget::AudioEvent(_) | FxTarget::AudioTrack(_) | FxTarget::Master);
-    let fits = |t: &FxTarget| sound == matches!(t, FxTarget::AudioEvent(_) | FxTarget::AudioTrack(_) | FxTarget::Master);
+    let sound = kept.from.is_sound();
+    let fits = |t: &FxTarget| sound == t.is_sound();
     let selected = st.selection.iter().filter_map(|id| match sound {
         true => edit::audio_event(p, *id).map(|_| FxTarget::AudioEvent(*id)),
         false => edit::video_event(p, *id).map(|_| FxTarget::Event(*id)),

@@ -897,17 +897,37 @@ pub struct AudioTrack {
     /// The folder it is in ([`crate::folders`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<Id>,
+    /// The bus it goes to ([`crate::buses`]); `None`: straight to the master bus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bus: Option<Id>,
+}
+
+/// Audio tracks that sound together, under one volume and the same effects ([`crate::buses`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Bus {
+    pub id: Id,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fx: Vec<PluginRef>,
+    pub volume_db: Param,
+    /// −1 (left) .. 1 (right).
+    pub pan: Param,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub muted: bool,
+    /// Solo: only the tracks that go to it are heard, with those soloed themselves.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub solo: bool,
+}
+
+impl Bus {
+    pub fn new(id: Id, name: &str) -> Bus {
+        Bus { id, name: name.to_owned(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false }
+    }
 }
 
 impl AudioTrack {
     pub fn new(id: Id, name: &str) -> AudioTrack {
-        AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, folder: None }
-    }
-
-        /// Is the track heard? `any_solo`: at least one audio track is soloed.
-        /// A muted track stays muted, even when soloed.
-    pub fn plays(&self, any_solo: bool) -> bool {
-        !self.muted && (self.solo || !any_solo)
+        AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, folder: None, bus: None }
     }
 
     pub fn add(&mut self, event: AudioEvent) -> &mut Self {
@@ -1024,6 +1044,9 @@ pub struct Timeline {
     pub video_tracks: Vec<VideoTrack>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub audio_tracks: Vec<AudioTrack>,
+    /// What several of them may go through ([`crate::buses`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub buses: Vec<Bus>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub video_output_fx: Vec<PluginRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1109,6 +1132,9 @@ pub struct Project {
     pub video_tracks: Vec<VideoTrack>,
     #[serde(default)]
     pub audio_tracks: Vec<AudioTrack>,
+    /// What several of them may go through before the master bus ([`crate::buses`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub buses: Vec<Bus>,
         /// Effects of the video output bus.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub video_output_fx: Vec<PluginRef>,
@@ -1147,6 +1173,7 @@ impl Project {
             media: Vec::new(),
             video_tracks: Vec::new(),
             audio_tracks: Vec::new(),
+            buses: Vec::new(),
             video_output_fx: Vec::new(),
             video_output_grade: None,
             master_fx: Vec::new(),

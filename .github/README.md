@@ -181,6 +181,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 **Titles and sound**
 - **Record your voice right on the timeline** *(next version)*: a countdown on the picture, you speak while you watch your
   edit, and your voice is where you said it. Say it again, and the clip keeps every take.
+- **Buses** *(next version)*: all the voices, or all the sounds of the game, under one volume and the same effects. They stand
+  beside the master in the mixer.
 - Titles with your own fonts, animated by letter, word or line. SRT and VTT files are read too.
 - Recordings with several sound tracks (OBS): the game, the microphone and the chat each get their own.
 - The volume of each clip on its waveform, and its pitch in semitones.
@@ -280,7 +282,8 @@ The order can change with what you report. A crash always comes before a new fea
 
 #### 0.12 · Professional sound
 - [x] Voice recording on the timeline *(next version)*
-- [ ] Buses, and music that lowers itself when someone speaks
+- [x] Buses: several tracks under one volume and the same effects *(next version)*
+- [ ] Music that lowers itself when someone speaks
 - [ ] Loudness standards for the web and television
 - [ ] VST3 and CLAP plug-ins
 

@@ -66,10 +66,19 @@ pub enum FxTarget {
     AudioEvent(Id),
     VideoTrack(Id),
     AudioTrack(Id),
+    /// An audio bus.
+    Bus(Id),
     /// The project's video output.
     VideoOutput,
     /// Audio master bus.
     Master,
+}
+
+impl FxTarget {
+    /// Audio effects.
+    pub fn is_sound(self) -> bool {
+        matches!(self, FxTarget::AudioEvent(_) | FxTarget::AudioTrack(_) | FxTarget::Bus(_) | FxTarget::Master)
+    }
 }
 
 /// State shared by all the panels.
@@ -89,6 +98,9 @@ pub struct State {
     pub selected_track: Option<(Kind, usize)>,
     /// The tracks chosen along with it ([`State::picked_tracks`]).
     pub tracks: Vec<Id>,
+    /// The audio bus chosen in the mixer, if nothing else is; and the one whose name is to be typed there.
+    pub selected_bus: Option<Id>,
+    pub name_bus: Option<Id>,
     /// The track last clicked among the clips: what is copied goes there.
     pub aimed: Option<Aimed>,
     /// Clips are copied (Ctrl+C), ready to be pasted.
@@ -270,6 +282,8 @@ impl State {
             selection: Vec::new(),
             selected_track: None,
             tracks: Vec::new(),
+            selected_bus: None,
+            name_bus: None,
             aimed: None,
             clips_copied: false,
             selected_media: None,
@@ -374,7 +388,7 @@ impl State {
         (self.cursor_moved, self.turned) = (true, true);
         (self.region_play, self.region_of_clip) = (false, None);
         self.selection.clear();
-        (self.selected_track, self.aimed, self.trim_edge, self.trim_from) = (None, None, None, None);
+        (self.selected_track, self.selected_bus, self.aimed, self.trim_edge, self.trim_from) = (None, None, None, None, None);
         (self.pancrop, self.fx_target, self.color_target, self.fx_mask) = (None, None, None, None);
         self.transitions.ids.clear();
         out
@@ -1095,6 +1109,22 @@ impl App {
                 "audio" => self.st.selection = p.audio_tracks.iter().flat_map(|t| &t.events).nth(n).map(|e| e.id).into_iter().collect(),
                 "track" => self.st.selected_track = Some((Kind::Video, n)),
                 "atrack" => self.st.selected_track = Some((Kind::Audio, n)),
+                // buses:NAME=FIRST-LAST,…: buses, and the audio tracks that go to them; bus:N, that one chosen.
+                "buses" => {
+                    for (name, tracks) in v.split(',').filter_map(|b| b.split_once('=')) {
+                        let (a, b) = tracks.split_once('-').unwrap_or((tracks, tracks));
+                        let (a, b) = (a.parse().unwrap_or(0), b.parse().unwrap_or(0));
+                        self.st.doc.edit(n_("New bus"), |p| {
+                            let ids: Vec<Id> = p.audio_tracks.iter().take(b + 1).skip(a).map(|t| t.id).collect();
+                            rveg_engine::buses::make(p, &ids, &name.replace('_', " "));
+                        });
+                    }
+                }
+                "bus" => {
+                    if let Some(id) = p.buses.get(n).map(|b| b.id) {
+                        self.st.select_bus(id);
+                    }
+                }
                 // find:TEXT, what is looked for on the timeline; findall:TEXT, with the list of the answers;
                 // vfolder:FIRST-LAST-NAME, those video tracks in a folder (afolder: sound tracks),
                 // closed if the name ends with a minus sign; takes:N, N takes of the first media
@@ -2105,6 +2135,7 @@ impl App {
         if self.st.trim_edge.is_some_and(|(id, _)| edit::locate(p, id).is_none()) {
             self.st.trim_edge = None;
         }
+        self.st.settle_bus();
         // A transition picked, or keyframes in a panel: Delete acts on one or the other.
         if self.st.settle_transitions(self.pancrop.any_key_selected() || self.st.fx_keys.any_selected()) {
             self.pancrop.select_no_key();
@@ -2206,7 +2237,7 @@ impl App {
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode))), |ui| tools::tool_menu(ui, &mut self.st));
             });
             ui.menu_button(i18n::trc("menu", "Insert"), |ui| {
-                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Automatic subtitles…"), Cmd::AutoSubtitles), (tr!("Voice, from the microphone…"), Cmd::Record), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker), (tr!("Folder for the chosen tracks"), Cmd::FolderTracks), (tr!("New timeline"), Cmd::NewTimeline)] {
+                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Audio bus"), Cmd::InsertBus), (tr!("Title"), Cmd::InsertTitle), (tr!("Automatic subtitles…"), Cmd::AutoSubtitles), (tr!("Voice, from the microphone…"), Cmd::Record), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker), (tr!("Folder for the chosen tracks"), Cmd::FolderTracks), (tr!("New timeline"), Cmd::NewTimeline)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }

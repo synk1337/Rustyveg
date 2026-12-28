@@ -12,6 +12,7 @@ mod align_ui;
 mod app;
 mod audio_library;
 mod autosave;
+mod buses_ui;
 mod cameras_ui;
 mod captions_ui;
 mod clip_sounds;

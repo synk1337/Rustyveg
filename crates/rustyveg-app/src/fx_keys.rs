@@ -31,6 +31,7 @@ pub fn chain_mut(p: &mut Project, target: FxTarget) -> Option<&mut Chain> {
     match target {
         FxTarget::AudioEvent(id) => Some(&mut edit::audio_event_mut(p, id)?.fx),
         FxTarget::AudioTrack(id) => Some(&mut p.audio_tracks.iter_mut().find(|t| t.id == id)?.fx),
+        FxTarget::Bus(id) => Some(&mut p.bus_mut(id)?.fx),
         FxTarget::Master => Some(&mut p.master_fx),
         _ => crate::fx_library::chain_of_mut(p, target),
     }
@@ -52,7 +53,7 @@ fn is_clip(target: FxTarget) -> bool {
 
 /// Effects of a sound: their keyframes do not need to be on frames.
 fn is_sound(target: FxTarget) -> bool {
-    matches!(target, FxTarget::AudioEvent(_) | FxTarget::AudioTrack(_) | FxTarget::Master)
+    target.is_sound()
 }
 
 fn owner(target: FxTarget) -> egui::Id {
