@@ -975,11 +975,14 @@ pub struct MediaItem {
     /// template; `None`: by what it is ([`crate::slots::staying`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stays: Option<bool>,
+    /// A voice recorded here ([`crate::voice_over`]): said again, it is another take of its clip.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub recorded: bool,
 }
 
 impl MediaItem {
     pub fn new(id: Id, name: &str, source: MediaSource) -> MediaItem {
-        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None }
+        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None, recorded: false }
     }
 
     /// The files it is made of: its own, and those of its sounds taken apart.

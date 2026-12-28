@@ -2656,6 +2656,38 @@ beside the recording, or in `Documents\Rustyveg` if nothing can be written there
 costs nothing. Of a recording of more than ten minutes, only what the clips play is separated, with 30 s around it; when they need more, or when the file is gone, it is
 done again by itself. A project with such parts is written as version 5 (§ 6).
 
+### 5.16 A voice recorded on the timeline
+
+**It is where it was said, whatever the devices.** What a sound card is given is heard later, and what a microphone gives was heard sooner. Both
+say by how much, on one clock (`playback::clock`). During a recording, two lines are drawn from these instants
+(`rveg_audio::recording::Clock`): when each place of the timeline was heard, and when each sample of the file was. The
+clip is where they meet. An instant alone is often wrong by a few milliseconds; the line drawn through all of them is not. Nothing depends on
+when a buffer came, on how busy the computer is, or on the length of the countdown.
+
+Two devices never count a second alike. Where the difference would be heard over the length of the voice, the clip is given the speed that makes
+up for it, as for two cameras (§ 5.6). A buffer that was lost leaves its length of silence in the file, so what
+follows stays in place.
+
+Measured with a made-up microphone that clicks at known instants, each click is less than 1 ms from its place. With a real sound card
+listened to by its own loopback, 8.5 ms, always the same. What a device does not say cannot be known: the radio of a
+wireless headset, for example. The bar has a setting for it.
+
+**Nothing waits for the microphone** (`microphone` module). It is opened by a thread of its own, for some never answer. The thread of the
+sound card only puts samples in a preallocated ring, without a lock; another one writes the file. It is a 24-bit WAV whose header
+is brought up to date every second: after a crash, what was said can be opened. Unplugged, taken by another program, forbidden by
+Windows, silent, or a disk that is full: each has its own words, and what was said until then is kept.
+
+The microphone is only open while its bar is, and the system shows it. Many wireless headsets change their mode when their
+microphone opens, and the sound card they were goes away: the playback takes the one there is then, from the same place
+(`Playback::mend`). This also repairs a sound card unplugged at any time.
+
+**Where it goes** (`rveg_engine::voice_over`): the chosen track if nothing is there, otherwise the track of the voices, otherwise a new one. Said again
+from the start of a voice, it is another take of its clip (§ 5.10), and the first one is silent meanwhile; from the middle of
+it, what comes before stays. A region that loops makes a take of each turn. All of it is one step of the history. The file also holds
+the countdown and a moment after the end: a word that started too early is found again by pulling the edge.
+
+Automated tests and robots never open a real microphone.
+
 ## 6. In-house project format
 
 JSON text file (`.rveg` extension; a template, `.rvegt`, is one with the files it needs, § 4.5), versioned (`"version": 1` + migrations), readable

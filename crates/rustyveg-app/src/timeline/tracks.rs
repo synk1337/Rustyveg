@@ -576,6 +576,18 @@ mod tests {
     }
 
     #[test]
+    fn a_track_is_shown_whole_wherever_the_others_are() {
+        let (mut t, st, ..) = bench();
+        t.view_h = VIDEO_H * 1.5;
+        for (from, kind, track) in [(0.0, Kind::Audio, 1), (VIDEO_H * 1.4, Kind::Audio, 0), (VIDEO_H * 3.7, Kind::Video, 3), (VIDEO_H * 2.5, Kind::Video, 0)] {
+            t.scroll_y = from;
+            t.reveal_track(&st.doc.project, kind, track);
+            let r = t.rows(&st.doc.project, 0.0).into_iter().find(|r| (r.kind, r.track) == (kind, track)).unwrap();
+            assert!(r.top > -0.1 && r.top + r.height < t.view_h + 0.1, "{from}: {} for {}", r.top, t.view_h);
+        }
+    }
+
+    #[test]
     fn a_track_lands_beside_a_folder_or_in_it() {
         let (t, st, _, folder) = bench();
         let (rows, heads, end) = t.layout(&st.doc.project, 0.0);

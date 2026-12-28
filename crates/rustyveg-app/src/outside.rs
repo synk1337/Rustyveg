@@ -37,6 +37,17 @@ pub fn save_file(dialog: FileDialog, extension: &str) -> Option<PathBuf> {
     if robot::is_on() { robot::new_file(extension) } else { dialog.save_file() }
 }
 
+/// Opens the page of the system's settings that lets programs use the microphone.
+pub fn microphone_settings() {
+    if robot::is_on() {
+        return;
+    }
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer").arg("ms-settings:privacy-microphone").spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").spawn();
+}
+
 /// Opens the folder of a file, the file selected.
 pub fn show_in_explorer(path: &Path) {
     if robot::is_on() {

@@ -526,7 +526,7 @@ fn place(folders: &[PathBuf], name: &str) -> Result<PathBuf, String> {
 }
 
 /// Whether `path` can be written.
-fn try_in(path: &Path) -> std::io::Result<()> {
+pub fn try_in(path: &Path) -> std::io::Result<()> {
     std::fs::File::create_new(path)?;
     std::fs::remove_file(path)
 }

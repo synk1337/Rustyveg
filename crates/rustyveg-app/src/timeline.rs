@@ -1023,7 +1023,7 @@ impl Timeline {
     /// Scrolls vertically so that the track is visible.
     pub fn reveal_track(&mut self, project: &Project, kind: Kind, track: usize) {
         self.open_folder_of(project, kind, track);
-        let Some(r) = self.rows(project, 0.0).into_iter().find(|r| r.kind == kind && r.track == track) else { return };
+        let Some(r) = self.rows(project, self.scroll_y).into_iter().find(|r| r.kind == kind && r.track == track) else { return };
         if r.top < self.scroll_y {
             self.scroll_y = r.top;
         } else if r.top + r.height > self.scroll_y + self.view_h {
@@ -1292,7 +1292,11 @@ impl Timeline {
         painter.rect_filled(full, 0.0, BG);
         self.follow_folders(st);
         // The bar of the tracks is there as soon as some are out of sight.
-        let rows_height = self.layout(&st.doc.project, self.scroll_y).2;
+        let mut rows_height = self.layout(&st.doc.project, self.scroll_y).2;
+        // A voice recorded on a track that will be new: its place, under the others.
+        if st.live.as_ref().is_some_and(|l| l.track.is_none()) {
+            rows_height += AUDIO_H;
+        }
         let hidden = (rows_height + BELOW_TRACKS - (full.height() - REGION_H - RULER_H - BOTTOM_H)).max(0.0);
         let rect = if hidden > 0.0 { full.with_max_x(full.right() - TRACKS_BAR_W) } else { full };
         let lane_left = rect.left() + HEADER_W;
@@ -1348,6 +1352,12 @@ impl Timeline {
             let (a, b) = self.visible_span();
             if t < a || t > b - (b - a) * 0.05 {
                 self.scroll = (t - (b - a) * 0.2).max(0.0);
+            }
+        }
+        if let Some(live) = st.live.as_ref().filter(|l| l.begins) {
+            match live.track.and_then(|id| st.doc.project.audio_tracks.iter().position(|t| t.id == id)) {
+                Some(track) => self.reveal_track(&st.doc.project, Kind::Audio, track),
+                None => self.scroll_y = hidden,
             }
         }
         if let Some(track) = st.sounds.placed.take() {
@@ -1425,6 +1435,10 @@ impl Timeline {
             .and_then(|p| self.fade_spot(&st.doc.project, &rows, lane_left, p))
             .and_then(|s| if let FadeSpot::Cross { incoming, kind: Kind::Video, .. } = s { Some(incoming) } else { None });
         self.paint_events(ui.ctx(), st, &rows, &lane_painter, lane_left, shown_hit, spot, drop_target);
+        if let Some(live) = &st.live {
+            let lane = live.track.and_then(|id| rows.iter().find(|r| r.id == id)).map_or((rows_bottom, AUDIO_H), |r| (r.top, r.height));
+            live.paint(&lane_painter, Rect::from_x_y_ranges(lanes.x_range(), lane.0..=lane.0 + lane.1), |t| self.x_of(lane_left, t));
+        }
         let snaps = matches!(
             self.drag,
             Drag::Move { .. } | Drag::Trim { .. } | Drag::SlipTrim { .. } | Drag::Slide { .. } | Drag::Roll { .. } | Drag::SplitTrim { .. } | Drag::TransitionMove { .. } | Drag::TransitionLength { .. } | Drag::VelKey { .. } | Drag::EnvKey { .. } | Drag::Region { .. }

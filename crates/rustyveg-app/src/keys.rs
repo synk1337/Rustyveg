@@ -675,6 +675,8 @@ commands! {
     Stop,
     /// What Space does when it stops playback ([`Choice::set_pause`]).
     SpacePauses,
+    /// The bar of the microphone, then a recording, then its end ([`crate::record_ui`]).
+    Record,
     Loop,
     PreviewCursor,
     RamPreview,
@@ -761,7 +763,7 @@ impl Cmd {
             Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | RippleDelete | Duplicate | SelectAll | SelectNone | SelectUnderCursor | SelectForward | SelectForwardAll | Split | SplitAll | CutBefore | CutAfter | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | NextTake | PrevTake | Marker | NextTool | PrevTool | NormalTool | ToolShuffle | ToolSlip | ToolSlide | ToolStretch | ToolRazor | ToolEnvelope | ToolSelection | ToolZoom => Section::Edit,
             EdgeStart | EdgeEnd | EdgeNearest | EdgeToCursor | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgeFiveLeft | NudgeFiveRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | PitchOctaveUp | PitchOctaveDown | PitchReset => Section::Events,
             PrevTrack | NextTrack | InsertAudioTrack | InsertVideoTrack | InsertAdjustment | InsertTitle | NewTimeline | Nest | AlignSounds | Cameras | PrevTimeline | NextTimeline | FolderTracks | ToggleFolders | Mute | MuteOnly | Solo | SoloOnly | Snapping | Ripple | VolumeEnvelope | RemoveVolumeEnvelope | BalanceEnvelope | RemoveBalanceEnvelope | BalanceLeft | BalanceRight => Section::Tracks,
-            PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | SpacePauses | Loop | PreviewCursor | RamPreview | ClearRamPreview => Section::Playback,
+            PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | SpacePauses | Record | Loop | PreviewCursor | RamPreview | ClearRamPreview => Section::Playback,
             SourcePlace | SourceInsert | SourceEnd | SourceKeep => Section::Source,
         }
     }
@@ -948,6 +950,7 @@ impl Cmd {
             PlayFromStart => n_("Play from the start (of the region when looping)"),
             PlayPause => n_("Play / pause (the cursor stays)"),
             Stop => n_("Stop (back to the start point)"),
+            Record => n_("Record your voice on the timeline: the microphone first, then again to start and to stop"),
             SpacePauses => n_("Pause in place: Space stops where playback is, or goes back to where it started"),
             Loop => n_("Loop playback"),
             PreviewCursor => n_("Hear / see one second at the cursor"),
@@ -974,6 +977,7 @@ const VEGAS: &[(Chord, Cmd)] = &[
     (k(Key::F12).ctrl(), Cmd::PlayPause),
     (k(Key::Escape), Cmd::Stop),
     (k(Key::Space).ctrl().shift(), Cmd::SpacePauses),
+    (k(Key::R).ctrl(), Cmd::Record),
     (k(Key::Q), Cmd::Loop),
     (k(Key::L).ctrl().shift(), Cmd::Loop),
     (k(Key::Num0).pad(), Cmd::PreviewCursor),

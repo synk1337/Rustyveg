@@ -276,6 +276,11 @@ impl App {
         if crate::text_ui::command(&mut self.st, cmd, ctx) {
             return;
         }
+        // What plays or stops ends the recording of a voice, and nothing else.
+        let ends = matches!(cmd, Cmd::PlayStop | Cmd::PlayAnywhere | Cmd::PlayFromStart | Cmd::PlayPause | Cmd::PreviewCursor | Cmd::RamPreview) || (cmd == Cmd::Stop && !egui::Popup::is_any_open(ctx));
+        if ends && self.end_recording() {
+            return;
+        }
         let rate = self.st.doc.project.settings.frame_rate;
         let frame = rate.frame_duration();
         let cursor = self.st.cursor;
@@ -723,6 +728,7 @@ impl App {
             }
             Cmd::PlayPause => self.play_pause(),
             Cmd::SpacePauses => self.switch_pause(),
+            Cmd::Record => self.recorder.press(&mut self.st, &mut self.playback),
             // An open menu closes, and nothing else happens.
             Cmd::Stop if egui::Popup::is_any_open(ctx) => {}
             Cmd::Stop => self.escape(ctx),

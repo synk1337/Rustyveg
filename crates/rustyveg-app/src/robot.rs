@@ -554,6 +554,14 @@ impl Robot {
                 self.files = Some((files, false));
                 self.pause(4);
             }
+            97 if self.dice.once_in(2) => {
+                // A voice: the bar, then the recording, then anything at all until something ends it.
+                self.do_it("voice".into());
+                for _ in 0..2 {
+                    self.key(Key::R, Modifiers::COMMAND | Modifiers::CTRL);
+                    self.pause(12);
+                }
+            }
             97 => {
                 let (ctrl, alt) = (Modifiers::COMMAND | Modifiers::CTRL, Modifiers::ALT);
                 let (key, modifiers) = *self.dice.pick(&[(Key::N, ctrl | alt), (Key::N, alt), (Key::N, alt), (Key::PageUp, ctrl), (Key::PageDown, ctrl), (Key::PageDown, ctrl), (Key::D, ctrl | Modifiers::SHIFT), (Key::D, ctrl | Modifiers::SHIFT), (Key::Num1, Modifiers::NONE), (Key::Num2, Modifiers::NONE), (Key::Num3, Modifiers::NONE), (Key::F, ctrl), (Key::F, ctrl | Modifiers::SHIFT), (Key::F, alt), (Key::T, Modifiers::SHIFT), (Key::T, ctrl | Modifiers::SHIFT)]);

@@ -791,6 +791,10 @@ msgstr "Все дорожки и маркеры"
 msgid "All your flares and all the elements you kept, in one file, with their pictures"
 msgstr "Все ваши блики и все сохранённые элементы в одном файле, вместе с картинками"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Allow it…"
+msgstr "Разрешить…"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Alpha"
 msgstr "Альфа"
@@ -946,6 +950,10 @@ msgstr "На каждую долю другая часть изображени�
 msgid "Another passage of a clip"
 msgstr "Другой отрывок клипа"
 
+#: crates/rustyveg-app/src/microphone.rs
+msgid "Another program keeps the microphone for itself"
+msgstr "Другая программа заняла микрофон только для себя"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Another shape in the same place, with its keyframes and its tracking"
 msgstr "Другая форма на том же месте, с её ключевыми кадрами и отслеживанием"
@@ -1080,6 +1088,10 @@ msgstr "Не меньше 1440p: YouTube сохраняет гораздо бо�
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "At most"
 msgstr "Не больше"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "At once"
+msgstr "Сразу"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the cursor"
@@ -2021,7 +2033,7 @@ msgstr "Центр или края"
 msgid "Center the view on the cursor"
 msgstr "Центрировать вид по курсору"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
 msgid "Change"
 msgstr "Изменение"
 
@@ -2224,6 +2236,10 @@ msgstr "Чистый кеинг"
 #: crates/rustyveg-app/src/voice_ui.rs
 msgid "Clean the voice"
 msgstr "Очистить голос"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Clean the voice: hiss, a fan, a keyboard go away behind it. It is an effect of the clip, that can be taken off later"
+msgstr "Очистить голос: шипение, вентилятор и клавиатура исчезают за ним. Это эффект клипа, который потом можно убрать"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Clean title"
@@ -2528,6 +2544,10 @@ msgstr "Закрыть этот медиафайл"
 #: crates/rveg-engine/src/moves.rs
 msgid "Close-up, wide shot, close-up: one change per beat, as if there were two cameras"
 msgstr "Крупно, общий план, крупно: смена на каждую долю, словно снимают две камеры"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Close: the microphone is turned off"
+msgstr "Закрыть: микрофон выключится"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Closed hi-hat"
@@ -3306,6 +3326,10 @@ msgstr "Низкий свист"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Default layout"
 msgstr "Компоновка по умолчанию"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Default microphone"
+msgstr "Микрофон по умолчанию"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Default transition"
@@ -5669,6 +5693,10 @@ msgstr "Плавные начало и конец (по умолчанию дл�
 msgid "Gentle start and finish (default)"
 msgstr "Плавные начало и конец (по умолчанию)"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Get ready to speak"
+msgstr "Приготовьтесь говорить"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "Gets closer while going from one corner to the other: for photos"
 msgstr "Приближается, двигаясь из угла в угол: для фотографий"
@@ -6100,6 +6128,10 @@ msgstr "Выстрел в голову"
 msgid "Hear / see one second at the cursor"
 msgstr "Прослушать / просмотреть одну секунду у курсора"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Hear the project while you speak: with headphones, otherwise the microphone hears it too. Off: the speakers are silent"
+msgstr "Слышать проект, пока вы говорите: в наушниках, иначе его услышит и микрофон. Выключено: динамики молчат"
+
 #: crates/rveg-core/src/path.rs crates/rveg-video/src/transition.rs
 msgid "Heart"
 msgstr "Сердце"
@@ -6340,6 +6372,10 @@ msgstr "Сколько открыт затвор, пока движется ра
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "Сколько открыт затвор: 50 % — как у кинокамеры, 100 % — очень сильно. Действует на любое видео, какой бы ни была его частота кадров."
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "How loud your voice is: up to about two thirds is right. In the red, it is distorted: speak further away, or lower the microphone in the settings of the system"
+msgstr "Громкость вашего голоса: примерно до двух третей — хорошо. В красной зоне он искажается: говорите дальше от микрофона или убавьте его в настройках системы"
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "How many of the best ones are taken"
 msgstr "Сколько лучших моментов взять"
@@ -6571,6 +6607,10 @@ msgstr "В окне просмотра: это изображение слева
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "In this project if its timeline is empty, otherwise in a new one"
 msgstr "В этом проекте, если его таймлайн пуст, иначе в новом"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "In {n} s"
+msgstr "Через {n} с"
 
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Infrared"
@@ -8070,6 +8110,10 @@ msgstr "Металлический свист"
 msgid "Metronome"
 msgstr "Метроном"
 
+#: crates/rustyveg-app/src/microphone.rs crates/rustyveg-app/src/record_ui.rs
+msgid "Microphone"
+msgstr "Микрофон"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Mid 1: Q"
 msgstr "СЧ 1: Q"
@@ -8181,6 +8225,10 @@ msgstr "Моно"
 #: crates/rveg-audio/src/presets.rs
 msgid "Monster voice"
 msgstr "Голос монстра"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "More settings"
+msgstr "Другие настройки"
 
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Morning mist"
@@ -8590,7 +8638,7 @@ msgstr "Новый таймлайн или один из убранных"
 msgid "New to editing? Keep Vegas Pro. F1 shows all the keys, at any time: it changes them one by one, or takes those of another editor."
 msgstr "Впервые монтируете? Оставьте Vegas Pro. F1 в любой момент показывает все клавиши: их можно менять по одной или взять клавиши другой программы."
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "New track"
 msgstr "Новая дорожка"
 
@@ -8798,6 +8846,10 @@ msgstr "Без стиля"
 msgid "No marker {n} ({key} to add one)"
 msgstr "Нет маркера {n} ({key} — добавить)"
 
+#: crates/rustyveg-app/src/microphone.rs
+msgid "No microphone is plugged in"
+msgstr "Микрофон не подключён"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "No music"
 msgstr "Без музыки"
@@ -8974,6 +9026,10 @@ msgstr "Ничего не обрезается: изображение пове�
 msgid "Nothing is followed"
 msgstr "Ничего не отслеживается"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Nothing is heard"
+msgstr "Ничего не слышно"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Nothing is heard in it"
 msgstr "В нём ничего не слышно"
@@ -9033,6 +9089,14 @@ msgstr "Нечего отменять"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Nothing was filmed here"
 msgstr "Здесь ничего не снято"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Nothing was heard: the microphone may be turned off, by a button on it or in the settings of the system"
+msgstr "Ничего не было слышно: возможно, микрофон выключен кнопкой на нём или в настройках системы"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Nothing was recorded"
+msgstr "Ничего не записано"
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Nothing would be left of the object: add the right part first"
@@ -9594,13 +9658,25 @@ msgstr "Открытие файлов: {ready}/{n}…"
 msgid "Opening the GPU…"
 msgstr "Инициализация видеокарты…"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Opening the microphone"
+msgstr "Открытие микрофона"
+
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Opening the template…"
 msgstr "Открытие шаблона…"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Opening…"
+msgstr "Открытие…"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
 msgstr "Открывает проект таким, каким он был тогда. Ctrl+Z вернёт последнее сохранённое состояние."
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Opens the settings of Windows: turn on the access to the microphone, for desktop apps too"
+msgstr "Открывает настройки Windows: включите доступ к микрофону, в том числе для классических приложений"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Opens the “Effects” panel: add, adjust, reorder"
@@ -10254,6 +10330,10 @@ msgstr "Скорость воспроизведения"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Playback rate {value}%"
 msgstr "Скорость воспроизведения {value}%"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Playback stopped for a moment while you were speaking: check that the voice is in its place from there"
+msgstr "Воспроизведение на мгновение остановилось, пока вы говорили: проверьте, что дальше голос на своём месте"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Plays by itself, in a loop, without sound. For a few seconds."
@@ -10982,9 +11062,41 @@ msgstr "Вернуть область (курсор в её начало, вос
 msgid "Recent peak (dB)"
 msgstr "Недавний пик (дБ)"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Record"
+msgstr "Записать"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Record a voice"
+msgstr "Записать голос"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Record stop"
 msgstr "Остановка пластинки"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Record your voice on the timeline: the microphone first, then again to start and to stop"
+msgstr "Записать свой голос на таймлайн: сначала микрофон, затем ещё раз — начать и остановить"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Record your voice on the timeline: the microphone, its level, the countdown"
+msgstr "Записать свой голос на таймлайн: микрофон, его уровень, обратный отсчёт"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Recording"
+msgstr "Запись"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Recording canceled"
+msgstr "Запись отменена"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Recording, on a new track"
+msgstr "Запись, на новую дорожку"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Records your voice at the playhead while the project plays. In a region: from its start to its end; looped, each turn is a take. Again from the start of a voice: another take of it"
+msgstr "Записывает ваш голос от курсора, пока воспроизводится проект. В области: от её начала до конца; в цикле каждый проход — дубль. Снова с начала голоса: ещё один его дубль"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Recover"
@@ -12509,6 +12621,10 @@ msgstr "Показать или скрыть элемент блика"
 msgid "Show the back"
 msgstr "Показывать обратную сторону"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Show the folder of the recordings"
+msgstr "Показать папку записей"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Show what it removes"
 msgstr "Показать удаляемое"
@@ -13426,7 +13542,7 @@ msgstr "Стикер"
 msgid "Sticker text"
 msgstr "Текст-наклейка"
 
-#: crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/stabilize_ui.rs
+#: crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop"
 msgstr "Стоп"
 
@@ -13485,6 +13601,10 @@ msgstr "Остановлено: ничего не сдвинуто"
 #: crates/rustyveg-app/src/separate_ui.rs
 msgid "Stopped: the sound stays as it is"
 msgstr "Остановлено: звук остаётся прежним"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Stops here and keeps what was said"
+msgstr "Останавливает здесь и сохраняет сказанное"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
@@ -14010,6 +14130,10 @@ msgstr "Копирование продолжается; ход виден на 
 msgid "The corrected image"
 msgstr "Скорректированное изображение"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The countdown, on the picture. What comes before plays meanwhile"
+msgstr "Обратный отсчёт, поверх изображения. Тем временем воспроизводится то, что идёт раньше"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "The cross on the object it follows: it is in the preview, and can be dragged where it drifted"
 msgstr "Крестик на объекте, за которым идёт движение: он в просмотре, и его можно перетащить там, где он сбился"
@@ -14246,6 +14370,30 @@ msgstr "Медиафайлы проекта ещё открываются."
 msgid "The media opened, to look at it and trim it"
 msgstr "Открытый медиафайл для просмотра и обрезки"
 
+#: crates/rustyveg-app/src/microphone.rs
+msgid "The microphone does not answer"
+msgstr "Микрофон не отвечает"
+
+#: crates/rustyveg-app/src/microphone.rs
+msgid "The microphone does not work: {error}"
+msgstr "Микрофон не работает: {error}"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The microphone is late by"
+msgstr "Задержка микрофона"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The microphone is ready: {key} starts the recording at the playhead"
+msgstr "Микрофон готов: {key} начинает запись у курсора"
+
+#: crates/rustyveg-app/src/microphone.rs
+msgid "The microphone was unplugged"
+msgstr "Микрофон отключён"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The microphone. It is only on while this bar is open"
+msgstr "Микрофон. Он включён, только пока открыта эта панель"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The midtones (black and white don't move)"
 msgstr "Средние тона (чёрный и белый не сдвигаются)"
@@ -14449,6 +14597,10 @@ msgstr "Рампа сжимается или растягивается по д�
 msgid "The range of light of the project, for the screens that have it"
 msgstr "Световой диапазон проекта, для экранов, которые его поддерживают"
 
+#: crates/rustyveg-app/src/microphone.rs
+msgid "The recording cannot be written: {error}"
+msgstr "Не удаётся записать файл: {error}"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "The recordings of the project are listened to: kills, gunshots, shouts, laughs. The best moments take the empty places"
 msgstr "Записи проекта прослушиваются: убийства, выстрелы, крики, смех. Лучшие моменты занимают пустые места"
@@ -14549,6 +14701,10 @@ msgstr "Размеры, разрешённые Discord"
 msgid "The soft light around the source, from a hot core to a wide haze"
 msgstr "Мягкий свет вокруг источника, от горячего ядра до широкой дымки"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The sound card has changed"
+msgstr "Аудиовыход изменился"
+
 #: crates/rustyveg-app/src/separate_ui.rs
 msgid "The sound could not be separated: {error}"
 msgstr "Не удалось разделить звук: {error}"
@@ -14640,6 +14796,10 @@ msgstr "Таймлайн останется в медиафайлах проек
 msgid "The title, the picture or the video goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "Титр, картинка или видео движется с объектом другого клипа: щёлкните объект в просмотре, он отслеживается сам"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The track of your voice. Where something is in its way, it goes to another one: nothing is ever covered"
+msgstr "Дорожка вашего голоса. Если на ней что-то мешает, он попадает на другую: ничего никогда не перекрывается"
+
 #: crates/rustyveg-app/src/listening.rs
 msgid "The track on which someone speaks. With the microphone apart from the game, the words are understood better."
 msgstr "Дорожка, на которой говорят. Когда микрофон записан отдельно от игры, слова распознаются лучше."
@@ -14663,6 +14823,10 @@ msgstr "Расшифровка на всю высоту слева: для ин�
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The usual range, for every screen"
 msgstr "Обычный диапазон, для любого экрана"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The voice could not be opened: it is in {path}"
+msgstr "Не удалось открыть голос: он в {path}"
 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "The voice sings higher or lower and stays that of the same person, neither a mouse nor a giant. Drums and consonants keep their sound."
@@ -15164,6 +15328,10 @@ msgstr "Уровни тона"
 msgid "Too long for {size}: export a shorter part, or allow a larger file."
 msgstr "Слишком долго для {size}: экспортируйте фрагмент короче или разрешите файл больше."
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Too loud"
+msgstr "Слишком громко"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Too shaky to hide the edges at all times: they show now and then. Shorten the smoothing, or stop correcting the rotation."
 msgstr "Слишком сильное дрожание, чтобы всегда скрывать края: иногда они видны. Сократите сглаживание или отключите коррекцию поворота."
@@ -15426,6 +15594,10 @@ msgstr "Штатив"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "True speed curves"
 msgstr "Истинные кривые скорости"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Try again"
+msgstr "Повторить попытку"
 
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "Try it"
@@ -15875,7 +16047,7 @@ msgstr "Яркий"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "Яркие цвета, не пережигающие тона кожи (красочность), энергичный контраст."
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-engine/src/apart.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/record_ui.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/voice_over.rs
 msgid "Voice"
 msgstr "Голос"
 
@@ -15895,13 +16067,25 @@ msgstr "Чёткий голос"
 msgid "Voice cleanup"
 msgstr "Очистка голоса"
 
+#: crates/rustyveg-app/src/record_ui.rs crates/rveg-engine/src/voice_over.rs
+msgid "Voice {n}"
+msgstr "Голос {n}"
+
 #: crates/rustyveg-app/src/separate_ui.rs
 msgid "Voice, drums, bass and other instruments"
 msgstr "Голос, ударные, бас и другие инструменты"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Voice, from the microphone…"
+msgstr "Голос, с микрофона…"
+
 #: crates/rustyveg-app/src/separate_ui.rs
 msgid "Voice, music and sound effects"
 msgstr "Голос, музыка и звуковые эффекты"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
+msgstr "Голос сам встаёт туда, где он был сказан. Некоторые беспроводные микрофоны и программы, меняющие голос, запаздывают и не сообщают об этом: если ваш всегда опаздывает, укажите здесь, на сколько"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
@@ -16322,6 +16506,10 @@ msgstr "Форма окна"
 msgid "Windows"
 msgstr "Окна"
 
+#: crates/rustyveg-app/src/microphone.rs
+msgid "Windows does not let programs use the microphone"
+msgstr "Windows не даёт программам использовать микрофон"
+
 #: crates/rveg-video/src/looks.rs
 msgid "Winter"
 msgstr "Зима"
@@ -16437,6 +16625,10 @@ msgstr "Ваши звуки появятся здесь вместе со зву
 #: crates/rveg-engine/src/starters.rs crates/rveg-video/src/fx.rs
 msgid "Your title"
 msgstr "Ваш заголовок"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Your voice starts here"
+msgstr "Ваш голос начинается здесь"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Yours"
@@ -16846,7 +17038,7 @@ msgstr "сумма остальных"
 msgid "more than 2 GB in one file"
 msgstr "больше 2 ГБ в одном файле"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
+#: crates/rustyveg-app/src/record_ui.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
 msgstr "мс"
 
@@ -17114,6 +17306,10 @@ msgstr "диск заполнен: ничего не сохранено"
 #: crates/rveg-engine/src/export.rs crates/rveg-media/src/convert.rs
 msgid "the file could not be written ({error})"
 msgstr "не удалось записать файл ({error})"
+
+#: crates/rustyveg-app/src/microphone.rs
+msgid "the file has reached 4 GB"
+msgstr "файл достиг 4 ГБ"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "the file is too large"
@@ -17583,7 +17779,7 @@ msgstr "{name}: программный рендеринг, медленнее п
 msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
 msgstr "{name}: здесь объект не виден. Если он всё же есть, перетащите крестик на него"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/record_ui.rs
 msgid "{name}: {error}"
 msgstr "{name}: {error}"
 
@@ -18331,6 +18527,10 @@ msgstr "{tool}: {help}"
 msgid "{track} (off)"
 msgstr "{track} (выкл.)"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "{trouble}: what was said until then is kept"
+msgstr "{trouble}: всё, что было сказано до этого, сохранено"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "{value}%"
@@ -18601,6 +18801,14 @@ msgstr "«{name}» помещён на {time}"
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "“{name}” placed: it strikes at {time}"
 msgstr "«{name}» помещён: удар на {time}"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "“{name}” recorded on “{track}”"
+msgstr "«{name}» записан на «{track}»"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "“{name}” recorded: the clip has {n} takes, choose one in its menu"
+msgstr "«{name}» записан: дублей у клипа — {n}, выберите один в его меню"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” saved among your flares"

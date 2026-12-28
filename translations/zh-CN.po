@@ -792,6 +792,10 @@ msgstr "所有轨道和标记"
 msgid "All your flares and all the elements you kept, in one file, with their pictures"
 msgstr "您的所有光晕和保留的所有元素，连同图片放在一个文件里"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Allow it…"
+msgstr "允许…"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Alpha"
 msgstr "Alpha"
@@ -945,6 +949,10 @@ msgstr "每拍切换到画面的另一部分：展示照片细节"
 msgid "Another passage of a clip"
 msgstr "剪辑的另一段"
 
+#: crates/rustyveg-app/src/microphone.rs
+msgid "Another program keeps the microphone for itself"
+msgstr "另一个程序独占了麦克风"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Another shape in the same place, with its keyframes and its tracking"
 msgstr "在同一位置换成另一种形状，保留关键帧和跟踪"
@@ -1077,6 +1085,10 @@ msgstr "至少 1440p：即使影片以 1080p 剪辑，YouTube 也能保留更多
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "At most"
 msgstr "最多"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "At once"
+msgstr "立即"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the cursor"
@@ -2018,7 +2030,7 @@ msgstr "中心或边缘"
 msgid "Center the view on the cursor"
 msgstr "将视图以光标为中心"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
 msgid "Change"
 msgstr "更改"
 
@@ -2221,6 +2233,10 @@ msgstr "干净抠像"
 #: crates/rustyveg-app/src/voice_ui.rs
 msgid "Clean the voice"
 msgstr "净化人声"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Clean the voice: hiss, a fan, a keyboard go away behind it. It is an effect of the clip, that can be taken off later"
+msgstr "净化人声：嘶声、风扇和键盘声会在人声背后消失。这是片段的一个效果，之后可以移除"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Clean title"
@@ -2521,6 +2537,10 @@ msgstr "关闭此媒体"
 #: crates/rveg-engine/src/moves.rs
 msgid "Close-up, wide shot, close-up: one change per beat, as if there were two cameras"
 msgstr "特写、全景、特写：每拍切换一次，如同两台摄像机"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Close: the microphone is turned off"
+msgstr "关闭：麦克风随之关闭"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Closed hi-hat"
@@ -3295,6 +3315,10 @@ msgstr "低沉嗖声"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Default layout"
 msgstr "默认布局"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Default microphone"
+msgstr "默认麦克风"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Default transition"
@@ -5642,6 +5666,10 @@ msgstr "缓入缓出（视频默认）"
 msgid "Gentle start and finish (default)"
 msgstr "缓入缓出（默认）"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Get ready to speak"
+msgstr "准备说话"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "Gets closer while going from one corner to the other: for photos"
 msgstr "从一角移到另一角并逐渐靠近：适合照片"
@@ -6067,6 +6095,10 @@ msgstr "爆头"
 msgid "Hear / see one second at the cursor"
 msgstr "试听 / 查看光标处的一秒"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Hear the project while you speak: with headphones, otherwise the microphone hears it too. Off: the speakers are silent"
+msgstr "说话时听到项目：请戴耳机，否则麦克风也会录到。关闭：扬声器静音"
+
 #: crates/rveg-core/src/path.rs crates/rveg-video/src/transition.rs
 msgid "Heart"
 msgstr "心形"
@@ -6307,6 +6339,10 @@ msgstr "取景框移动时快门开启的时长：0% 清晰，50% 如同电影�
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "快门开启的时长：50% 如同电影摄影机，100% 非常强。适用于所有视频，无论帧率是多少。"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "How loud your voice is: up to about two thirds is right. In the red, it is distorted: speak further away, or lower the microphone in the settings of the system"
+msgstr "你的声音有多大：到三分之二左右正合适。到红色就会失真：离远一点说，或在系统设置中调低麦克风"
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "How many of the best ones are taken"
 msgstr "选取最好的几个"
@@ -6538,6 +6574,10 @@ msgstr "在预览中：分隔线左侧为此图像，右侧为镜头"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "In this project if its timeline is empty, otherwise in a new one"
 msgstr "若时间线为空则用于此项目，否则新建项目"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "In {n} s"
+msgstr "{n} 秒后"
 
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Infrared"
@@ -8025,6 +8065,10 @@ msgstr "金属嗖声"
 msgid "Metronome"
 msgstr "节拍器"
 
+#: crates/rustyveg-app/src/microphone.rs crates/rustyveg-app/src/record_ui.rs
+msgid "Microphone"
+msgstr "麦克风"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Mid 1: Q"
 msgstr "中频 1：Q"
@@ -8136,6 +8180,10 @@ msgstr "单声道"
 #: crates/rveg-audio/src/presets.rs
 msgid "Monster voice"
 msgstr "怪物嗓音"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "More settings"
+msgstr "更多设置"
 
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Morning mist"
@@ -8545,7 +8593,7 @@ msgstr "新建时间线，或打开收起的时间线"
 msgid "New to editing? Keep Vegas Pro. F1 shows all the keys, at any time: it changes them one by one, or takes those of another editor."
 msgstr "第一次剪辑？保留 Vegas Pro 即可。随时按 F1 可查看所有按键：可以逐个更改，也可以换用其他软件的按键。"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "New track"
 msgstr "新轨道"
 
@@ -8753,6 +8801,10 @@ msgstr "无风格"
 msgid "No marker {n} ({key} to add one)"
 msgstr "没有标记 {n}（按 {key} 添加）"
 
+#: crates/rustyveg-app/src/microphone.rs
+msgid "No microphone is plugged in"
+msgstr "没有连接麦克风"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "No music"
 msgstr "没有音乐"
@@ -8929,6 +8981,10 @@ msgstr "不裁切：完整画面叠在放大并模糊的自身之上"
 msgid "Nothing is followed"
 msgstr "未跟踪任何对象"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Nothing is heard"
+msgstr "听不到声音"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Nothing is heard in it"
 msgstr "其中没有任何声音"
@@ -8988,6 +9044,14 @@ msgstr "没有可撤销的操作"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Nothing was filmed here"
 msgstr "此处没有拍摄的画面"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Nothing was heard: the microphone may be turned off, by a button on it or in the settings of the system"
+msgstr "没有听到任何声音：麦克风可能被其上的按钮或系统设置关闭了"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Nothing was recorded"
+msgstr "没有录到任何内容"
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Nothing would be left of the object: add the right part first"
@@ -9525,13 +9589,25 @@ msgstr "正在打开文件：{ready}/{n}…"
 msgid "Opening the GPU…"
 msgstr "正在打开 GPU…"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Opening the microphone"
+msgstr "正在打开麦克风"
+
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Opening the template…"
 msgstr "正在打开模板…"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Opening…"
+msgstr "正在打开…"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
 msgstr "打开当时的项目。按 Ctrl+Z 可回到上次保存的状态。"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Opens the settings of Windows: turn on the access to the microphone, for desktop apps too"
+msgstr "打开 Windows 设置：开启麦克风访问权限，桌面应用也要开启"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Opens the “Effects” panel: add, adjust, reorder"
@@ -10179,6 +10255,10 @@ msgstr "播放速率"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Playback rate {value}%"
 msgstr "播放速率 {value}%"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Playback stopped for a moment while you were speaking: check that the voice is in its place from there"
+msgstr "你说话时播放停顿了一下：请检查从那里起人声的位置是否正确"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Plays by itself, in a loop, without sound. For a few seconds."
@@ -10897,9 +10977,41 @@ msgstr "调用区域（光标移至其开头，播放至其结尾）"
 msgid "Recent peak (dB)"
 msgstr "近期峰值（dB）"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Record"
+msgstr "录制"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Record a voice"
+msgstr "录制人声"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Record stop"
 msgstr "唱片停转"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Record your voice on the timeline: the microphone first, then again to start and to stop"
+msgstr "在时间线上录制你的声音：先打开麦克风，再按一次开始，再按一次停止"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Record your voice on the timeline: the microphone, its level, the countdown"
+msgstr "在时间线上录制你的声音：麦克风、电平、倒计时"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Recording"
+msgstr "正在录制"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Recording canceled"
+msgstr "录制已取消"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Recording, on a new track"
+msgstr "正在录制到新轨道"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Records your voice at the playhead while the project plays. In a region: from its start to its end; looped, each turn is a take. Again from the start of a voice: another take of it"
+msgstr "在项目播放时从光标处录制你的声音。在区域内：从区域开头到结尾；循环时每一遍是一个版本。从某段人声的开头再录一次：成为它的另一个版本"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Recover"
@@ -12422,6 +12534,10 @@ msgstr "显示或隐藏光晕元素"
 msgid "Show the back"
 msgstr "显示背面"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Show the folder of the recordings"
+msgstr "显示录音文件夹"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Show what it removes"
 msgstr "显示被移除的部分"
@@ -13333,7 +13449,7 @@ msgstr "贴纸"
 msgid "Sticker text"
 msgstr "贴纸文字"
 
-#: crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/stabilize_ui.rs
+#: crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop"
 msgstr "停止"
 
@@ -13392,6 +13508,10 @@ msgstr "已停止：没有移动任何内容"
 #: crates/rustyveg-app/src/separate_ui.rs
 msgid "Stopped: the sound stays as it is"
 msgstr "已停止：声音保持不变"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Stops here and keeps what was said"
+msgstr "在此停止并保留已说的内容"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
@@ -13917,6 +14037,10 @@ msgstr "复制会继续；底部的栏会显示进度"
 msgid "The corrected image"
 msgstr "校正后的图像"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The countdown, on the picture. What comes before plays meanwhile"
+msgstr "倒计时，显示在画面上。此时会播放之前的部分"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "The cross on the object it follows: it is in the preview, and can be dragged where it drifted"
 msgstr "其跟随对象上的十字：位于预览中，偏离之处可拖动修正"
@@ -14153,6 +14277,30 @@ msgstr "项目的媒体仍在打开。"
 msgid "The media opened, to look at it and trim it"
 msgstr "已打开的媒体，可查看并裁剪"
 
+#: crates/rustyveg-app/src/microphone.rs
+msgid "The microphone does not answer"
+msgstr "麦克风没有响应"
+
+#: crates/rustyveg-app/src/microphone.rs
+msgid "The microphone does not work: {error}"
+msgstr "麦克风无法工作：{error}"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The microphone is late by"
+msgstr "麦克风延迟"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The microphone is ready: {key} starts the recording at the playhead"
+msgstr "麦克风已就绪：按 {key} 从光标处开始录制"
+
+#: crates/rustyveg-app/src/microphone.rs
+msgid "The microphone was unplugged"
+msgstr "麦克风已被拔出"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The microphone. It is only on while this bar is open"
+msgstr "麦克风。只在此栏打开时开启"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The midtones (black and white don't move)"
 msgstr "中间调（黑色和白色不变）"
@@ -14354,6 +14502,10 @@ msgstr "渐变会缩短或拉长，与剪辑等长"
 msgid "The range of light of the project, for the screens that have it"
 msgstr "项目的亮度范围，适用于支持它的屏幕"
 
+#: crates/rustyveg-app/src/microphone.rs
+msgid "The recording cannot be written: {error}"
+msgstr "无法写入录音：{error}"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "The recordings of the project are listened to: kills, gunshots, shouts, laughs. The best moments take the empty places"
 msgstr "分析项目中的录像：击杀、枪声、喊叫、笑声。精彩时刻会填入空位"
@@ -14454,6 +14606,10 @@ msgstr "Discord 允许的大小"
 msgid "The soft light around the source, from a hot core to a wide haze"
 msgstr "光源周围的柔光，从炽热核心到宽阔雾气"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The sound card has changed"
+msgstr "音频输出已改变"
+
 #: crates/rustyveg-app/src/separate_ui.rs
 msgid "The sound could not be separated: {error}"
 msgstr "无法分离声音：{error}"
@@ -14543,6 +14699,10 @@ msgstr "时间线仍保留在项目媒体和 + 菜单中"
 msgid "The title, the picture or the video goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "标题、图片或视频随另一剪辑中的对象移动：在预览中单击该对象，即会自动跟踪"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The track of your voice. Where something is in its way, it goes to another one: nothing is ever covered"
+msgstr "你的人声所在的轨道。若有东西挡路，就会放到另一条轨道：绝不会覆盖任何内容"
+
 #: crates/rustyveg-app/src/listening.rs
 msgid "The track on which someone speaks. With the microphone apart from the game, the words are understood better."
 msgstr "有人说话的轨道。麦克风与游戏声分开时，识别更准确。"
@@ -14566,6 +14726,10 @@ msgstr "左侧整列为文字稿：适合访谈、教程、播客。剪辑属性
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The usual range, for every screen"
 msgstr "常规范围，适用于所有屏幕"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "The voice could not be opened: it is in {path}"
+msgstr "无法打开人声：它在 {path}"
 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "The voice sings higher or lower and stays that of the same person, neither a mouse nor a giant. Drums and consonants keep their sound."
@@ -15067,6 +15231,10 @@ msgstr "色阶数"
 msgid "Too long for {size}: export a shorter part, or allow a larger file."
 msgstr "对 {size} 来说太长：请导出更短的片段，或允许更大的文件。"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Too loud"
+msgstr "太响"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Too shaky to hide the edges at all times: they show now and then. Shorten the smoothing, or stop correcting the rotation."
 msgstr "抖动过大，无法始终隐藏边缘：偶尔会露出。请缩短平滑时长，或停止校正旋转。"
@@ -15327,6 +15495,10 @@ msgstr "三脚架"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "True speed curves"
 msgstr "真实速度曲线"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Try again"
+msgstr "重试"
 
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "Try it"
@@ -15776,7 +15948,7 @@ msgstr "鲜艳"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "鲜艳而不会让肤色过饱和的色彩（自然饱和度），对比度强劲。"
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-engine/src/apart.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/record_ui.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/voice_over.rs
 msgid "Voice"
 msgstr "人声"
 
@@ -15796,13 +15968,25 @@ msgstr "人声清晰度"
 msgid "Voice cleanup"
 msgstr "人声净化"
 
+#: crates/rustyveg-app/src/record_ui.rs crates/rveg-engine/src/voice_over.rs
+msgid "Voice {n}"
+msgstr "人声 {n}"
+
 #: crates/rustyveg-app/src/separate_ui.rs
 msgid "Voice, drums, bass and other instruments"
 msgstr "人声、鼓组、贝斯和其他乐器"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Voice, from the microphone…"
+msgstr "人声（来自麦克风）…"
+
 #: crates/rustyveg-app/src/separate_ui.rs
 msgid "Voice, music and sound effects"
 msgstr "人声、音乐和音效"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
+msgstr "人声会自动放在你说出它的位置。有些无线麦克风和变声程序会有延迟却不告知：如果你的声音总是偏晚，请在此填写偏晚多少"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
@@ -16221,6 +16405,10 @@ msgstr "窗口形状"
 msgid "Windows"
 msgstr "窗口"
 
+#: crates/rustyveg-app/src/microphone.rs
+msgid "Windows does not let programs use the microphone"
+msgstr "Windows 不允许程序使用麦克风"
+
 #: crates/rveg-video/src/looks.rs
 msgid "Winter"
 msgstr "冬日"
@@ -16336,6 +16524,10 @@ msgstr "你的声音会与子文件夹中的声音一起显示在这里；文件
 #: crates/rveg-engine/src/starters.rs crates/rveg-video/src/fx.rs
 msgid "Your title"
 msgstr "你的标题"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "Your voice starts here"
+msgstr "你的声音从这里开始"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Yours"
@@ -16745,7 +16937,7 @@ msgstr "其他声音的混音"
 msgid "more than 2 GB in one file"
 msgstr "单个文件超过 2 GB"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
+#: crates/rustyveg-app/src/record_ui.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
 msgstr "ms"
 
@@ -17007,6 +17199,10 @@ msgstr "磁盘已满：没有保留任何内容"
 #: crates/rveg-engine/src/export.rs crates/rveg-media/src/convert.rs
 msgid "the file could not be written ({error})"
 msgstr "无法写入文件（{error}）"
+
+#: crates/rustyveg-app/src/microphone.rs
+msgid "the file has reached 4 GB"
+msgstr "文件已达到 4 GB"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "the file is too large"
@@ -17460,7 +17656,7 @@ msgstr "{name}：软件渲染，比 CPU 还慢"
 msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
 msgstr "{name}：此处看不到对象。如果对象在画面中，请将其拖到对象上"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/record_ui.rs
 msgid "{name}: {error}"
 msgstr "{name}：{error}"
 
@@ -18024,6 +18220,10 @@ msgstr "{tool}：{help}"
 msgid "{track} (off)"
 msgstr "{track}（已关闭）"
 
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "{trouble}: what was said until then is kept"
+msgstr "{trouble}：在此之前说的内容已保留"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "{value}%"
@@ -18284,6 +18484,14 @@ msgstr "“{name}”已放到 {time}"
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "“{name}” placed: it strikes at {time}"
 msgstr "“{name}”已放置：在 {time} 击中"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "“{name}” recorded on “{track}”"
+msgstr "“{name}”已录制到“{track}”"
+
+#: crates/rustyveg-app/src/record_ui.rs
+msgid "“{name}” recorded: the clip has {n} takes, choose one in its menu"
+msgstr "“{name}”已录制：该片段有 {n} 个版本，可在其菜单中选择"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” saved among your flares"

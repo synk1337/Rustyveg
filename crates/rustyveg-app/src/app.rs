@@ -103,6 +103,8 @@ pub struct State {
     pub proxies: crate::proxies::Proxies,
     /// The project is playing.
     pub playing: bool,
+    /// The voice being recorded, seen on its track.
+    pub live: Option<crate::record_ui::Live>,
     /// Time that the timeline must bring into view.
     pub show_time: Option<Time>,
     /// The timeline is to show the whole project.
@@ -276,6 +278,7 @@ impl State {
             source: Default::default(),
             proxies: Default::default(),
             playing: false,
+            live: None,
             show_time: None,
             show_all: false,
             snapping: true,
@@ -741,6 +744,9 @@ pub struct App {
     export: ExportDialog,
     captions: crate::captions_ui::Captions,
     vertical: crate::vertical_ui::Vertical,
+    /// A voice recorded on the timeline, and what waits for it to be there.
+    recorder: crate::record_ui::Recorder,
+    after_voice: Option<Pending>,
     /// Automated check: PNG screenshot then close (`RUSTYVEG_CAPTURE`).
     capture: Option<Capture>,
     /// The bench: gestures at random (`RUSTYVEG_ROBOT`).
@@ -908,6 +914,8 @@ impl App {
             export: ExportDialog::new(gpu.clone(), &updater.prefs().export),
             captions: Default::default(),
             vertical: Default::default(),
+            recorder: crate::record_ui::Recorder::new(updater.prefs().voice.clone(), std::env::var_os("RUSTYVEG_CAPTURE").is_some()),
+            after_voice: None,
             updater,
             quality: QualityMode::Preview,
             gpu: gpu.clone(),
@@ -1488,6 +1496,7 @@ impl App {
 
     fn replace_document(&mut self, doc: Document) {
         self.playback.stop();
+        self.recorder.elsewhere();
         self.viewer.stop();
         self.preview.clear_ram();
         self.ram_play = None;
@@ -1635,7 +1644,11 @@ impl App {
     }
 
     fn request(&mut self, action: Pending, ctx: &egui::Context) {
-        if self.st.doc.is_dirty() {
+        if self.recorder.is_busy() {
+            // What was being said is put on the timeline first.
+            self.recorder.stop(&mut self.st, &mut self.playback);
+            self.after_voice = Some(action);
+        } else if self.st.doc.is_dirty() {
             self.pending = Some(action);
         } else {
             self.run(action, ctx);
@@ -1915,6 +1928,9 @@ impl App {
     }
 
     fn toggle_play(&mut self) {
+        if self.end_recording() {
+            return;
+        }
         if self.playback.is_playing() {
             self.playback.stop();
             // Like Vegas: Space stops and returns the cursor to the starting point (the start of the
@@ -1927,7 +1943,17 @@ impl App {
         }
     }
 
+    /// Whatever plays or stops ends the recording of a voice under way, and nothing else.
+    fn end_recording(&mut self) -> bool {
+        let on = self.recorder.is_on();
+        self.recorder.stop(&mut self.st, &mut self.playback);
+        on
+    }
+
     fn play_pause(&mut self) {
+        if self.end_recording() {
+            return;
+        }
         if self.playback.is_playing() {
             self.pause_here();
         } else {
@@ -1952,6 +1978,9 @@ impl App {
     /// Playback from `from` at `speed` (1 = normal, negative = reverse). At the end of the
     /// project, forward restarts from the start; at the start, reverse restarts from the end.
     fn start_play(&mut self, from: Time, speed: f64) {
+        if self.end_recording() {
+            return;
+        }
         let end = self.st.doc.project.duration();
         let from = if speed > 0.0 && from >= end {
             Time::ZERO
@@ -2034,6 +2063,9 @@ impl App {
 
     /// K / Enter: pause, the cursor stays where playback is.
     fn pause_here(&mut self) {
+        if self.end_recording() {
+            return;
+        }
         let rate = self.st.doc.project.settings.frame_rate;
         self.playback.stop();
         let t = self.playback.position().clamp(Time::ZERO, self.st.doc.project.duration());
@@ -2174,7 +2206,7 @@ impl App {
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode))), |ui| tools::tool_menu(ui, &mut self.st));
             });
             ui.menu_button(i18n::trc("menu", "Insert"), |ui| {
-                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Automatic subtitles…"), Cmd::AutoSubtitles), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker), (tr!("Folder for the chosen tracks"), Cmd::FolderTracks), (tr!("New timeline"), Cmd::NewTimeline)] {
+                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Automatic subtitles…"), Cmd::AutoSubtitles), (tr!("Voice, from the microphone…"), Cmd::Record), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker), (tr!("Folder for the chosen tracks"), Cmd::FolderTracks), (tr!("New timeline"), Cmd::NewTimeline)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2271,6 +2303,9 @@ impl App {
             if theme::transport(ui, icons::REFRAME, self.st.reframe.on, tr!("Reframe in the preview: drag the selected clip to move it, its corners to size it, its handle to turn it (Shift: no snapping, 15° steps). Right-click: more.")).clicked() {
                 self.st.reframe.on ^= true;
                 self.updater.set_reframe(self.st.reframe.on);
+            }
+            if theme::transport(ui, icons::MICROPHONE, self.recorder.open, &keys::with_key(tr!("Record your voice on the timeline: the microphone, its level, the countdown"), Cmd::Record)).clicked() {
+                self.recorder.switch(&mut self.st, &mut self.playback);
             }
             if (self.st.cameras.on || crate::cameras_ui::any(&self.st.doc.project, &self.st.rt)) && theme::transport(ui, icons::CAMERAS, self.st.cameras.on, &tr!("The cameras side by side ({key}): click one, or press 1 to 9, to cut to it while it plays", key = keys::key_of(Cmd::Cameras))).clicked() {
                 crate::cameras_ui::toggle(&mut self.st);
@@ -2862,7 +2897,7 @@ impl eframe::App for App {
         let hidden = ctx.input(|i| i.viewport().visible()) == Some(false);
         // Window closing: ask whether to save, and about the exports that are not finished. Here, for
         // the task bar closes a minimized window too: it comes back to ask.
-        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && (self.st.doc.is_dirty() || self.export.is_running() || self.gather.is_running()) {
+        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && (self.st.doc.is_dirty() || self.recorder.is_busy() || self.export.is_running() || self.gather.is_running()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if hidden {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
@@ -2928,7 +2963,12 @@ impl eframe::App for App {
         }
 
         // Playback: the position comes from the audio clock.
-        if self.playback.is_playing() {
+        if self.recorder.is_on() {
+            let (project, revision) = (self.project_arc(), self.st.doc.revision());
+            self.recorder.tick(&mut self.st, &mut self.playback, self.loop_playback, project, revision);
+            self.preview_until = None;
+            self.timeline.follow(self.st.cursor, false);
+        } else if self.playback.is_playing() {
             if self.st.cursor_moved {
                 // The user clicked elsewhere during playback: restart from there, same speed.
                 self.start_play(self.st.cursor, self.playback.speed());
@@ -3005,12 +3045,15 @@ impl eframe::App for App {
             self.st.clips_copied = self.clipboard.is_some() && !self.st.transitions.paste && !self.st.keys_clip.paste;
             crate::timelines_ui::strip(ui, &mut self.st);
             crate::search_ui::bar(ui, &mut self.st);
+            self.recorder.bar(ui, &mut self.st, &mut self.playback);
+            self.st.live = self.recorder.live();
             if self.st.turned {
                 self.timeline.turn(&self.st.doc.project);
             }
             self.timeline.show(ui, &mut self.st);
         });
         if std::mem::take(&mut self.st.turned) {
+            self.recorder.stop(&mut self.st, &mut self.playback);
             self.playback.stop();
             self.ram_play = None;
             ctx.request_repaint();
@@ -3033,7 +3076,11 @@ impl eframe::App for App {
             self.dock.side_panels(ui, &mut show);
         }
         self.wide = None;
-        let center = egui::CentralPanel::default().frame(egui::Frame::new().fill(theme::PANEL)).show(ui, |ui| self.preview_panel(ui)).response.rect;
+        let center = egui::CentralPanel::default().frame(egui::Frame::new().fill(theme::PANEL)).show(ui, |ui| {
+            let area = ui.available_rect_before_wrap();
+            self.preview_panel(ui);
+            self.recorder.overlay(ui, area.with_max_y(area.bottom() - 36.0), &self.playback);
+        }).response.rect;
         self.dock.center_targets(center);
         {
             let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &self.preview };
@@ -3052,7 +3099,7 @@ impl eframe::App for App {
         if let Some(cmd) = self.st.asked.take() {
             self.run_cmd(cmd, &ctx);
         }
-        if std::mem::take(&mut self.st.play) {
+        if std::mem::take(&mut self.st.play) && !self.end_recording() {
             self.playback.stop();
             self.start_play(self.st.cursor, 1.0);
         }
@@ -3085,6 +3132,13 @@ impl eframe::App for App {
         crate::text_ui::poll(&mut self.st);
         if let Some(track) = self.captions.poll(&mut self.st) {
             self.timeline.reveal_track(&self.st.doc.project, Kind::Video, track);
+        }
+        if let Some(track) = self.recorder.poll(&mut self.st, &ctx) {
+            self.timeline.reveal_track(&self.st.doc.project, Kind::Audio, track);
+        }
+        self.updater.set_voice(&self.recorder.settings);
+        if let Some(action) = self.after_voice.take_if(|_| !self.recorder.is_busy()) {
+            self.request(action, &ctx);
         }
         // Content modified → runtime, preview and audio up to date (motion tracking reads the
         // runtime's media, and its tracked frames enter the project).
@@ -3120,7 +3174,7 @@ impl eframe::App for App {
         self.captions.show(&ctx, &mut self.st);
         self.vertical.poll(&mut self.st, &ctx);
         self.vertical.show(&ctx, &mut self.st, &self.gpu);
-        if self.playback.is_playing() {
+        if self.playback.is_playing() && !self.recorder.is_on() {
             self.playback.update(project.clone(), rt.clone());
         }
         // An object whose parts are clicked: its whole picture, where its outline is drawn.
@@ -3510,7 +3564,7 @@ impl App {
             return;
         }
         // Files or shots on their way.
-        if !self.imports.is_empty() || self.exchange.is_reading() || self.exchange.is_writing() || self.gather.busy() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
+        if !self.imports.is_empty() || self.exchange.is_reading() || self.exchange.is_writing() || self.gather.busy() || self.recorder.is_busy() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.

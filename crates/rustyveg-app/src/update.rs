@@ -518,6 +518,8 @@ pub struct Prefs {
     pub hold: bool,
     /// Minutes between two automatic copies of the project.
     pub copy_minutes: u32,
+    /// How a voice is recorded.
+    pub voice: crate::record_ui::Settings,
     /// Which videos get a proxy, and the space they may take (GB).
     pub proxies: Wanted,
     pub proxy_gb: u32,
@@ -542,6 +544,11 @@ impl Prefs {
                 Some(("molette_cadre", v)) => p.wheel_frame = v.trim() == "1",
                 Some(("retenue_souris", v)) => p.hold = v.trim() == "1",
                 Some(("copie_auto_min", v)) => p.copy_minutes = v.trim().parse().unwrap_or(p.copy_minutes).clamp(1, 120),
+                Some(("micro", v)) if !v.trim().is_empty() => p.voice.microphone = Some(v.trim().to_owned()),
+                Some(("micro_decompte", v)) => p.voice.count = v.trim().parse().ok().filter(|n| crate::record_ui::COUNTS.contains(n)).unwrap_or(p.voice.count),
+                Some(("micro_ecoute", v)) => p.voice.hear = v.trim() != "0",
+                Some(("micro_nettoie", v)) => p.voice.clean = v.trim() == "1",
+                Some(("micro_retard_ms", v)) => p.voice.delay = v.trim().parse().unwrap_or(0).clamp(-500, 1000),
                 Some(("proxys", v)) => p.proxies = v.trim().parse().ok().and_then(|i: usize| Wanted::ALL.get(i).copied()).unwrap_or_default(),
                 Some(("proxys_go", v)) => p.proxy_gb = v.trim().parse().unwrap_or(p.proxy_gb).clamp(5, 1000),
                 Some(("export", v)) => p.export = v.trim().to_owned(),
@@ -554,7 +561,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\npoints_suivent_bords={}\nmolette_cadre={}\nretenue_souris={}\ncopie_auto_min={}\nproxys={}\nproxys_go={}\nexport={}\n{}",
+            "maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\npoints_suivent_bords={}\nmolette_cadre={}\nretenue_souris={}\ncopie_auto_min={}\nmicro={}\nmicro_decompte={}\nmicro_ecoute={}\nmicro_nettoie={}\nmicro_retard_ms={}\nproxys={}\nproxys_go={}\nexport={}\n{}",
             u8::from(self.auto),
             self.skip.as_deref().unwrap_or(""),
             u8::from(self.gpu),
@@ -564,6 +571,11 @@ impl Prefs {
             u8::from(self.wheel_frame),
             u8::from(self.hold),
             self.copy_minutes,
+            self.voice.microphone.as_deref().unwrap_or(""),
+            self.voice.count,
+            u8::from(self.voice.hear),
+            u8::from(self.voice.clean),
+            self.voice.delay,
             Wanted::ALL.iter().position(|w| *w == self.proxies).unwrap_or(0),
             self.proxy_gb,
             self.export,
@@ -574,7 +586,7 @@ impl Prefs {
 
 impl Default for Prefs {
     fn default() -> Prefs {
-        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, hold: false, copy_minutes: 5, proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() }
+        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, hold: false, copy_minutes: 5, voice: Default::default(), proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() }
     }
 }
 
@@ -680,6 +692,14 @@ impl Updater {
     pub fn set_copy_minutes(&mut self, minutes: u32) {
         self.prefs.copy_minutes = minutes;
         self.save_prefs();
+    }
+
+    /// How a voice is recorded, kept for the next startups.
+    pub fn set_voice(&mut self, voice: &crate::record_ui::Settings) {
+        if self.prefs.voice != *voice {
+            self.prefs.voice = voice.clone();
+            self.save_prefs();
+        }
     }
 
     /// Which videos get a proxy, kept for the next startups.
@@ -1012,9 +1032,9 @@ mod tests {
         let sums = "0000000000000000000000000000000000000000000000000000000000000000  autre.zip\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *Rustyveg-0.2.1-setup.exe\n";
         assert_eq!(to_hex(&expected_hash(sums, "Rustyveg-0.2.1-setup.exe").unwrap()), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert!(expected_hash(sums, "absent.exe").is_none());
-        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false, points_follow: false, wheel_frame: true, hold: true, copy_minutes: 2, proxies: Wanted::Asked, proxy_gb: 120, keys: Some(Choice::of(Profile::Resolve)), export: "av1,0,24".into() };
+        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false, points_follow: false, wheel_frame: true, hold: true, copy_minutes: 2, voice: crate::record_ui::Settings { microphone: Some("wasapi:{0.0.1.0}.{a=b}".into()), count: 5, hear: false, clean: true, delay: -20 }, proxies: Wanted::Asked, proxy_gb: 120, keys: Some(Choice::of(Profile::Resolve)), export: "av1,0,24".into() };
         assert_eq!(Prefs::parse(&p.serialize()), p);
-        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, hold: false, copy_minutes: 5, proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() });
+        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, hold: false, copy_minutes: 5, voice: Default::default(), proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() });
         // File from a previous version: the GPU by default, the RAM preview's memory automatic.
         let old = Prefs::parse("maj_auto=0\nmaj_ignoree=\n");
         assert!(old.gpu);

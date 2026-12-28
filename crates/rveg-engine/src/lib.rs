@@ -61,6 +61,7 @@ pub mod timelines;
 pub mod track;
 pub mod transitions;
 pub mod vertical;
+pub mod voice_over;
 pub mod watch;
 
 pub use beats::{Beat, Beats, Every};

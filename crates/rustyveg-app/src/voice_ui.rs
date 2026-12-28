@@ -14,7 +14,7 @@ fn is_clean(chain: &[PluginRef]) -> bool {
 }
 
 /// Turned off, the effect stays in the chain with its setting; new, it comes before the others.
-fn clean(chain: &mut Vec<PluginRef>, on: bool) {
+pub fn clean(chain: &mut Vec<PluginRef>, on: bool) {
     let mut there = false;
     for r in chain.iter_mut().filter(|r| r.plugin == VoiceCleanup::INFO.id) {
         r.enabled = on;
