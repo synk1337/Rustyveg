@@ -369,6 +369,17 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn an_older_version_is_told_that_it_cannot_read_it() {
+        let mut p = Project::default();
+        let media = p.add_media("a.mp4", crate::model::MediaSource::File { path: "a.mp4".into() });
+        let version = |p: &Project| serde_json::from_str::<serde_json::Value>(&crate::document::to_json(p)).unwrap()["version"].clone();
+        assert_eq!(version(&p), 1);
+        p.media.iter_mut().find(|m| m.id == media).unwrap().cutouts.push(moving());
+        assert_eq!(version(&p), 4);
+        assert_eq!(crate::document::from_json(&crate::document::to_json(&p)).unwrap().media, p.media);
+    }
+
+    #[test]
     fn it_is_written_short_and_read_back() {
         let c = moving();
         let text = serde_json::to_string(&c).unwrap();

@@ -36,7 +36,7 @@ It started with gaming montages, where every cut lands on the beat. The goal is 
 opens in two seconds, never loses your work, and is a pleasure to use for any video.
 
 > [!NOTE]
-> Rustyveg is at version 0.10 and moves fast. It edits real footage today, but it is not
+> Rustyveg is at version 0.11 and moves fast. It edits real footage today, but it is not
 > finished: keep copies of important projects, and [tell us](https://github.com/synk1337/Rustyveg/issues)
 > what goes wrong.
 
@@ -138,7 +138,7 @@ effects do not change.
 <tr>
 <td colspan="2" valign="top">
 <img src="images/cutout.webp" alt="A robot in front of a lake with a frame drawn around it and its outline found, then the same robot in front of a city at night"><br>
-<b>Cut out with one click</b> <i>(next version)</i><br>
+<b>Cut out with one click</b><br>
 Click a person or an object, or drag a frame around it. Its outline is found, then followed over the whole clip, and
 another clip shows behind it. A part is missing, or too much? Click it in any picture: the others follow. The AI is included and runs on your computer: nothing to download, nothing sent.
 </td>
@@ -164,16 +164,16 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   does not is listed.
 - While you trim, the preview shows the very frame you are cutting on, and the points of the speed and of the
   Pan/Crop move with the edge.
-- **Ramps that do what they say** *(next version)*: linear, smooth, fast or slow, the speed follows the very line you
+- **Ramps that do what they say**: linear, smooth, fast or slow, the speed follows the very line you
   see on the clip, as smooth on the way down as on the way up. Older projects keep their timing to the frame.
-- **Moves by one pixel** *(next version)*: points, keyframes, clip edges, frames and sliders follow the mouse at
+- **Moves by one pixel**: points, keyframes, clip edges, frames and sliders follow the mouse at
   once, from the exact spot you took them. Prefer a little resistance against moves by accident? One box in the Edit menu.
 - Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.
 - Optical flow for smooth slow motion, and sources up to 1000 frames per second. New pictures are made only where the clip
-  has too few of its own *(next version)*: a 600 fps clip in a 60 fps project keeps its real pictures down to 10% speed.
-- **Slow motion made by AI** *(next version)*: one choice on the clip, for the shots where things move fast. The AI is
+  has too few of its own: a 600 fps clip in a 60 fps project keeps its real pictures down to 10% speed.
+- **Slow motion made by AI**: one choice on the clip, for the shots where things move fast. The AI is
   included and runs on your computer: nothing to download, nothing sent.
 
 **Titles and sound**
@@ -181,15 +181,15 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - Recordings with several sound tracks (OBS): the game, the microphone and the chat each get their own.
 - The volume of each clip on its waveform, and its pitch in semitones.
 - 90 built-in sound effects, all made by Rustyveg itself, that snap by the moment they strike.
-- **Clean a voice with one click** *(next version)*: the hiss, the fan, the keyboard and the street go away behind it. The AI is
+- **Clean a voice with one click**: the hiss, the fan, the keyboard and the street go away behind it. The AI is
   included, runs on your computer, and is heard at once.
-- **Separate a sound into its parts** *(next version)*: the voice, the music and the sound effects of a video, or the
+- **Separate a sound into its parts**: the voice, the music and the sound effects of a video, or the
   voice and the instruments of a song, each on its own track. The AI is included and runs on your computer: about 10 seconds
   for a minute of video with an RTX 5070.
 - 23 audio effects, among them a de-esser, a compressor and a reverb, and a mixer.
 
 **Compositing**
-- **Cut out a person or an object with one click** *(next version)*: it is followed over the whole clip, and another one
+- **Cut out a person or an object with one click**: it is followed over the whole clip, and another one
   shows behind it. A click adds what was forgotten or takes away what is too much, all along the clip. The AI that finds it is
   included, and runs on your computer: about 10 seconds for a 10-second clip with an RTX 5070.
 - Masks with a pen, a freehand tool and an edge that settles on the subject. Their points are animated, to cut a moving
@@ -207,8 +207,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - **A RAM preview that shares**: it plays any passage smoothly, always leaves memory to your other
   programs, and gives some back when a game needs it.
 - Proxies made in the background, so 4K plays smoothly forward and backward, and so do ramps on clips filmed at 240
-  or 600 fps *(next version)*.
-- Every picture stays on screen as long as the others *(next version)*: playback follows the sound without the small
+  or 600 fps.
+- Every picture stays on screen as long as the others: playback follows the sound without the small
   jumps of the sound card.
 - After a crash or a power cut, Rustyveg offers to recover the work that was not saved. Undo history
   is kept when you reopen a project.
@@ -262,26 +262,17 @@ Ten versions are out, from the first timeline to a complete editor. Four steps a
 | **0.9** | Fast exports, OBS sound tracks, automatic subtitles, editing by the text, vertical versions, best moments, templates, tracking crosses, panels on other screens |
 | **0.9.1** | Open Flare, several timelines and timelines inside timelines, a preview that zooms |
 | **0.10** | Several cameras, takes, folders of tracks, search, XML and EDL from and to other editors, their shortcuts, projects gathered in one folder |
+| **0.11** | AI on your own computer: cut-outs in one click, clean voices, sounds separated into their parts, sharper slow motion. Speed ramps and mouse moves made exact |
 
 ### To come
 
 | Version | Theme | Status |
 |:--:|---|:--:|
-| **0.11** | [AI on your own computer](#011--ai-on-your-own-computer) | **Next** |
-| **0.12** | [Professional sound](#012--professional-sound) | Planned |
+| **0.12** | [Professional sound](#012--professional-sound) | **Next** |
 | **0.13** | [Professional picture](#013--professional-picture) | Planned |
 | **1.0** | [Trust](#10--trust) | Planned |
 
 The order can change with what you report. A crash always comes before a new feature.
-
-#### 0.11 · AI on your own computer
-- [x] An AI engine included in Rustyveg, in a program of its own: if it fails, your edit goes on *(next version)*
-- [x] Cut out a person or an object with one click *(next version)*
-- [x] Voice cleanup: hiss, fan and keyboard go away behind a voice *(next version)*
-- [x] Slow motion made by AI, cleaner when things move fast *(next version)*
-- [x] Separate the voice, the music and the sound effects of a video, or the voice and the instruments of a song *(next version)*
-
-Nothing is sent online: the models run on your computer.
 
 #### 0.12 · Professional sound
 - [ ] Voice recording on the timeline
