@@ -16,6 +16,7 @@ use rveg_core::{FrameRate, Time};
 use rveg_video::{Frame, VideoSource};
 
 use crate::cameras::{self, Camera};
+use crate::duck;
 use crate::model::{Id, MediaItem, Project, Shared, Timeline};
 use crate::render_audio::{AudioRenderer, BLOCK};
 use crate::render_video::{Copies, is_at_hand, picture_of};
@@ -35,16 +36,22 @@ pub struct Nested {
     cameras: Vec<Camera>,
 }
 
-/// What rendering needs to know of a media, without what is only for the editor.
-fn bare(m: &MediaItem) -> MediaItem {
-    MediaItem { sounds: m.sounds.clone(), crosses: m.crosses.clone(), cutouts: m.cutouts.clone(), ..MediaItem::new(m.id, &m.name, m.source.clone()) }
+/// What rendering needs to know of a media, without what is only for the editor: when someone speaks in it, if
+/// something `ducks`.
+fn bare(p: &Project, m: &MediaItem, ducks: bool) -> MediaItem {
+    MediaItem { talk: if ducks { duck::known_inside(p, m.id) } else { Vec::new() }, sounds: m.sounds.clone(), crosses: m.crosses.clone(), cutouts: m.cutouts.clone(), ..MediaItem::new(m.id, &m.name, m.source.clone()) }
+}
+
+/// Whether something goes down on a timeline while someone speaks.
+fn ducks(t: &Timeline) -> bool {
+    t.audio_tracks.iter().map(|t| &t.duck).chain(t.buses.iter().map(|b| &b.duck)).any(|d| d.as_ref().is_some_and(|d| d.on))
 }
 
 impl Nested {
     /// Timeline `content` of `project`; its media come with [`Nested::with`].
     pub(crate) fn new(project: &Project, content: Shared<Timeline>, rt: Runtime) -> Nested {
         let shown: HashSet<Id> = Tracks { media: None, video: &content.video_tracks, audio: &content.audio_tracks }.plays().collect();
-        let media = project.media.iter().filter(|m| shown.contains(&m.id)).map(bare).collect();
+        let media = project.media.iter().filter(|m| shown.contains(&m.id)).map(|m| bare(project, m, ducks(&content))).collect();
         let project = Arc::new(project.alone(&content, media));
         Nested::made(content, project, rt)
     }
@@ -71,7 +78,8 @@ impl Nested {
         let (ours, theirs) = (&self.project.settings, &project.settings);
         let same = (ours.frame_rate, ours.sample_rate, ours.channels, ours.hdr) == (theirs.frame_rate, theirs.sample_rate, theirs.channels, theirs.hdr);
         let known = |m: &MediaItem| project.media_item(m.id).is_some_and(|now| (&now.source, &now.sounds, &now.crosses, &now.cutouts, &now.name) == (&m.source, &m.sounds, &m.crosses, &m.cutouts, &m.name));
-        same && self.content == *content && self.project.media.iter().all(known)
+        let voices = |m: &MediaItem| duck::known_inside(project, m.id).iter().map(|t| (t.stream, &*t.parts)).eq(m.talk.iter().map(|t| (t.stream, &*t.parts)));
+        same && self.content == *content && self.project.media.iter().all(known) && (!ducks(content) || self.project.media.iter().all(voices))
     }
 
     /// The timeline alone, as if it were a project.

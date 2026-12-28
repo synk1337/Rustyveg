@@ -229,6 +229,8 @@ impl Project {
                     r.0 += 1;
                 }
             }
+            // What was found is found again.
+            r.keep(&mut m.talk, |t| [&t.heard, &*t.parts].iter().all(|spans| spans.iter().all(|(a, b)| *a >= Time::ZERO && a < b) && spans.is_sorted_by(|x, y| x.1 <= y.0)));
             for t in &mut m.transcripts {
                 r.keep(&mut t.words, |w| w.start >= Time::ZERO && w.end >= w.start && !w.text.is_empty());
                 if !t.words.is_sorted_by_key(|w| w.start) {
@@ -303,7 +305,7 @@ impl Project {
                 r.values(v, |v| v.min(LOUD));
             }
         }
-        r.0 += crate::takes::tidy(self) + crate::folders::tidy(self) + crate::buses::tidy(self);
+        r.0 += crate::takes::tidy(self) + crate::folders::tidy(self) + crate::buses::tidy(self) + crate::duck::tidy(self);
         for t in &mut self.video_tracks {
             r.values(&mut t.opacity, |v| v.clamp(0.0, 1.0));
             r.keep(&mut t.events, |e| e.length > Time::ZERO);

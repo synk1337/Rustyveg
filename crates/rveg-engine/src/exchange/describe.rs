@@ -19,7 +19,7 @@ use super::report::{Left, count};
 use super::{Basis, Clip, Edit, Framing, Keys, Media, Pace, Passage, Sequence, Source, Title, Track, Unit};
 use crate::model::{AudioEvent, AudioTrack, BlendMode, Bus, Fade, Id, Marker, MediaSource, Project, VideoEvent, VideoTrack};
 use crate::subtitles::TITLE;
-use crate::{Registry, buses};
+use crate::{Registry, buses, duck};
 
 /// The loudest level these files know, +12 dB.
 const LOUDEST: f64 = 3.98107;
@@ -39,7 +39,8 @@ pub struct Described {
 /// separated sounds comes from; `base`: the folder the paths of the project start from; `list`: for an edit
 /// decision list, that says much less.
 pub fn describe(p: &Project, facts: &HashMap<Id, Facts>, of: &HashMap<Id, Id>, base: Option<&Path>, list: bool) -> Described {
-    let mut d = Describer { p, known: facts, of, base, list, registry: Registry::builtin(), out: Described { edit: Edit::default(), facts: Vec::new(), left: Left::default() }, media_at: HashMap::new(), sequence_at: HashMap::new() };
+    let lowered = &p.each_timeline().map(|t| (t.media, duck::on_timeline(p, t.media))).collect();
+    let mut d = Describer { p, lowered, known: facts, of, base, list, registry: Registry::builtin(), out: Described { edit: Edit::default(), facts: Vec::new(), left: Left::default() }, media_at: HashMap::new(), sequence_at: HashMap::new() };
     let name = p.open_timeline.and_then(|id| p.media_item(id)).map(|m| m.name.clone()).unwrap_or_default();
     d.sequence((p.open_timeline, None), name);
     let left = &mut d.out.left;
@@ -59,21 +60,27 @@ struct Line<'a> {
     buses: &'a [Bus],
     markers: &'a [Marker],
     volume: &'a Param,
+    /// By how much its tracks and buses go down while someone speaks.
+    lowered: &'a [(Id, Param)],
     fx: [&'a [PluginRef]; 2],
     grade: Option<&'a Grade>,
 }
 
-fn line(p: &Project, media: Option<Id>) -> Option<Line<'_>> {
+fn line<'a>(p: &'a Project, lowered: &'a HashMap<Option<Id>, Vec<(Id, Param)>>, media: Option<Id>) -> Option<Line<'a>> {
+    let lowered = lowered.get(&media).map_or(&[][..], Vec::as_slice);
     if media == p.open_timeline {
-        return Some(Line { size: (p.settings.width, p.settings.height), video: &p.video_tracks, audio: &p.audio_tracks, buses: &p.buses, markers: &p.markers, volume: &p.master_volume_db, fx: [&p.video_output_fx, &p.master_fx], grade: p.video_output_grade.as_ref() });
+        return Some(Line { size: (p.settings.width, p.settings.height), video: &p.video_tracks, audio: &p.audio_tracks, buses: &p.buses, markers: &p.markers, volume: &p.master_volume_db, lowered, fx: [&p.video_output_fx, &p.master_fx], grade: p.video_output_grade.as_ref() });
     }
     let t = p.timelines.iter().find(|t| Some(t.media) == media)?;
-    Some(Line { size: (t.width, t.height), video: &t.video_tracks, audio: &t.audio_tracks, buses: &t.buses, markers: &t.markers, volume: &t.master_volume_db, fx: [&t.video_output_fx, &t.master_fx], grade: t.video_output_grade.as_ref() })
+    Some(Line { size: (t.width, t.height), video: &t.video_tracks, audio: &t.audio_tracks, buses: &t.buses, markers: &t.markers, volume: &t.master_volume_db, lowered, fx: [&t.video_output_fx, &t.master_fx], grade: t.video_output_grade.as_ref() })
 }
 
-/// The volumes that the sound of a track goes through: its own, that of its bus, that of its timeline.
+/// The volumes that the sound of a track goes through: its own, that of its bus, that of its timeline, and
+/// what lowers it while someone speaks.
 fn volumes<'a>(l: Line<'a>, track: &'a AudioTrack) -> Vec<&'a Param> {
-    [Some(&track.volume_db), buses::of(l.buses, track).map(|b| &b.volume_db), Some(l.volume)].into_iter().flatten().collect()
+    let bus = buses::of(l.buses, track);
+    let lowered = l.lowered.iter().filter(|(id, _)| *id == track.id || bus.is_some_and(|b| b.id == *id)).map(|(_, v)| v);
+    [Some(&track.volume_db), bus.map(|b| &b.volume_db), Some(l.volume)].into_iter().flatten().chain(lowered).collect()
 }
 
 /// How a clip goes through its media.
@@ -154,6 +161,7 @@ struct Shown<'a> {
 
 struct Describer<'a> {
     p: &'a Project,
+    lowered: &'a HashMap<Option<Id>, Vec<(Id, Param)>>,
     known: &'a HashMap<Id, Facts>,
     of: &'a HashMap<Id, Id>,
     base: Option<&'a Path>,
@@ -170,7 +178,7 @@ impl<'a> Describer<'a> {
         if let Some(at) = self.sequence_at.get(&key) {
             return Some(*at);
         }
-        let l = line(self.p, key.0)?;
+        let l = line(self.p, self.lowered, key.0)?;
         let at = self.out.edit.sequences.len();
         let s = &self.p.settings;
         let markers = l.markers.iter().map(|m| (m.time, m.label.clone())).collect();
@@ -295,7 +303,7 @@ impl<'a> Describer<'a> {
                 Some(Shown { source: Source::File(self.file(e.media)), size: f.size, rate: f.rate, length, still: f.still, run, camera: None, alpha: 1.0 })
             }
             MediaSource::Timeline => {
-                let l = line(self.p, Some(e.media))?;
+                let l = line(self.p, self.lowered, Some(e.media))?;
                 if let Some(shot) = e.camera.and_then(|camera| self.shot(l, camera, run.span(times))) {
                     // The media of the camera itself, for whoever goes on with the edit.
                     let f = self.known.get(&shot.media).cloned().unwrap_or_default();
@@ -480,7 +488,7 @@ impl<'a> Describer<'a> {
             let item = self.p.media_item(e.media).map(|m| &m.source);
             let own = match item {
                 Some(MediaSource::File { .. }) => self.known.get(&e.media).and_then(|f| f.size),
-                Some(MediaSource::Timeline) => line(self.p, Some(e.media)).map(|l| l.size),
+                Some(MediaSource::Timeline) => line(self.p, self.lowered, Some(e.media)).map(|l| l.size),
                 Some(MediaSource::VideoGenerator { width, height, generator }) if generator.plugin != ADJUSTMENT_ID => Some((*width, *height)),
                 _ => Some(out),
             };
@@ -534,7 +542,7 @@ impl<'a> Describer<'a> {
         let (source, media) = match &item.source {
             MediaSource::File { .. } => (Source::File(self.file(e.media)), e.media),
             MediaSource::Timeline => {
-                let Some(l) = line(self.p, Some(e.media)) else { return };
+                let Some(l) = line(self.p, self.lowered, Some(e.media)) else { return };
                 match self.take(l, run.span(&times)) {
                     Some((inner, own)) => {
                         let through = Run::of_sound(inner);

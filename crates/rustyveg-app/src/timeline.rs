@@ -1434,6 +1434,7 @@ impl Timeline {
             .filter(|p| dragging_transition && lanes.contains(*p))
             .and_then(|p| self.fade_spot(&st.doc.project, &rows, lane_left, p))
             .and_then(|s| if let FadeSpot::Cross { incoming, kind: Kind::Video, .. } = s { Some(incoming) } else { None });
+        crate::duck_ui::follow(st);
         self.paint_events(ui.ctx(), st, &rows, &lane_painter, lane_left, shown_hit, spot, drop_target);
         if let Some(live) = &st.live {
             let lane = live.track.and_then(|id| rows.iter().find(|r| r.id == id)).map_or((rows_bottom, AUDIO_H), |r| (r.top, r.height));
@@ -1655,13 +1656,20 @@ impl Timeline {
                 }
             };
             let mut route = None;
+            let mut lowered = None;
             if r.height() >= 44.0 {
                 let detail = theme::cut(painter, &detail, theme::font(theme::SMALL), DIM, r.right() - 6.0 - column);
                 painter.galley(pos2(column, r.top() + 35.0 - detail.size().y / 2.0), detail.clone(), DIM);
+                let mut end = column + detail.size().x;
+                // That it goes down while someone speaks.
+                if let Some(tip) = crate::duck_ui::mark(&st.doc.project, row.id) {
+                    lowered = Some((tip, Rect::from_center_size(pos2(end + 13.0, r.top() + 35.0), vec2(16.0, 16.0))));
+                    end += 18.0;
+                }
                 // The bus it goes to, at the end of the line, in the room that is left.
                 let to = (row.kind == Kind::Audio).then(|| buses::of(&st.doc.project.buses, &st.doc.project.audio_tracks[row.track])).flatten();
                 if let Some(b) = to {
-                    let left = column + detail.size().x + 10.0;
+                    let left = end + 10.0;
                     let text = theme::cut(painter, &icons::with(icons::ARROW_RIGHT, &b.name), theme::font(theme::SMALL), theme::BUS, r.right() - 6.0 - left);
                     if r.right() - left > 30.0 {
                         route = Some((b.id, b.name.clone(), Rect::from_min_size(pos2(r.right() - 6.0 - text.size().x, r.top() + 35.0 - text.size().y / 2.0), text.size())));
@@ -1682,6 +1690,13 @@ impl Timeline {
                 if resp.on_hover_text(tr!("Goes to the bus “{name}”: click to see it in the mixer", name = name)).clicked() {
                     st.select_bus(bus);
                     st.show_tab(Tab::Mixer);
+                }
+            }
+            if let Some((tip, place)) = lowered {
+                let resp = ui.interact(place, id.with("lowered"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+                painter.text(place.center(), Align2::CENTER_CENTER, icons::LOWERED, theme::font(12.0), if resp.hovered() { theme::BRIGHT } else { theme::BUS });
+                if resp.on_hover_text(tip).clicked() {
+                    crate::duck_ui::show(st, row.id);
                 }
             }
             let named = Rect::from_min_max(pos2(column - 5.0, r.top() + 5.0), pos2(column + room, r.top() + 26.0));
@@ -2127,6 +2142,7 @@ impl Timeline {
                 }
                 Kind::Audio => {
                     let events = &project.audio_tracks[row.track].events;
+                    let lowered = volume::lowerings(st, row.track);
                     for (i, e) in events.iter().enumerate() {
                         let (x0, x1) = (self.x_of(lane_left, secs(e.start)), self.x_of(lane_left, secs(e.end())));
                         let open_right = events.get(i + 1).map_or(x1, |n| x1.min(self.x_of(lane_left, secs(n.start))));
@@ -2177,6 +2193,7 @@ impl Timeline {
                                         continue;
                                     }
                                     let gain = if e.volume.is_some() { rveg_audio::db_to_gain(e.volume_at(Time::from_seconds(la))) * self.wave_zoom } else { steady };
+                                    let gain = if lowered.is_empty() { gain } else { gain * rveg_audio::db_to_gain(volume::sum(&lowered, e.start + Time::from_seconds(la))) };
                                     let gain = gain * e.velocity.as_ref().map_or(1.0, |v| rveg_audio::stretch::audible(v.value_at(Time::from_seconds(la)) * e.playback_rate));
                                     let (lo, hi) = outline.extent(a, b);
                                     let g = gain * e.fade_in.gain_in(Time::from_seconds(la)) * e.fade_out.gain_out(e.length - Time::from_seconds(la));
@@ -2232,6 +2249,8 @@ impl Timeline {
                         if let Some(fx) = fx_icon {
                             icon_fx(painter, fx, !e.fx.is_empty(), zone_of(e.id) == Some(Zone::FxIcon));
                         }
+                        self.paint_lowered(painter, row, e, (x0, x1), &lowered);
+                        self.paint_spoken(painter, r, lane_left, st.ducking.lowered.spoken(row.id));
                         self.paint_volume(painter, row, e, (x0, x1), sel, zone_of(e.id));
                         outline_clip(painter, r, st, e.id, sel);
                         self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), [None, None]);

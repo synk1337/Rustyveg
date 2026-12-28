@@ -483,6 +483,7 @@ pub fn replace_file(st: &mut State, media: Id, path: &Path) {
         let old = p.media_item(media).and_then(|m| if let MediaSource::File { path } = &m.source { Some(name_of(path).to_lowercase()) } else { None });
         if old.is_some_and(|old| old != name_of(path).to_lowercase()) {
             rveg_engine::apart::forget(p, &rt, media);
+            p.media.iter_mut().filter(|m| m.id == media).for_each(|m| m.talk.clear());
         }
         for m in &mut p.media {
             for a in m.apart.iter_mut().filter(|a| lost(a)) {

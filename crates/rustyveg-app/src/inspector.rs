@@ -1609,6 +1609,7 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                 crate::buses_ui::send(st, &[id], to);
                 return None;
             }
+            changed = crate::duck_ui::settings(ui, st, id).or(changed);
             let tr = &st.doc.project.audio_tracks[track];
             if fx_section(ui, "track effects", tr!("Track FX (audio)"), &rt.registry, &tr.fx) {
                 open_fx = Some(FxTarget::AudioTrack(tr.id));

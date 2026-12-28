@@ -24,6 +24,7 @@ mod crosses;
 mod cutout_work;
 mod cutouts;
 mod dock;
+mod duck_ui;
 mod edge_view;
 mod exchange_ui;
 mod export_presets;

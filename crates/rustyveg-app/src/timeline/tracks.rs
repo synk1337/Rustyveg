@@ -60,6 +60,8 @@ pub(super) enum Asked {
     Solo(Vec<Id>, bool),
     /// Their sound goes there.
     Send(Vec<Id>, crate::buses_ui::To),
+    /// They go down while someone speaks on the others, or no longer do.
+    Lower(Vec<Id>, bool),
     MuteFolder(Id),
     SoloFolder(Id),
 }
@@ -318,6 +320,7 @@ impl Timeline {
                 p.audio_tracks.iter_mut().filter(|t| ids.contains(&t.id)).for_each(|t| t.solo = on);
             }),
             Asked::Send(ids, to) => crate::buses_ui::send(st, &ids, to),
+            Asked::Lower(ids, on) => crate::duck_ui::turn(st, &ids, on),
             Asked::MuteFolder(id) => st.arrange(n_("Mute a folder of tracks"), |p| folders::toggle_mute(p, id)),
             Asked::SoloFolder(id) => st.arrange(n_("Solo"), |p| folders::toggle_solo(p, id)),
         }
@@ -386,6 +389,9 @@ impl Timeline {
             ui.close();
         }
         send_menu(ui, p, &ids, asked);
+        if let Some(on) = crate::duck_ui::entry(ui, p, &ids) {
+            *asked = Some(Asked::Lower(ids.clone(), on));
+        }
         ui.separator();
         for (text, kind) in [(tr!("Add video track"), Kind::Video), (tr!("Add audio track"), Kind::Audio)] {
             if ui.button(text).clicked() {

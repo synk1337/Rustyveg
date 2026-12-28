@@ -183,6 +183,10 @@ icons! {
         p.arc((12.4, 12.0), 3.9, -0.13, 0.13);
         p.arc((12.4, 12.0), 8.0, -0.13, 0.13);
     }
+    /// A volume that goes down for a while.
+    LOWERED = p => {
+        p.line(&[(2.6, 6.6), (6.6, 6.6), (9.0, 17.4), (15.0, 17.4), (17.4, 6.6), (21.4, 6.6)]);
+    }
     /// A microphone on its stand.
     MICROPHONE = p => {
         p.block(8.8, 3.0, 15.2, 14.0, 3.1);

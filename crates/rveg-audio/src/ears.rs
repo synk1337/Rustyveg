@@ -185,20 +185,25 @@ impl Sinc {
     }
 }
 
-/// A sound read at [`RATE`], whatever its own rate.
+/// A sound read at [`RATE`], or at another one, whatever its own rate.
 pub(crate) struct Slower {
     rate: u32,
+    to: u32,
     way: Sinc,
 }
 
 impl Slower {
     pub(crate) fn new(rate: u32) -> Slower {
-        Slower { rate, way: Sinc::new(rate, RATE, 12.0) }
+        Slower::to(rate, RATE)
     }
 
-    /// `len` samples from the sample `at`, at [`RATE`], all channels together.
+    pub(crate) fn to(rate: u32, to: u32) -> Slower {
+        Slower { rate, to, way: Sinc::new(rate, to, 12.0) }
+    }
+
+    /// `len` samples from the sample `at`, at the rate asked for, all channels together.
     pub(crate) fn read(&self, src: &dyn AudioSource, at: i64, len: usize) -> Vec<f32> {
-        if self.rate == RATE {
+        if self.rate == self.to {
             return sound(src, at, len);
         }
         let Sinc { up, down, half, .. } = self.way;

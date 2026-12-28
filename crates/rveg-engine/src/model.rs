@@ -20,6 +20,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use rveg_core::{Attach, Id};
 
+use crate::duck::Duck;
+
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MotionBlur {
     /// Written for the versions up to 0.8.0, which had this setting and do not open the project
@@ -900,6 +902,9 @@ pub struct AudioTrack {
     /// The bus it goes to ([`crate::buses`]); `None`: straight to the master bus.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bus: Option<Id>,
+    /// It goes down while someone speaks on the others ([`crate::duck`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duck: Option<Duck>,
 }
 
 /// Audio tracks that sound together, under one volume and the same effects ([`crate::buses`]).
@@ -917,17 +922,20 @@ pub struct Bus {
     /// Solo: only the tracks that go to it are heard, with those soloed themselves.
     #[serde(default, skip_serializing_if = "is_false")]
     pub solo: bool,
+    /// It goes down while someone speaks on the tracks that do not go to it ([`crate::duck`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duck: Option<Duck>,
 }
 
 impl Bus {
     pub fn new(id: Id, name: &str) -> Bus {
-        Bus { id, name: name.to_owned(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false }
+        Bus { id, name: name.to_owned(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, duck: None }
     }
 }
 
 impl AudioTrack {
     pub fn new(id: Id, name: &str) -> AudioTrack {
-        AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, folder: None, bus: None }
+        AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, folder: None, bus: None, duck: None }
     }
 
     pub fn add(&mut self, event: AudioEvent) -> &mut Self {
@@ -982,6 +990,9 @@ pub struct MediaItem {
     /// What is said in it, once listened to: one for each of its sounds that was.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub transcripts: Vec<crate::speech::Transcript>,
+    /// When someone speaks in it, for what goes down meanwhile ([`crate::duck`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub talk: Vec<crate::duck::Talk>,
     /// The details followed in its picture ([`crate::cross`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub crosses: Vec<crate::cross::Cross>,
@@ -1002,7 +1013,7 @@ pub struct MediaItem {
 
 impl MediaItem {
     pub fn new(id: Id, name: &str, source: MediaSource) -> MediaItem {
-        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None, recorded: false }
+        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), talk: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None, recorded: false }
     }
 
     /// The files it is made of: its own, and those of its sounds taken apart.

@@ -2776,6 +2776,10 @@ msgstr "결합"
 msgid "Combine windows"
 msgstr "윈도우 결합"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Comes back in"
+msgstr "돌아오는 시간"
+
 #: crates/rveg-video/src/title.rs
 msgid "Comes in"
 msgstr "등장"
@@ -4173,6 +4177,10 @@ msgstr "각 클립의 길이를 거의 유지하고, 컷을 가장 가까운 박
 msgid "Each region"
 msgstr "영역별"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Each sound is listened to once, to know when someone speaks in it. The work goes on meanwhile"
+msgstr "각 소리를 한 번만 들어 언제 누가 말하는지 알아냅니다. 그동안 작업을 계속할 수 있습니다"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Each take has its own track: the one that was playing stays on top"
 msgstr "각 테이크가 자기 트랙에 놓였습니다. 재생되던 것이 맨 위입니다"
@@ -5528,6 +5536,10 @@ msgstr "커서부터 소리가 멈출 때까지 느려지고 음높이도 함께
 msgid "From the edges"
 msgstr "가장자리부터"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "From the moment the voice stops"
+msgstr "목소리가 멈추는 순간부터"
+
 #: crates/rveg-video/src/flare.rs
 msgid "From this brightness on, the picture counts as a light"
 msgstr "이 밝기부터 화면을 빛으로 봅니다"
@@ -5813,6 +5825,10 @@ msgstr "광채 크기"
 msgid "Go"
 msgstr "이동"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Go down under the voices"
+msgstr "목소리 아래로 낮추기"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Go on"
 msgstr "계속하기"
@@ -5856,6 +5872,14 @@ msgstr "박마다 조금 되돌아갔다가 다시 진행합니다"
 #: crates/rveg-engine/src/speed.rs
 msgid "Goes back for a moment, then plays it again faster"
 msgstr "잠시 되감은 뒤 더 빠르게 다시 재생합니다"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Goes down by {n} dB when someone speaks. Click for its settings"
+msgstr "누군가 말하면 {n} dB 낮아집니다. 클릭하면 설정이 열립니다"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Goes down in"
+msgstr "낮아지는 시간"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Goes on: {target}"
@@ -6393,6 +6417,10 @@ msgstr "강조가 글자의 어디까지 왔는지: 키프레임이 있으면 �
 msgid "How long every other point is: at 0 %, half as many points"
 msgstr "한 갈래 건너의 길이: 0%면 갈래 수가 절반"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "How long someone speaks on it"
+msgstr "그 트랙에서 누군가 말하는 시간"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "프레임이 움직이는 동안 셔터가 열려 있는 정도: 0%는 선명, 50%는 영화 카메라처럼"
@@ -6424,6 +6452,10 @@ msgstr "대상을 얼마나 넓게 보는지(화면 높이 대비): 놓치면 �
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
 msgstr "모양 바깥에 영상을 얼마나 남길지"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "How much quieter it gets: 12 dB leaves it well under a voice, {most} dB silences it"
+msgstr "얼마나 작아지는지: 12 dB이면 목소리보다 확실히 작아지고, {most} dB이면 들리지 않습니다"
 
 #: crates/rveg-video/src/flare.rs
 msgid "How much the colors of the rainbow replace its own"
@@ -6789,6 +6821,10 @@ msgstr "열려 있는 타임라인의 클립이 됩니다. 탭을 트랙으로 �
 msgid "It does not work here: {error}"
 msgstr "여기서는 작동하지 않습니다: {error}"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
+msgstr "다른 트랙의 목소리 바로 전에 저절로 낮아졌다가 끝나면 돌아옵니다. 손으로 놓을 것이 없습니다. 목소리를 옮기거나 자르거나 녹음하면 그대로 따라갑니다"
+
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "It goes to the bus “{name}” for now"
 msgstr "지금은 버스 “{name}”(으)로 갑니다"
@@ -6813,6 +6849,10 @@ msgstr "{from}부터 {to}까지 자체 트래킹된 움직임이 있습니다. �
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "다른 모든 소리가 들어 있습니다: 함께 재생하면 모두 두 번 들립니다"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It is already down when the voice starts"
+msgstr "목소리가 시작될 때 이미 낮아져 있습니다"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It is seen all along"
 msgstr "계속 보입니다"
@@ -6836,6 +6876,10 @@ msgstr "영상과 소리는 지금 있는 위치를 가리킵니다: 그대로 �
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It runs the AI tools on this computer: your pictures and sounds stay on it. It is a program of its own: if it fails, your edit goes on."
 msgstr "AI 도구를 이 컴퓨터에서 실행합니다. 영상과 소리는 이 컴퓨터를 벗어나지 않습니다. 별도의 프로그램이므로 멈추더라도 편집은 계속됩니다."
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It stays down through the silences shorter than this, instead of coming back between two sentences"
+msgstr "이보다 짧은 침묵 동안에는 두 문장 사이에서 돌아오지 않고 낮은 채로 있습니다"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
@@ -6940,6 +6984,10 @@ msgstr "트랙은 남아 마스터 버스로 갑니다"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "투명도: 이미지가 있는 곳"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
+msgstr "손으로 놓은 것과 같은 포인트가 볼륨에 생겨 하나씩 바꿀 수 있습니다. 그 뒤로는 목소리를 따라가지 않습니다"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
@@ -7639,6 +7687,10 @@ msgstr "{target}을(를) 이 효과로 몇 초간 들어보기 (아무것도 바
 msgid "Listening"
 msgstr "듣기"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Listening to the voices: {percent}%"
+msgstr "목소리 듣는 중: {percent}%"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Listening to “{name}”…"
 msgstr "“{name}” 듣는 중…"
@@ -7835,9 +7887,17 @@ msgstr "저음: 주파수"
 msgid "Low: gain"
 msgstr "저음: 게인"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Lower by"
+msgstr "낮추는 정도"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Lower third"
 msgstr "하단 자막"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Lower when someone speaks"
+msgstr "누군가 말하면 낮추기"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Lowers a steady hiss or background noise. It learns the noise by itself, between words."
@@ -8919,6 +8979,10 @@ msgstr "커서 앞에 선택한 이벤트의 다른 가장자리가 없습니다
 msgid "No other selected event on that side"
 msgstr "그쪽에 선택한 다른 이벤트가 없습니다"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "No other track can lower it. Put the voices on a track of their own."
+msgstr "이것을 낮출 수 있는 다른 트랙이 없습니다. 목소리를 별도의 트랙에 두세요."
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "No pictures left beyond this cut: trim one of the clips first"
 msgstr "이 컷 지점 너머에 남은 영상이 없습니다: 먼저 클립 하나를 트리밍하세요"
@@ -8986,6 +9050,10 @@ msgstr "“{query}”에 해당하는 전환이 없습니다"
 #: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "그곳에는 영상이 없습니다. 촬영하거나 녹화한 클립의 대상을 클릭하세요"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Nobody is heard speaking there for now: it stays at its volume."
+msgstr "지금은 거기서 말하는 사람이 들리지 않습니다. 볼륨이 그대로 유지됩니다."
 
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Noise"
@@ -12548,6 +12616,10 @@ msgstr "단편 영화"
 msgid "Short freeze"
 msgstr "짧은 정지"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Short pauses"
+msgstr "짧은 쉼"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Shorten all the silences of the voice: everything after comes closer, on all the tracks"
 msgstr "목소리의 모든 무음을 줄입니다. 뒤따르는 부분이 모든 트랙에서 당겨집니다"
@@ -14431,6 +14503,10 @@ msgstr "움직임이 원래 클립에서와 같은 길이로 지속됩니다"
 msgid "The movie as it is, in the format of your choice."
 msgstr "영상을 그대로, 원하는 형식으로."
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "The music goes down by itself under the voices of the other tracks, and comes back after them"
+msgstr "음악이 다른 트랙의 목소리 아래로 저절로 낮아졌다가 목소리가 끝나면 돌아옵니다"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "The music of the montage"
 msgstr "편집본의 음악"
@@ -15638,6 +15714,10 @@ msgstr "Open Flare로 바꾸기"
 msgid "Turn into keyframes"
 msgstr "키프레임으로 변환"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Turn into volume points"
+msgstr "볼륨 포인트로 바꾸기"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Turn off to see the clip without its grade"
 msgstr "끄면 그레이딩 없이 클립을 볼 수 있습니다"
@@ -16353,6 +16433,10 @@ msgstr "클립을 트리밍하면 속도와 Pan/Crop 포인트가 가장자리�
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"
 msgstr "한도에 도달하면 가장 오래 사용하지 않은 프록시부터 삭제됩니다"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "When someone speaks on:"
+msgstr "다음 트랙에서 누군가 말할 때:"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "When something passes in front of the object, it goes too, and comes back with it"
@@ -17208,7 +17292,7 @@ msgstr "설치 프로그램 읽기: {error}"
 msgid "right-click: change"
 msgstr "우클릭: 전환"
 
-#: crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
+#: crates/rustyveg-app/src/duck_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
 msgid "s"
 msgstr "초"
 
@@ -17762,6 +17846,14 @@ msgstr "{name}, 검은 화면으로"
 msgid "{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more"
 msgstr "{name}: 어긋난 곳에서 대상 위로 다시 끌면 그 구간만 다시 추적합니다. Alt: 아래에 있는 것. 오른쪽 클릭: 더 보기"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "{name}: lowered when someone speaks on the other tracks"
+msgstr "{name}: 다른 트랙에서 누군가 말하면 낮아짐"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "{name}: no longer lowered when someone speaks"
+msgstr "{name}: 누군가 말해도 더 이상 낮아지지 않음"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "{name}: software rendering, slower than the CPU"
 msgstr "{name}: 소프트웨어 렌더링, CPU보다 느림"
@@ -18209,7 +18301,7 @@ msgid "{n} too short: it starts again"
 msgid_plural "{n} too short: they start again"
 msgstr[0] "{n}개는 너무 짧아 반복됨"
 
-#: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/duck_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "{n} track"
 msgid_plural "{n} tracks"
 msgstr[0] "트랙 {n}개"

@@ -119,6 +119,8 @@ struct Robot<'a> {
     sound: AudioRenderer,
     /// Draws what [`Robot::watch`] looks at: the edits of a seed do not depend on it.
     eye: Dice,
+    /// Those of what goes down while someone speaks.
+    ear: Dice,
     watched: Option<Watched>,
 }
 
@@ -130,7 +132,7 @@ impl Robot<'_> {
         let mut dice = Dice(seed);
         let project = if dice.once_in(3) { demo::build() } else { Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() }) };
         let rt = Runtime::for_project(&project);
-        let mut robot = Robot { dice, doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), watched: None };
+        let mut robot = Robot { dice, doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), watched: None };
         let _ = std::fs::create_dir_all(&robot.folder);
         for _ in 0..4 {
             robot.new_media();
@@ -537,6 +539,7 @@ impl Robot<'_> {
             36 => {
                 self.tracks();
                 self.buses();
+                self.voices();
             }
             37 => {
                 let (t, k) = (self.time().max(Time::ZERO), self.dice.below(3));
@@ -842,6 +845,49 @@ impl Robot<'_> {
                     }
                 }
             });
+        }
+    }
+
+    /// What goes down while someone speaks, and voices found here and there.
+    fn voices(&mut self) {
+        use rveg_engine::duck::{self, Duck, Talk};
+        for _ in 0..self.ear.below(4) {
+            let (how, a, b) = (self.ear.below(8), self.ear.below(8), self.ear.below(8));
+            let mut time = |most: f64| Time::from_seconds(self.ear.between(0.0, most));
+            let (down, up, pauses) = (time(3.0), time(3.0), time(5.0));
+            let mut spans = Vec::new();
+            let mut at = time(4.0);
+            for _ in 0..12 {
+                let end = at + time(3.0) + Time::from_millis(1);
+                spans.push((at, end));
+                at = end + time(4.0) + Time::from_millis(1);
+            }
+            let depth = self.ear.between(0.0, 60.0) as f32;
+            self.journal.note(format!("voices how={how} a={a} b={b} depth={depth} down={down:?} up={up:?} pauses={pauses:?}"));
+            let p = &self.doc.project;
+            let all: Vec<Id> = p.audio_tracks.iter().map(|t| t.id).chain(p.buses.iter().map(|b| b.id)).collect();
+            let Some(own) = all.get(a % all.len().max(1)).copied() else { return };
+            if how < 3 {
+                // What is found out is no step of the history.
+                let Some(media) = p.media.get(b % p.media.len().max(1)).map(|m| m.id) else { continue };
+                let talk = Talk { stream: 0, heard: vec![(spans[0].0, spans[11].1)], parts: rveg_engine::model::Shared::new(spans) };
+                self.doc.note(|p| duck::learn(p, media, talk.clone()));
+                continue;
+            }
+            self.doc.edit("Voices", |p| match how {
+                3 | 4 => duck::turn(p, own, b > 1),
+                5 => _ = duck::to_points(p, own),
+                _ => {
+                    let ignored = p.audio_tracks.get(b).map(|t| t.id).into_iter().collect();
+                    if let Some(place) = duck::place(p, own) {
+                        *place = Some(Duck { on: true, depth, down, up, pauses, ignored });
+                    }
+                }
+            });
+        }
+        for (id, line) in duck::on_timeline(self.p(), self.p().open_timeline) {
+            let wrong: Vec<String> = curve(&line, |v| (-60.0..=0.0).contains(v)).into_iter().collect();
+            assert!(wrong.is_empty(), "{id:?} goes down: {wrong:?}");
         }
     }
 
@@ -1571,6 +1617,11 @@ fn faults(p: &Project) -> Vec<String> {
             all.push(format!("bus {:?} is there twice", b.id));
         }
         all.extend(curve(&b.volume_db, |v| v.is_finite()).into_iter().chain(curve(&b.pan, |v| (-1.0..=1.0).contains(v))).map(|m| format!("bus {:?}: {m}", b.id)));
+    }
+    for d in p.audio_tracks.iter().filter_map(|t| t.duck.as_ref()).chain(p.buses.iter().filter_map(|b| b.duck.as_ref())) {
+        if !(0.0..=60.0).contains(&d.depth) || [d.down, d.up, d.pauses].iter().any(|t| *t < Time::ZERO || *t > Time::from_seconds(10.0)) || d.ignored.iter().any(|id| p.audio_tracks.iter().all(|t| t.id != *id)) {
+            all.push(format!("goes down while someone speaks: {d:?}"));
+        }
     }
     for t in p.audio_tracks.iter().filter(|t| t.bus.is_some_and(|b| p.bus(b).is_none())) {
         all.push(format!("track {:?} goes to {:?}, which is not there", t.id, t.bus));

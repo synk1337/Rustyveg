@@ -837,14 +837,14 @@ fn clean(voice: &mut Voice, hop: &mut [Vec<f32>], at: &mut usize, sound: &mut [i
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::gain_to_db;
     use rveg_core::Time;
     use rveg_core::params::{defaults, values};
 
     /// Someone who says vowels, and stops between them (samples at `rate`).
-    fn talk(rate: u32, seconds: f64) -> Vec<f32> {
+    pub(crate) fn talk(rate: u32, seconds: f64) -> Vec<f32> {
         const VOWELS: [[f64; 3]; 4] = [[730.0, 1090.0, 2440.0], [270.0, 2290.0, 3010.0], [530.0, 1840.0, 2480.0], [300.0, 870.0, 2240.0]];
         let turn = std::f64::consts::TAU;
         (0..(seconds * f64::from(rate)) as usize).map(|n| {

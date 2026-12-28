@@ -13,7 +13,7 @@ use rveg_engine::edit::{self, Kind};
 use rveg_engine::pace::{Pace, picture_among};
 use rveg_engine::pieces::{self, Piece};
 use rveg_engine::document::Damage;
-use rveg_engine::{Document, Id, Project, Quality, Runtime, document, exchange};
+use rveg_engine::{Document, Id, Project, Quality, Runtime, document};
 use eframe::egui::{self, Color32, Key, Modifiers};
 
 use crate::autosave::{self, Autosaves};
@@ -211,6 +211,8 @@ pub struct State {
     pub stabilizing: crate::stabilize_ui::Stabilizing,
     /// The beat of the music, and the speed ramps.
     pub rhythm: crate::rhythm::Rhythm,
+    /// What goes down while someone speaks, and the voices found for it.
+    pub ducking: crate::duck_ui::Ducking,
     pub own_ramps: crate::ramps::OwnRamps,
     pub own_moves: crate::own_moves_ui::OwnMoves,
     /// Keyframes copied.
@@ -342,6 +344,7 @@ impl State {
             mask_style: None,
             stabilizing: Default::default(),
             rhythm: Default::default(),
+            ducking: Default::default(),
             own_ramps: Default::default(),
             own_moves: Default::default(),
             keys_clip: Default::default(),
@@ -1120,6 +1123,12 @@ impl App {
                         });
                     }
                 }
+                // duck:N, that audio track goes down while someone speaks on the others.
+                "duck" => {
+                    if let Some(id) = p.audio_tracks.get(n).map(|t| t.id) {
+                        crate::duck_ui::turn(&mut self.st, &[id], true);
+                    }
+                }
                 "bus" => {
                     if let Some(id) = p.buses.get(n).map(|b| b.id) {
                         self.st.select_bus(id);
@@ -1715,7 +1724,7 @@ impl App {
         self.st.sync_runtime();
         let project = self.project_arc();
         self.st.status = tr!("Exporting the edit: {path}", path = to.display());
-        self.exchange.write(to, exchange::settled(&project, &self.st.rt).into_owned(), self.st.rt.base_dir.clone(), ctx);
+        self.exchange.write(to, project, self.st.rt.clone(), ctx);
     }
 
     /// The project and its files, to be copied in one folder.
@@ -3055,6 +3064,7 @@ impl eframe::App for App {
                     crate::highlights_ui::progress(ui, &mut self.st);
                     crate::align_ui::progress(ui, &mut self.st);
                     crate::separate_ui::progress(ui, &mut self.st);
+                    crate::duck_ui::progress(ui, &self.st);
                     let n = self.st.doc.history.len();
                     ui.label(theme::note(trn!("{n} history step", "{n} history steps", n)));
                     ui.separator();
@@ -3186,6 +3196,7 @@ impl eframe::App for App {
         crate::highlights_ui::poll(&mut self.st, &ctx);
         crate::align_ui::poll(&mut self.st, &ctx);
         crate::separate_ui::poll(&mut self.st, &ctx);
+        crate::duck_ui::poll(&mut self.st, &ctx);
         crate::templates_ui::poll(&mut self.st, &ctx);
         self.poll_imports(false, idle);
         let (wanted, gb) = (self.updater.prefs().proxies, self.updater.prefs().proxy_gb);

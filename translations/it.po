@@ -2805,6 +2805,10 @@ msgstr "Combina"
 msgid "Combine windows"
 msgstr "Combina finestre"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Comes back in"
+msgstr "Torna in"
+
 #: crates/rveg-video/src/title.rs
 msgid "Comes in"
 msgstr "Entrata"
@@ -4209,6 +4213,10 @@ msgstr "Ogni clip mantiene più o meno la sua durata: ogni taglio va al tempo pi
 msgid "Each region"
 msgstr "Ogni zona"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Each sound is listened to once, to know when someone speaks in it. The work goes on meanwhile"
+msgstr "Ogni suono viene ascoltato una sola volta, per sapere quando qualcuno vi parla. Intanto il lavoro può continuare"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Each take has its own track: the one that was playing stays on top"
 msgstr "Ogni take ha la sua traccia: quello che veniva riprodotto resta in cima"
@@ -5567,6 +5575,10 @@ msgstr "Dal cursore, il suono rallenta fino a fermarsi, e la sua altezza scende 
 msgid "From the edges"
 msgstr "Dai bordi"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "From the moment the voice stops"
+msgstr "Dal momento in cui la voce si ferma"
+
 #: crates/rveg-video/src/flare.rs
 msgid "From this brightness on, the picture counts as a light"
 msgstr "Da questa luminosità in su, l'immagine conta come una luce"
@@ -5853,6 +5865,10 @@ msgstr "Dimensione del bagliore"
 msgid "Go"
 msgstr "Vai"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Go down under the voices"
+msgstr "Abbassa sotto le voci"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Go on"
 msgstr "Continua"
@@ -5896,6 +5912,14 @@ msgstr "Torna un po' indietro a ogni tempo, poi riparte"
 #: crates/rveg-engine/src/speed.rs
 msgid "Goes back for a moment, then plays it again faster"
 msgstr "Torna indietro per un attimo, poi lo ripete più veloce"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Goes down by {n} dB when someone speaks. Click for its settings"
+msgstr "Si abbassa di {n} dB quando qualcuno parla. Fai clic per le impostazioni"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Goes down in"
+msgstr "Scende in"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Goes on: {target}"
@@ -6435,6 +6459,10 @@ msgstr "A che punto delle lettere è l'evidenziazione: con i fotogrammi chiave, 
 msgid "How long every other point is: at 0 %, half as many points"
 msgstr "Lunghezza di una punta su due: a 0 %, metà delle punte"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "How long someone speaks on it"
+msgstr "Per quanto tempo qualcuno vi parla"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "Quanto resta aperto l'otturatore mentre l'inquadratura si muove: 0%, nitido; 50%, come una cinepresa"
@@ -6466,6 +6494,10 @@ msgstr "Quanto guarda dell'oggetto (parte dell'altezza dell'immagine): più gran
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
 msgstr "Quanto dell'immagine resta visibile intorno alla forma"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "How much quieter it gets: 12 dB leaves it well under a voice, {most} dB silences it"
+msgstr "Quanto si abbassa: 12 dB la lasciano ben sotto una voce, {most} dB la azzerano"
 
 #: crates/rveg-video/src/flare.rs
 msgid "How much the colors of the rainbow replace its own"
@@ -6831,6 +6863,10 @@ msgstr "Diventa un clip della timeline aperta; oppure trascina la sua scheda sul
 msgid "It does not work here: {error}"
 msgstr "Qui non funziona: {error}"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
+msgstr "Si abbassa da sola appena prima di una voce su un'altra traccia e torna dopo. Niente da mettere a mano: sposta, taglia o registra una voce, e l'abbassamento la segue"
+
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "It goes to the bus “{name}” for now"
 msgstr "Per ora va al bus «{name}»"
@@ -6855,6 +6891,10 @@ msgstr "Ha un proprio movimento tracciato, da {from} a {to}: spostarla la sposta
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "Contiene tutti gli altri: insieme a loro si sente tutto due volte"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It is already down when the voice starts"
+msgstr "È già bassa quando la voce comincia"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It is seen all along"
 msgstr "Si vede per tutto il tempo"
@@ -6878,6 +6918,10 @@ msgstr "Rimanda ai tuoi video e suoni dove si trovano ora: lasciali lì o portal
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It runs the AI tools on this computer: your pictures and sounds stay on it. It is a program of its own: if it fails, your edit goes on."
 msgstr "Esegue gli strumenti IA su questo computer: le tue immagini e i tuoi suoni restano qui. È un programma a sé: se si blocca, il tuo montaggio continua."
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It stays down through the silences shorter than this, instead of coming back between two sentences"
+msgstr "Resta bassa durante i silenzi più brevi di questo, invece di tornare tra due frasi"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
@@ -6982,6 +7026,10 @@ msgstr "Le sue tracce restano: vanno al bus master"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "La sua trasparenza: dove ha un'immagine"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
+msgstr "Il volume riceve gli stessi punti come se fossero stati messi a mano, per cambiarli uno a uno. Da quel momento non segue più le voci"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
@@ -7683,6 +7731,10 @@ msgstr "Ascolta con questo effetto per qualche secondo, senza cambiare nulla (de
 msgid "Listening"
 msgstr "Ascolto"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Listening to the voices: {percent}%"
+msgstr "Ascolto delle voci: {percent}%"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Listening to “{name}”…"
 msgstr "Ascolto di «{name}»…"
@@ -7879,9 +7931,17 @@ msgstr "Bassi: frequenza"
 msgid "Low: gain"
 msgstr "Bassi: gain"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Lower by"
+msgstr "Abbassa di"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Lower third"
 msgstr "Sottopancia"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Lower when someone speaks"
+msgstr "Abbassa quando qualcuno parla"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Lowers a steady hiss or background noise. It learns the noise by itself, between words."
@@ -8967,6 +9027,10 @@ msgstr "Nessun altro bordo di evento selezionato prima del cursore"
 msgid "No other selected event on that side"
 msgstr "Nessun altro evento selezionato da quel lato"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "No other track can lower it. Put the voices on a track of their own."
+msgstr "Nessun'altra traccia può abbassarla. Metti le voci su una traccia tutta loro."
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "No pictures left beyond this cut: trim one of the clips first"
 msgstr "Nessun fotogramma oltre questo taglio: rifila prima una delle clip"
@@ -9034,6 +9098,10 @@ msgstr "Nessuna transizione corrisponde a «{query}»"
 #: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "Lì non c'è video: fai clic su un oggetto di una clip filmata o registrata"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Nobody is heard speaking there for now: it stays at its volume."
+msgstr "Per ora non si sente parlare nessuno lì: resta al suo volume."
 
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Noise"
@@ -12617,6 +12685,10 @@ msgstr "Cortometraggio"
 msgid "Short freeze"
 msgstr "Breve fermo"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Short pauses"
+msgstr "Pause brevi"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Shorten all the silences of the voice: everything after comes closer, on all the tracks"
 msgstr "Accorcia tutti i silenzi della voce: tutto ciò che segue si avvicina, su tutte le tracce"
@@ -14503,6 +14575,10 @@ msgstr "Il movimento dura quanto nella clip di origine"
 msgid "The movie as it is, in the format of your choice."
 msgstr "Il filmato così com'è, nel formato che preferisci."
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "The music goes down by itself under the voices of the other tracks, and comes back after them"
+msgstr "La musica si abbassa da sola sotto le voci delle altre tracce e torna dopo di esse"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "The music of the montage"
 msgstr "La musica del montaggio"
@@ -15713,6 +15789,10 @@ msgstr "Trasforma in Open Flare"
 msgid "Turn into keyframes"
 msgstr "Converti in fotogrammi chiave"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Turn into volume points"
+msgstr "Trasforma in punti di volume"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Turn off to see the clip without its grade"
 msgstr "Disattiva per vedere la clip senza grading"
@@ -16428,6 +16508,10 @@ msgstr "Quando una clip viene rifilata, i punti della sua velocità e del suo Pa
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"
 msgstr "Quando è raggiunto, vengono eliminati i proxy inutilizzati da più tempo"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "When someone speaks on:"
+msgstr "Quando qualcuno parla su:"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "When something passes in front of the object, it goes too, and comes back with it"
@@ -17285,7 +17369,7 @@ msgstr "lettura del programma di installazione: {error}"
 msgid "right-click: change"
 msgstr "clic destro: cambia"
 
-#: crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
+#: crates/rustyveg-app/src/duck_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
 msgid "s"
 msgstr "s"
 
@@ -17849,6 +17933,14 @@ msgstr "{name}, verso il nero"
 msgid "{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more"
 msgstr "{name}: trascinala di nuovo sull'oggetto dove è andata fuori posto, e solo quel tratto viene seguito di nuovo. Alt: ciò che sta sotto. Clic destro: altro"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "{name}: lowered when someone speaks on the other tracks"
+msgstr "{name}: si abbassa quando qualcuno parla sulle altre tracce"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "{name}: no longer lowered when someone speaks"
+msgstr "{name}: non si abbassa più quando qualcuno parla"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "{name}: software rendering, slower than the CPU"
 msgstr "{name}: rendering software, più lento della CPU"
@@ -18379,7 +18471,7 @@ msgid_plural "{n} too short: they start again"
 msgstr[0] "{n} troppo corto: ricomincia"
 msgstr[1] "{n} troppo corti: ricominciano"
 
-#: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/duck_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "{n} track"
 msgid_plural "{n} tracks"
 msgstr[0] "{n} traccia"

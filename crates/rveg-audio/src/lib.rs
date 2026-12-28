@@ -16,6 +16,7 @@
 //! - [`beats`]: the tempo of a piece of music and where its beats fall;
 //! - [`ears`]: what is heard in a sound: a voice, a laugh, shots;
 //! - [`speech`]: a voice cut into pieces for a speech recognizer, and its words placed in time;
+//! - [`talk`]: when someone speaks in a sound;
 //! - [`recording`]: what a microphone gives, written as it comes, and where it belongs in what was playing;
 //! - [`outline`]: the waveform of a sound, at every scale.
 
@@ -35,6 +36,7 @@ pub mod source;
 pub mod speech;
 pub mod stretch;
 mod synth;
+pub mod talk;
 pub mod together;
 pub mod voice;
 pub mod wav;

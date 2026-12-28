@@ -194,8 +194,8 @@ fn read(project_path: Option<&Path>) -> Result<(Project, document::View), Box<dy
 
 /// Writes the edit of `project` for another program, and says what stays behind.
 fn save_edit(project_path: Option<&Path>, project: &Project, file: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    // Only what goes with something in a picture has to be looked at.
-    let settled = if exchange::follows(project) { exchange::settled(project, &open(project_path, project)).into_owned() } else { project.clone() };
+    // Only what goes with something in a picture has to be looked at, and what goes down under voices heard.
+    let settled = if exchange::unsettled(project) { exchange::settled(project, &open(project_path, project)).into_owned() } else { project.clone() };
     let written = exchange::write(&settled, project_path.and_then(Path::parent), file, &|_, _| {})?;
     written.left.lines().iter().for_each(|l| println!("  {l}"));
     written.files.iter().for_each(|f| println!("  {}", tr!("wrote {file}", file = f.display())));
@@ -350,7 +350,10 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
     }
 
     let t0 = Instant::now();
-    let audio = render_audio(&project, &rt, Time::ZERO, project.duration());
+    let audio = match rveg_engine::duck::ready(&project, &rt, &|_| true) {
+        Some((spoken, voices)) => render_audio(&spoken, &voices, Time::ZERO, project.duration()),
+        None => render_audio(&project, &rt, Time::ZERO, project.duration()),
+    };
     println!(
         "  {}",
         tr!(

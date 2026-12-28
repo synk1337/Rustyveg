@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 
 use rveg_core::{Envelope, Time, tr};
 
+use crate::duck::{self, Duck};
 use crate::{buses, cameras};
 use crate::edit::{self, Kind};
 use crate::model::{AudioEvent, AudioTrack, BlendMode, Bus, Id, MediaItem, MediaSource, Project, Shared, Takes, Timeline, VideoEvent, VideoTrack};
@@ -311,6 +312,11 @@ pub fn add(p: &mut Project, name: &str) -> Id {
     id
 }
 
+/// The settings of what goes down on the timeline that is open.
+fn ducks_of(p: &mut Project) -> impl Iterator<Item = &mut Duck> {
+    p.audio_tracks.iter_mut().map(|t| &mut t.duck).chain(p.buses.iter_mut().map(|b| &mut b.duck)).flatten()
+}
+
 /// New numbers for tracks, what is on them and their buses, where they are said and where they are referred to.
 fn renumbered(p: &mut Project, video: &mut [VideoTrack], audio: &mut [AudioTrack], buses: &mut [Bus]) {
     let mut new: HashMap<Id, Id> = HashMap::new();
@@ -333,6 +339,9 @@ fn renumbered(p: &mut Project, video: &mut [VideoTrack], audio: &mut [AudioTrack
     }
     for m in video.iter_mut().filter_map(|t| t.matte.as_mut()) {
         own(&mut m.track);
+    }
+    for d in audio.iter_mut().map(|t| &mut t.duck).chain(buses.iter_mut().map(|b| &mut b.duck)).flatten() {
+        d.ignored = d.ignored.iter().filter_map(|id| new.get(id)).copied().collect();
     }
 }
 
@@ -442,8 +451,9 @@ fn plain_video(p: &Project, t: &VideoTrack) -> bool {
     t.fx.is_empty() && is(&t.opacity, 1.0) && t.blend == BlendMode::SourceAlpha && t.grade.is_none() && t.matte.is_none() && !t.muted && !t.solo && !crate::render_video::is_matte(p, t.id)
 }
 
-fn plain_audio(t: &AudioTrack) -> bool {
-    t.fx.is_empty() && is(&t.volume_db, 0.0) && is(&t.pan, 0.0) && !t.muted && !t.solo
+/// `alone`: what goes down by itself on it is no matter.
+fn plain_audio(t: &AudioTrack, alone: bool) -> bool {
+    t.fx.is_empty() && is(&t.volume_db, 0.0) && is(&t.pan, 0.0) && !t.muted && !t.solo && (alone || !t.duck.as_ref().is_some_and(|d| d.on))
 }
 
 /// Whether a clip from `start` to `end` can take its place among `events`: it may only cross, at
@@ -492,7 +502,19 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
     let on_video: Vec<usize> = (0..p.video_tracks.len()).filter(|i| p.video_tracks[*i].events.iter().any(|e| ids.contains(&e.id))).collect();
     let on_audio: Vec<usize> = (0..p.audio_tracks.len()).filter(|i| p.audio_tracks[*i].events.iter().any(|e| ids.contains(&e.id))).collect();
     let plain = on_video.iter().all(|i| plain_video(p, &p.video_tracks[*i]));
-    let quiet = on_audio.iter().all(|i| plain_audio(&p.audio_tracks[*i]));
+    let alone = on_audio.len() == 1;
+    let quiet = on_audio.iter().all(|i| plain_audio(&p.audio_tracks[*i], alone));
+    // What goes down while others speak goes on doing so here when it goes there alone; there, when they
+    // come along; otherwise by points of its volume, as it is heard now.
+    let lowered = duck::on_timeline(p, p.open_timeline);
+    let moved: HashSet<Id> = ids.iter().copied().collect();
+    let by_points = |p: &Project, own: Id, (volume, duck): (&mut Envelope<f32>, &mut Option<Duck>)| {
+        if duck.as_ref().is_some_and(|d| d.on) && duck::hears_others(p, own, &moved, (start, end)) {
+            *volume = lowered.iter().find(|l| l.0 == own).map_or_else(|| volume.clone(), |l| duck::both(volume, &l.1));
+            *duck = None;
+        }
+    };
+    let mut there: HashMap<Id, Id> = HashMap::new();
     // All of one bus: what is made of them goes to it. Of several: each goes through a copy of its own, inside.
     let bus_of = |p: &Project, i: usize| buses::of(&p.buses, &p.audio_tracks[i]).map(|b| b.id);
     let mut through: Vec<Option<Id>> = on_audio.iter().map(|i| bus_of(p, *i)).collect();
@@ -519,18 +541,24 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
     for i in &on_audio {
         let id = p.new_id();
         let bus = bus_of(p, *i).filter(|_| shared.is_none());
-        if let Some(b) = bus.filter(|b| !inside.contains_key(b)).and_then(|b| p.bus(b)).cloned() {
+        if let Some(mut b) = bus.filter(|b| !inside.contains_key(b)).and_then(|b| p.bus(b)).cloned() {
+            by_points(p, b.id, (&mut b.volume_db, &mut b.duck));
             let there = b.id;
             inside.insert(there, Bus { id: p.new_id(), fx: edit::params_from(&b.fx, start), volume_db: from_there(&b.volume_db), pan: from_there(&b.pan), solo: false, ..b });
         }
         let bus = bus.and_then(|b| inside.get(&b)).map(|b| b.id);
+        let (mut volume, mut duck) = (p.audio_tracks[*i].volume_db.clone(), p.audio_tracks[*i].duck.clone().filter(|_| !alone));
+        by_points(p, p.audio_tracks[*i].id, (&mut volume, &mut duck));
         let old = &mut p.audio_tracks[*i];
+        there.insert(old.id, id);
         let (moved, stay): (Vec<AudioEvent>, Vec<AudioEvent>) = std::mem::take(&mut old.events).into_iter().partition(|e| ids.contains(&e.id));
         old.events = stay;
-        let mut new = AudioTrack { id, events: moved, fx: edit::params_from(&old.fx, start), volume_db: from_there(&old.volume_db), pan: from_there(&old.pan), solo: false, folder: None, bus, ..old.clone() };
+        let mut new = AudioTrack { id, events: moved, fx: edit::params_from(&old.fx, start), volume_db: from_there(&volume), pan: from_there(&old.pan), solo: false, folder: None, bus, duck, ..old.clone() };
         new.events.iter_mut().for_each(|e| e.start -= start);
         audio.push(new);
     }
+    let ducks = audio.iter_mut().map(|t| &mut t.duck).chain(inside.values_mut().map(|b| &mut b.duck));
+    ducks.flatten().for_each(|d| d.ignored = d.ignored.iter().filter_map(|id| there.get(id)).copied().collect());
 
     let length = end - start;
     let group = (!video.is_empty() && !audio.is_empty()).then(|| p.new_id());
@@ -584,9 +612,14 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
             }
             None => {
                 let new = p.new_id();
-                let mut t = AudioTrack { bus: shared, ..AudioTrack::new(new, name) };
+                let duck = p.audio_tracks[on_audio[0]].duck.clone().filter(|_| alone);
+                let mut t = AudioTrack { bus: shared, duck, ..AudioTrack::new(new, name) };
                 t.add(clip);
                 p.audio_tracks.insert(on_audio[0], t);
+                // None of them counted: neither does what they are now.
+                for d in ducks_of(p).filter(|d| there.keys().all(|id| d.ignored.contains(id))) {
+                    d.ignored.push(new);
+                }
             }
         }
         clips.push(id);
@@ -679,6 +712,9 @@ pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
         audio.retain(|t| !t.muted && !buses::of(&lines, t).is_some_and(|b| b.muted));
     }
     renumbered(p, &mut video, &mut audio, &mut lines);
+    // What goes down among them, and what was already here.
+    let theirs: Vec<Id> = audio.iter().filter(|t| t.duck.is_some()).map(|t| t.id).chain(lines.iter().filter(|b| b.duck.is_some()).map(|b| b.id)).collect();
+    let already: Vec<Id> = p.audio_tracks.iter().map(|t| t.id).collect();
     let own = |id: &Id| edit::locate(p, *id);
     let (pictures, sounds): (Vec<_>, Vec<_>) = clips.iter().filter_map(own).partition(|l| l.kind == Kind::Video);
     if let Some(at) = pictures.first() {
@@ -717,10 +753,15 @@ pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
         let (from, to, shift) = (clip.take_offset, clip.take_offset + clip.length, clip.start - clip.take_offset);
         let mut below = at.track + 1;
         let bus = buses::of(&p.buses, &p.audio_tracks[at.track]).map(|b| b.id);
+        let (track, duck) = (p.audio_tracks[at.track].id, p.audio_tracks[at.track].duck.clone());
+        for d in ducks_of(p).filter(|d| d.ignored.contains(&track)) {
+            d.ignored.extend(audio.iter().map(|t| t.id));
+        }
         for b in &mut lines {
             edit::shift_params(&mut b.fx, shift);
             (b.volume_db, b.pan) = (b.volume_db.shifted(shift), b.pan.shifted(shift));
         }
+        let mut joined = None;
         for (i, mut t) in audio.into_iter().enumerate() {
             t.bus = match (bus, buses::of(&lines, &t)) {
                 (Some(bus), _) => Some(bus),
@@ -741,15 +782,24 @@ pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
             }).collect();
             events.iter_mut().for_each(|e| e.start += shift);
             out.extend(events.iter().map(|e| e.id));
-            if i == 0 && plain_audio(&t) && t.bus == bus {
+            if i == 0 && plain_audio(&t, false) && t.bus == bus {
                 p.audio_tracks[at.track].events.extend(events);
                 p.audio_tracks[at.track].sort();
+                joined = Some(t.id);
             } else if !events.is_empty() {
                 t.events = events;
                 edit::shift_params(&mut t.fx, shift);
                 (t.volume_db, t.pan) = (t.volume_db.shifted(shift), t.pan.shifted(shift));
+                t.duck = t.duck.or_else(|| duck.clone());
                 p.audio_tracks.insert(below, t);
                 below += 1;
+            }
+        }
+        // It still does so for them only: one of them may be on a track that was here.
+        for id in theirs {
+            if let Some(Some(d)) = duck::place(p, id) {
+                let counts = joined.is_some_and(|id| !d.ignored.contains(&id));
+                d.ignored.extend(already.iter().filter(|id| !(counts && **id == track)));
             }
         }
     }

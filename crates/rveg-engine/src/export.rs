@@ -23,6 +23,7 @@ use rveg_media::{EncodeOptions, Encoder, Mix};
 pub use rveg_media::{Device, VideoCodec, cards};
 use rveg_video::Coding;
 
+use crate::duck;
 use crate::order::{Lines, Order, What};
 use crate::render_audio::render_audio_to;
 use crate::{Node, Project, Runtime, run};
@@ -370,8 +371,10 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     cancelled()?;
     let mut report = Report { path: out.to_path_buf(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate, without_ai: 0 };
     let missed = crate::between::missed();
+    // What goes down while someone speaks: all the voices have to be known.
+    let Some((spoken, voices)) = duck::ready(own, rt, &|_| !progress.cancel.load(Ordering::Relaxed)) else { return Err(tr(CANCELLED).to_owned()) };
     let sound = Mix::record(s.sample_rate, s.channels, |write| {
-        render_audio_to(own, rt, from, to, |block| {
+        render_audio_to(&spoken, &voices, from, to, |block| {
             cancelled()?;
             write(block)
         })

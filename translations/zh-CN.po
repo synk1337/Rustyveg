@@ -2786,6 +2786,10 @@ msgstr "组合"
 msgid "Combine windows"
 msgstr "组合窗口"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Comes back in"
+msgstr "恢复用时"
+
 #: crates/rveg-video/src/title.rs
 msgid "Comes in"
 msgstr "入场"
@@ -4183,6 +4187,10 @@ msgstr "每个片段大致保持原长度：剪切点移到最近的拍点"
 msgid "Each region"
 msgstr "每个区域"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Each sound is listened to once, to know when someone speaks in it. The work goes on meanwhile"
+msgstr "每个声音只听一次，以便知道其中何时有人说话。期间可以继续工作"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Each take has its own track: the one that was playing stays on top"
 msgstr "每个版本都有自己的轨道：正在播放的留在最上面"
@@ -5538,6 +5546,10 @@ msgstr "从光标处开始，声音逐渐减慢直至停止，音高也随之下
 msgid "From the edges"
 msgstr "从两端"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "From the moment the voice stops"
+msgstr "从人声停止的那一刻开始"
+
 #: crates/rveg-video/src/flare.rs
 msgid "From this brightness on, the picture counts as a light"
 msgstr "达到此亮度的画面视为光源"
@@ -5823,6 +5835,10 @@ msgstr "光晕大小"
 msgid "Go"
 msgstr "转到"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Go down under the voices"
+msgstr "在人声下降低"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Go on"
 msgstr "继续"
@@ -5866,6 +5882,14 @@ msgstr "每拍稍微倒退，然后继续前进"
 #: crates/rveg-engine/src/speed.rs
 msgid "Goes back for a moment, then plays it again faster"
 msgstr "短暂倒退，然后更快地重播"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Goes down by {n} dB when someone speaks. Click for its settings"
+msgstr "有人说话时降低 {n} dB。点击查看设置"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Goes down in"
+msgstr "降低用时"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Goes on: {target}"
@@ -6403,6 +6427,10 @@ msgstr "高亮在字母中走到哪里：有关键帧时，每个词在说到时
 msgid "How long every other point is: at 0 %, half as many points"
 msgstr "间隔光芒的长度：0 % 时光芒减半"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "How long someone speaks on it"
+msgstr "其中有人说话的时长"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "取景框移动时快门开启的时长：0% 清晰，50% 如同电影摄影机"
@@ -6434,6 +6462,10 @@ msgstr "观察对象的范围（占画面高度的比例）：跟丢时调大，
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
 msgstr "形状之外的画面保留多少可见度"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "How much quieter it gets: 12 dB leaves it well under a voice, {most} dB silences it"
+msgstr "声音变小多少：12 dB 会让它明显低于人声，{most} dB 会让它静音"
 
 #: crates/rveg-video/src/flare.rs
 msgid "How much the colors of the rainbow replace its own"
@@ -6799,6 +6831,10 @@ msgstr "它会成为当前打开的时间线中的一个剪辑；也可以把它
 msgid "It does not work here: {error}"
 msgstr "在这里无法运行：{error}"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
+msgstr "在其他轨道的人声即将开始时自动降低，结束后恢复。无需手动放置任何点：移动、剪切或录制人声，它都会跟随"
+
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "It goes to the bus “{name}” for now"
 msgstr "目前送往总线“{name}”"
@@ -6823,6 +6859,10 @@ msgstr "它有自己的跟踪运动，从 {from} 到 {to}：移动窗口会在�
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "它包含其他所有声音：一起播放时一切都会听到两遍"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It is already down when the voice starts"
+msgstr "人声开始时已经降低"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It is seen all along"
 msgstr "全程可见"
@@ -6846,6 +6886,10 @@ msgstr "它引用的视频和声音仍在现在的位置：请留在原处，或
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It runs the AI tools on this computer: your pictures and sounds stay on it. It is a program of its own: if it fails, your edit goes on."
 msgstr "它在这台电脑上运行 AI 工具：你的画面和声音都不会离开这台电脑。它是一个独立的程序：即使出错，你的剪辑也会继续。"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It stays down through the silences shorter than this, instead of coming back between two sentences"
+msgstr "在比这更短的静默期间保持降低，而不是在两句话之间恢复"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
@@ -6950,6 +6994,10 @@ msgstr "其轨道会保留：它们送往主总线"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "透明度：有画面的地方"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
+msgstr "音量会得到与手动放置相同的点，可以逐个更改。之后它不再跟随人声"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
@@ -7649,6 +7697,10 @@ msgstr "用此效果试听{target}几秒钟，不做任何更改"
 msgid "Listening"
 msgstr "识别"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Listening to the voices: {percent}%"
+msgstr "正在听人声：{percent}%"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Listening to “{name}”…"
 msgstr "正在分析“{name}”…"
@@ -7845,9 +7897,17 @@ msgstr "低频：频率"
 msgid "Low: gain"
 msgstr "低频：增益"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Lower by"
+msgstr "降低"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Lower third"
 msgstr "下方字幕条"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Lower when someone speaks"
+msgstr "有人说话时降低"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Lowers a steady hiss or background noise. It learns the noise by itself, between words."
@@ -8929,6 +8989,10 @@ msgstr "光标之前没有其他所选事件的边缘"
 msgid "No other selected event on that side"
 msgstr "该侧没有其他所选事件"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "No other track can lower it. Put the voices on a track of their own."
+msgstr "没有其他轨道可以让它降低。请把人声放在单独的轨道上。"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "No pictures left beyond this cut: trim one of the clips first"
 msgstr "此剪切点之外没有剩余画面：请先修剪其中一个片段"
@@ -8996,6 +9060,10 @@ msgstr "没有与“{query}”匹配的转场"
 #: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "那里没有视频：请单击拍摄或录制的剪辑中的对象"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Nobody is heard speaking there for now: it stays at its volume."
+msgstr "目前那里没有听到有人说话：音量保持不变。"
 
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Noise"
@@ -12558,6 +12626,10 @@ msgstr "短片"
 msgid "Short freeze"
 msgstr "短暂定格"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Short pauses"
+msgstr "短暂停顿"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Shorten all the silences of the voice: everything after comes closer, on all the tracks"
 msgstr "缩短人声中的所有静音：其后的内容在所有轨道上前移"
@@ -14441,6 +14513,10 @@ msgstr "运镜时长与其原剪辑中相同"
 msgid "The movie as it is, in the format of your choice."
 msgstr "影片保持原样，格式自选。"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "The music goes down by itself under the voices of the other tracks, and comes back after them"
+msgstr "音乐会在其他轨道的人声下自动降低，人声结束后恢复"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "The music of the montage"
 msgstr "作品的音乐"
@@ -15648,6 +15724,10 @@ msgstr "转换为 Open Flare"
 msgid "Turn into keyframes"
 msgstr "转换为关键帧"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Turn into volume points"
+msgstr "转换为音量点"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Turn off to see the clip without its grade"
 msgstr "关闭可查看未调色的片段"
@@ -16363,6 +16443,10 @@ msgstr "修剪片段时，其速度点和平移/裁剪点会随边缘一起移�
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"
 msgstr "达到上限时，会删除最久未使用的代理"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "When someone speaks on:"
+msgstr "当有人在以下轨道说话时："
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "When something passes in front of the object, it goes too, and comes back with it"
@@ -17218,7 +17302,7 @@ msgstr "读取安装程序：{error}"
 msgid "right-click: change"
 msgstr "右键单击：切换"
 
-#: crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
+#: crates/rustyveg-app/src/duck_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
 msgid "s"
 msgstr "秒"
 
@@ -17772,6 +17856,14 @@ msgstr "{name}，到黑场"
 msgid "{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more"
 msgstr "{name}：在偏离处将其拖回对象上，只会重新跟踪那一段。Alt：其下方的内容。右键：更多"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "{name}: lowered when someone speaks on the other tracks"
+msgstr "{name}：其他轨道有人说话时降低"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "{name}: no longer lowered when someone speaks"
+msgstr "{name}：有人说话时不再降低"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "{name}: software rendering, slower than the CPU"
 msgstr "{name}：软件渲染，比 CPU 还慢"
@@ -18219,7 +18311,7 @@ msgid "{n} too short: it starts again"
 msgid_plural "{n} too short: they start again"
 msgstr[0] "{n} 个太短：会重新开始"
 
-#: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/duck_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "{n} track"
 msgid_plural "{n} tracks"
 msgstr[0] "{n} 条轨道"

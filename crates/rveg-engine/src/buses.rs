@@ -46,7 +46,7 @@ fn is(e: &Envelope<f32>, value: f32) -> bool {
 
 /// A bus that changes nothing of what goes through it.
 pub fn is_plain(b: &Bus) -> bool {
-    b.fx.is_empty() && is(&b.volume_db, 0.0) && is(&b.pan, 0.0) && !b.muted && !b.solo
+    b.fx.is_empty() && is(&b.volume_db, 0.0) && is(&b.pan, 0.0) && !b.muted && !b.solo && !b.duck.as_ref().is_some_and(|d| d.on)
 }
 
 /// The tracks that go to a bus.

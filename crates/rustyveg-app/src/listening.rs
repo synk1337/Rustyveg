@@ -156,7 +156,7 @@ fn length(rt: &Runtime) -> impl Fn(Id, usize) -> Option<Time> + '_ {
 
 /// Where the file `path` of the project saved at `project` is: two projects may give the same name to
 /// two files, each in its own folder.
-fn place(project: Option<&Path>, path: &Path) -> PathBuf {
+pub(crate) fn place(project: Option<&Path>, path: &Path) -> PathBuf {
     match project.and_then(Path::parent) {
         Some(folder) if path.is_relative() => folder.join(path),
         _ => path.to_owned(),

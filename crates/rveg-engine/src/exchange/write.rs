@@ -14,6 +14,7 @@ use super::report::Left;
 use super::{write_edl, write_fcp7, xml};
 use crate::attached::{Scene, Space};
 use crate::document::write_atomic;
+use crate::duck;
 use crate::model::{Id, MediaSource, Project, VideoEvent, VideoTrack};
 use crate::runtime::Runtime;
 use crate::subtitles::TITLE;
@@ -83,13 +84,15 @@ fn beside(to: &Path, stem: &str, n: usize) -> PathBuf {
 }
 
 /// What goes with a detail followed in a picture is somewhere at each instant: `p` with those places
-/// instead of what they follow, which nothing else could tell.
+/// instead of what they follow, which nothing else could tell. All the voices that lower something in it
+/// are known too: it may have to listen to its sounds.
 pub fn settled<'p>(p: &'p Project, rt: &Runtime) -> Cow<'p, Project> {
-    if !follows(p) {
-        return Cow::Borrowed(p);
+    let Some((p, rt)) = duck::ready(p, rt, &|_| true) else { return Cow::Borrowed(p) };
+    if !follows(&p) {
+        return p;
     }
-    let mut out = p.clone();
-    settle(&mut out.video_tracks, &Scene::new(p, rt));
+    let mut out = p.clone().into_owned();
+    settle(&mut out.video_tracks, &Scene::new(&p, &rt));
     for t in out.timelines.iter_mut().filter(|t| carried(&t.video_tracks)) {
         // As it is alone.
         if let Some(nested) = rt.nested(t.media) {
@@ -99,9 +102,14 @@ pub fn settled<'p>(p: &'p Project, rt: &Runtime) -> Cow<'p, Project> {
     Cow::Owned(out)
 }
 
-/// Whether something in `p` goes with a detail followed in a picture: [`settled`] has work to do.
+/// Whether something in `p` goes with a detail followed in a picture.
 pub fn follows(p: &Project) -> bool {
     carried(&p.video_tracks) || p.timelines.iter().any(|t| carried(&t.video_tracks))
+}
+
+/// Whether [`settled`] may have something to do in `p`.
+pub fn unsettled(p: &Project) -> bool {
+    follows(p) || duck::any(p)
 }
 
 fn carried(tracks: &[VideoTrack]) -> bool {

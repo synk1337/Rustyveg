@@ -205,6 +205,12 @@ fn spoken() -> rveg_engine::Project {
         let words = (0..100).filter(|k| k % 7 != 3 && k % 13 < 10).map(|k| Word { start: ms(k * 300), end: ms(k * 300 + 260), text: format!("word{k}{}", if k % 9 == 8 { "." } else { "" }), glued: false }).collect();
         let sounds = (0..14).map(|k| Sound { start: ms(k * 2100 + 920), end: ms(k * 2100 + 1150), hesitation: k % 3 != 0 }).collect();
         m.transcripts.push(Transcript { stream: 0, language: "en".into(), model: "precise".into(), from: Time::ZERO, to: ms(30_000), words, sounds, edition: EDITION });
+        let parts = (0..7).map(|k| (ms(k * 4000 + 500), ms(k * 4000 + 2500))).collect();
+        m.talk.push(rveg_engine::duck::Talk { stream: 0, heard: vec![(Time::ZERO, ms(30_000))], parts: rveg_engine::model::Shared::new(parts) });
+    }
+    // One of them goes down while someone speaks on the others.
+    if let Some(id) = p.audio_tracks.last().map(|t| t.id) {
+        rveg_engine::duck::turn(&mut p, id, true);
     }
     p
 }

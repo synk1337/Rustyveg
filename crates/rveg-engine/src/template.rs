@@ -187,6 +187,7 @@ pub fn make(p: &Project, rt: &Runtime, without: &HashSet<Id>) -> Made {
         }
         m.parts.clear();
         m.transcripts.clear();
+        m.talk.clear();
     }
     for g in grades(&mut p) {
         let file = g.lut.as_ref().map(|l| rt.resolve(Path::new(&l.path)));

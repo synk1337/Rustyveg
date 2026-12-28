@@ -32,7 +32,7 @@ use rveg_video::blend::BlendMode;
 pub use build::{Facts, Opened, open};
 pub use describe::{Described, describe};
 pub use report::{Left, Report};
-pub use write::{WRITTEN, Written, follows, is_written, settled, write};
+pub use write::{WRITTEN, Written, follows, is_written, settled, unsettled, write};
 
 /// The files these edits come in.
 pub const EXTENSIONS: [&str; 4] = ["xml", "fcpxml", "fcpxmld", "edl"];

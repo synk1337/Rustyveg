@@ -301,7 +301,10 @@ impl Mixer {
     fn strip_menu(&mut self, resp: &egui::Response, st: &mut State, which: Strip, ids: &[Id]) {
         let Some(id) = which.id() else { return };
         let mut to = None;
+        let mut duck = None;
         let mut delete = false;
+        // A track with those chosen with it, or the bus.
+        let all = if ids.is_empty() { vec![id] } else { ids.to_vec() };
         resp.context_menu(|ui| {
             if ui.button(tr!("Rename")).clicked() {
                 self.rename(&st.doc.project, id);
@@ -313,6 +316,7 @@ impl Mixer {
                 ui.close();
             }
             ui.separator();
+            duck = crate::duck_ui::entry(ui, &st.doc.project, &all);
             if let Strip::Track(..) = which {
                 ui.menu_button(tr!("Send to a bus"), |ui| to = buses_ui::menu(ui, &st.doc.project, ids));
             } else if ui.button(tr!("Delete the bus")).on_hover_text(tr!("Its tracks stay: they go to the master bus")).clicked() {
@@ -322,6 +326,9 @@ impl Mixer {
         });
         if let Some(to) = to {
             buses_ui::send(st, ids, to);
+        }
+        if let Some(on) = duck {
+            crate::duck_ui::turn(st, &all, on);
         }
         if delete {
             buses_ui::remove(st, id);
@@ -388,8 +395,11 @@ impl Mixer {
                 });
             }
         } else {
-            let shown = theme::cut(&painter, &name, theme::bold(12.0), theme::BRIGHT, head.width() - 8.0);
-            painter.galley(head.center() + vec2(0.0, 2.0) - shown.size() / 2.0, shown, theme::BRIGHT);
+            // What goes down while someone speaks has its mark, before the name.
+            let mark = which.id().and_then(|id| Some((id, crate::duck_ui::mark(&st.doc.project, id)?)));
+            let room = head.with_min_x(head.left() + if mark.is_some() { 16.0 } else { 0.0 });
+            let shown = theme::cut(&painter, &name, theme::bold(12.0), theme::BRIGHT, room.width() - 8.0);
+            painter.galley(room.center() + vec2(0.0, 2.0) - shown.size() / 2.0, shown, theme::BRIGHT);
             if let Some(id) = which.id() {
                 let resp = ui.interact(head, uid.with("nom"), Sense::click()).on_hover_text(&name);
                 if resp.double_clicked() {
@@ -405,6 +415,14 @@ impl Mixer {
                     }
                 }
                 self.strip_menu(&resp.union(back), st, which, &ids);
+                if let Some((id, tip)) = mark {
+                    let place = Rect::from_center_size(pos2(head.left() + 11.0, head.center().y + 2.0), vec2(16.0, 16.0));
+                    let resp = ui.interact(place, uid.with("lowered"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+                    painter.text(place.center(), Align2::CENTER_CENTER, icons::LOWERED, theme::font(12.0), if resp.hovered() { theme::BRIGHT } else { theme::BUS });
+                    if resp.on_hover_text(tip).clicked() {
+                        crate::duck_ui::show(st, id);
+                    }
+                }
             }
         }
 

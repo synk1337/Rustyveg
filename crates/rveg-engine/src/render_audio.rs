@@ -1,5 +1,6 @@
 //! Block-based audio mixing: events (their own FX, gain and fades) → track FX → track
-//! volume/pan → the bus of the track, if it has one (FX, volume/pan) → master bus.
+//! volume/pan → the bus of the track, if it has one (FX, volume/pan) → master bus. A track or a bus that goes
+//! down while someone speaks ([`crate::duck`]) does so with its volume.
 //!
 //! Unlike video, audio has state (reverb, compressor…): rendering is sequential and
 //! [`AudioRenderer::reset`] must be called on every playback jump.
@@ -15,6 +16,7 @@ use rveg_audio::stretch::{Map, Stretch, Taped, tape};
 use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, AudioSource, db_to_gain};
 use rveg_core::{Envelope, Param, Params, PluginRef, Time, VelocityMap};
 
+use crate::duck::Lowered;
 use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project};
 use crate::runtime::Runtime;
 
@@ -51,6 +53,8 @@ pub struct AudioRenderer {
     track_fx: Vec<Chain>,
     bus_fx: Vec<Chain>,
     master_fx: Chain,
+    /// By how much each goes down while someone speaks.
+    lowered: Lowered,
     clips: Clips,
     track_buf: AudioBuffer,
     bus_buf: AudioBuffer,
@@ -212,13 +216,14 @@ impl AudioRenderer {
     pub fn render(&mut self, project: &Project, rt: &Runtime, start: i64, out: &mut AudioBuffer) {
         self.prepare(project, rt);
         self.follow_routes(project);
+        self.lowered.follow(project);
         let s = &project.settings;
         let (sr, n) = (s.sample_rate, out.frames());
         if out.channels() != s.channels {
             out.resize(s.channels, n);
         }
         let heard = project.heard();
-        let AudioRenderer { track_fx, bus_fx, master_fx, clips, track_buf, bus_buf, .. } = self;
+        let AudioRenderer { track_fx, bus_fx, master_fx, lowered, clips, track_buf, bus_buf, .. } = self;
         let pass = |chain| Pass { rt, chain, sample_rate: sr, scrub: clips.scrub };
         let (master, passes) = (pass(&project.master_fx), project.audio_tracks.iter().map(|t| pass(&t.fx)).collect::<Vec<_>>());
         let through: Vec<_> = project.buses.iter().map(|b| pass(&b.fx)).collect();
@@ -235,7 +240,7 @@ impl AudioRenderer {
                 }
                 track_buf.resize(s.channels, out.frames());
                 pass.pull(&mut track_fx[i], at, track_buf, &mut |at, buf| clips.mix(project, rt, track, at, buf));
-                note(&mut levels.tracks, track.id, apply_volume_pan((&track.volume_db, &track.pan), track_buf, out, &pass.context(at)));
+                note(&mut levels.tracks, track.id, apply_volume_pan((&track.volume_db, lowered.of(track.id), &track.pan), track_buf, out, &pass.context(at)));
             }
         };
         let mut all = |at: i64, out: &mut AudioBuffer| {
@@ -249,7 +254,7 @@ impl AudioRenderer {
                     continue;
                 }
                 pass.pull(&mut bus_fx[i], at, bus_buf, &mut |at, buf| tracks(Some(i), at, buf));
-                note(&mut of_buses, bus.id, apply_volume_pan((&bus.volume_db, &bus.pan), bus_buf, out, &pass.context(at)));
+                note(&mut of_buses, bus.id, apply_volume_pan((&bus.volume_db, lowered.of(bus.id), &bus.pan), bus_buf, out, &pass.context(at)));
             }
         };
         master.pull(master_fx, start, out, &mut all);
@@ -447,12 +452,13 @@ fn balance(l: f32, r: f32, pan: f32) -> (f32, f32) {
     if pan < 0.0 { ((l + u * r) * g, (1.0 - u) * r * g) } else { ((1.0 - u) * l * g, (r + u * l) * g) }
 }
 
-/// Volume and pan ([`balance`]) of a track or a bus, ramped over the block to avoid clicks when
-/// the envelope moves. Returns the peak of what it adds (left, right).
-fn apply_volume_pan((volume, pan): (&Param, &Param), src: &AudioBuffer, out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
+/// Volume, lowered or not, and pan ([`balance`]) of a track or a bus, ramped over the block to avoid clicks
+/// when the envelope moves. Returns the peak of what it adds (left, right).
+fn apply_volume_pan((volume, lowered, pan): (&Param, Option<&Param>, &Param), src: &AudioBuffer, out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
     let n = src.frames();
     let t1 = ctx.end(n);
-    let (v0, v1) = (db_to_gain(volume.value_at(ctx.time)), db_to_gain(volume.value_at(t1)));
+    let gain = |t: Time| db_to_gain(volume.value_at(t) + lowered.map_or(0.0, |l| l.value_at(t)));
+    let (v0, v1) = (gain(ctx.time), gain(t1));
     let (p0, p1) = (pan.value_at(ctx.time).clamp(-1.0, 1.0), pan.value_at(t1).clamp(-1.0, 1.0));
     let stereo = out.channels() >= 2;
     let mut peak = [0.0f32; 2];

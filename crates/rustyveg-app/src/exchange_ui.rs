@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Key};
 use rveg_core::{tr, trn};
-use rveg_engine::Project;
+use rveg_engine::{Project, Runtime};
 use rveg_engine::exchange::{self, Opened, Report, Written};
 
 use crate::{icons, outside, theme};
@@ -89,11 +89,11 @@ fn with_ending(path: PathBuf) -> PathBuf {
 
 impl Exchange {
     /// Writes `project` at `to`, its files being beside `base`.
-    pub fn write(&mut self, to: PathBuf, project: Project, base: Option<PathBuf>, ctx: &egui::Context) {
+    pub fn write(&mut self, to: PathBuf, project: Arc<Project>, rt: Arc<Runtime>, ctx: &egui::Context) {
         let (tx, result) = channel();
         let waker = ctx.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(exchange::write(&project, base.as_deref(), &to, &|_, _| {}));
+            let _ = tx.send(exchange::write(&exchange::settled(&project, &rt), rt.base_dir.as_deref(), &to, &|_, _| {}));
             waker.request_repaint();
         });
         self.gone = None;

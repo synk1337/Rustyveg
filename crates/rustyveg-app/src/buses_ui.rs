@@ -164,6 +164,7 @@ pub fn settings(ui: &mut egui::Ui, st: &mut State, id: Id) -> Option<&'static st
         ui.end_row();
     });
 
+    changed = crate::duck_ui::settings(ui, st, id).or(changed);
     let p = &mut st.doc.project;
     let mine = buses::tracks(p, id).len();
     if theme::fold(ui, "bus tracks", tr!("Tracks that go to it"), (mine > 0).then(|| mine.to_string()).as_deref(), true) {

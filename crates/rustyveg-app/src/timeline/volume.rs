@@ -8,6 +8,8 @@ use super::*;
 const LEAST_H: f32 = 14.0;
 /// Clear on the green of the sounds, apart from the blue of the tracks' volume.
 pub(super) const COLOR: Color32 = Color32::from_rgb(236, 247, 255);
+/// What goes down while someone speaks, and when they do.
+const COLOR_LOWERED: Color32 = theme::BUS;
 /// The loudest a clip gets (dB): that of its slider in the properties.
 pub(crate) const LOUDEST: f32 = 24.0;
 
@@ -20,6 +22,17 @@ pub(super) struct Held {
     pub t0: f64,
     pub y0: f32,
     pub whole: bool,
+}
+
+/// By how much the audio track `track` goes down while someone speaks, all along: by itself, with its bus.
+pub(super) fn lowerings(st: &State, track: usize) -> Vec<&Envelope<f32>> {
+    let t = &st.doc.project.audio_tracks[track];
+    std::iter::once(t.id).chain(buses::of(&st.doc.project.buses, t).map(|b| b.id)).filter_map(|id| st.ducking.lowered.of(id)).collect()
+}
+
+/// All of them together, at the instant `t` of the timeline (dB).
+pub(super) fn sum(lowered: &[&Envelope<f32>], t: Time) -> f32 {
+    lowered.iter().map(|l| l.value_at(t)).sum()
 }
 
 impl Timeline {
@@ -43,6 +56,69 @@ impl Timeline {
     pub(super) fn on_volume(&self, row: &Row, lane_left: f32, e: &AudioEvent, p: Pos2) -> bool {
         let local = Time::from_seconds(self.t_of(lane_left, p.x)) - e.start;
         self.volume_band(row).is_some_and(|(top, bottom)| (env_y(TrackEnv::Clip, e.volume_at(local), top, bottom) - p.y).abs() <= 3.5)
+    }
+
+    /// How much lower the clip `e` is while someone speaks: from the line of its volume down to where it is
+    /// then.
+    pub(super) fn paint_lowered(&self, painter: &egui::Painter, row: &Row, e: &AudioEvent, (x0, x1): (f32, f32), lowered: &[&Envelope<f32>]) {
+        let Some((top, bottom)) = self.volume_band(row).filter(|_| !lowered.is_empty()) else { return };
+        let clip = painter.clip_rect();
+        let (a, b) = (x0.max(clip.left()), x1.min(clip.right()));
+        let y = |v: f32| env_y(TrackEnv::Clip, v, top, bottom);
+        let fill = COLOR_LOWERED.gamma_multiply(0.28);
+        let (mut mesh, mut line) = (egui::Mesh::default(), Vec::new());
+        let draw = |line: &mut Vec<Pos2>| {
+            if line.len() > 1 {
+                painter.add(egui::Shape::line(std::mem::take(line), Stroke::new(1.5, COLOR_LOWERED)));
+            }
+            line.clear();
+        };
+        for i in 0..=((b - a).max(0.0) / 2.0) as usize {
+            let x = a + 2.0 * i as f32;
+            let local = Time::from_seconds(((x - x0) / self.px_per_sec) as f64);
+            let (own, by) = (e.volume_at(local), sum(lowered, e.start + local));
+            if by > -0.05 {
+                draw(&mut line);
+                continue;
+            }
+            let n = mesh.vertices.len() as u32;
+            mesh.colored_vertex(pos2(x, y(own)), fill);
+            mesh.colored_vertex(pos2(x, y(own + by)), fill);
+            if !line.is_empty() {
+                mesh.add_triangle(n - 2, n - 1, n);
+                mesh.add_triangle(n - 1, n, n + 1);
+            }
+            line.push(pos2(x, y(own + by)));
+        }
+        painter.add(mesh);
+        draw(&mut line);
+    }
+
+    /// When someone speaks in the clip drawn in `r`, if that makes something go down: a line at its foot.
+    pub(super) fn paint_spoken(&self, painter: &egui::Painter, r: Rect, lane_left: f32, spoken: &[(Time, Time)]) {
+        let seen = r.intersect(painter.clip_rect());
+        if spoken.is_empty() || seen.width() <= 0.0 {
+            return;
+        }
+        let at = |x: f32| Time::from_seconds(self.t_of(lane_left, x));
+        let first = spoken.partition_point(|p| p.1 <= at(seen.left()));
+        let bar = |x0: f32, x1: f32| painter.rect_filled(Rect::from_min_max(pos2(x0, r.bottom() - 3.0), pos2(x1.max(x0 + 1.0), r.bottom() - 1.0)), 0.0, COLOR_LOWERED);
+        let mut drawn: Option<(f32, f32)> = None;
+        for (from, to) in spoken[first..].iter().take_while(|p| p.0 < at(seen.right())) {
+            let (x0, x1) = (self.x_of(lane_left, secs(*from)).max(seen.left()), self.x_of(lane_left, secs(*to)).min(seen.right()));
+            match &mut drawn {
+                // Seen from afar, they touch.
+                Some(d) if x0 < d.1 + 1.0 => d.1 = d.1.max(x1),
+                _ => {
+                    if let Some((a, b)) = drawn.replace((x0, x1)) {
+                        bar(a, b);
+                    }
+                }
+            }
+        }
+        if let Some((a, b)) = drawn {
+            bar(a, b);
+        }
     }
 
     /// The line and its points, on the clip `e` drawn between `x0` and `x1`: discreet as long as

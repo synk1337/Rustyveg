@@ -2791,6 +2791,10 @@ msgstr "Birleştir"
 msgid "Combine windows"
 msgstr "Pencereleri birleştir"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Comes back in"
+msgstr "Geri gelme süresi"
+
 #: crates/rveg-video/src/title.rs
 msgid "Comes in"
 msgstr "Giriş"
@@ -4195,6 +4199,10 @@ msgstr "Her klip uzunluğunu yaklaşık korur: her kesme en yakın vuruşa gider
 msgid "Each region"
 msgstr "Her bölge"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Each sound is listened to once, to know when someone speaks in it. The work goes on meanwhile"
+msgstr "Her ses, içinde ne zaman konuşulduğunu bilmek için yalnızca bir kez dinlenir. Bu sırada çalışmaya devam edilebilir"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Each take has its own track: the one that was playing stays on top"
 msgstr "Her çekimin kendi parçası var: oynayan en üstte kalır"
@@ -5553,6 +5561,10 @@ msgstr "İmleçten itibaren ses durana kadar yavaşlar, perdesi de onunla birlik
 msgid "From the edges"
 msgstr "Kenarlardan"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "From the moment the voice stops"
+msgstr "Konuşmanın bittiği andan itibaren"
+
 #: crates/rveg-video/src/flare.rs
 msgid "From this brightness on, the picture counts as a light"
 msgstr "Bu parlaklıktan itibaren görüntü ışık sayılır"
@@ -5839,6 +5851,10 @@ msgstr "Parıltı boyutu"
 msgid "Go"
 msgstr "Git"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Go down under the voices"
+msgstr "Konuşmaların altında kısıl"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Go on"
 msgstr "Devam et"
@@ -5882,6 +5898,14 @@ msgstr "Her vuruşta biraz geri gider, sonra yeniden ilerler"
 #: crates/rveg-engine/src/speed.rs
 msgid "Goes back for a moment, then plays it again faster"
 msgstr "Bir an geri gider, sonra daha hızlı yeniden oynatır"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Goes down by {n} dB when someone speaks. Click for its settings"
+msgstr "Biri konuşunca {n} dB kısılır. Ayarları için tıklayın"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Goes down in"
+msgstr "Kısılma süresi"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Goes on: {target}"
@@ -6421,6 +6445,10 @@ msgstr "Vurgunun harflerde nereye kadar geldiği: anahtar karelerle her kelime s
 msgid "How long every other point is: at 0 %, half as many points"
 msgstr "Her ikinci kolun uzunluğu: %0'da kol sayısı yarıya iner"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "How long someone speaks on it"
+msgstr "Orada ne kadar süre konuşulduğu"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "Çerçeve hareket ederken deklanşörün açık kalma süresi: %0 net, %50 sinema kamerası gibi"
@@ -6452,6 +6480,10 @@ msgstr "Nesnenin ne kadarına baktığı (görüntü yüksekliğinin bir bölüm
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
 msgstr "Şeklin çevresinde görüntünün ne kadarının görünür kalacağı"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "How much quieter it gets: 12 dB leaves it well under a voice, {most} dB silences it"
+msgstr "Ne kadar kısıldığı: 12 dB onu bir konuşmanın epey altında bırakır, {most} dB tamamen susturur"
 
 #: crates/rveg-video/src/flare.rs
 msgid "How much the colors of the rainbow replace its own"
@@ -6817,6 +6849,10 @@ msgstr "Açık zaman çizelgesinin bir klibi olur; ya da sekmesini izlere sürü
 msgid "It does not work here: {error}"
 msgstr "Burada çalışmıyor: {error}"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
+msgstr "Başka bir parçadaki konuşmadan hemen önce kendiliğinden kısılır ve sonra geri gelir. Elle konacak bir şey yok: bir konuşmayı taşıyın, kesin ya da kaydedin, kısılma onu izler"
+
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "It goes to the bus “{name}” for now"
 msgstr "Şimdilik “{name}” grubuna gidiyor"
@@ -6841,6 +6877,10 @@ msgstr "Kendi izlenen hareketi var, {from} ile {to} arasında: taşımak onu bun
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "Diğerlerinin hepsini içerir: onlarla birlikte her şey iki kez duyulur"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It is already down when the voice starts"
+msgstr "Konuşma başladığında zaten kısılmış olur"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It is seen all along"
 msgstr "Baştan sona görünüyor"
@@ -6864,6 +6904,10 @@ msgstr "Videolarınızı ve seslerinizi şu an bulundukları yerde arar: onları
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It runs the AI tools on this computer: your pictures and sounds stay on it. It is a program of its own: if it fails, your edit goes on."
 msgstr "Yapay zekâ araçlarını bu bilgisayarda çalıştırır: görüntüleriniz ve sesleriniz burada kalır. Ayrı bir programdır: çökerse kurgunuz devam eder."
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "It stays down through the silences shorter than this, instead of coming back between two sentences"
+msgstr "Bundan kısa sessizliklerde, iki cümle arasında geri gelmek yerine kısık kalır"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
@@ -6968,6 +7012,10 @@ msgstr "Parçaları kalır: ana çıkışa giderler"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "Saydamlığı: görüntü olan yerler"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
+msgstr "Ses düzeyi, elle konmuş gibi aynı noktaları alır; böylece tek tek değiştirilebilir. Bundan sonra konuşmaları izlemez"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
@@ -7669,6 +7717,10 @@ msgstr "Bu efektle birkaç saniye dinle, hiçbir şey değişmez (hedef: {target
 msgid "Listening"
 msgstr "Dinleme"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Listening to the voices: {percent}%"
+msgstr "Konuşmalar dinleniyor: %{percent}"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Listening to “{name}”…"
 msgstr "“{name}” dinleniyor…"
@@ -7865,9 +7917,17 @@ msgstr "Bas: frekans"
 msgid "Low: gain"
 msgstr "Bas: gain"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Lower by"
+msgstr "Kısma miktarı"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Lower third"
 msgstr "Alt bant"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Lower when someone speaks"
+msgstr "Biri konuşunca kıs"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Lowers a steady hiss or background noise. It learns the noise by itself, between words."
@@ -8953,6 +9013,10 @@ msgstr "İmleçten önce seçili başka klip kenarı yok"
 msgid "No other selected event on that side"
 msgstr "O tarafta seçili başka klip yok"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "No other track can lower it. Put the voices on a track of their own."
+msgstr "Başka hiçbir parça onu kısamaz. Konuşmaları kendi parçalarına koyun."
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "No pictures left beyond this cut: trim one of the clips first"
 msgstr "Bu kesme noktasının ötesinde görüntü kalmadı: önce kliplerden birini kırpın"
@@ -9020,6 +9084,10 @@ msgstr "“{query}” ile eşleşen geçiş yok"
 #: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "Orada video yok: çekilmiş veya kaydedilmiş bir klipteki nesneye tıklayın"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Nobody is heard speaking there for now: it stays at its volume."
+msgstr "Şimdilik orada konuşan kimse duyulmuyor: ses düzeyi değişmez."
 
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Noise"
@@ -12603,6 +12671,10 @@ msgstr "Kısa film"
 msgid "Short freeze"
 msgstr "Kısa duruş"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Short pauses"
+msgstr "Kısa duraklar"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Shorten all the silences of the voice: everything after comes closer, on all the tracks"
 msgstr "Sesteki tüm sessizlikleri kısalt: sonrası tüm parçalarda yaklaşır"
@@ -14489,6 +14561,10 @@ msgstr "Hareket, geldiği klipteki kadar sürer"
 msgid "The movie as it is, in the format of your choice."
 msgstr "Film olduğu gibi, istediğiniz biçimde."
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "The music goes down by itself under the voices of the other tracks, and comes back after them"
+msgstr "Müzik, diğer parçalardaki konuşmaların altında kendiliğinden kısılır ve sonra geri gelir"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "The music of the montage"
 msgstr "Kurgunun müziği"
@@ -15699,6 +15775,10 @@ msgstr "Open Flare'e dönüştür"
 msgid "Turn into keyframes"
 msgstr "Anahtar karelere dönüştür"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "Turn into volume points"
+msgstr "Ses düzeyi noktalarına dönüştür"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Turn off to see the clip without its grade"
 msgstr "Klibi derecelendirmesi olmadan görmek için kapatın"
@@ -16414,6 +16494,10 @@ msgstr "Bir klip kırpıldığında hızının ve Pan/Crop'unun noktaları kenar
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"
 msgstr "Dolduğunda en uzun süredir kullanılmayan proxy’ler silinir"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "When someone speaks on:"
+msgstr "Şu parçalarda biri konuşunca:"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "When something passes in front of the object, it goes too, and comes back with it"
@@ -17271,7 +17355,7 @@ msgstr "yükleyici okunuyor: {error}"
 msgid "right-click: change"
 msgstr "sağ tık: değiştir"
 
-#: crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
+#: crates/rustyveg-app/src/duck_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
 msgid "s"
 msgstr "sn"
 
@@ -17835,6 +17919,14 @@ msgstr "{name}, siyaha"
 msgid "{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more"
 msgstr "{name}: kaydığı yerde nesnenin üzerine geri sürükleyin, yalnızca o bölüm yeniden izlenir. Alt: altındaki. Sağ tık: daha fazlası"
 
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "{name}: lowered when someone speaks on the other tracks"
+msgstr "{name}: diğer parçalarda biri konuşunca kısılıyor"
+
+#: crates/rustyveg-app/src/duck_ui.rs
+msgid "{name}: no longer lowered when someone speaks"
+msgstr "{name}: biri konuşunca artık kısılmıyor"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "{name}: software rendering, slower than the CPU"
 msgstr "{name}: yazılımsal render, CPU'dan daha yavaş"
@@ -18365,7 +18457,7 @@ msgid_plural "{n} too short: they start again"
 msgstr[0] "{n} tanesi çok kısa: baştan başlar"
 msgstr[1] "{n} tanesi çok kısa: baştan başlar"
 
-#: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/duck_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "{n} track"
 msgid_plural "{n} tracks"
 msgstr[0] "{n} parça"

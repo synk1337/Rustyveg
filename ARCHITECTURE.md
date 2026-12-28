@@ -326,6 +326,26 @@ has its own (`Project::buses`, `Timeline::buses`).
   Everything that acts on a track (effects, presets, listening to an effect before it is applied, keyframes,
   Z and X, Delete) acts on the bus chosen.
 
+**A track or a bus goes down while someone speaks** (`rveg_engine::duck`, `duck_ui`). The music under a voice, without a
+point to lay by hand, and without the pumping of a compressor that listens to another track.
+- **Nothing is measured while it plays.** Each sound that may hold a voice is listened to once, ahead
+  (`rveg_audio::talk`), by two networks that were already here: the one that cleans voices (further down) says how loud the voice is
+  without what is behind it, 100 times a second, and the one that finds the best moments has to have heard someone
+  speaking around there. A fan, a keyboard or a shot alone lower nothing; a song with words may. About 30 times faster
+  than real time on a recent processor, only around what the clips play, in parts of five minutes.
+- **What was found belongs to the media** (`MediaItem::talk`): in the time of its file, so that a clip moved, cut, sped
+  up or reversed carries its voices with it. It is not a step of the history, and is known again after an undo.
+- **The lowering is a volume envelope** (`duck::Lowered`), computed again when something it depends on changes, and
+  added to the fader in the mix. As it knows what comes next, it is already down when the voice starts, and stays down
+  through a pause too short to come back for.
+- **What counts as a voice**: every track that is heard, but for those unticked, those too quiet to be heard, and
+  those that go down themselves, or two musics would lower each other. A nested timeline counts for what is said in it.
+- **It can become points** (`duck::to_points`), which sound the same. The exports to other programs get these points; a
+  movie export first listens to what was not yet.
+- **In the interface**: a section of the Properties panel of a track or a bus, the menus of the headers and of the
+  mixer, a mark where it is on. On the timeline the waveform of the music gets smaller, a violet line shows how far it
+  goes down, and another one, at the foot of the clips, when someone speaks.
+
 **The volume of a clip is on the clip** (`timeline/volume.rs`): a line over the whole length of each
 sound, at the height of its volume on the scale of the faders, dragged up and down (Shift: finer;
 it stops for a moment at 0 dB); the other selected sounds move by as many dB. A double-click makes it
@@ -2717,7 +2737,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), and as version 6 when it has audio buses (§ 4.2); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), and as version 7 when something goes down while someone speaks (§ 4.2); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older
