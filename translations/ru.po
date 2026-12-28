@@ -6216,6 +6216,10 @@ msgstr "Удары"
 msgid "Hold"
 msgstr "Ступенчатая"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Hold before moving"
+msgstr "Удержание перед перемещением"
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "Hold the button and draw around the subject; let go to close the shape · Esc: cancel"
 msgstr "Удерживайте кнопку и обведите объект; отпустите, чтобы замкнуть форму · Esc: отмена"
@@ -9128,6 +9132,10 @@ msgstr "За кадром"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
 msgstr "Выключено: колёсико мыши приближает вид, чтобы точно поставить рамку. Включено: оно уменьшает или увеличивает рамку. Ctrl + колёсико делает другое из двух."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Off: what you take with the mouse follows it at once, even by one pixel. On: it stays in place until the mouse has clearly moved, against moves by accident."
+msgstr "Выкл.: взятое мышью сразу следует за ней, даже на один пиксель. Вкл.: оно остаётся на месте, пока мышь не сдвинется заметно, — защита от случайных перемещений."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"

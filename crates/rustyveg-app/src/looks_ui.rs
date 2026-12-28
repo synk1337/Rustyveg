@@ -74,7 +74,7 @@ impl LookBrowser {
             if let Some(v) = looks::intensity(g, t) {
                 theme::row(ui, tr!("Intensity"), "", |ui| {
                     let mut v = v;
-                    let r = ui.add(egui::Slider::new(&mut v, 0.0..=1.0).custom_formatter(|v, _| tr!("{value}%", value = format!("{:.0}", v * 100.0))).custom_parser(|s| s.trim().trim_end_matches('%').trim().replace(',', ".").parse::<f64>().ok().map(|v| v / 100.0)));
+                    let r = crate::grip::slider(ui, &mut v, 0.0..=1.0, |s| s.custom_formatter(|v, _| tr!("{value}%", value = format!("{:.0}", v * 100.0))).custom_parser(|s| s.trim().trim_end_matches('%').trim().replace(',', ".").parse::<f64>().ok().map(|v| v / 100.0)));
                     if r.changed() {
                         for l in g.layers.iter_mut().filter(|l| looks::is_look(l)) {
                             set_at(&mut l.opacity, t, half_frame(rate), v);

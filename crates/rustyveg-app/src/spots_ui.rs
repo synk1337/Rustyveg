@@ -684,8 +684,9 @@ impl Spots {
         let part = Rect::from_x_y_ranges(x(from)..=x((from + plays).min(length)).max(x(from) + 3.0), rect.y_range());
         painter.rect_filled(part, theme::ROUND, theme::faded(theme::ACCENT, if resp.hovered() || resp.dragged() { 0.38 } else { 0.26 }));
         painter.rect_stroke(part, theme::ROUND, Stroke::new(1.0, theme::ACCENT), StrokeKind::Inside);
+        crate::grip::body(&resp);
         if resp.dragged() {
-            let by = f64::from(resp.drag_delta().x / rect.width()) * length;
+            let by = f64::from(crate::grip::by(&resp).x / rect.width()) * length;
             self.music_from = Some((from + by).clamp(0.0, (length - plays).max(0.0)));
             theme::tip_at(&ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("music part"))), rect.left_bottom() + vec2(4.0, 6.0), moment(self.music_from.unwrap_or(0.0)), theme::BRIGHT);
         } else if resp.clicked() {
@@ -995,9 +996,9 @@ fn passage(ui: &mut egui::Ui, bar: Rect, clips: &[Id], s: &Slot, length: f64, he
     let mut by = None;
     if resp.dragged()
         && let Some(h) = held.as_mut().filter(|h| h.clips == clips)
-        && resp.drag_delta().x != 0.0
+        && crate::grip::by(&resp).x != 0.0
     {
-        h.moved += resp.drag_delta().x;
+        h.moved += crate::grip::by(&resp).x;
         by = Some(f64::from(h.moved / bar.width()) * span);
     }
     if resp.drag_stopped() && taken {

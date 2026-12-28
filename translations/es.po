@@ -6199,6 +6199,10 @@ msgstr "Golpes"
 msgid "Hold"
 msgstr "Mantener"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Hold before moving"
+msgstr "Retener antes de mover"
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "Hold the button and draw around the subject; let go to close the shape · Esc: cancel"
 msgstr "Mantenga el botón pulsado y dibuje alrededor del sujeto; suéltelo para cerrar la forma · Esc: cancelar"
@@ -9100,6 +9104,10 @@ msgstr "Fuera de cuadro"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
 msgstr "Desactivado: la rueda del ratón hace zoom en la vista, para colocar el encuadre con precisión. Activado: reduce o agranda el encuadre. Ctrl + rueda hace lo otro."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Off: what you take with the mouse follows it at once, even by one pixel. On: it stays in place until the mouse has clearly moved, against moves by accident."
+msgstr "Desactivado: lo que tomas con el ratón lo sigue al instante, incluso un solo píxel. Activado: se queda en su sitio hasta que el ratón se haya movido claramente, para evitar movimientos involuntarios."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"

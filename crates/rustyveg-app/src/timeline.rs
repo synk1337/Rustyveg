@@ -45,7 +45,7 @@ use rveg_engine::transitions::{self, Overlap, overlap_of};
 use rveg_engine::{AudioEvent, Fade, Id, Project, VideoEvent};
 use rveg_video::animate::Motion;
 use rveg_video::VideoSource;
-use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
 
 use crate::app::{Aimed, FxTarget, Payload, State};
 use crate::dock::Tab;
@@ -242,16 +242,22 @@ fn vel_y(v: f64, top: f32, bottom: f32) -> f32 {
     bottom - rveg_core::speed_height(v).clamp(0.0, 1.0) as f32 * (bottom - top)
 }
 
-fn vel_from_y(y: f32, top: f32, bottom: f32) -> f64 {
+/// `near`: how close (px) 0 % and 100 % catch it, if at all.
+fn vel_from_y(y: f32, top: f32, bottom: f32, near: f32) -> f64 {
     let frac = ((bottom - y) / (bottom - top)).clamp(0.0, 1.0) as f64;
     let v = rveg_core::speed_at_height(frac);
     // Soft snap at 0 % and 100 %.
     for target in [0.0, 1.0] {
-        if (v - target).abs() < 0.04 {
+        if (v - target).abs() < 0.04 && (vel_y(target, top, bottom) - y).abs() <= near {
             return target;
         }
     }
     (v * 100.0).round() / 100.0
+}
+
+/// The velocity `v` moved `down` px.
+fn vel_moved(v: f64, down: f32, (top, bottom): (f32, f32), near: f32) -> f64 {
+    if down == 0.0 { v } else { vel_from_y(vel_y(v, top, bottom) + down, top, bottom, near) }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -477,6 +483,7 @@ struct EnvPoint {
 
 enum Drag {
     None,
+    /// The playhead: under the mouse, or as far from it as it was taken ([`Timeline::apart`]).
     Scrub,
     Pan { scroll0: (f64, f32), from: Pos2 },
     /// The events `ids` move, `anchor` grabbed at `t0` (s) on the track `from`.
@@ -524,6 +531,14 @@ enum Drag {
     RegionMove { a0: Time, b0: Time, t0: f64 },
 }
 
+/// How what is pressed follows the mouse ([`crate::grip`]): at once, or once it is no longer a slow
+/// click.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Taken {
+    Point,
+    Body,
+}
+
 /// Where the mouse is in the region band.
 enum RegionZone {
     /// On a handle: the other end of the region, which does not move.
@@ -545,6 +560,12 @@ pub struct Timeline {
     pub scroll: f64,
     pub scroll_y: f32,
     drag: Drag,
+    /// Where the gesture started: time (s) and height on screen.
+    taken: (f64, f32),
+    /// How far (s) what it moves is from the mouse: it was taken a little beside, and stays so.
+    apart: f64,
+    /// How far (px) the magnets pull, along each axis ([`crate::grip::pull`]).
+    pull: Vec2,
     context: Option<Id>,
     context_key: Option<(Id, usize)>,
     /// "Speed" field of a velocity point's menu: typed text, and already focused?
@@ -643,6 +664,9 @@ impl Default for Timeline {
             scroll: 0.0,
             scroll_y: 0.0,
             drag: Drag::None,
+            taken: (0.0, 0.0),
+            apart: 0.0,
+            pull: vec2(SNAP_PX, f32::INFINITY),
             context: None,
             context_key: None,
             vel_entry: (String::new(), false),
@@ -1236,7 +1260,7 @@ impl Timeline {
     }
 
     fn snap(&self, value: f64, points: &[f64]) -> Option<f64> {
-        let tol = SNAP_PX as f64 / self.px_per_sec as f64;
+        let tol = self.pull.x as f64 / self.px_per_sec as f64;
         points.iter().copied().filter(|p| (p - value).abs() <= tol).min_by(|a, b| (a - value).abs().total_cmp(&(b - value).abs()))
     }
 
@@ -1639,6 +1663,7 @@ impl Timeline {
             if gresp.hovered() || gresp.dragged() {
                 painter.hline(r.x_range(), r.bottom() - 1.0, Stroke::new(2.0, theme::ACCENT));
             }
+            crate::grip::point(&gresp);
             if gresp.drag_started() {
                 let y0 = ui.input(|i| i.pointer.press_origin()).map_or(r.bottom(), |p| p.y);
                 self.resizing = Some((row.id, row.height, y0));
@@ -2437,12 +2462,13 @@ impl Timeline {
         let w = ((visible / total) as f32 * bar.width()).max(20.0).min(bar.width());
         let thumb = Rect::from_min_size(pos2(x0.min(bar.right() - w), bar.center().y - SCROLLBAR_H / 2.0 + 2.0), vec2(w, SCROLLBAR_H - 4.0));
         let resp = ui.interact(bar, id, Sense::click_and_drag()).on_hover_text(tr!("Drag: scroll · double-click: whole project"));
+        crate::grip::point(&resp);
         if resp.double_clicked() {
             self.zoom_to_fit(&st.doc.project);
         }
         painter.rect_filled(thumb, 4.0, if resp.hovered() || resp.dragged() { theme::DIM } else { theme::PRESSED });
         if resp.drag_started() {
-            self.drag = Drag::ScrollBar { scroll0: self.scroll, x0: resp.interact_pointer_pos().map_or(0.0, |p| p.x), secs_per_px: total / bar.width() as f64 };
+            self.drag = Drag::ScrollBar { scroll0: self.scroll, x0: ui.input(|i| i.pointer.press_origin()).map_or(0.0, |p| p.x), secs_per_px: total / bar.width() as f64 };
         }
         if let (Drag::ScrollBar { scroll0, x0, secs_per_px }, Some(p)) = (&self.drag, resp.interact_pointer_pos()) {
             if resp.dragged() {
@@ -2977,7 +3003,18 @@ impl Timeline {
 
         crate::takes_ui::popup(ui, st, &mut self.thumbs);
 
-        // Start of a drag.
+        // What is pressed says how soon it follows the mouse.
+        if resp.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed()) {
+            let taken = resp.interact_pointer_pos().and_then(|p| self.taken_by(st, rows, lane_left, (ruler, region_bar, lanes), p, modifiers));
+            match taken {
+                Some(Taken::Point) => crate::grip::point(resp),
+                Some(Taken::Body) => crate::grip::body(resp),
+                None => {}
+            }
+        }
+
+        // Start of a drag: where it starts, the magnets have all their strength.
+        self.pull = vec2(SNAP_PX, f32::INFINITY);
         if resp.drag_started_by(egui::PointerButton::Middle) {
             self.drag = Drag::Pan { scroll0: (self.scroll, self.scroll_y), from: resp.interact_pointer_pos().unwrap_or_default() };
         } else if resp.drag_started_by(egui::PointerButton::Primary) {
@@ -2985,9 +3022,14 @@ impl Timeline {
             if let Some(p) = origin {
                 st.doc.checkpoint(n_("Change"));
                 let t = self.t_of(lane_left, p.x);
+                self.taken = (t, p.y);
+                let mut at = None;
                 if region_bar.contains(p) {
                     self.drag = match (self.region_zone(lane_left, st.region, p.x), st.region) {
-                        (RegionZone::Edge(fixed), _) => Drag::Region { anchor: fixed },
+                        (RegionZone::Edge(fixed), Some((a, b))) => {
+                            at = Some(if fixed == a { b } else { a });
+                            Drag::Region { anchor: fixed }
+                        }
                         (RegionZone::Inside, Some((a, b))) => Drag::RegionMove { a0: a, b0: b, t0: t },
                         _ => Drag::Region { anchor: self.region_time(st, t, snapping) },
                     };
@@ -3001,6 +3043,7 @@ impl Timeline {
                     };
                 } else if self.on_playhead(st, lane_left, lanes, p, self.hit(&st.rt, &st.doc.project, rows, lane_left, p).map(|h| h.zone), modifiers) {
                     // The playhead, grabbed anywhere along it, over an event too.
+                    at = Some(st.cursor);
                     self.drag = Drag::Scrub;
                 } else if let Some(h) = self.hit(&st.rt, &st.doc.project, rows, lane_left, p).filter(|h| h.zone.is_track_env()) {
                     // Track envelope: the event selection does not change.
@@ -3070,8 +3113,10 @@ impl Timeline {
                     // selection).
                     self.drag = Drag::Region { anchor: self.region_time(st, t, snapping) };
                 }
+                self.apart = at.or_else(|| self.held_at(st)).map_or(0.0, |x| secs(x) - t);
             }
         }
+        self.pull = vec2(crate::grip::pull(ui.ctx(), SNAP_PX).x, crate::grip::pull(ui.ctx(), f32::INFINITY).y);
 
         // Auto-scroll: while dragging (playhead, region, event, edge, fade) near an edge of the
         // tracks or beyond, the timeline scrolls, faster the farther the mouse goes. What is held
@@ -3111,11 +3156,14 @@ impl Timeline {
         // During the drag: restart from the starting state at every frame (no drift).
         if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.dragged()) {
             let t_ptr = self.t_of(lane_left, p.x);
+            // Where what is held goes; nowhere along time while the mouse has not left its column.
+            let (t_held, still) = (t_ptr + self.apart, t_ptr == self.taken.0);
+            let down = p.y - self.taken.1;
             let moved = if let Drag::Move { anchor, .. } = &self.drag { edit::audio_event(st.doc.baseline(), *anchor).cloned() } else { None };
             let strike = moved.and_then(|e| self.strike_of(st, &e));
             match &self.drag {
                 Drag::Region { anchor } => {
-                    let (anchor, t) = (*anchor, self.region_time(st, t_ptr, snapping));
+                    let (anchor, t) = (*anchor, if still { Time::from_seconds(t_held) } else { self.region_time(st, t_held, snapping) });
                     st.region = Some((anchor.min(t), anchor.max(t))).filter(|(a, b)| b > a);
                 }
                 Drag::RegionMove { a0, b0, t0 } => {
@@ -3129,10 +3177,10 @@ impl Timeline {
                             a = sn - secs(len);
                         }
                     }
-                    let a = snap_to_frame(Time::from_seconds(a.max(0.0)), rate);
+                    let a = if still { *a0 } else { snap_to_frame(Time::from_seconds(a.max(0.0)), rate) };
                     st.region = Some((a, a + len));
                 }
-                Drag::Scrub => st.set_cursor(snap_to_frame(Time::from_seconds(t_ptr.max(0.0)), rate)),
+                Drag::Scrub => st.set_cursor(snap_to_frame(Time::from_seconds(t_held.max(0.0)), rate)),
                 Drag::Pan { scroll0, from } => {
                     self.scroll = scroll0.0 - (p.x - from.x) as f64 / self.px_per_sec as f64;
                     self.scroll_y = scroll0.1 - (p.y - from.y);
@@ -3155,8 +3203,8 @@ impl Timeline {
                     let mut start = secs(s0) + (t_ptr - t0);
                     // A sound effect first by the moment it strikes, which then falls exactly on
                     // the cut or the beat: its start may be between two frames.
-                    let mut exact = held.then_some(s0);
-                    if snapping && !held {
+                    let mut exact = (held || still).then_some(s0);
+                    if snapping && exact.is_none() {
                         let pts = Self::snap_points(&base, st.cursor, &moving);
                         let len = secs(e0) - secs(s0);
                         if let Some((at, k)) = strike.filter(|_| moving.iter().all(|id| edit::audio_event(&base, *id).is_some())).and_then(|k| self.snap(start + secs(k), &Self::strike_points(&base, st.cursor, &moving)).map(|at| (Time::from_seconds(at), k))).filter(|(at, k)| at >= k) {
@@ -3185,13 +3233,7 @@ impl Timeline {
                 }
                 Drag::Trim { id, left, stretch, ripple } => {
                     let base = st.doc.baseline().clone();
-                    let mut t = t_ptr.max(0.0);
-                    if snapping {
-                        if let Some(sn) = self.snap(t, &Self::snap_points(&base, st.cursor, &edit::with_group(&base, *id))) {
-                            t = sn;
-                        }
-                    }
-                    let t = snap_to_frame(Time::from_seconds(t), rate);
+                    let t = self.edge_time(&base, st.cursor, t_ptr, snapping, &edit::with_group(&base, *id));
                     let mode = ripple.unwrap_or(st.ripple);
                     let mut project = base;
                     match (*left, *stretch) {
@@ -3213,7 +3255,7 @@ impl Timeline {
                 }
                 Drag::SlipTrim { id, left } => {
                     let base = st.doc.baseline().clone();
-                    let t = self.drag_time(&base, st.cursor, t_ptr, snapping, &edit::with_group(&base, *id));
+                    let t = self.edge_time(&base, st.cursor, t_ptr, snapping, &edit::with_group(&base, *id));
                     let mut project = base;
                     let d = edit::slip_trim(&mut project, &st.rt, *id, *left, t, min_len);
                     st.follow_edges(&mut project);
@@ -3282,7 +3324,7 @@ impl Timeline {
                 Drag::TransitionLength { all, grabbed, left } => {
                     let mut project = st.doc.baseline().clone();
                     let clips: Vec<Id> = all.iter().flat_map(|o| [o.outgoing, o.incoming]).flat_map(|id| edit::with_group(&project, id)).collect();
-                    let edge = self.drag_time(&project, st.cursor, t_ptr, snapping, &clips);
+                    let edge = self.edge_time(&project, st.cursor, t_ptr, snapping, &clips);
                     let half = if *left { grabbed.middle(min_len) - edge } else { edge - grabbed.middle(min_len) };
                     let asked = Time((half.0 * 2).max(min_len.0));
                     for o in all {
@@ -3332,9 +3374,9 @@ impl Timeline {
                     for (kind, track, env, indices) in &groups {
                         let (Some(row), env) = (env_row(&base, rows, *env, *track), *env) else { continue };
                         let (top, bottom) = env_band(&row);
-                        let df = (p.y - y0) / (bottom - top);
+                        let (df, near) = ((p.y - y0) / (bottom - top), self.pull.y / (bottom - top));
                         if let Some(e) = track_env_mut(&mut project, *kind, *track, env) {
-                            edit::move_keys(e, indices, dt, |v| env.value_of_frac(env.frac(v) - df), frame);
+                            edit::move_keys(e, indices, dt, |v| env.moved(v, df, near), frame);
                         }
                     }
                     drag_tip(ui, p, trn!("{n} point: {time}", "{n} points: {time}", self.env_sel.len(), time = signed(rate, dt)), HANDLE_HOT);
@@ -3342,7 +3384,7 @@ impl Timeline {
                 }
                 Drag::Fade { id, fade_in } => {
                     let mut project = st.doc.baseline().clone();
-                    let t = Time::from_seconds(t_ptr);
+                    let t = Time::from_seconds(t_held);
                     let (id, fade_in) = (*id, *fade_in);
                     if let Some((start, end, _)) = edit::span(&project, id) {
                         let audio = edit::audio_event(&project, id).is_some();
@@ -3350,7 +3392,9 @@ impl Timeline {
                             // A fade pulled from a bare edge takes the default curve, like Vegas.
                             fade.curve = fade.curve_or_default(audio, fade_in);
                             let l = if fade_in { t - start } else { end - t };
-                            fade.length = snap_to_frame(l.max(Time::ZERO).min(end - start), rate);
+                            if !still {
+                                fade.length = snap_to_frame(l.max(Time::ZERO).min(end - start), rate);
+                            }
                             let tip = format!("{} {}", if fade_in { tr!("Fade-in") } else { tr!("Fade-out") }, rate.timecode(fade.length));
                             drag_tip(ui, p, tip, HANDLE_HOT);
                         }
@@ -3360,8 +3404,8 @@ impl Timeline {
                 Drag::Motion { id, index, out } => {
                     let (id, index, out) = (*id, *index, *out);
                     let mut project = st.doc.baseline().clone();
-                    let t = Time::from_seconds(t_ptr);
-                    if let Some(e) = edit::video_event_mut(&mut project, id) {
+                    let t = Time::from_seconds(t_held);
+                    if let Some(e) = edit::video_event_mut(&mut project, id).filter(|_| !still) {
                         let l = if out { e.end() - t } else { t - e.start };
                         let d = snap_to_frame(l.max(Time::from_seconds(0.05)).min(e.length.min(Time::from_seconds(10.0))), rate);
                         if let Some(fx) = e.fx.get_mut(index) {
@@ -3379,13 +3423,13 @@ impl Timeline {
                     let row = edit::locate(&project, id).and_then(|l| rows.iter().find(|r| r.kind == l.kind && r.track == l.track).copied());
                     // The beats of the sound itself move with its speed: nothing to hold on to.
                     let itself: &[Id] = if edit::audio_event(&project, id).is_some() { &[id] } else { &[] };
-                    let snapped = if snapping { self.snap(t_ptr, &Self::snap_points(&project, st.cursor, itself)) } else { None };
-                    if let (Some(row), Some((start, end, _))) = (row, edit::span(&project, id)) {
-                        let (top, bottom) = vel_band(&row);
+                    let snapped = if snapping { self.snap(t_held, &Self::snap_points(&project, st.cursor, itself)) } else { None };
+                    let key = edit::velocity(&project, id).and_then(|env| env.keys().get(index)).map(|k| (k.time, k.value));
+                    if let (Some(row), Some((start, end, _)), Some((time, value))) = (row, edit::span(&project, id), key) {
                         // On a beat, exactly there: a speed does not need a whole frame.
-                        let at = snapped.map_or_else(|| snap_to_frame(Time::from_seconds(t_ptr - secs(start)), rate), |t| Time::from_seconds(t) - start);
+                        let at = if still { time } else { snapped.map_or_else(|| snap_to_frame(Time::from_seconds(t_held - secs(start)), rate), |t| Time::from_seconds(t) - start) };
                         let local = at.max(Time::ZERO).min(end - start);
-                        let v = vel_from_y(p.y, top, bottom);
+                        let v = vel_moved(value, down, vel_band(&row), self.pull.y);
                         if let Some(Some(env)) = edit::velocity_mut(&mut project, id)
                             && index < env.keys().len()
                         {
@@ -3413,20 +3457,15 @@ impl Timeline {
                             let frame = rate.frame_duration();
                             let lo = if index == 0 { Time::ZERO } else { keys[index - 1].time + frame };
                             let hi = keys.get(index + 1).map(|k| k.time - frame);
-                            let mut ts = t_ptr.max(0.0);
-                            if snapping {
-                                if let Some(sn) = self.snap(ts, &Self::snap_points(&base, st.cursor, &[])) {
-                                    ts = sn;
-                                }
-                            }
-                            let mut t = (snap_to_frame(Time::from_seconds(ts), rate) - origin).max(lo).max(Time::ZERO);
+                            let to = self.edge_time(&base, st.cursor, t_ptr, snapping, &[]);
+                            let mut t = (to - origin).max(lo).max(Time::ZERO);
                             if let Some(hi) = hi.into_iter().chain(end).min() {
                                 t = t.min(hi.max(lo));
                             }
                             if index == 0 && keys[0].time == Time::ZERO {
                                 t = Time::ZERO;
                             }
-                            let v = env.value_of_frac((bottom - p.y) / (bottom - top));
+                            let v = env.moved(keys[index].value, down / (bottom - top), self.pull.y / (bottom - top));
                             e.move_key(index, t, v);
                             drag_tip(ui, p, format!("{} {}  ·  {}", env.name(), env.text(v), rate.timecode(t)), env.color());
                         }
@@ -3451,11 +3490,11 @@ impl Timeline {
                         let keys = e.keys();
                         let i = keys.partition_point(|k| k.time <= t0).saturating_sub(1);
                         let moved: Vec<usize> = if keys[i].time > t0 || i + 1 >= keys.len() { vec![i] } else { vec![i, i + 1] };
-                        let dy = (p.y - y0) / (bottom - top);
+                        let (dy, near) = ((p.y - y0) / (bottom - top), self.pull.y / (bottom - top));
                         let mut shown = None;
                         for j in moved {
                             let (kt, kv) = (e.keys()[j].time, e.keys()[j].value);
-                            let v = env.value_of_frac(env.frac(kv) - dy);
+                            let v = env.moved(kv, dy, near);
                             e.move_key(j, kt, v);
                             shown.get_or_insert(v);
                         }
@@ -3535,6 +3574,72 @@ impl Timeline {
             }
             _ => Vec::new(),
         }
+    }
+
+    /// Where what the gesture that starts takes is, if it has a place of its own.
+    fn held_at(&self, st: &State) -> Option<Time> {
+        let p = &st.doc.project;
+        match &self.drag {
+            Drag::Trim { id, left, .. } | Drag::SlipTrim { id, left } => edit::span(p, *id).map(|(a, b, _)| if *left { a } else { b }),
+            Drag::TransitionLength { grabbed, left, .. } => Some(if *left { grabbed.start } else { grabbed.end }),
+            Drag::VelKey { id, index } => Some(edit::span(p, *id)?.0 + edit::velocity(p, *id)?.keys().get(*index)?.time),
+            Drag::EnvKey { kind, track, env, index } => Some(env_origin(p, *env, *track) + track_env(p, *kind, *track, *env)?.keys().get(*index)?.time),
+            Drag::Fade { id, fade_in } => {
+                let (a, b, _) = edit::span(p, *id)?;
+                let length = match (edit::video_event(p, *id), edit::audio_event(p, *id)) {
+                    (Some(e), _) => if *fade_in { e.fade_in.length } else { e.fade_out.length },
+                    (_, Some(e)) => if *fade_in { e.fade_in.length } else { e.fade_out.length },
+                    _ => return None,
+                };
+                Some(if *fade_in { a + length } else { b - length })
+            }
+            Drag::Motion { id, index, out } => {
+                let e = edit::video_event(p, *id)?;
+                let length = Time::from_seconds(motion_of(&st.rt, e, *index)?.1);
+                Some(if *out { e.end() - length } else { e.start + length })
+            }
+            _ => None,
+        }
+    }
+
+    /// How soon what is at `p` follows the mouse once pressed; `None`: a press there draws
+    /// something, or moves nothing.
+    fn taken_by(&self, st: &State, rows: &[Row], lane_left: f32, (ruler, region_bar, lanes): (Rect, Rect, Rect), p: Pos2, m: egui::Modifiers) -> Option<Taken> {
+        if region_bar.contains(p) {
+            return match self.region_zone(lane_left, st.region, p.x) {
+                RegionZone::Edge(_) => Some(Taken::Point),
+                RegionZone::Inside => Some(Taken::Body),
+                RegionZone::Outside => None,
+            };
+        }
+        if ruler.contains(p) {
+            return Some(Taken::Point);
+        }
+        if !lanes.contains(p) {
+            return None;
+        }
+        let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
+        if self.on_playhead(st, lane_left, lanes, p, hit.map(|h| h.zone), m) {
+            return Some(Taken::Point);
+        }
+        let h = hit?;
+        let finely = matches!(h.zone, Zone::VelKey(_) | Zone::EnvKey(..) | Zone::EnvLine(_));
+        let taken = match st.tool {
+            Tool::Normal if h.zone.is_track_env() => true,
+            Tool::Normal => !(m.shift && (m.ctrl || m.command)),
+            Tool::Envelope => finely,
+            Tool::Selection => h.zone.is_body() && st.selection.contains(&h.id),
+            _ => false,
+        };
+        // A click on the volume line of a clip is a click on the clip.
+        let body = h.zone.is_body() || h.zone == Zone::EnvLine(TrackEnv::Clip);
+        taken.then_some(if body { Taken::Body } else { Taken::Point })
+    }
+
+    /// Where an edge or a point taken with the mouse, now at time `t` (s), goes: as far from it as it
+    /// was, on a snap point or a frame; where it was while the mouse has not left its column.
+    fn edge_time(&self, project: &Project, cursor: Time, t: f64, snapping: bool, exclude: &[Id]) -> Time {
+        if t == self.taken.0 { Time::from_seconds(t + self.apart) } else { self.drag_time(project, cursor, t + self.apart, snapping, exclude) }
     }
 
     /// Mouse time `t` (s) for an edge or a cut: on a snap point if snapping (`exclude`: the events
@@ -4651,25 +4756,32 @@ impl TrackEnv {
         }
     }
 
-    /// Value of a relative height, snapped to round values (0 dB, center, 0 and 100 %).
-    fn value_of_frac(self, f: f32) -> f32 {
+    /// The value `v` moved down by `by` (of the height of the band).
+    fn moved(self, v: f32, by: f32, near: f32) -> f32 {
+        if by == 0.0 { v } else { self.value_of_frac(self.frac(v) - by, near) }
+    }
+
+    /// Value of a relative height, snapped to round values (0 dB, center, 0 and 100 %) no farther
+    /// than `near`.
+    fn value_of_frac(self, f: f32, near: f32) -> f32 {
         let f = f.clamp(0.0, 1.0);
+        let caught = |v: f32| (self.frac(v) - f).abs() <= near;
         match self {
             TrackEnv::Volume | TrackEnv::Clip => {
                 if f <= 0.005 {
                     return SILENCE_DB;
                 }
                 let db = crate::mixer::db_of(f);
-                if db.abs() < 0.5 { 0.0 } else { (db * 10.0).round() / 10.0 }
+                if db.abs() < 0.5 && caught(0.0) { 0.0 } else { (db * 10.0).round() / 10.0 }
             }
             TrackEnv::Pan => {
                 let v = (1.0 - f) * 2.0 - 1.0;
-                if v.abs() < 0.04 { 0.0 } else { (v * 100.0).round() / 100.0 }
+                if v.abs() < 0.04 && caught(0.0) { 0.0 } else { (v * 100.0).round() / 100.0 }
             }
             TrackEnv::Opacity => {
-                if f > 0.985 {
+                if f > 0.985 && caught(1.0) {
                     1.0
-                } else if f < 0.015 {
+                } else if f < 0.015 && caught(0.0) {
                     0.0
                 } else {
                     (f * 100.0).round() / 100.0
@@ -5214,7 +5326,7 @@ mod tests {
         assert!((0..1099).all(|i| slope(-1.0 + i as f64 / 100.0) > 10.0));
         // The mouse finds the speed drawn under it.
         for v in [-0.7, 0.35, 1.3, 2.5, 6.0, 9.5] {
-            assert!((vel_from_y(y(v), 0.0, 1000.0) - v).abs() < 0.011, "{v}");
+            assert!((vel_from_y(y(v), 0.0, 1000.0, f32::INFINITY) - v).abs() < 0.011, "{v}");
         }
     }
 
@@ -5260,7 +5372,7 @@ mod tests {
             (TrackEnv::Opacity, &[0.0, 0.3, 0.64, 1.0][..]),
         ] {
             for &v in values {
-                let back = env.value_of_frac(env.frac(v));
+                let back = env.value_of_frac(env.frac(v), 1.0);
                 assert!((back - v).abs() < 0.11, "{env:?} {v} → {back}");
             }
             // Higher = louder / more opaque; pan goes up toward the left.
@@ -5268,12 +5380,159 @@ mod tests {
             assert!(if env == TrackEnv::Pan { lo > hi } else { lo < hi });
         }
         // The bottom of the volume envelope is silence; 0 dB, the center, 100 % snap.
-        assert_eq!(TrackEnv::Volume.value_of_frac(0.0), SILENCE_DB);
-        assert_eq!(TrackEnv::Volume.value_of_frac(crate::mixer::pos_of(0.3)), 0.0);
-        assert_eq!(TrackEnv::Pan.value_of_frac(0.51), 0.0);
-        assert_eq!(TrackEnv::Opacity.value_of_frac(0.99), 1.0);
+        assert_eq!(TrackEnv::Volume.value_of_frac(0.0, 1.0), SILENCE_DB);
+        assert_eq!(TrackEnv::Volume.value_of_frac(crate::mixer::pos_of(0.3), 1.0), 0.0);
+        assert_eq!(TrackEnv::Pan.value_of_frac(0.51, 1.0), 0.0);
+        assert_eq!(TrackEnv::Opacity.value_of_frac(0.99, 1.0), 1.0);
         assert_eq!(TrackEnv::Volume.text(SILENCE_DB), "−∞ dB");
         assert_eq!(TrackEnv::Pan.text(-0.74), "74% left");
+    }
+
+    /// The demo project in a timeline, and the mouse on it.
+    struct Hand {
+        ctx: egui::Context,
+        t: Timeline,
+        st: State,
+        time: f64,
+    }
+
+    impl Hand {
+        fn new() -> Hand {
+            let ctx = egui::Context::default();
+            crate::grip::install(&ctx, false);
+            let st = State::new(rveg_engine::Document::new(rveg_engine::demo::build()));
+            let mut h = Hand { ctx, t: Timeline { px_per_sec: 200.0, ..Timeline::default() }, st, time: 0.0 };
+            h.frame(vec![]);
+            h
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) {
+            self.time += 0.016;
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0))), time: Some(self.time), events, ..Default::default() };
+            let (t, st) = (&mut self.t, &mut self.st);
+            let _ = self.ctx.clone().run_ui(input, |ui| t.show(ui, st));
+        }
+
+        fn to(&mut self, p: Pos2) {
+            self.frame(vec![egui::Event::PointerMoved(p)]);
+        }
+
+        fn button(&mut self, pos: Pos2, pressed: bool) {
+            self.frame(vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]);
+        }
+
+        /// Pressed there, and held long enough not to be a click that trembles.
+        fn press(&mut self, p: Pos2) {
+            self.to(p);
+            self.frame(vec![]);
+            self.button(p, true);
+            self.time += 0.25;
+            self.frame(vec![]);
+        }
+
+        /// The clip that shows the test pattern, its row, and the left of the tracks.
+        fn clip(&self) -> (Id, Row, f32) {
+            let g = self.t.geom.as_ref().unwrap();
+            (self.st.doc.project.video_tracks[1].events[0].id, *g.rows.iter().find(|r| r.kind == Kind::Video && r.track == 1).unwrap(), g.lane_left)
+        }
+
+        fn velocity(&self, i: usize) -> (Time, f64) {
+            let k = edit::velocity(&self.st.doc.project, self.clip().0).unwrap().keys()[i].clone();
+            (k.time, k.value)
+        }
+
+        /// Where the velocity point `i` is drawn.
+        fn point(&self, i: usize) -> Pos2 {
+            let ((id, row, left), (time, v)) = (self.clip(), self.velocity(i));
+            let (top, bottom) = vel_band(&row);
+            pos2(self.t.x_of(left, secs(edit::span(&self.st.doc.project, id).unwrap().0 + time)), vel_y(v, top, bottom))
+        }
+    }
+
+    #[test]
+    fn a_velocity_point_leaves_by_one_pixel() {
+        // At 100 %, where a magnet holds what comes: taken on its middle, then on its side.
+        for beside in [vec2(0.0, 0.0), vec2(3.0, 2.0), vec2(-3.0, -3.0)] {
+            let mut h = Hand::new();
+            let (from, was) = (h.point(1), h.velocity(1));
+            assert_eq!(was.1, 1.0);
+            h.press(from + beside);
+            assert_eq!(h.velocity(1), was, "pressed {beside} beside");
+            for (down, across) in [(1.0, 0.0), (2.0, 0.0), (5.0, 0.0), (5.0, 7.0), (-1.0, 0.0)] {
+                h.to(from + beside + vec2(across, down));
+                let by = h.point(1) - from;
+                assert!((by.y - down).abs() < 0.8 && by.y * down > 0.0, "{beside}: moved by {down}, it went by {by}");
+                // On the frames of the project, 6.7 px apart.
+                assert!((by.x - across).abs() < 3.5, "{beside}: moved by {across}, it went by {by}");
+            }
+            // And back where it was taken.
+            h.to(from + beside);
+            assert_eq!(h.velocity(1), was, "back, {beside} beside");
+            h.button(from + beside, false);
+        }
+    }
+
+    #[test]
+    fn a_double_click_on_a_velocity_point_still_works() {
+        let mut h = Hand::new();
+        let at = h.point(4);
+        assert_eq!(h.velocity(4).1, 4.0);
+        h.to(at);
+        h.frame(vec![]);
+        h.button(at, true);
+        h.to(at + vec2(0.0, 1.0));
+        h.button(at + vec2(0.0, 1.0), false);
+        h.button(at + vec2(1.0, 1.0), true);
+        h.button(at + vec2(1.0, 1.0), false);
+        h.frame(vec![]);
+        assert_eq!(h.velocity(4).1, 1.0);
+        assert_eq!(edit::velocity(&h.st.doc.project, h.clip().0).unwrap().keys().len(), 9);
+    }
+
+    #[test]
+    fn an_edge_leaves_the_place_that_holds_it() {
+        // The end of the last clip, with the playhead right on it.
+        let length = |h: &Hand| h.st.doc.project.video_tracks[1].events.last().unwrap().length;
+        for beside in [-5.0, -2.0, 0.0] {
+            let mut h = Hand::new();
+            let (_, row, left) = h.clip();
+            let end = h.st.doc.project.video_tracks[1].events.last().unwrap().end();
+            h.t.scroll = 8.0;
+            h.st.set_cursor(end);
+            h.frame(vec![]);
+            let was = length(&h);
+            let at = pos2(h.t.x_of(left, secs(end)) + beside, row.top + row.height * 0.6);
+            h.press(at);
+            assert_eq!(length(&h), was, "pressed {beside} beside");
+            h.to(at - vec2(2.0, 0.0));
+            assert_eq!(length(&h), was, "less than half a frame");
+            h.to(at - vec2(5.0, 0.0));
+            assert_eq!(h.st.doc.project.settings.frame_rate.frame_at(was - length(&h)), 1, "{beside} beside");
+            h.button(at - vec2(5.0, 0.0), false);
+        }
+    }
+
+    #[test]
+    fn a_clip_is_clicked_without_moving_it_and_dragged_from_where_it_is() {
+        let mut h = Hand::new();
+        let (_, row, left) = h.clip();
+        let start = |h: &Hand| h.st.doc.project.video_tracks[0].events[0].start;
+        let titles = *h.t.geom.as_ref().unwrap().rows.iter().find(|r| r.kind == Kind::Video && r.track == 0).unwrap();
+        assert!(row.top > titles.top);
+        let at = pos2(h.t.x_of(left, 1.0), titles.top + titles.height * 0.6);
+        let was = start(&h);
+        h.press(at);
+        h.to(at + vec2(1.0, 1.0));
+        h.button(at + vec2(1.0, 1.0), false);
+        assert_eq!(start(&h), was, "clicked");
+        // The click brought the playhead there, and it would be what is taken.
+        let at = at + vec2(60.0, 0.0);
+        h.time += 1.0;
+        h.press(at);
+        h.to(at + vec2(7.0, 0.0));
+        let by = secs(start(&h) - was) * 200.0;
+        assert!(by > 0.0 && (by - 7.0).abs() < 3.5, "dragged by 7 px, it went by {by}");
+        h.button(at + vec2(7.0, 0.0), false);
     }
 
     /// Over the tracks, the playhead comes before an event's body and the lines over it, not before

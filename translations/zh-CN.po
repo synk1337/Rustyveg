@@ -6183,6 +6183,10 @@ msgstr "重击"
 msgid "Hold"
 msgstr "定格"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Hold before moving"
+msgstr "移动前先停住"
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "Hold the button and draw around the subject; let go to close the shape · Esc: cancel"
 msgstr "按住鼠标围绕主体绘制，松开即闭合形状 · Esc：取消"
@@ -9073,6 +9077,10 @@ msgstr "画面外"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
 msgstr "关闭：鼠标滚轮缩放视图，便于精确放置取景框。开启：滚轮缩小或放大取景框。Ctrl + 滚轮执行另一种操作。"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Off: what you take with the mouse follows it at once, even by one pixel. On: it stays in place until the mouse has clearly moved, against moves by accident."
+msgstr "关闭：用鼠标抓住的对象会立即跟随鼠标，哪怕只移动一个像素。开启：在鼠标明显移动之前保持原位，防止误移动。"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"

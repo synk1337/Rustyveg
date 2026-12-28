@@ -824,6 +824,7 @@ impl App {
         // Asked before anything is written; and the shortcuts before anything names one.
         let first = user_file::nothing_yet();
         let updater = Updater::new(user_file::kept());
+        crate::grip::install(&cc.egui_ctx, updater.prefs().hold);
         keys::activate(&updater.prefs().keys.clone().unwrap_or_default());
         let empty = || Document::new(Project::new(Default::default()));
         // A template joins those of the user, and an edit of another program is read, once the window is there.
@@ -2138,6 +2139,10 @@ impl App {
                 ui.separator();
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Ripple editing"), keys::key_of(Cmd::Ripple))), |ui| self.ripple_menu(ui));
                 ui.checkbox(&mut self.st.snapping, theme::entry(&format!("{}\t{}", tr!("Snapping (Shift to ignore)"), keys::key_of(Cmd::Snapping))));
+                let mut hold = self.updater.prefs().hold;
+                if ui.checkbox(&mut hold, tr!("Hold before moving")).on_hover_text(tr!("Off: what you take with the mouse follows it at once, even by one pixel. On: it stays in place until the mouse has clearly moved, against moves by accident.")).changed() {
+                    self.updater.set_hold(ui.ctx(), hold);
+                }
                 inspector::points_follow_box(ui, tr!("Velocity and Pan/Crop points follow the clip's edges"), &mut self.st.points_follow);
                 ui.separator();
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode))), |ui| tools::tool_menu(ui, &mut self.st));
@@ -2374,7 +2379,7 @@ impl App {
         }
         let most = memory.map_or(64.0, |m| (m.total as f64 / GB * 0.9 * 2.0).floor() / 2.0).max(0.5);
         let mut gb = if auto { automatic as f64 / GB } else { f64::from(chosen) / 1024.0 };
-        let slider = ui.add_enabled(!auto, egui::Slider::new(&mut gb, 0.5..=most).step_by(0.5).suffix(format!(" {}", tr!("GB")))).on_hover_text(tip);
+        let slider = crate::grip::slider_if(ui, !auto, &mut gb, 0.5..=most, |s| s.step_by(0.5).suffix(format!(" {}", tr!("GB")))).on_hover_text(tip);
         // Automatic, it only shows the size, which the slider rounds: that is not a choice.
         if !auto && (slider.changed() || slider.drag_stopped()) {
             self.updater.set_ram_mb((gb * 1024.0).round() as u32, !slider.dragged());
@@ -2544,7 +2549,7 @@ impl App {
                 ctx.set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
             }
             if resp.dragged() {
-                if let Some(p) = resp.interact_pointer_pos() {
+                if let Some(p) = crate::grip::handle(&resp, egui::pos2(x, img.center().y)) {
                     self.st.compare = Some(((p.x - img.left()) / img.width()).clamp(0.0, 1.0));
                 }
             }

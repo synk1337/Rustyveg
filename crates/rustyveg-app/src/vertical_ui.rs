@@ -506,6 +506,11 @@ impl Vertical {
         }
 
         // The camera is dragged; anything else is pointed at.
+        if let (Some(cam), Some(q)) = (camera, crate::grip::pressed(&resp))
+            && grip(on(cam), q).contains(&true)
+        {
+            crate::grip::point(&resp);
+        }
         if resp.drag_started()
             && let (Some(cam), Some(from)) = (camera, ui.input(|i| i.pointer.press_origin()))
         {
@@ -636,7 +641,7 @@ impl Vertical {
             theme::name(ui, tr!("Framing"));
             ui.spacing_mut().slider_width = 180.0;
             let mut zoom = 100.0 * self.wish.zoom;
-            if ui.add(egui::Slider::new(&mut zoom, 100.0..=250.0).step_by(1.0).fixed_decimals(0).suffix(" %")).on_hover_text(tr!("How close the frame is: at 100 %, it takes the whole height of what was filmed")).changed() {
+            if crate::grip::slider(ui, &mut zoom, 100.0..=250.0, |s| s.step_by(1.0).fixed_decimals(0).suffix(" %")).on_hover_text(tr!("How close the frame is: at 100 %, it takes the whole height of what was filmed")).changed() {
                 self.wish.zoom = zoom / 100.0;
             }
             ui.end_row();
@@ -662,7 +667,7 @@ impl Vertical {
                 let mut share = 100.0 * self.wish.share.unwrap_or_else(|| self.usual_share(st));
                 let tip = if over { tr!("The width of the camera, of that of the picture") } else { tr!("The height of the camera, of that of the picture") };
                 // The slider rounds what it is given, even when it cannot be moved.
-                if ui.add_enabled(!auto, egui::Slider::new(&mut share, 15.0..=if over { 100.0 } else { 70.0 }).step_by(1.0).fixed_decimals(0).suffix(" %")).on_hover_text(tip).changed() && !auto {
+                if crate::grip::slider_if(ui, !auto, &mut share, 15.0..=if over { 100.0 } else { 70.0 }, |s| s.step_by(1.0).fixed_decimals(0).suffix(" %")).on_hover_text(tip).changed() && !auto {
                     self.wish.share = Some(share / 100.0);
                 }
                 if ui.checkbox(&mut auto, tr!("Automatic")).on_hover_text(tr!("As large as its own proportions ask")).changed() {

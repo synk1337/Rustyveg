@@ -514,6 +514,8 @@ pub struct Prefs {
     pub points_follow: bool,
     /// The mouse wheel sizes the frame of the Pan/Crop panel (otherwise, it zooms the view).
     pub wheel_frame: bool,
+    /// What is taken with the mouse waits until it has clearly moved ([`crate::grip`]).
+    pub hold: bool,
     /// Minutes between two automatic copies of the project.
     pub copy_minutes: u32,
     /// Which videos get a proxy, and the space they may take (GB).
@@ -538,6 +540,7 @@ impl Prefs {
                 Some(("recadrer_apercu", v)) => p.reframe = v.trim() != "0",
                 Some(("points_suivent_bords", v)) => p.points_follow = v.trim() != "0",
                 Some(("molette_cadre", v)) => p.wheel_frame = v.trim() == "1",
+                Some(("retenue_souris", v)) => p.hold = v.trim() == "1",
                 Some(("copie_auto_min", v)) => p.copy_minutes = v.trim().parse().unwrap_or(p.copy_minutes).clamp(1, 120),
                 Some(("proxys", v)) => p.proxies = v.trim().parse().ok().and_then(|i: usize| Wanted::ALL.get(i).copied()).unwrap_or_default(),
                 Some(("proxys_go", v)) => p.proxy_gb = v.trim().parse().unwrap_or(p.proxy_gb).clamp(5, 1000),
@@ -551,7 +554,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\npoints_suivent_bords={}\nmolette_cadre={}\ncopie_auto_min={}\nproxys={}\nproxys_go={}\nexport={}\n{}",
+            "maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\npoints_suivent_bords={}\nmolette_cadre={}\nretenue_souris={}\ncopie_auto_min={}\nproxys={}\nproxys_go={}\nexport={}\n{}",
             u8::from(self.auto),
             self.skip.as_deref().unwrap_or(""),
             u8::from(self.gpu),
@@ -559,6 +562,7 @@ impl Prefs {
             u8::from(self.reframe),
             u8::from(self.points_follow),
             u8::from(self.wheel_frame),
+            u8::from(self.hold),
             self.copy_minutes,
             Wanted::ALL.iter().position(|w| *w == self.proxies).unwrap_or(0),
             self.proxy_gb,
@@ -570,7 +574,7 @@ impl Prefs {
 
 impl Default for Prefs {
     fn default() -> Prefs {
-        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, copy_minutes: 5, proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() }
+        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, hold: false, copy_minutes: 5, proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() }
     }
 }
 
@@ -663,6 +667,13 @@ impl Updater {
             self.prefs.wheel_frame = on;
             self.save_prefs();
         }
+    }
+
+    /// Whether what is taken with the mouse waits before it moves, kept for the next startups.
+    pub fn set_hold(&mut self, ctx: &egui::Context, on: bool) {
+        crate::grip::set_hold(ctx, on);
+        self.prefs.hold = on;
+        self.save_prefs();
     }
 
     /// Minutes between two automatic copies of the project, kept for the next startups.
@@ -1001,9 +1012,9 @@ mod tests {
         let sums = "0000000000000000000000000000000000000000000000000000000000000000  autre.zip\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *Rustyveg-0.2.1-setup.exe\n";
         assert_eq!(to_hex(&expected_hash(sums, "Rustyveg-0.2.1-setup.exe").unwrap()), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert!(expected_hash(sums, "absent.exe").is_none());
-        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false, points_follow: false, wheel_frame: true, copy_minutes: 2, proxies: Wanted::Asked, proxy_gb: 120, keys: Some(Choice::of(Profile::Resolve)), export: "av1,0,24".into() };
+        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false, points_follow: false, wheel_frame: true, hold: true, copy_minutes: 2, proxies: Wanted::Asked, proxy_gb: 120, keys: Some(Choice::of(Profile::Resolve)), export: "av1,0,24".into() };
         assert_eq!(Prefs::parse(&p.serialize()), p);
-        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, copy_minutes: 5, proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() });
+        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, hold: false, copy_minutes: 5, proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() });
         // File from a previous version: the GPU by default, the RAM preview's memory automatic.
         let old = Prefs::parse("maj_auto=0\nmaj_ignoree=\n");
         assert!(old.gpu);

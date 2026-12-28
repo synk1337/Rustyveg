@@ -669,8 +669,9 @@ impl<D: Clone> KeysView<D> {
             let grabbed = matches!(self.drag, Some(Drag::Thumb { .. }));
             painter.rect_filled(thumb, 3.0, if grabbed || bar_resp.hovered() { theme::DIM } else { theme::FAINT });
             let place = |left: f32| ((left - bar.left()) / (bar.width() - w).max(1.0)).clamp(0.0, 1.0) as f64 * (len - span);
+            crate::grip::point(&bar_resp);
             if bar_resp.drag_started_by(PointerButton::Primary) {
-                if let Some(p) = bar_resp.interact_pointer_pos() {
+                if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
                     self.drag = Some(Drag::Thumb { grab: if thumb.contains(p) { p.x - x } else { w / 2.0 } });
                 }
             }
@@ -688,6 +689,7 @@ impl<D: Clone> KeysView<D> {
         }
 
         // ---- Ruler: the cursor ----
+        crate::grip::point(&ruler_resp);
         if ruler_resp.clicked() || ruler_resp.dragged_by(PointerButton::Primary) {
             if let Some(p) = ruler_resp.interact_pointer_pos() {
                 out.cursor = Some(t_of(p.x));
@@ -700,6 +702,9 @@ impl<D: Clone> KeysView<D> {
 
         // ---- Lanes: select, move, add ----
         let ctrl = ui.input(|i| i.modifiers.ctrl || i.modifiers.command);
+        if crate::grip::pressed(&lanes_resp).and_then(key_at).is_some() {
+            crate::grip::point(&lanes_resp);
+        }
         if lanes_resp.drag_started_by(PointerButton::Primary) {
             let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or(lanes.center());
             // Where the button was pressed: a quick mouse is already far from the key.
@@ -725,7 +730,8 @@ impl<D: Clone> KeysView<D> {
                     // The keys keep their gaps, inside the clip; the cursor follows the one held.
                     let lo = picked.iter().map(|k| k.1).min().unwrap_or(Time::ZERO).min(*anchor);
                     let hi = picked.iter().map(|k| k.1).max().unwrap_or(Time::ZERO).max(*anchor);
-                    let shift = snap(*anchor + (t_of(p.x) - *t0)) - *anchor;
+                    let by = t_of(p.x) - *t0;
+                    let shift = if by == Time::ZERO { by } else { snap(*anchor + by) - *anchor };
                     let shift = shift.max((Time::ZERO - lo).min(Time::ZERO)).min((of.length - hi).max(Time::ZERO));
                     out.value = Some(of.with(start, |lane| {
                         let times = on(picked, lane.id);

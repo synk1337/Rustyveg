@@ -219,7 +219,7 @@ pub fn options(ui: &mut egui::Ui, o: &mut MoveOptions) -> bool {
     let before = *o;
     theme::row(ui, tr!("Strength"), tr!("How far the moves go"), |ui| {
         let mut percent = o.strength * 100.0;
-        if ui.add(egui::Slider::new(&mut percent, 0.0..=200.0).suffix(trc("unit suffix", "%")).max_decimals(0)).changed() {
+        if crate::grip::slider(ui, &mut percent, 0.0..=200.0, |s| s.suffix(trc("unit suffix", "%")).max_decimals(0)).changed() {
             o.strength = percent / 100.0;
         }
     });

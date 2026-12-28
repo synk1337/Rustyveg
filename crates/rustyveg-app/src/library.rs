@@ -764,12 +764,11 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
     if hot {
         ui.ctx().set_cursor_icon(if resp.dragged_by(egui::PointerButton::Primary) { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
     }
+    let held = crate::grip::handle(&resp, at);
     let moved = if resp.double_clicked() {
         Some((0.0, 0.0))
-    } else if resp.dragged_by(egui::PointerButton::Primary) {
-        resp.interact_pointer_pos().map(|p| ((((p.x - img.left()) / img.width() - 0.5) * 100.0).clamp(-50.0, 50.0), (((p.y - img.top()) / img.height() - 0.5) * 100.0).clamp(-50.0, 50.0)))
     } else {
-        None
+        held.map(|p| ((((p.x - img.left()) / img.width() - 0.5) * 100.0).clamp(-50.0, 50.0), (((p.y - img.top()) / img.height() - 0.5) * 100.0).clamp(-50.0, 50.0)))
     };
     if let Some((x, y)) = moved {
         let half = Time(st.doc.project.settings.frame_rate.frame_duration().0 / 2);

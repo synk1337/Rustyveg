@@ -101,7 +101,8 @@ impl Timeline {
     pub(super) fn volume_dragged(&self, base: &Project, rows: &[Row], held: &Held, y: f32, fine: bool) -> Option<(Project, f32)> {
         let (top, bottom) = env_band(&env_row(base, rows, TrackEnv::Clip, held.id)?);
         let down = (y - held.y0) / (bottom - top) * if fine { 0.25 } else { 1.0 };
-        let moved = |v: f32| TrackEnv::Clip.value_of_frac(TrackEnv::Clip.frac(v) - down);
+        let near = self.pull.y / (bottom - top);
+        let moved = |v: f32| TrackEnv::Clip.moved(v, down, near);
         let mut project = base.clone();
         let e = edit::audio_event_mut(&mut project, held.id)?;
         let local = Time::from_seconds(held.t0) - e.start;

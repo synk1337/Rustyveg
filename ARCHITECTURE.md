@@ -1827,6 +1827,26 @@ are other windows, the frames are drawn once (`Dock::one_pass`).
 Checked by captures of the whole window, from 1200 × 800 to 2560 × 1360, in several languages
 (German and Russian for the length of the words, Japanese for the characters).
 
+**Taking things with the mouse** (module `grip`). What is taken follows the mouse from its first pixel,
+so that a small correction is a small move. Three things held it back, then let it go all at once:
+
+- egui waits for 6 px (or 0.8 s) before it takes a press for a drag. A plugin that sees the events before
+  egui does lowers that distance while the button is held: from 6 px to nothing in 0.2 s, so that a quick
+  click, or a double-click, may still tremble. What is moved finely says so when it is pressed:
+  `grip::point` (velocity and envelope points, keyframes, edges, corners, handles) or `grip::body`, which
+  keeps 2 px where a click means something else (a clip, the picture of the preview). What says nothing
+  keeps egui's own rule, and so do the rectangles of selection and what is dragged from a panel.
+- A handle taken beside its middle jumped under the mouse. Each one keeps the distance it was taken at,
+  and nothing changes until the mouse moves. The sliders go through `grip::slider`, which does the
+  same: egui is told of a mouse on the middle of the handle.
+- The magnets held what was already on them, such as a point at 100 % or an edge on a cut. Their strength
+  is now at most half the way the mouse has gone since the press, up to the usual 9 px, along each axis:
+  what leaves a place leaves at once, what comes to one is still caught.
+
+*Edit > Hold before moving* (off by default, kept in the preferences) brings the wait and the full
+strength of the magnets back. The tests move a simulated mouse by single pixels over the real timeline,
+the Pan/Crop panel and the sliders.
+
 ## 5. Target architecture
 
 | Layer | Proposed choice | Why |

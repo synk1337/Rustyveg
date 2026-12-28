@@ -195,11 +195,15 @@ impl Glimpse {
         let free = image.size() - kept;
         let resp = ui.interact(image, ui.scope_id().with("kept"), Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::Grab).on_hover_text(tr!("Drag: what is kept of the picture · double-click: the middle"));
         let mut moved = false;
+        let (id, now) = (resp.id.with("taken beside"), Rect::from_min_size(image.min + free * order.at, kept));
+        if let Some(q) = crate::grip::pressed(&resp) {
+            // Beside it, its middle comes under the mouse.
+            ui.data_mut(|d| d.insert_temp(id, if now.contains(q) { now.center() - q } else { Vec2::ZERO }));
+        }
         if resp.double_clicked() {
             (order.at, moved) = (0.5, true);
         } else if let Some(at) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.is_pointer_button_down_on()) {
-            // Taken by its middle.
-            let to = at - image.min - kept / 2.0;
+            let to = at + ui.data(|d| d.get_temp::<Vec2>(id)).unwrap_or_default() - image.min - kept / 2.0;
             let v = if free.x > free.y { to.x / free.x.max(1.0) } else { to.y / free.y.max(1.0) }.clamp(0.0, 1.0);
             moved = v != order.at;
             order.at = v;
@@ -782,7 +786,7 @@ fn encoding_rows(ui: &mut egui::Ui, order: &mut Order, codec: VideoCodec, s: &Pr
         // To the right, better quality (lower CRF).
         let label_width = ui.painter().layout_no_wrap(label.to_owned(), theme::font(theme::BODY), theme::TEXT).size().x;
         ui.spacing_mut().slider_width = (ui.available_width() - 86.0 - label_width).clamp(80.0, 170.0);
-        ui.add(egui::Slider::new(&mut order.quality, *QUALITY.end()..=*QUALITY.start()).text(label))
+        crate::grip::slider(ui, &mut order.quality, *QUALITY.end()..=*QUALITY.start(), |s| s.text(label))
             .on_hover_text(tr!("Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."));
     }
     ui.end_row();

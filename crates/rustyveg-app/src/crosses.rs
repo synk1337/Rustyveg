@@ -956,6 +956,8 @@ fn one(ui: &mut egui::Ui, st: &mut State, (e, id): (&VideoEvent, Id), map: &Map,
         let text = if seen { tr!("{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more", name = name) } else { tr!("{name}: the object is out of sight here. Drag it onto the object if it is there", name = name) };
         hot |= resp.hovered();
         menu_of(&resp, st, e.media, id);
+        // Moved, it is followed again from there: not for a click that trembles.
+        crate::grip::body(&resp);
         if resp.drag_started_by(egui::PointerButton::Primary) {
             st.crosses.held = Some((e.media, id, [own.x, own.y]));
         }
@@ -964,7 +966,7 @@ fn one(ui: &mut egui::Ui, st: &mut State, (e, id): (&VideoEvent, Id), map: &Map,
         {
             // Slowly with Shift.
             let slow = if ui.input(|i| i.modifiers.shift) { 0.2 } else { 1.0 };
-            let (was, now) = (map.window(q - resp.drag_delta()), map.window(q));
+            let (was, now) = (map.window(q - crate::grip::by(&resp)), map.window(q));
             (h.2[0], h.2[1]) = (h.2[0] + slow * (now[0] - was[0]), h.2[1] + slow * (now[1] - was[1]));
             loupe(&painter, tex, img, area, map.screen(h.2));
             ui.ctx().set_cursor_icon(CursorIcon::None);
@@ -1266,7 +1268,7 @@ pub fn settings(ui: &mut egui::Ui, crosses: &mut Crosses, thing: &Thing, a: &mut
         second_cross(ui, crosses, thing, a);
     }
     theme::row(ui, tr!("Smoothing"), tr!("Over how long the motion is averaged: longer is steadier, shorter follows more closely"), |ui| {
-        ui.add(egui::Slider::new(&mut a.smooth, 0.0..=rveg_core::attach::MAX_SMOOTH).suffix(" s").max_decimals(2));
+        crate::grip::slider(ui, &mut a.smooth, 0.0..=rveg_core::attach::MAX_SMOOTH, |s| s.suffix(" s").max_decimals(2));
     });
     if takes.hides {
         ui.checkbox(&mut a.hides, tr!("Hide it with the object")).on_hover_text(tr!("When something passes in front of the object, it goes too, and comes back with it"));
@@ -1466,7 +1468,7 @@ fn cross_ui(ui: &mut egui::Ui, crosses: &mut Crosses, media: Id, c: &Cross, name
         theme::row(ui, tr!("Size"), tr!("How much of the object it looks at (part of the height of the picture): larger when it is lost, smaller when what is around moves differently. It is then followed again from the cursor"), |ui| {
             let id = ui.scope_id().with("radius");
             let mut percent = ui.data(|d| d.get_temp::<f32>(id)).unwrap_or(200.0 * c.look.radius);
-            let slider = ui.add(egui::Slider::new(&mut percent, 200.0 * cross::MIN_RADIUS..=200.0 * cross::MAX_RADIUS).logarithmic(true).suffix(" %").max_decimals(1));
+            let slider = crate::grip::slider_log(ui, true, &mut percent, 200.0 * cross::MIN_RADIUS..=200.0 * cross::MAX_RADIUS, |s| s.suffix(" %").max_decimals(1));
             if slider.changed() {
                 ui.data_mut(|d| d.insert_temp(id, percent));
             }

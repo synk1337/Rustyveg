@@ -1451,18 +1451,17 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
         if hot {
             ui.ctx().set_cursor_icon(if resp.dragged_by(egui::PointerButton::Primary) { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
         }
+        let held = crate::grip::handle(&resp, at);
         let moved = if let Some(thing) = p.thing.as_ref().filter(|_| resp.double_clicked()) {
             st.crosses.ask(crate::crosses::Request::Center(thing.clone()));
             None
         } else if resp.double_clicked() {
             Some(p.home)
-        } else if resp.dragged_by(egui::PointerButton::Primary) {
-            resp.interact_pointer_pos().map(|pos| {
+        } else {
+            held.map(|pos| {
                 let [u, v] = p.carried.inverse().apply(p.map.window(pos));
                 [(u / p.aspect * 100.0).clamp(p.min[0], p.max[0]), (v * 100.0).clamp(p.min[1], p.max[1])]
             })
-        } else {
-            None
         };
         if let Some([x, y]) = moved {
             let half = Time(st.doc.project.settings.frame_rate.frame_duration().0 / 2);
@@ -1540,10 +1539,11 @@ fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, l
         if resp.hovered() || resp.dragged_by(egui::PointerButton::Primary) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Move);
         }
+        crate::grip::body(&resp);
         if resp.dragged_by(egui::PointerButton::Primary) {
             if let Some(pos) = resp.interact_pointer_pos() {
                 let own = |q| carried.inverse().apply(map.window(q));
-                let ([u1, v1], [u0, v0]) = (own(pos), own(pos - resp.drag_delta()));
+                let ([u1, v1], [u0, v0]) = (own(pos), own(pos - crate::grip::by(&resp)));
                 let x = (center[0] + (u1 - u0) / aspect * 100.0).clamp(-50.0, 50.0);
                 let y = (center[1] + (v1 - v0) * 100.0).clamp(-50.0, 50.0);
                 let half = Time(st.doc.project.settings.frame_rate.frame_duration().0 / 2);
@@ -1663,15 +1663,14 @@ fn patch_sources(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect,
         if hot {
             ui.ctx().set_cursor_icon(if resp.dragged_by(egui::PointerButton::Primary) { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
         }
+        let held = crate::grip::handle(&resp, at);
         let moved = if resp.double_clicked() {
             Some([30.0, 0.0])
-        } else if resp.dragged_by(egui::PointerButton::Primary) {
-            resp.interact_pointer_pos().map(|pos| {
+        } else {
+            held.map(|pos| {
                 let [u, v] = map.window(pos);
                 [((u - s.x) * 100.0).clamp(-100.0, 100.0), ((v - s.y) * 100.0).clamp(-100.0, 100.0)]
             })
-        } else {
-            None
         };
         if let Some([x, y]) = moved {
             let half = Time(st.doc.project.settings.frame_rate.frame_duration().0 / 2);

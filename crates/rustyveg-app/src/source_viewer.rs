@@ -236,8 +236,9 @@ enum Drag {
     #[default]
     None,
     Scrub,
-    In,
-    Out,
+    /// The in or the out point, this far (s) from the mouse.
+    In(f64),
+    Out(f64),
     /// Both points together, grabbed this far (s) after the in point.
     Both(f64),
 }
@@ -634,8 +635,8 @@ impl Viewer {
         let bar = |p: egui::Pos2| p.y < ruler.bottom();
         let aim = |p: egui::Pos2| match marks {
             // Close together, the nearest one.
-            Some((a, b)) if near(a, p) && (!near(b, p) || p.x < x_of((a.seconds() + b.seconds()) / 2.0)) => Drag::In,
-            Some((_, b)) if near(b, p) => Drag::Out,
+            Some((a, b)) if near(a, p) && (!near(b, p) || p.x < x_of((a.seconds() + b.seconds()) / 2.0)) => Drag::In(a.seconds() - t_of(p.x)),
+            Some((_, b)) if near(b, p) => Drag::Out(b.seconds() - t_of(p.x)),
             Some((a, b)) if bar(p) && p.x > x_of(a.seconds()) && p.x < x_of(b.seconds()) => Drag::Both(t_of(p.x) - a.seconds()),
             _ => Drag::Scrub,
         };
@@ -646,9 +647,13 @@ impl Viewer {
         let clicked_part = resp.clicked().then(|| resp.interact_pointer_pos().and_then(part_under)).flatten();
         if ui.input(|i| i.pointer.primary_pressed()) && resp.is_pointer_button_down_on() {
             self.drag = resp.interact_pointer_pos().map_or(Drag::None, aim);
+            // A click there opens the part under the mouse.
+            if matches!(self.drag, Drag::Both(_)) {
+                crate::grip::body(&resp);
+            }
         }
         let shape = match (self.drag, hover.map(aim)) {
-            (Drag::In | Drag::Out, _) | (_, Some(Drag::In | Drag::Out)) => Some(egui::CursorIcon::ResizeHorizontal),
+            (Drag::In(_) | Drag::Out(_), _) | (_, Some(Drag::In(_) | Drag::Out(_))) => Some(egui::CursorIcon::ResizeHorizontal),
             (Drag::Both(_), _) => Some(egui::CursorIcon::Grabbing),
             (_, Some(Drag::Both(_))) => Some(egui::CursorIcon::Grab),
             _ => None,
@@ -661,15 +666,21 @@ impl Viewer {
             let t = Time::from_seconds(t_of(p.x).clamp(0.0, total));
             let grid = |t: Time| rate.time_of_frame((t.seconds() * rate.fps()).round() as i64).clamp(Time::ZERO, length);
             let one = rate.frame_duration();
+            // Exactly where it was as long as the mouse has not moved.
+            let moved = ui.input(|i| i.pointer.press_origin()) != Some(p);
+            let edge = |beside: f64| {
+                let t = Time::from_seconds((t_of(p.x) + beside).clamp(0.0, total));
+                if moved { grid(t) } else { t }
+            };
             match (self.drag, marks) {
                 (Drag::Scrub, _) => move_to(st, t),
-                (Drag::In, Some((_, b))) => {
-                    let a = grid(t).min(b - one).max(Time::ZERO);
+                (Drag::In(beside), Some((_, b))) => {
+                    let a = edge(beside).min(b - one).max(Time::ZERO);
                     set_range(st, Some((a, b)));
                     move_to(st, a);
                 }
-                (Drag::Out, Some((a, _))) => {
-                    let b = grid(t).max(a + one).min(length);
+                (Drag::Out(beside), Some((a, _))) => {
+                    let b = edge(beside).max(a + one).min(length);
                     set_range(st, Some((a, b)));
                     move_to(st, b - Time(1));
                 }

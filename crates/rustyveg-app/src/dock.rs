@@ -909,7 +909,7 @@ impl Dock {
                     ui.painter().rect_filled(split.shrink2(vec2(0.0, 1.0)), 0.0, ACCENT);
                 }
                 if resp.dragged() {
-                    let dw = resp.drag_delta().y / room * total;
+                    let dw = crate::grip::by(&resp).y / room * total;
                     let dw = shared(groups[i].weight, groups[i + 1].weight, total, dw);
                     groups[i].weight += dw;
                     groups[i + 1].weight -= dw;

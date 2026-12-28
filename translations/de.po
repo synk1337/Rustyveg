@@ -6203,6 +6203,10 @@ msgstr "Akzente"
 msgid "Hold"
 msgstr "Halten"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Hold before moving"
+msgstr "Vor dem Verschieben festhalten"
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "Hold the button and draw around the subject; let go to close the shape · Esc: cancel"
 msgstr "Taste gedrückt halten und um das Motiv zeichnen; loslassen schließt die Form · Esc: abbrechen"
@@ -9104,6 +9108,10 @@ msgstr "Außerhalb"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
 msgstr "Aus: Das Mausrad zoomt die Ansicht, um den Rahmen genau zu platzieren. Ein: Es verkleinert oder vergrößert den Rahmen. Strg + Mausrad macht jeweils das andere."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Off: what you take with the mouse follows it at once, even by one pixel. On: it stays in place until the mouse has clearly moved, against moves by accident."
+msgstr "Aus: Was Sie mit der Maus greifen, folgt ihr sofort, selbst um ein einziges Pixel. Ein: Es bleibt an seinem Platz, bis sich die Maus deutlich bewegt hat, gegen versehentliches Verschieben."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"

@@ -290,12 +290,13 @@ impl Mixer {
             painter.vline(bar.center().x, bar.y_range(), Stroke::new(1.0, theme::FAINT));
             painter.vline(cx, bar.expand(2.0).y_range(), Stroke::new(2.0, theme::BRIGHT));
             let mut new_pan = None;
+            crate::grip::point(&resp);
             if resp.double_clicked() {
                 new_pan = Some(0.0);
             } else if resp.dragged() {
                 // Fine adjustment: Ctrl (as in Vegas) or Shift.
                 let fine = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.2 } else { 1.0 };
-                new_pan = Some((pan + resp.drag_delta().x / (bar.width() / 2.0) * fine).clamp(-1.0, 1.0));
+                new_pan = Some((pan + crate::grip::by(&resp).x / (bar.width() / 2.0) * fine).clamp(-1.0, 1.0));
             }
             if let Some(v) = new_pan {
                 set_at(&mut st.doc.project.audio_tracks[i].pan, cursor, half_frame(rate), v);
@@ -393,12 +394,13 @@ impl Mixer {
         let what = if which == Strip::Master { tr!("Master volume") } else { tr!("Track volume") };
         let fresp = fresp.on_hover_text(tr!("{what}: {value} dB (double-click: 0 dB; Ctrl: fine adjustment)", what = what, value = db_text(volume)));
         let mut new_volume = None;
+        crate::grip::point(&fresp);
         if fresp.double_clicked() {
             new_volume = Some(0.0);
         } else if fresp.dragged() {
             // Fine adjustment: Ctrl (as in Vegas) or Shift.
             let fine = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.2 } else { 1.0 };
-            new_volume = Some(db_of(pos_of(volume) - fresp.drag_delta().y / zone.height() * fine).clamp(FLOOR_DB, TOP_DB));
+            new_volume = Some(db_of(pos_of(volume) - crate::grip::by(&fresp).y / zone.height() * fine).clamp(FLOOR_DB, TOP_DB));
         }
         if let Some(v) = new_volume {
             let tolerance = half_frame(rate);

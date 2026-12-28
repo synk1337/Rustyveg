@@ -569,6 +569,12 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
         }
     }
     let mut step: Option<&'static str> = None;
+    // A click in a window chooses it: it may tremble a little.
+    match crate::grip::pressed(&resp).and_then(|q| hit(q, windows)) {
+        Some((_, Grab::Move)) => crate::grip::body(&resp),
+        Some(_) => crate::grip::point(&resp),
+        None => {}
+    }
     if resp.drag_started_by(egui::PointerButton::Primary) {
         let origin = ui.input(|i| i.pointer.press_origin());
         grab = origin.and_then(|q| hit(q, windows).or_else(|| free.and(sel).map(|i| (i, Grab::Around(q)))));
@@ -625,7 +631,7 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
             let s = w.shape_at(t);
             let within = handles(&map, w, &s, t, area, &[]).into_iter().filter(|(_, p)| r.contains(*p)).filter_map(|(g, _)| if let Grab::Point(k) = g { Some(k) } else { None });
             points.chosen = within.collect();
-        } else if drag(&map, &mut windows[i], g, &points.chosen, q, resp.drag_delta(), (alt, shift), t, tol) {
+        } else if drag(&map, &mut windows[i], g, &points.chosen, q, crate::grip::by(&resp), (alt, shift), t, tol) {
             step = Some(if matches!(g, Grab::Point(_) | Grab::Before(_) | Grab::After(_) | Grab::Pull(_)) { n_("Move points") } else { n_("Place window") });
         }
     }

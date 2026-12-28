@@ -398,7 +398,7 @@ pub fn ramps_section(ui: &mut egui::Ui, rhythm: &mut Rhythm, id: Id, (velocity, 
     theme::grid(ui, "ramps", |ui| {
         theme::name(ui, tr!("Strength"));
         let mut percent = rhythm.options.strength * 100.0;
-        if ui.add(egui::Slider::new(&mut percent, 0.0..=150.0).suffix(rveg_core::i18n::trc("unit suffix", "%")).max_decimals(0)).changed() {
+        if crate::grip::slider(ui, &mut percent, 0.0..=150.0, |s| s.suffix(rveg_core::i18n::trc("unit suffix", "%")).max_decimals(0)).changed() {
             rhythm.options.strength = percent / 100.0;
             again = true;
         }

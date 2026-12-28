@@ -904,7 +904,7 @@ impl Flares {
             let Some(rveg_core::ParamKind::Float { min, max, .. }) = spec.map(|s| &s.kind) else { return };
             crate::library::set_at(v, id, local, half, value.clamp(*min, *max));
         };
-        let moved = if resp.double_clicked() { Some((0.0, 0.0)) } else { resp.interact_pointer_pos().filter(|_| resp.dragged()).map(placed) };
+        let moved = if resp.double_clicked() { Some((0.0, 0.0)) } else { crate::grip::handle(&resp, edge.clamp(lens)).map(placed) };
         if let Some((x, y)) = moved.filter(|_| !lens_with_object) {
             self.change(st, place, n_("Lens center"), |v| {
                 set(v, "lens_x", x);
@@ -922,7 +922,7 @@ impl Flares {
             }
             let knob = Rect::from_center_size(edge.clamp(light + vec2(r, 0.0)), vec2(8.0, 8.0));
             painter.rect(knob, 1.0, if hot { theme::MARK } else { Color32::WHITE }, Stroke::new(1.0, Color32::from_black_alpha(160)), StrokeKind::Outside);
-            if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged()) {
+            if let Some(pos) = crate::grip::handle(&resp, knob.center()) {
                 self.change(st, place, n_("Zone of the flare"), |v| set(v, "zone", (pos - light).length() / rect.height() * 100.0));
             }
         }
@@ -940,7 +940,7 @@ impl Flares {
             let diamond = [vec2(0.0, -6.0), vec2(6.0, 0.0), vec2(0.0, 6.0), vec2(-6.0, 0.0)].map(|v| c + v).to_vec();
             painter.add(egui::Shape::closed_line(diamond.clone(), Stroke::new(3.4, Color32::from_black_alpha(140))));
             painter.add(egui::Shape::closed_line(diamond, Stroke::new(1.5, if resp.hovered() || resp.dragged() { theme::MARK } else { theme::ACCENT })));
-            if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged()) {
+            if let Some(pos) = crate::grip::handle(&resp, c) {
                 let d = (pos - shift - light).dot(axis) / axis.length_sq() * 100.0;
                 self.change(st, place, n_("Move an element of the flare"), |v| {
                     let mut list = flare::elements(v);
@@ -964,7 +964,7 @@ impl Flares {
             painter.circle_stroke(edge.clamp(light), 5.0, Stroke::new(2.6, Color32::from_black_alpha(110)));
             painter.circle_stroke(edge.clamp(light), 5.0, Stroke::new(1.2, Color32::from_white_alpha(200)));
         }
-        let moved = if resp.double_clicked() { Some((-25.0, -20.0)) } else { resp.interact_pointer_pos().filter(|_| resp.dragged()).map(placed) };
+        let moved = if resp.double_clicked() { Some((-25.0, -20.0)) } else { crate::grip::handle(&resp, edge.clamp(light)).map(placed) };
         if let Some((x, y)) = moved.filter(|_| !with_object) {
             self.change(st, place, n_("Move the light of the flare"), |v| {
                 set(v, "center_x", x);

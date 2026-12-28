@@ -681,7 +681,7 @@ impl Highlights {
             let width = ui.painter().layout_no_wrap(text.clone(), theme::font(theme::BODY), theme::TEXT).size().x;
             let mut count = checked.len();
             ui.spacing_mut().slider_width = (ui.available_width() - width - 14.0).max(40.0);
-            if ui.add(egui::Slider::new(&mut count, 0..=shown.len()).show_value(false)).on_hover_text(tr!("How many of the best ones are taken")).changed() {
+            if crate::grip::slider(ui, &mut count, 0..=shown.len(), |s| s.show_value(false)).on_hover_text(tr!("How many of the best ones are taken")).changed() {
                 self.check_best(&shown, count);
             }
             ui.label(text);

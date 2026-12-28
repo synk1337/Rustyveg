@@ -98,8 +98,8 @@ pub fn glide_hint() -> &'static str {
 pub fn glide_slider(ui: &mut Ui, glide: f32) -> Option<f32> {
     ui.label(tr!("Smooth path")).on_hover_text(glide_hint());
     let mut percent = glide * 100.0;
-    let slider = egui::Slider::new(&mut percent, 0.0..=100.0).suffix(trc("unit suffix", "%")).max_decimals(0);
-    ui.add(slider).on_hover_text(tr!("0%: a sharp turn · 100%: a curve")).changed().then_some(percent / 100.0)
+    let slider = crate::grip::slider(ui, &mut percent, 0.0..=100.0, |s| s.suffix(trc("unit suffix", "%")).max_decimals(0));
+    slider.on_hover_text(tr!("0%: a sharp turn · 100%: a curve")).changed().then_some(percent / 100.0)
 }
 
 /// What the menu of a keyframe asks for.

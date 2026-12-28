@@ -527,7 +527,7 @@ impl Proxies {
         let mut gb = prefs.prefs().proxy_gb;
         ui.horizontal(|ui| {
             ui.label(tr!("Space at most"));
-            let slider = ui.add(egui::Slider::new(&mut gb, 5..=1000).logarithmic(true).suffix(format!(" {}", tr!("GB"))))
+            let slider = crate::grip::slider_log(ui, true, &mut gb, 5..=1000, |s| s.suffix(format!(" {}", tr!("GB"))))
                 .on_hover_text(tr!("When it is reached, the proxies unused for the longest are deleted"));
             if slider.changed() || slider.drag_stopped() {
                 prefs.set_proxy_gb(gb, !slider.dragged());

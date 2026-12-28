@@ -36,6 +36,7 @@ mod fx_library;
 mod gallery;
 mod gather_ui;
 mod gpu;
+mod grip;
 mod highlights_ui;
 mod icons;
 mod inspector;

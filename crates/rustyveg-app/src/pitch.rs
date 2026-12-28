@@ -68,8 +68,8 @@ pub fn rows(ui: &mut egui::Ui, e: &mut AudioEvent) -> bool {
     theme::name(ui, tr!("Pitch")).on_hover_text(tr!("In semitones: 12 make an octave. The length does not change."));
     ui.horizontal(|ui| {
         let mut v = e.semitones;
-        let slider = egui::Slider::new(&mut v, -MAX_SEMITONES..=MAX_SEMITONES).max_decimals(2).suffix(format!(" {}", tr!("st")));
-        let r = ui.add(slider).on_hover_text(tr!("Drag: by semitones · type a number for anything in between"));
+        let slider = crate::grip::slider(ui, &mut v, -MAX_SEMITONES..=MAX_SEMITONES, |s| s.max_decimals(2).suffix(format!(" {}", tr!("st"))));
+        let r = slider.on_hover_text(tr!("Drag: by semitones · type a number for anything in between"));
         if r.changed() {
             // Whole semitones under the mouse, up to the frame it is released.
             e.semitones = if r.dragged() || r.drag_stopped() { v.round() } else { (v * 100.0).round() / 100.0 };

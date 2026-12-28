@@ -123,7 +123,7 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
                 }
                 let mut v = l.opacity.value_at(t);
                 ui.spacing_mut().slider_width = 46.0;
-                let r = ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false)).on_hover_text(tr!("Opacity: {value}%", value = format!("{:.0}", v * 100.0)));
+                let r = crate::grip::slider(ui, &mut v, 0.0..=1.0, |s| s.show_value(false)).on_hover_text(tr!("Opacity: {value}%", value = format!("{:.0}", v * 100.0)));
                 if r.changed() {
                     set_at(&mut l.opacity, t, half_frame(rate), v);
                     changed = Some(n_("Layer opacity"));
@@ -225,7 +225,7 @@ pub fn layer_panel(ui: &mut egui::Ui, st: &mut State, l: &mut Layer, index: usiz
 fn plain_row(ui: &mut egui::Ui, label: &str, tip: &str, v: &mut f32, range: std::ops::RangeInclusive<f32>, neutral: f32, digits: usize) -> bool {
     let mut changed = false;
     theme::row(ui, label, &format!("{tip}\n{}", tr!("Double-click: neutral value")), |ui| {
-        let r = ui.add(slider(v, range, digits));
+        let r = slider(ui, v, range, digits);
         if r.double_clicked() {
             *v = neutral;
             changed = true;
@@ -330,9 +330,10 @@ fn range_bar(ui: &mut egui::Ui, band: Band, lo: &mut f32, hi: &mut f32, soft: f3
         }
     }
     let mut changed = false;
+    crate::grip::point(&resp);
     if resp.dragged() {
         if let Some(g) = grab {
-            let d = resp.drag_delta().x / rect.width();
+            let d = crate::grip::by(&resp).x / rect.width();
             if d != 0.0 {
                 match g {
                     BandGrab::Low => *lo = (*lo + d).min(*hi - 0.01),
@@ -380,7 +381,7 @@ fn band_row(ui: &mut egui::Ui, band: Band, label: &str, tip: &str, used: &mut bo
         changed |= range_bar(ui, band, lo, hi, *soft, *used);
         ui.spacing_mut().slider_width = 40.0;
         let max = if band == Band::Hue { 0.25 } else { 0.4 };
-        let r = ui.add_enabled(*used, egui::Slider::new(soft, 0.0..=max).show_value(false)).on_hover_text(format!("{}\n{}", tr!("Edge softness: {value}", value = format!("{:.2}", soft)), tr!("Double-click: default value")));
+        let r = crate::grip::slider_if(ui, *used, soft, 0.0..=max, |s| s.show_value(false)).on_hover_text(format!("{}\n{}", tr!("Edge softness: {value}", value = format!("{:.2}", soft)), tr!("Double-click: default value")));
         if r.double_clicked() {
             *soft = if band == Band::Hue { 0.06 } else { 0.08 };
             changed = true;

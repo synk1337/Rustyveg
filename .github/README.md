@@ -166,6 +166,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   Pan/Crop move with the edge.
 - **Ramps that do what they say** *(next version)*: linear, smooth, fast or slow, the speed follows the very line you
   see on the clip, as smooth on the way down as on the way up. Older projects keep their timing to the frame.
+- **Moves by one pixel** *(next version)*: points, keyframes, clip edges, frames and sliders follow the mouse at
+  once, from the exact spot you took them. Prefer a little resistance against moves by accident? One box in the Edit menu.
 - Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.

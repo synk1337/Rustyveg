@@ -6174,6 +6174,10 @@ msgstr "ヒット"
 msgid "Hold"
 msgstr "ホールド"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Hold before moving"
+msgstr "移動前に留める"
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "Hold the button and draw around the subject; let go to close the shape · Esc: cancel"
 msgstr "ボタンを押したまま被写体の周りを描き、離すと形が閉じます · Esc：キャンセル"
@@ -9064,6 +9068,10 @@ msgstr "画面外"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
 msgstr "オフ：マウスホイールで表示をズームし、フレームを正確に配置できます。オン：フレームを小さく、または大きくします。Ctrl＋ホイールはもう一方の動作になります。"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Off: what you take with the mouse follows it at once, even by one pixel. On: it stays in place until the mouse has clearly moved, against moves by accident."
+msgstr "オフ: マウスでつかんだものは、1 ピクセルでもすぐにマウスに付いて動きます。オン: マウスがはっきり動くまでその場に留まり、誤って動かすのを防ぎます。"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"

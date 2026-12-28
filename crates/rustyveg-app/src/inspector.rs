@@ -103,14 +103,13 @@ fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f3
     ui.horizontal(|ui| {
         // Rounded when it is moved only: a value read between two keyframes is not a change.
         let decimals = (3 - (max - min).max(1e-3).log10().floor() as i32).clamp(1, 4) as usize;
-        let mut slider = egui::Slider::new(&mut v, min..=max).clamping(egui::SliderClamping::Edits).max_decimals(decimals).logarithmic(min > 0.0 && (unit == "Hz" || unit == "s" && max / min >= 1000.0)).suffix(if unit.is_empty() { String::new() } else { format!(" {}", i18n::tr(unit)) });
-        if step > 0.0 {
-            slider = slider.step_by(step as f64);
-            if step.fract() == 0.0 {
-                slider = slider.fixed_decimals(0);
-            }
-        }
-        if ui.add(slider).changed() {
+        let by_times = min > 0.0 && (unit == "Hz" || unit == "s" && max / min >= 1000.0);
+        let slider = crate::grip::slider_log(ui, by_times, &mut v, min..=max, |s| {
+            let s = s.clamping(egui::SliderClamping::Edits).max_decimals(decimals).suffix(if unit.is_empty() { String::new() } else { format!(" {}", i18n::tr(unit)) });
+            let s = if step > 0.0 { s.step_by(step as f64) } else { s };
+            if step > 0.0 && step.fract() == 0.0 { s.fixed_decimals(0) } else { s }
+        });
+        if slider.changed() {
             set_at(env, t, rate.map_or(Time::ZERO, half_frame), v);
             changed = true;
         }
@@ -643,21 +642,24 @@ fn progress_graph(ui: &mut egui::Ui, curve: &mut Curve, keys: &mut Vec<ProgressK
     let points = |keys: &[ProgressKey]| -> Vec<(f32, f32)> { std::iter::once((0.0, 0.0)).chain(keys.iter().map(|k| (k.at, k.progress))).chain(std::iter::once((1.0, 1.0))).collect() };
     let hit = |keys: &[ProgressKey], p: Pos2| points(keys).iter().position(|&(x, y)| screen(x, y).distance(p) <= 7.0);
     let (drag_id, menu_id) = (resp.id.with("point"), resp.id.with("menu"));
+    crate::grip::point(&resp);
+    // The point held, and how far beside the mouse.
     if resp.drag_started() {
-        let grabbed = resp.interact_pointer_pos().and_then(|p| hit(keys, p)).filter(|i| (1..=keys.len()).contains(i));
+        let from = ui.input(|i| i.pointer.press_origin());
+        let grabbed = from.and_then(|p| Some((hit(keys, p).filter(|i| (1..=keys.len()).contains(i))?, p))).map(|(i, p)| (i, screen(keys[i - 1].at, keys[i - 1].progress) - p));
         ui.data_mut(|d| d.insert_temp(drag_id, grabbed));
     }
-    let dragged: Option<usize> = ui.data(|d| d.get_temp(drag_id)).flatten();
-    if let (true, Some(i), Some(p)) = (resp.dragged(), dragged, resp.interact_pointer_pos()) {
+    let dragged: Option<(usize, egui::Vec2)> = ui.data(|d| d.get_temp(drag_id)).flatten();
+    if let (true, Some((i, beside)), Some(p)) = (resp.dragged(), dragged, resp.interact_pointer_pos()) {
         let pts = points(keys);
-        let (x, y) = graph(p);
+        let (x, y) = graph(p + beside);
         let (lo, hi) = (pts[i - 1].0 + 0.01, pts[i + 1].0 - 0.01);
         let k = &mut keys[i - 1];
         (k.at, k.progress) = (x.clamp(lo, hi.max(lo)), y.clamp(0.0, 1.0));
         changed = true;
     }
     if resp.drag_stopped() {
-        ui.data_mut(|d| d.insert_temp::<Option<usize>>(drag_id, None));
+        ui.data_mut(|d| d.insert_temp::<Option<(usize, egui::Vec2)>>(drag_id, None));
     }
     if let (true, Some(p)) = (resp.double_clicked(), resp.interact_pointer_pos()) {
         let x = graph(p).0;
@@ -715,7 +717,7 @@ fn progress_graph(ui: &mut egui::Ui, curve: &mut Curve, keys: &mut Vec<ProgressK
     let hovered = resp.hover_pos().and_then(|p| hit(keys, p));
     for (i, (x, y)) in points(keys).into_iter().enumerate() {
         let fixed = i == 0 || i == keys.len() + 1;
-        let hot = hovered == Some(i) || dragged == Some(i);
+        let hot = hovered == Some(i) || dragged.is_some_and(|d| d.0 == i);
         let r = egui::Rect::from_center_size(screen(x, y), vec2(if hot { 9.0 } else { 7.0 }, if hot { 9.0 } else { 7.0 }));
         let fill = if fixed { theme::DIM } else if hot { theme::BRIGHT } else { theme::MARK };
         painter.rect_filled(r, 1.0, fill);
@@ -1370,7 +1372,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         // With points, the volume at the cursor: changing it makes one there.
         theme::name(ui, tr!("Volume"));
         let mut db = e.volume_at(local);
-        if ui.add(egui::Slider::new(&mut db, -60.0..=crate::timeline::LOUDEST_CLIP).suffix(" dB")).changed() {
+        if crate::grip::slider(ui, &mut db, -60.0..=crate::timeline::LOUDEST_CLIP, |s| s.suffix(" dB")).changed() {
             match &mut e.volume {
                 Some(v) => set_at(v, local, half_frame(rate), db),
                 None => e.gain_db = db,

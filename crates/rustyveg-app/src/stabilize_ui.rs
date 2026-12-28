@@ -170,7 +170,7 @@ pub fn section(ui: &mut egui::Ui, job: &mut Stabilizing, e: &mut VideoEvent) -> 
         theme::grid(ui, "stabilization", |ui| {
             if s.mode == StabilizeMode::Smooth {
                 theme::name(ui, tr!("Smoothing"));
-                ui.add(egui::Slider::new(&mut s.smoothing, 0.1..=5.0).logarithmic(true).suffix(" s").max_decimals(1))
+                crate::grip::slider_log(ui, true, &mut s.smoothing, 0.1..=5.0, |s| s.suffix(" s").max_decimals(1))
                     .on_hover_text(tr!("Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"));
                 ui.end_row();
             }

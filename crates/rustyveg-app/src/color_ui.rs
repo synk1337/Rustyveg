@@ -9,7 +9,7 @@
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
-use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2, pos2, vec2};
 use rveg_core::i18n::{decimal, n_};
 use rveg_core::{Envelope, FrameRate, Lerp, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
@@ -159,8 +159,8 @@ type Row<'a> = (&'a str, &'a str, &'a mut Envelope<f32>, RangeInclusive<f32>, f3
 
 /// Slider showing `digits` decimals without rounding the value itself (`fixed_decimals`
 /// would rewrite it rounded at every display: false edit, precision lost).
-pub(crate) fn slider(v: &mut f32, range: RangeInclusive<f32>, digits: usize) -> egui::Slider<'_> {
-    egui::Slider::new(v, range).custom_formatter(move |x, _| format!("{x:.digits$}"))
+pub(crate) fn slider(ui: &mut egui::Ui, v: &mut f32, range: RangeInclusive<f32>, digits: usize) -> egui::Response {
+    crate::grip::slider(ui, v, range, |s| s.custom_formatter(move |x, _| format!("{x:.digits$}")))
 }
 
 /// Setting row: name, slider (double-click = neutral value), keyframes.
@@ -170,7 +170,7 @@ pub(crate) fn float_row(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Env
     let mut v = env.value_at(t);
     theme::row(ui, label, &format!("{tip}\n{}", tr!("Double-click: neutral value")), |ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        let resp = ui.add(slider(&mut v, range, digits));
+        let resp = slider(ui, &mut v, range, digits);
         if resp.double_clicked() {
             set_at(env, t, half_frame(rate), neutral);
             changed = true;
@@ -208,10 +208,11 @@ fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>
         let c = rect.center();
         let r = size * 0.5 - 2.0;
         paint_wheel(ui.painter(), c, r);
+        crate::grip::point(&resp);
         if resp.dragged() {
             // Fine adjustment: Ctrl (as in Vegas) or Shift.
             let k = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.12 } else { 0.5 };
-            let d = resp.drag_delta() * k / r;
+            let d = crate::grip::by(&resp) * k / r;
             w.x += d.x;
             w.y -= d.y;
             let len = (w.x * w.x + w.y * w.y).sqrt();
@@ -259,7 +260,7 @@ fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>
         ui.horizontal(|ui| {
             ui.spacing_mut().interact_size.x = 46.0;
             ui.spacing_mut().slider_width = size - 46.0 - ui.spacing().item_spacing.x;
-            let r = ui.add(slider(&mut w.master, -1.0..=1.0, 2)).on_hover_text(tr!("Level (double-click: 0)"));
+            let r = slider(ui, &mut w.master, -1.0..=1.0, 2).on_hover_text(tr!("Level (double-click: 0)"));
             if r.double_clicked() {
                 w.master = 0.0;
                 changed = true;
@@ -365,25 +366,27 @@ fn curve_ui(ui: &mut egui::Ui, kind: CurveKind, points: &mut Vec<[f32; 2]>) -> b
     let mut work: Vec<[f32; 2]> = if points.is_empty() && kind.is_tone() { vec![[0.0, 0.0], [1.0, 1.0]] } else { points.clone() };
     let before = work.clone();
     let drag_id = ui.scope_id().with(("point de courbe", kind as u8));
-    let mut dragging: Option<usize> = ui.data(|d| d.get_temp::<Option<usize>>(drag_id)).flatten();
+    // The point held, and how far beside the mouse.
+    let mut dragging: Option<(usize, Vec2)> = ui.data(|d| d.get_temp::<Option<(usize, Vec2)>>(drag_id)).flatten();
     let near = |work: &[[f32; 2]], q: Pos2| work.iter().enumerate().map(|(i, p)| (i, to_screen(*p).distance(q))).filter(|(_, d)| *d < 9.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i);
     let value_at = |work: &[[f32; 2]], x: f32| kind.spline(work).map_or(neutral_value(kind, x), |s| s.eval(x).clamp(0.0, 1.0));
     let is_end = |work: &[[f32; 2]], i: usize| kind.is_tone() && (i == 0 || i + 1 == work.len());
 
+    crate::grip::point(&resp);
     if resp.drag_started() {
         if let Some(q) = ui.input(|i| i.pointer.press_origin()) {
-            dragging = near(&work, q).or_else(|| {
+            dragging = near(&work, q).map(|i| (i, to_screen(work[i]) - q)).or_else(|| {
                 let x = from_screen(q)[0];
                 let i = work.partition_point(|p| p[0] < x);
                 work.insert(i, [x, value_at(&work, x)]);
-                Some(i)
+                Some((i, Vec2::ZERO))
             });
         }
     }
     if resp.dragged() {
-        if let (Some(i), Some(q)) = (dragging, resp.interact_pointer_pos()) {
+        if let (Some((i, beside)), Some(q)) = (dragging, resp.interact_pointer_pos()) {
             if i < work.len() {
-                let [mut x, y] = from_screen(q);
+                let [mut x, y] = from_screen(q + beside);
                 if is_end(&work, i) {
                     x = work[i][0];
                 } else {
@@ -421,7 +424,7 @@ fn curve_ui(ui: &mut egui::Ui, kind: CurveKind, points: &mut Vec<[f32; 2]>) -> b
     painter.add(egui::Shape::line(line, Stroke::new(2.0, curve_color(kind))));
     let hovered = resp.hover_pos().and_then(|q| near(&work, q));
     for (i, p) in work.iter().enumerate() {
-        let hot = hovered == Some(i) || dragging == Some(i);
+        let hot = hovered == Some(i) || dragging.is_some_and(|d| d.0 == i);
         painter.circle(to_screen(*p), if hot { 5.5 } else { 4.0 }, theme::FIELD, Stroke::new(1.5, curve_color(kind)));
     }
     if let Some(q) = resp.hover_pos() {
@@ -643,7 +646,7 @@ impl ColorPanel {
             }
             if self.log_wheels {
                 for (name, value, range) in [(tr!("Low range"), &mut c.low_range, 0.1..=0.5), (tr!("High range"), &mut c.high_range, 0.35..=0.75)] {
-                    if theme::row(ui, name, "", |ui| ui.add(slider(value, range, 2)).changed()) {
+                    if theme::row(ui, name, "", |ui| slider(ui, value, range, 2).changed()) {
                         live = Some(n_("Log wheel ranges"));
                     }
                 }

@@ -18,6 +18,7 @@ use rveg_video::tracking::Motion;
 use rveg_video::{Bars, CropRect, Fit, PanCrop, Placing};
 
 use crate::app::State;
+use crate::grip;
 use crate::inspector::half_frame;
 use crate::path_ui::{self, Way};
 use crate::theme;
@@ -199,6 +200,12 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
             inside(&corners, q).then_some(Hold::Move { from: q, key: None })
         }
     };
+    // A click on the picture is for the clips: it may tremble a little.
+    match grip::pressed(&resp).and_then(hit) {
+        Some(Hold::Move { key: None, .. }) => grip::body(&resp),
+        Some(_) => grip::point(&resp),
+        None => {}
+    }
     if resp.drag_started_by(PointerButton::Primary) {
         let hold = ui.input(|i| i.pointer.press_origin()).and_then(hit);
         st.reframe.drag = hold.map(|h| (id, h, if let Hold::Move { key: Some(t), .. } = h { carry(&whole.rect_at(t, src, out)) } else { rect }));
@@ -209,7 +216,9 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
     if let (Some((clip, hold, start)), true, Some(q)) = (st.reframe.drag, resp.dragged_by(PointerButton::Primary), pointer)
         && clip == id
     {
-        let pull = PULL as f64 / k.max(1e-6);
+        // What is already in its place leaves it at once.
+        let near = |px: f32| px as f64 / k.max(1e-6);
+        let (pull, any) = (grip::pull(ui.ctx(), PULL), grip::pull_any(ui.ctx(), PULL));
         let next = match hold {
             Hold::Move { from, .. } => {
                 let d = (q - from) / k as f32;
@@ -217,7 +226,7 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
                 if !free {
                     let b = view.bounds(&r);
                     let (w, h) = (out.0 as f64, out.1 as f64);
-                    let (sx, sy) = (snap(b[0], b[2], w, pull), snap(b[1], b[3], h, pull));
+                    let (sx, sy) = (snap(b[0], b[2], w, near(pull.x)), snap(b[1], b[3], h, near(pull.y)));
                     r = view.moved(&r, sx.map_or(0.0, |s| s.0), sy.map_or(0.0, |s| s.0));
                     guides.extend(sx.map(|(_, x)| [screen((x, 0.0)), screen((x, h))]));
                     guides.extend(sy.map(|(_, y)| [screen((0.0, y)), screen((w, y))]));
@@ -229,9 +238,9 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
                 let b = view.bounds(&start);
                 if !free {
                     // The width or the height of the frame, exactly.
-                    let near = [out.0 as f64 / (b[2] - b[0]).max(1e-6), out.1 as f64 / (b[3] - b[1]).max(1e-6)];
+                    let whole = [out.0 as f64 / (b[2] - b[0]).max(1e-6), out.1 as f64 / (b[3] - b[1]).max(1e-6)];
                     let far = |g: &f64| (g - f).abs() * (b[2] - b[0]).max(b[3] - b[1]) / 2.0;
-                    if let Some(g) = near.into_iter().filter(|g| far(g) <= pull).min_by(|x, y| far(x).total_cmp(&far(y))) {
+                    if let Some(g) = whole.into_iter().filter(|g| far(g) <= near(any)).min_by(|x, y| far(x).total_cmp(&far(y))) {
                         f = g;
                     }
                 }
@@ -248,7 +257,9 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
                 let angle = -start.rotation * sign + d;
                 let step = if ui.input(|i| i.modifiers.shift) { 15.0 } else { 90.0 };
                 let round = (angle / step).round() * step;
-                if step == 15.0 || (st.snapping && (round - angle).abs() < 2.0) {
+                // Along the way of the handle.
+                let off = (round - angle).abs().to_radians() * (q - mid).length() as f64;
+                if step == 15.0 || (st.snapping && (round - angle).abs() < 2.0 && off <= grip::pull_any(ui.ctx(), f32::INFINITY) as f64) {
                     d += round - angle;
                 }
                 let shown = (angle + (d - ((q - mid).angle() - from).to_degrees() as f64) + 180.0).rem_euclid(360.0) - 180.0;

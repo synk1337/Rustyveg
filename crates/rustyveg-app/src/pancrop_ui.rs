@@ -29,12 +29,12 @@ use rveg_engine::attaching::Thing;
 use rveg_engine::edit;
 use rveg_engine::{Id, VideoEvent};
 use rveg_video::{Bars, CropRect, PanCrop, VideoSource};
-use eframe::egui::{self, Color32, PointerButton, Pos2, Rect, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Color32, PointerButton, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2};
 
 use crate::app::{FxTarget, State};
 use crate::close_view::{CloseView, Stage};
 use crate::crosses::Request;
-use crate::{icons, theme};
+use crate::{grip, icons, theme};
 use crate::keys_clip::{self, Place};
 use crate::keys_view::{Keys, KeysView, Lane, Press, Timed};
 use crate::path_ui::{self, Way};
@@ -61,7 +61,8 @@ enum Mode {
 
 enum Drag {
     Move { start: CropRect, p0: Pos2 },
-    Corner { start: CropRect },
+    /// A corner, `beside` the mouse.
+    Corner { start: CropRect, beside: Vec2 },
     Rotate { start: CropRect, a0: f64 },
     /// The keyframe at `time`, whose frame was `start`.
     Key { time: Time, start: CropRect, p0: Pos2 },
@@ -184,6 +185,17 @@ fn to_local(r: &CropRect, x: f64, y: f64) -> (f64, f64) {
     let (sin, cos) = r.rotation.to_radians().sin_cos();
     let (dx, dy) = (x - r.center_x, y - r.center_y);
     (dx * cos + dy * sin, -dx * sin + dy * cos)
+}
+
+/// The frame `start` whose corner is brought to `(x, y)`, from its center in its own axes. With its
+/// proportions (`locked`), it follows the mouse along its diagonal: every pixel counts, inward too.
+fn sized(start: &CropRect, (x, y): (f64, f64), locked: bool) -> CropRect {
+    let (w, h) = (start.width.abs() / 2.0, start.height.abs() / 2.0);
+    if !locked {
+        return CropRect { width: (2.0 * x.abs()).max(4.0), height: (2.0 * y.abs()).max(4.0), ..*start };
+    }
+    let s = ((x.abs() * w + y.abs() * h) / (w * w + h * h).max(1e-9)).max(4.0 / (2.0 * w.min(h)).max(1e-9));
+    CropRect { width: start.width * s, height: start.height * s, ..*start }
 }
 
 impl PanCropEditor {
@@ -612,10 +624,14 @@ impl PanCropEditor {
                 egui::CursorIcon::Alias
             });
         }
+        if let Some(p) = grip::pressed(&resp) {
+            // Around the frame, a click only leaves something else.
+            if hover_corner(p).is_some() || on_way(p).is_some() || inside(p) { grip::point(&resp) } else { grip::body(&resp) }
+        }
         if resp.drag_started_by(PointerButton::Primary) {
             if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
-                self.drag = Some(if hover_corner(p).is_some() {
-                    Drag::Corner { start: rect }
+                self.drag = Some(if let Some(c) = hover_corner(p) {
+                    Drag::Corner { start: rect, beside: pts[c] - p }
                 } else if let Some(time) = on_way(p).filter(|_| !following) {
                     Drag::Key { time, start: whole.rect_at(time, (sw, sh), out), p0: p }
                 } else if inside(p) {
@@ -626,7 +642,9 @@ impl PanCropEditor {
                 });
             }
         }
-        if let (true, Some(p)) = (resp.dragged_by(PointerButton::Primary), resp.interact_pointer_pos()) {
+        // Held without moving, it changes nothing.
+        let still = ui.input(|i| i.pointer.total_drag_delta()) == Some(Vec2::ZERO) && matches!(&self.drag, Some(Drag::Move { start, .. } | Drag::Corner { start, .. } | Drag::Rotate { start, .. }) if *start == rect);
+        if let (true, Some(p)) = (resp.dragged_by(PointerButton::Primary) && !still, resp.interact_pointer_pos()) {
             let (x, y) = to_src(p);
             match &self.drag {
                 Some(Drag::Move { start, p0 }) => {
@@ -639,14 +657,9 @@ impl PanCropEditor {
                     ch.pc = Some(path_ui::with_key(pc, *time, whole.keyed_for(shown, *time, (sw, sh))));
                     ch.label = Some(n_("Move a keyframe"));
                 }
-                Some(Drag::Corner { start }) => {
-                    let (lx, ly) = to_local(start, x, y);
-                    let (mut w, mut h) = ((2.0 * lx.abs()).max(4.0), (2.0 * ly.abs()).max(4.0));
-                    if self.lock_aspect {
-                        let s = (w / start.width).max(h / start.height);
-                        (w, h) = (start.width * s, start.height * s);
-                    }
-                    ch.rect = Some(CropRect { width: w, height: h, ..*start });
+                Some(Drag::Corner { start, beside }) => {
+                    let (x, y) = to_src(p + *beside);
+                    ch.rect = Some(sized(start, to_local(start, x, y), self.lock_aspect));
                 }
                 Some(Drag::Rotate { start, a0 }) => {
                     let a = (y - start.center_y).atan2(x - start.center_x).to_degrees();
@@ -849,7 +862,7 @@ fn options(ui: &mut egui::Ui, pc: &PanCrop, ch: &mut Change) {
     let mut p = pc.clone();
     let percent = |ui: &mut egui::Ui, v: &mut f32| {
         let mut x = *v * 100.0;
-        if ui.add(egui::Slider::new(&mut x, 0.0..=100.0).suffix(trc("unit suffix", "%")).max_decimals(0)).changed() {
+        if grip::slider(ui, &mut x, 0.0..=100.0, |s| s.suffix(trc("unit suffix", "%")).max_decimals(0)).changed() {
             *v = x / 100.0;
         }
     };
@@ -939,7 +952,7 @@ fn follow_tools(ui: &mut egui::Ui, st: &mut State, e: &VideoEvent, pc: &PanCrop,
     }
     let mut f = follow.clone();
     theme::row(ui, tr!("Smoothness"), tr!("How calm the frame is: at 0, it is glued to the subject"), |ui| {
-        ui.add(egui::Slider::new(&mut f.smooth, 0.0..=2.0).suffix(format!(" {}", tr!("s"))).max_decimals(2));
+        grip::slider(ui, &mut f.smooth, 0.0..=2.0, |s| s.suffix(format!(" {}", tr!("s"))).max_decimals(2));
     });
     theme::flow(ui, |ui| {
         ui.checkbox(&mut f.size, tr!("Keep its size")).on_hover_text(tr!("The frame also zooms: the subject stays as large when it moves closer or farther away"));
@@ -989,6 +1002,59 @@ mod tests {
         }
         // A small one is whole at once.
         assert_eq!((finer(5000.0, (320, 240), MOST), read_size((320, 240), READ, MOST)), (READ, (320, 240)));
+    }
+
+    #[test]
+    fn a_corner_follows_the_mouse_both_ways() {
+        let start = CropRect { center_x: 960.0, center_y: 540.0, width: 1600.0, height: 900.0, rotation: 0.0 };
+        let same = |r: &CropRect, w: f64, h: f64| assert!((r.width - w).abs() < 1e-6 && (r.height - h).abs() < 1e-6, "{r:?}");
+        for locked in [true, false] {
+            same(&sized(&start, (800.0, 450.0), locked), 1600.0, 900.0);
+            same(&sized(&start, (-800.0, 450.0), locked), 1600.0, 900.0);
+        }
+        // One pixel aside, outward or inward, sizes it as much.
+        let by = |x: f64, y: f64| sized(&start, (800.0 + x, 450.0 + y), true).width - 1600.0;
+        assert!(by(1.0, 0.0) > 1.0 && by(0.0, 1.0) > 0.5, "{} {}", by(1.0, 0.0), by(0.0, 1.0));
+        assert!((by(1.0, 0.0) + by(-1.0, 0.0)).abs() < 1e-6 && (by(0.0, 1.0) + by(0.0, -1.0)).abs() < 1e-6);
+        same(&sized(&start, (810.0, 440.0), false), 1620.0, 880.0);
+        // Never down to nothing.
+        assert!(sized(&start, (0.0, 0.0), true).height >= 3.9 && sized(&start, (0.0, 0.0), false).height >= 3.9);
+    }
+
+    #[test]
+    fn the_frame_leaves_by_one_pixel() {
+        let ctx = egui::Context::default();
+        crate::grip::install(&ctx, false);
+        let mut st = State::new(rveg_engine::Document::new(rveg_engine::demo::build()));
+        let id = st.doc.project.video_tracks[1].events[0].id;
+        st.pancrop = Some(id);
+        let mut editor = PanCropEditor::new(false);
+        let mut time = 0.0;
+        // Slowly enough not to be a click that trembles.
+        let mut frame = |events: Vec<egui::Event>, st: &mut State| {
+            time += 0.12;
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(700.0, 800.0))), time: Some(time), events, ..Default::default() };
+            let _ = ctx.run_ui(input, |ui| editor.panel(ui, st));
+        };
+        let rect = |st: &State| edit::video_event(&st.doc.project, id).unwrap().pan_crop.as_ref().map_or(CropRect::fill(640, 360, 16.0 / 9.0), |p| p.frame.value_at(Time::ZERO));
+        for _ in 0..3 {
+            frame(vec![], &mut st);
+        }
+        let was = rect(&st);
+        let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        // The picture is in the middle of the canvas: anywhere around there is inside the frame.
+        let at = pos2(330.0, 330.0);
+        frame(vec![egui::Event::PointerMoved(at)], &mut st);
+        frame(vec![], &mut st);
+        frame(vec![button(at, true)], &mut st);
+        frame(vec![], &mut st);
+        assert_eq!(rect(&st), was, "pressed");
+        frame(vec![egui::Event::PointerMoved(at + vec2(1.0, 0.0))], &mut st);
+        let one = rect(&st).center_x - was.center_x;
+        frame(vec![egui::Event::PointerMoved(at + vec2(11.0, 0.0))], &mut st);
+        let eleven = rect(&st).center_x - was.center_x;
+        assert!(one.abs() > 0.1 && (eleven / one - 11.0).abs() < 0.5, "{one} {eleven}");
+        frame(vec![button(at + vec2(11.0, 0.0), false)], &mut st);
     }
 
     #[test]
