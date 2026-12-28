@@ -520,6 +520,7 @@ commands! {
     ShowSounds,
     ShowTranscript,
     ShowHighlights,
+    ShowMarkers,
     ShowTemplates,
     ShowFlare,
     ShowScopes,
@@ -750,7 +751,7 @@ impl Cmd {
         use Cmd::*;
         matches!(
             self,
-            NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | ExportEdit | GatherProject | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
+            NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | ExportEdit | GatherProject | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowMarkers | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
         )
     }
 
@@ -758,7 +759,7 @@ impl Cmd {
         use Cmd::*;
         match self {
             NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | ExportEdit | GatherProject | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help => Section::File,
-            ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
+            ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowMarkers | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
             ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
             GoTo | Find | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | FiveFramesLeft | FiveFramesRight | SecondLeft | SecondRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect | RegionOnClips | RegionClear => Section::Cursor,
             Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | RippleDelete | Duplicate | SelectAll | SelectNone | SelectUnderCursor | SelectForward | SelectForwardAll | Split | SplitAll | CutBefore | CutAfter | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | NextTake | PrevTake | Marker | NextTool | PrevTool | NormalTool | ToolShuffle | ToolSlip | ToolSlide | ToolStretch | ToolRazor | ToolEnvelope | ToolSelection | ToolZoom => Section::Edit,
@@ -802,6 +803,7 @@ impl Cmd {
             ShowSounds => n_("Sound effects library"),
             ShowTranscript => n_("Transcript: edit the video by its text"),
             ShowHighlights => n_("Best moments of the recordings"),
+            ShowMarkers => n_("List of the markers"),
             ShowTemplates => n_("Templates: a montage whose clips are replaced"),
             ShowFlare => n_("Open Flare: lens flares to choose and to take apart"),
             ShowScopes => n_("Scopes"),
@@ -910,7 +912,7 @@ impl Cmd {
             SelectGroup => n_("Select the whole group"),
             NextTake => n_("Next take of the selected clips (or of the one under the cursor)"),
             PrevTake => n_("Previous take"),
-            Marker => n_("Add a marker"),
+            Marker => n_("Add a marker (on one already: its name)"),
             NextTool => n_("Next edit tool (Normal, Envelope, Selection, Zoom)"),
             PrevTool => n_("Previous edit tool"),
             NormalTool => n_("Back to the Normal edit tool"),
@@ -1132,6 +1134,7 @@ const VEGAS: &[(Chord, Cmd)] = &[
     (k(Key::Num6).alt(), Cmd::ShowSounds),
     (k(Key::T).alt(), Cmd::ShowTranscript),
     (k(Key::H).alt(), Cmd::ShowHighlights),
+    (k(Key::M).ctrl().alt(), Cmd::ShowMarkers),
     (k(Key::M).alt(), Cmd::ShowTemplates),
     (k(Key::O).alt(), Cmd::ShowFlare),
     (k(Key::Num2).alt().ctrl(), Cmd::ShowScopes),

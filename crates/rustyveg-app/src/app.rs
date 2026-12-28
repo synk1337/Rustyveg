@@ -44,6 +44,7 @@ use crate::update::{self, Updater};
 use crate::{exchange_ui, icons, inspector, keys, outside, panels, user_file};
 
 mod commands;
+pub(crate) use commands::parse_time;
 pub use commands::{claim_clipboard, event_name};
 
 /// What can be dragged from the panels onto the timeline.
@@ -110,6 +111,8 @@ pub struct State {
     pub selected_media: Option<Id>,
     /// In and out points of the media: what is placed of them (saved with the view).
     pub marks: BTreeMap<Id, (Time, Time)>,
+    /// The markers of the timeline that are chosen, and their list.
+    pub markers: crate::markers_ui::Markers,
     /// The "Project media" panel, and the media opened in the source viewer.
     pub media: crate::media_ui::MediaPanel,
     pub source: crate::source_viewer::Source,
@@ -294,6 +297,7 @@ impl State {
             clips_copied: false,
             selected_media: None,
             marks: view.marks,
+            markers: Default::default(),
             media: Default::default(),
             source: Default::default(),
             proxies: Default::default(),
@@ -1254,6 +1258,13 @@ impl App {
                     }
                 }
                 "props" => self.st.show_tab(Tab::Project),
+                // markers:N: their list, with the N-th one chosen.
+                "markers" => {
+                    self.st.show_tab(Tab::Markers);
+                    if let Some(id) = n.checked_sub(1).and_then(|i| self.st.doc.project.markers.get(i)).map(|m| m.id) {
+                        self.st.click_marker(id, Default::default());
+                    }
+                }
                 "inspector" => self.st.show_tab(Tab::Properties),
                 "fx" => self.st.show_tab(Tab::Fx),
                 "color" => self.st.show_tab(Tab::Color),
@@ -2157,8 +2168,9 @@ impl App {
             self.st.trim_edge = None;
         }
         self.st.settle_bus();
-        // A transition picked, or keyframes in a panel: Delete acts on one or the other.
-        if self.st.settle_transitions(self.pancrop.any_key_selected() || self.st.fx_keys.any_selected()) {
+        // Transitions or markers chosen, or keyframes in a panel: Delete acts on one or the other.
+        let keys = self.pancrop.any_key_selected() || self.st.fx_keys.any_selected();
+        if self.st.settle_transitions(keys) | self.st.settle_markers(keys) {
             self.pancrop.select_no_key();
             self.st.fx_keys.select_none();
         }
@@ -3449,6 +3461,7 @@ impl Panels<'_> {
             Tab::Highlights => crate::highlights_ui::show(ui, st),
             Tab::Templates => crate::templates_ui::show(ui, st),
             Tab::Flare => crate::flare_ui::show(ui, st),
+            Tab::Markers => crate::markers_ui::show(ui, st),
         }
     }
 }

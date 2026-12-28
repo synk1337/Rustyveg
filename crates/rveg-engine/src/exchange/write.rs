@@ -261,7 +261,7 @@ mod tests {
         let moved = VideoEvent { pan_crop: Some(moves), ..clip(&mut p, a, 8.0, 2.0, 4.0) };
         let light = VideoEvent { opacity: Envelope::from_keys([Keyframe::new(s(0.0), 0.2, Curve::Slow), Keyframe::new(s(2.0), 0.9, Curve::Linear)]), blend: BlendMode::Screen, ..clip(&mut p, b, 10.0, 2.0, 4.0) };
         track(&mut p, "Main", vec![plain, faster, backward, ramped, moved, light]);
-        p.markers = vec![crate::model::Marker { time: s(1.0), label: "<Go> & \"see\"".into() }];
+        p.add_marker(Marker::new(s(1.0), "<Go> & \"see\""));
         let (d, back, made) = trip(&p, &facts);
         assert_eq!(d.left, Left::default());
         assert_eq!(back.media.iter().map(|m| m.path.clone()).collect::<Vec<_>>(), [PathBuf::from("D:/Films/A b&é.mp4"), PathBuf::from("D:/Films/B.mp4")]);
@@ -485,7 +485,8 @@ mod tests {
             let (mut p, facts, [a, _]) = project();
             let one = clip(&mut p, a, start, 2.0, 0.0);
             track(&mut p, "V", vec![one]);
-            p.markers = marks.iter().map(|m| Marker { time: s(*m), label: "Here".into() }).collect();
+            p.markers.clear();
+            marks.iter().for_each(|m| { p.add_marker(Marker::new(s(*m), "Here")); });
             let text = &write_edl::write(&describe(&p, &facts, &HashMap::new(), None, true), "Late")[0];
             let made = build::project(of_text(text, "x", None).unwrap(), &[]).project;
             assert!(near(made.video_tracks[0].events[0].start, s(start)), "{text}");

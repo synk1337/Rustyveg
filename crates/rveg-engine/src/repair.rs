@@ -136,9 +136,12 @@ impl Project {
             let audio = p.each_timeline().flat_map(|t| t.audio).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(take_ids(&e.takes)))));
             let folders = p.folders.iter().chain(p.timelines.iter().flat_map(|t| &t.folders)).map(|f| f.id.0);
             let buses = p.buses.iter().chain(p.timelines.iter().flat_map(|t| &t.buses)).map(|b| b.id.0);
-            media.chain(video).chain(audio).chain(folders).chain(buses).max().unwrap_or(0)
+            let markers = p.markers.iter().chain(p.timelines.iter().flat_map(|t| &t.markers)).map(|m| m.id.0);
+            media.chain(video).chain(audio).chain(folders).chain(buses).chain(markers).max().unwrap_or(0)
         };
         self.next_id = self.next_id.max(largest(self) + 1);
+        // Nothing was wrong with those that have none.
+        crate::markers::adopt(self);
         let (mut seen, mut next) = (HashSet::new(), self.next_id);
         let mut own = |r: &mut Repair, id: &mut Id| {
             if !seen.insert(*id) {
@@ -168,6 +171,8 @@ impl Project {
         for t in self.timelines.iter_mut().map(Shared::make_mut) {
             tracks(&mut t.video_tracks, &mut t.audio_tracks);
         }
+        self.markers.iter_mut().for_each(|m| own(&mut r, &mut m.id));
+        self.timelines.iter_mut().flat_map(|t| &mut Shared::make_mut(t).markers).for_each(|m| own(&mut r, &mut m.id));
         self.next_id = next;
         r.0 += self.repair_timelines();
 

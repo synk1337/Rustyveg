@@ -408,7 +408,7 @@ mod tests {
         };
         let (mut doc, id) = project();
         let mut l = Listener::default();
-        assert!(doc.edit("before", |p| p.markers.push(rveg_engine::Marker { time: s(1.0), label: String::new() })));
+        assert!(doc.edit("before", |p| { p.add_marker(rveg_engine::Marker::new(s(1.0), "")); }));
         let part = |from: f64, to: f64| vec![Unheard { media: id, stream: 0, from: s(from), to: s(to) }];
         l.keep(&mut doc, "precise", &part(0.0, 10.0), said("un"));
         l.inform(&mut doc);

@@ -360,6 +360,10 @@ msgstr ""
 msgid "A template of this name exists: it will be replaced"
 msgstr ""
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "A timecode, or minutes and seconds: 1:30"
+msgstr ""
+
 #: crates/rustyveg-app/src/library.rs
 msgid "A transition on {n} cut"
 msgid_plural "A different transition on each of {n} cuts: once more for another draw"
@@ -435,7 +439,15 @@ msgid "Add a keyframe here"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Add a marker"
+msgid "Add a marker (on one already: its name)"
+msgstr ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Add a marker at the cursor"
+msgstr ""
+
+#: crates/rustyveg-app/src/timeline/flags.rs
+msgid "Add a marker here"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -522,7 +534,7 @@ msgstr ""
 msgid "Add light"
 msgstr ""
 
-#: crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/markers_ui.rs
 msgid "Add marker"
 msgstr ""
 
@@ -742,6 +754,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "All on the right"
+msgstr ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "All the markers ({n})"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
@@ -1516,7 +1532,7 @@ msgstr ""
 msgid "Bloom"
 msgstr ""
 
-#: crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
+#: crates/rveg-engine/src/markers.rs crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
 msgid "Blue"
 msgstr ""
 
@@ -2172,6 +2188,10 @@ msgstr ""
 msgid "Choose a track (click its header) or one of its events"
 msgstr ""
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Choose all the markers"
+msgstr ""
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Choose an in point (I) and an out point (O) first"
 msgstr ""
@@ -2619,7 +2639,7 @@ msgstr ""
 msgid "Cold, clear light, restrained colors."
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Color"
 msgstr ""
 
@@ -2689,6 +2709,10 @@ msgstr ""
 
 #: crates/rveg-video/src/enhance.rs
 msgid "Color noise"
+msgstr ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Color of a marker"
 msgstr ""
 
 #: crates/rveg-video/src/flare.rs
@@ -3391,7 +3415,7 @@ msgstr ""
 msgid "Delayed grid"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Delete"
 msgstr ""
 
@@ -3455,7 +3479,7 @@ msgstr ""
 msgid "Delete layer"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/markers_ui.rs
 msgid "Delete marker"
 msgstr ""
 
@@ -3479,6 +3503,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Delete the bus"
+msgstr ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Delete the chosen markers"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
@@ -3518,6 +3546,12 @@ msgstr ""
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Delete this marker"
+msgid_plural "Delete these {n} markers"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Delete this move"
@@ -3912,6 +3946,10 @@ msgstr ""
 msgid "Drag media here, from “Project media” or File Explorer"
 msgstr ""
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Drag one of their flags to move them together."
+msgstr ""
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Drag the camera of the player, or its edges, to where it is in the picture"
 msgstr ""
@@ -3938,6 +3976,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: move it along the cut · click: its settings · double-click: play it · right-click: more"
+msgstr ""
+
+#: crates/rustyveg-app/src/timeline/flags.rs
+msgid "Drag: move it · double-click: its name · right-click: color, delete…"
 msgstr ""
 
 #: crates/rustyveg-app/src/tools.rs
@@ -5034,6 +5076,10 @@ msgstr ""
 msgid "Find a clip, a title, an effect, a marker or words on the timeline"
 msgstr ""
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Find a marker"
+msgstr ""
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Find edges"
 msgstr ""
@@ -5846,7 +5892,7 @@ msgstr ""
 msgid "Go to a time (timecode)"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/markers_ui.rs
 msgid "Go to marker"
 msgstr ""
 
@@ -5998,7 +6044,7 @@ msgstr ""
 msgid "Gray isolated (by saturation and luminance)."
 msgstr ""
 
-#: crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
+#: crates/rveg-engine/src/markers.rs crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
 msgid "Green"
 msgstr ""
 
@@ -6969,6 +7015,10 @@ msgstr ""
 msgid "Its middle comes on the cross"
 msgstr ""
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Its name"
+msgstr ""
+
 #: crates/rveg-video/src/flare.rs
 msgid "Its own colors"
 msgstr ""
@@ -7693,6 +7743,10 @@ msgstr ""
 msgid "List"
 msgstr ""
 
+#: crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/markers_ui.rs
+msgid "List of the markers"
+msgstr ""
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Listen again"
 msgstr ""
@@ -8077,7 +8131,15 @@ msgstr ""
 msgid "Marker"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Marker {n}"
+msgstr ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Marker {n} added  ·  {key} again: give it a name"
+msgstr ""
+
+#: crates/rustyveg-app/src/dock.rs
 msgid "Markers"
 msgstr ""
 
@@ -8431,12 +8493,20 @@ msgstr ""
 msgid "Move five frames right (when trimming: the edge)"
 msgstr ""
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Move it to the cursor"
+msgstr ""
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Move it wherever you want, or copy it on another computer: open the project that is in it, and everything is there."
 msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move layer"
+msgstr ""
+
+#: crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/timeline.rs
+msgid "Move marker"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -8651,7 +8721,7 @@ msgstr ""
 msgid "My {place} {n}"
 msgstr ""
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Name"
 msgstr ""
 
@@ -8985,6 +9055,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "No look"
+msgstr ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "No marker has this name."
 msgstr ""
 
 #: crates/rustyveg-app/src/app/commands.rs
@@ -9855,6 +9929,10 @@ msgstr ""
 msgid "Or press Delete"
 msgstr ""
 
+#: crates/rveg-engine/src/markers.rs
+msgid "Orange"
+msgstr ""
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Orbit"
 msgstr ""
@@ -10153,7 +10231,7 @@ msgstr[1] ""
 msgid "Paste grade"
 msgstr ""
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/timeline/flags.rs
 msgid "Paste here"
 msgstr ""
 
@@ -10317,6 +10395,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Ping-pong delay"
+msgstr ""
+
+#: crates/rveg-engine/src/markers.rs
+msgid "Pink"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -10831,6 +10913,10 @@ msgstr ""
 msgid "Punctuation"
 msgstr ""
 
+#: crates/rveg-engine/src/markers.rs
+msgid "Purple"
+msgstr ""
+
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
 msgstr ""
@@ -11269,7 +11355,7 @@ msgstr ""
 msgid "Rectangle"
 msgstr ""
 
-#: crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
+#: crates/rveg-engine/src/markers.rs crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
 msgid "Red"
 msgstr ""
 
@@ -11613,7 +11699,7 @@ msgstr ""
 msgid "Removing what was copied…"
 msgstr ""
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
 msgstr ""
 
@@ -11641,7 +11727,7 @@ msgstr ""
 msgid "Rename layer"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/markers_ui.rs
 msgid "Rename marker"
 msgstr ""
 
@@ -16649,6 +16735,10 @@ msgstr ""
 msgid "Whirlpool"
 msgstr ""
 
+#: crates/rveg-engine/src/markers.rs
+msgid "White"
+msgstr ""
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "White balance (eyedropper)"
 msgstr ""
@@ -16819,6 +16909,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "XML: Premiere, Resolve, Vegas"
+msgstr ""
+
+#: crates/rveg-engine/src/markers.rs
+msgid "Yellow"
 msgstr ""
 
 #: crates/rustyveg-app/src/flare_ui.rs
@@ -17063,6 +17157,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "disabled"
+msgstr ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "double-click"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -17919,6 +18017,10 @@ msgstr ""
 msgid "{key} is now for “{new}”. “{old}” no longer has it."
 msgstr ""
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "{key} puts a marker at the cursor, even while playing."
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{key} to open or close it"
 msgstr ""
@@ -18340,6 +18442,18 @@ msgstr[1] ""
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "{n} long video was copied whole, because a part of it would not have been exactly the same: {names}"
 msgid_plural "{n} long videos were copied whole, because a part of them would not have been exactly the same: {names}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "{n} marker"
+msgid_plural "{n} markers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "{n} marker deleted"
+msgid_plural "{n} markers deleted"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19471,6 +19585,11 @@ msgstr ""
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgctxt "menu"
 msgid "Window"
+msgstr ""
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgctxt "moment of a marker"
+msgid "At"
 msgstr ""
 
 #: crates/rustyveg-app/src/pancrop_ui.rs

@@ -143,7 +143,9 @@ pub fn project(edit: Edit, found: &[Found]) -> Opened {
         let out = size(s.size);
         let mut b = Builder { p: &mut p, report: &mut report, edit: &edit, found, files: &files, sequences: &sequences, cameras: &cameras, out, rate, drawn: HashMap::new(), groups: HashMap::new() };
         let (video, audio) = b.tracks(i);
-        let markers = s.markers.iter().map(|(time, label)| Marker { time: *time, label: label.clone() }).collect();
+        // Named by its number, it has no name: that is how the others are told of it.
+        let named = |i: usize, label: &str| if label == (i + 1).to_string() { String::new() } else { label.to_owned() };
+        let markers = s.markers.iter().enumerate().map(|(i, (time, label))| Marker { id: p.new_id(), ..Marker::new(*time, named(i, label)) }).collect();
         if i == edit.main {
             (p.video_tracks, p.audio_tracks, p.markers) = (video, audio, markers);
             p.open_timeline = sequences.get(i).copied();

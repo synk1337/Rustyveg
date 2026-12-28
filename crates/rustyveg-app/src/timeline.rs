@@ -57,6 +57,7 @@ use crate::thumbs::Thumbs;
 use crate::tools::{self, Glyph, Mode, Tool};
 use crate::{icons, theme, transition_ui};
 
+mod flags;
 pub(crate) mod tracks;
 mod volume;
 
@@ -100,7 +101,6 @@ const HEADER_SEL: Color32 = Color32::from_rgb(52, 60, 82);
 const HEADER_AIMED: Color32 = Color32::from_rgb(45, 49, 62);
 pub(crate) const CURSOR: Color32 = theme::CURSOR;
 const REGION: Color32 = Color32::from_rgb(90, 190, 255);
-const MARKER: Color32 = theme::MARK;
 /// Yellow bar and square of the fades.
 const HANDLE: Color32 = theme::MARK;
 const HANDLE_HOT: Color32 = Color32::from_rgb(255, 234, 164);
@@ -530,6 +530,8 @@ enum Drag {
     Region { anchor: Time },
     /// Moving the whole region.
     RegionMove { a0: Time, b0: Time, t0: f64 },
+    /// The markers `ids` move, by the flag of `anchor`.
+    Markers { ids: Vec<Id>, anchor: Id },
 }
 
 /// How what is pressed follows the mouse ([`crate::grip`]): at once, or once it is no longer a slow
@@ -575,6 +577,10 @@ pub struct Timeline {
     context_time: Time,
     /// Right-click in the region band.
     context_region: bool,
+    /// Right-click on the ruler: on the flag of a marker, or beside.
+    context_ruler: Option<bool>,
+    /// The flags of the markers, as last drawn.
+    flags: Vec<flags::Flag>,
     /// Right-click in a fade or an overlap.
     context_fade: Option<FadeSpot>,
     /// Right-click on a track envelope (point or line).
@@ -673,6 +679,8 @@ impl Default for Timeline {
             vel_entry: (String::new(), false),
             context_time: Time::ZERO,
             context_region: false,
+            context_ruler: None,
+            flags: Vec::new(),
             context_fade: None,
             context_env: None,
             context_speed: None,
@@ -1248,10 +1256,10 @@ impl Timeline {
         })
     }
 
-    /// Snap points: cursor, markers, 0, edges and beats of the events that are not being moved.
+    /// Snap points: cursor, 0, markers, edges and beats of the events that are not being moved.
     fn snap_points(project: &Project, cursor: Time, exclude: &[Id]) -> Vec<f64> {
         let mut pts = vec![0.0, secs(cursor)];
-        pts.extend(project.markers.iter().map(|m| secs(m.time)));
+        pts.extend(project.markers.iter().filter(|m| !exclude.contains(&m.id)).map(|m| secs(m.time)));
         pts.extend(rveg_engine::beats::between(project, Time::ZERO, project.duration(), exclude).iter().map(|b| secs(b.time)));
         for t in &project.video_tracks {
             for e in t.events.iter().filter(|e| !exclude.contains(&e.id)) {
@@ -1442,7 +1450,7 @@ impl Timeline {
         }
         let snaps = matches!(
             self.drag,
-            Drag::Move { .. } | Drag::Trim { .. } | Drag::SlipTrim { .. } | Drag::Slide { .. } | Drag::Roll { .. } | Drag::SplitTrim { .. } | Drag::TransitionMove { .. } | Drag::TransitionLength { .. } | Drag::VelKey { .. } | Drag::EnvKey { .. } | Drag::Region { .. }
+            Drag::Move { .. } | Drag::Trim { .. } | Drag::SlipTrim { .. } | Drag::Slide { .. } | Drag::Roll { .. } | Drag::SplitTrim { .. } | Drag::TransitionMove { .. } | Drag::TransitionLength { .. } | Drag::VelKey { .. } | Drag::EnvKey { .. } | Drag::Region { .. } | Drag::Markers { .. }
         );
         if snaps && st.snapping != ui.input(|i| i.modifiers.shift) {
             self.paint_beat_lines(&lane_painter, &st.doc.project, lane_left, lanes);
@@ -1450,12 +1458,13 @@ impl Timeline {
 
         // ---- Render region, ruler, markers, cursor -------------------------------------------
         let pointer = resp.hover_pos();
-        self.paint_ruler(&painter, ruler, rate, &st.doc.project);
+        self.paint_ruler(&painter, ruler, rate);
+        self.paint_flags(&painter, st, ruler, lanes, pointer);
         self.paint_region(&painter, st, lane_left, region_bar, Rect::from_min_max(ruler.min, lanes.max), pointer);
         let cx = self.x_of(lane_left, secs(st.cursor));
         // Playhead highlighted when the mouse can grab it: in the ruler, or anywhere along it over
         // the tracks, events included (see `playhead_first`).
-        let grab = playhead_hover || (matches!(self.drag, Drag::None) && pointer.is_some_and(|p| (p.x - cx).abs() <= CURSOR_GRAB && ruler.contains(p)));
+        let grab = playhead_hover || (matches!(self.drag, Drag::None) && pointer.is_some_and(|p| (p.x - cx).abs() <= CURSOR_GRAB && ruler.contains(p) && self.flag_at(p).is_none()));
         let hot = grab || matches!(self.drag, Drag::Scrub);
         if cx >= lane_left && cx <= rect.right() {
             // In the background while an edge or a fade it is on is under the mouse, or dragged.
@@ -1577,6 +1586,7 @@ impl Timeline {
 
         // ---- Mouse: clicks, drags ------------------------------------------------------------
         self.interact(ui, st, &resp, &rows, lane_left, region_bar, ruler, lanes, hover_hit);
+        self.name_flag(ui, st, ruler);
         self.scroll = self.scroll.max(0.0);
     }
 
@@ -1903,7 +1913,7 @@ impl Timeline {
         }
     }
 
-    fn paint_ruler(&self, painter: &egui::Painter, ruler: Rect, rate: FrameRate, project: &Project) {
+    fn paint_ruler(&self, painter: &egui::Painter, ruler: Rect, rate: FrameRate) {
         painter.rect_filled(ruler, 0.0, HEADER_BG);
         painter.rect_filled(Rect::from_min_max(pos2(ruler.left(), ruler.bottom() - 1.0), ruler.max), 0.0, theme::BG);
         let p = painter.with_clip_rect(ruler);
@@ -1920,18 +1930,6 @@ impl Timeline {
             if is_label && t >= -1e-9 {
                 p.text(pos2(x + 4.0, ruler.top() + 1.0), Align2::LEFT_TOP, rate.timecode(Time::from_seconds(t)), theme::digits(theme::TINY), DIM);
             }
-        }
-        for m in &project.markers {
-            let x = self.x_of(ruler.left(), secs(m.time)).round();
-            let y = bottom - 12.0;
-            if !m.label.is_empty() {
-                let label = p.layout_no_wrap(m.label.clone(), theme::font(theme::TINY), MARKER);
-                // Over the marks of the times.
-                p.rect_filled(Rect::from_min_max(pos2(x, y), pos2(x + label.size().x + 15.0, bottom)), 0.0, HEADER_BG);
-                p.galley(pos2(x + 11.0, y + 6.0 - label.size().y / 2.0), label, MARKER);
-            }
-            p.add(egui::Shape::convex_polygon(vec![pos2(x, y), pos2(x + 8.0, y), pos2(x + 8.0, y + 6.0), pos2(x + 1.0, y + 8.0), pos2(x, y + 8.0)], MARKER, Stroke::NONE));
-            theme::vline(&p, x + 0.5, (y..=bottom).into(), 1.0, MARKER);
         }
     }
 
@@ -2663,6 +2661,7 @@ impl Timeline {
         let playhead_hover = matches!(self.drag, Drag::None) && resp.hover_pos().is_some_and(|p| self.on_playhead(st, lane_left, lanes, p, hover.map(|h| h.zone), modifiers));
         let hover = hover.filter(|_| !playhead_hover);
         self.lit_speed = None;
+        self.tell_flag(ui, st, resp);
 
         // Region band: handles, interior.
         if let Some(p) = resp.hover_pos().filter(|p| region_bar.contains(*p)) {
@@ -2815,7 +2814,13 @@ impl Timeline {
         // Simple click.
         if resp.clicked() {
             if let Some(p) = resp.interact_pointer_pos() {
-                if ruler.contains(p) || region_bar.contains(p) {
+                if let Some(id) = self.flag_at(p) {
+                    // The cursor goes to it, unless others are being chosen with it.
+                    st.click_marker(id, modifiers);
+                    if let Some(t) = st.doc.project.marker(id).map(|m| m.time).filter(|_| !modifiers.any()) {
+                        st.set_cursor(t);
+                    }
+                } else if ruler.contains(p) || region_bar.contains(p) {
                     st.set_cursor(snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), rate));
                 } else if lanes.contains(p) && st.tool == Tool::Zoom {
                     // Zoom tool: a click zooms in around it (Alt: out).
@@ -2921,7 +2926,9 @@ impl Timeline {
                 }
             }
         }
-        if resp.double_clicked() && resp.interact_pointer_pos().is_some_and(|p| region_bar.contains(p)) {
+        if let Some(id) = resp.interact_pointer_pos().filter(|_| resp.double_clicked() && !modifiers.any()).and_then(|p| self.flag_at(p)) {
+            st.name_marker(id, crate::markers_ui::Place::Ruler);
+        } else if resp.double_clicked() && resp.interact_pointer_pos().is_some_and(|p| region_bar.contains(p)) {
             if st.region.take().is_some() {
                 st.status = tr!("Render region removed").into();
             }
@@ -3000,7 +3007,12 @@ impl Timeline {
         let menu = !zoom_out && !blocked;
         if resp.secondary_clicked() && menu {
             self.context_region = resp.interact_pointer_pos().is_some_and(|p| region_bar.contains(p));
-            let hit = resp.interact_pointer_pos().filter(|_| !self.context_region).and_then(|p| self.hit(&st.rt, &st.doc.project, rows, lane_left, p));
+            let flag = resp.interact_pointer_pos().and_then(|p| self.flag_at(p));
+            if let Some(id) = flag.filter(|id| !st.markers.chosen.contains(id)) {
+                st.click_marker(id, egui::Modifiers::NONE);
+            }
+            self.context_ruler = resp.interact_pointer_pos().filter(|p| ruler.contains(*p)).map(|_| flag.is_some());
+            let hit = resp.interact_pointer_pos().filter(|_| !self.context_region && self.context_ruler.is_none()).and_then(|p| self.hit(&st.rt, &st.doc.project, rows, lane_left, p));
             self.context_key = hit.and_then(|h| if let Zone::VelKey(i) = h.zone { Some((h.id, i)) } else { None });
             if let Some((id, i)) = self.context_key {
                 // "Speed" field of the menu: the point's value, fully selected.
@@ -3042,6 +3054,7 @@ impl Timeline {
         }
         let (context, context_key) = (self.context, self.context_key);
         let (context_region, context_fade, context_env, context_speed) = (self.context_region, self.context_fade, self.context_env, self.context_speed);
+        let (context_ruler, context_time) = (self.context_ruler, self.context_time);
         let open = if !menu {
             Some(egui::SetOpenCommand::Bool(false))
         } else if resp.secondary_clicked() {
@@ -3053,6 +3066,8 @@ impl Timeline {
         };
         let shown = egui::Popup::context_menu(resp).open_memory(open).show(|ui| match (context, context_key, context_fade) {
             _ if context_region => region_menu(ui, st),
+            _ if context_ruler == Some(true) => crate::markers_ui::menu(ui, st, crate::markers_ui::Place::Ruler),
+            _ if context_ruler == Some(false) => flags::ruler_menu(ui, st, context_time),
             _ if context_env.is_some() => env_menu(ui, st, context_env.expect("envelope")),
             _ if context_speed.is_some() => velocity_line_menu(ui, st, context_speed.expect("velocity line")),
             (_, Some((id, index)), _) => velocity_key_menu(ui, st, id, index, &mut self.vel_entry),
@@ -3083,6 +3098,10 @@ impl Timeline {
 
         // What is pressed says how soon it follows the mouse.
         if resp.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed()) {
+            // The markers are no longer what is in hand.
+            if resp.interact_pointer_pos().is_some_and(|p| lanes.contains(p)) {
+                st.markers.chosen.clear();
+            }
             let taken = resp.interact_pointer_pos().and_then(|p| self.taken_by(st, rows, lane_left, (ruler, region_bar, lanes), p, modifiers));
             match taken {
                 Some(Taken::Point) => crate::grip::point(resp),
@@ -3102,7 +3121,13 @@ impl Timeline {
                 let t = self.t_of(lane_left, p.x);
                 self.taken = (t, p.y);
                 let mut at = None;
-                if region_bar.contains(p) {
+                if let Some(id) = self.flag_at(p) {
+                    if !st.markers.chosen.contains(&id) {
+                        st.click_marker(id, egui::Modifiers { ctrl: modifiers.ctrl, ..Default::default() });
+                    }
+                    at = st.doc.project.marker(id).map(|m| m.time);
+                    self.drag = Drag::Markers { ids: st.markers.chosen.clone(), anchor: id };
+                } else if region_bar.contains(p) {
                     self.drag = match (self.region_zone(lane_left, st.region, p.x), st.region) {
                         (RegionZone::Edge(fixed), Some((a, b))) => {
                             at = Some(if fixed == a { b } else { a });
@@ -3219,6 +3244,7 @@ impl Timeline {
                 | Drag::SplitTrim { .. }
                 | Drag::TransitionMove { .. }
                 | Drag::TransitionLength { .. }
+                | Drag::Markers { .. }
         );
         if let Some(p) = resp.interact_pointer_pos().filter(|_| follows && resp.dragged()) {
             self.autoscroll(ui, lanes, p);
@@ -3260,6 +3286,11 @@ impl Timeline {
                     st.region = Some((a, a + len));
                 }
                 Drag::Scrub => st.set_cursor(snap_to_frame(Time::from_seconds(t_held.max(0.0)), rate)),
+                Drag::Markers { ids, anchor } => {
+                    let Some((project, tip)) = self.move_markers(st, ids, *anchor, t_held, still, snapping) else { return };
+                    drag_tip(ui, p, tip, TEXT);
+                    st.set_live_project(project);
+                }
                 Drag::Pan { scroll0, from } => {
                     self.scroll = scroll0.0 - (p.x - from.x) as f64 / self.px_per_sec as f64;
                     self.scroll_y = scroll0.1 - (p.y - from.y);
@@ -3614,6 +3645,11 @@ impl Timeline {
                 Drag::None | Drag::ScrollBar { .. } | Drag::TracksBar { .. } | Drag::Rect { .. } => {}
             }
         }
+        // Escape gives up; it also lets go of what is held: before that is taken for a release.
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) && !matches!(self.drag, Drag::None | Drag::Rect { .. }) {
+            st.doc.revert_live();
+            self.drag = Drag::None;
+        }
         if resp.drag_stopped() && !matches!(self.drag, Drag::Rect { .. }) {
             if let (Drag::Region { .. } | Drag::RegionMove { .. }, Some((a, b))) = (&self.drag, st.region) {
                 // The playhead goes to the start of the region: Space plays it to its end.
@@ -3641,15 +3677,12 @@ impl Timeline {
                 Drag::VelKey { .. } => n_("Velocity"),
                 Drag::EnvKey { env, .. } | Drag::EnvLine { env, .. } => env.undo_label(),
                 Drag::ClipVolume(_) => TrackEnv::Clip.undo_label(),
+                Drag::Markers { .. } => n_("Move marker"),
                 _ => "",
             };
             if !label.is_empty() {
                 st.doc.checkpoint(label);
             }
-            self.drag = Drag::None;
-        }
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) && !matches!(self.drag, Drag::None | Drag::Rect { .. }) {
-            st.doc.revert_live();
             self.drag = Drag::None;
         }
         st.edges = if resp.dragged() { self.held_edges(st) } else { Vec::new() };
@@ -3664,6 +3697,8 @@ impl Timeline {
         let p = &st.doc.project;
         match &self.drag {
             Drag::Trim { id, left, .. } => vec![Held { id: *id, first: *left }],
+            // The picture the marker is put on.
+            Drag::Markers { anchor, .. } => vec![Held { id: *anchor, first: true }],
             // Both change, or one moves and the other shows another moment of the media.
             Drag::Slip { id, .. } | Drag::SlipTrim { id, .. } | Drag::Slide { id, .. } => edge_view::both_ends(*id),
             Drag::Roll { id, left, .. } => edge_view::cut(p, *id, *left),
@@ -5500,6 +5535,9 @@ mod tests {
         t: Timeline,
         st: State,
         time: f64,
+        keys: egui::Modifiers,
+        /// The texts drawn over everything in the last frame.
+        tips: Vec<String>,
     }
 
     impl Hand {
@@ -5507,16 +5545,22 @@ mod tests {
             let ctx = egui::Context::default();
             crate::grip::install(&ctx, false);
             let st = State::new(rveg_engine::Document::new(rveg_engine::demo::build()));
-            let mut h = Hand { ctx, t: Timeline { px_per_sec: 200.0, ..Timeline::default() }, st, time: 0.0 };
+            let mut h = Hand { ctx, t: Timeline { px_per_sec: 200.0, ..Timeline::default() }, st, time: 0.0, keys: Default::default(), tips: Vec::new() };
             h.frame(vec![]);
             h
         }
 
-        fn frame(&mut self, events: Vec<egui::Event>) {
+        fn frame(&mut self, mut events: Vec<egui::Event>) {
             self.time += 0.016;
+            events.insert(0, egui::Event::ModifiersChanged(self.keys));
             let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0))), time: Some(self.time), events, ..Default::default() };
             let (t, st) = (&mut self.t, &mut self.st);
-            let _ = self.ctx.clone().run_ui(input, |ui| t.show(ui, st));
+            let out = self.ctx.clone().run_ui(input, |ui| t.show(ui, st));
+            self.tips = out.shapes.iter().rev().map_while(|s| match &s.shape {
+                egui::Shape::Text(t) => Some(t.galley.text().to_owned()),
+                egui::Shape::Rect(_) => Some(String::new()),
+                _ => None,
+            }).filter(|t| !t.is_empty()).collect();
         }
 
         fn to(&mut self, p: Pos2) {
@@ -5524,7 +5568,36 @@ mod tests {
         }
 
         fn button(&mut self, pos: Pos2, pressed: bool) {
-            self.frame(vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]);
+            self.frame(vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: self.keys }]);
+        }
+
+        fn key(&mut self, key: egui::Key) {
+            for pressed in [true, false] {
+                self.frame(vec![egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: self.keys }]);
+            }
+        }
+
+        /// The middle of the number of the marker `i`, its place from the left.
+        fn flag(&self, i: usize) -> Pos2 {
+            let id = self.st.doc.project.markers[i].id;
+            let f = self.t.flags.iter().find(|f| f.id == id).expect("in sight");
+            pos2(f.whole.left() + 5.0, f.whole.center().y)
+        }
+
+        /// A click, long after what was done before.
+        fn click(&mut self, p: Pos2) {
+            self.time += 1.0;
+            self.to(p);
+            self.frame(vec![]);
+            self.button(p, true);
+            self.button(p, false);
+        }
+
+        /// The places of the markers that are chosen, from the left.
+        fn chosen(&self) -> Vec<usize> {
+            let mut all: Vec<usize> = self.st.markers.chosen.iter().map(|id| self.st.doc.project.marker_number(*id).unwrap() - 1).collect();
+            all.sort();
+            all
         }
 
         /// Pressed there, and held long enough not to be a click that trembles.
@@ -5639,6 +5712,229 @@ mod tests {
         let by = secs(start(&h) - was) * 200.0;
         assert!(by > 0.0 && (by - 7.0).abs() < 3.5, "dragged by 7 px, it went by {by}");
         h.button(at + vec2(7.0, 0.0), false);
+        // Escape, while it is held: back where it was, and the release does nothing more.
+        let (was, at) = (start(&h), at + vec2(7.0, 0.0));
+        h.time += 1.0;
+        h.press(at);
+        h.to(at + vec2(50.0, 0.0));
+        assert_ne!(start(&h), was);
+        h.key(egui::Key::Escape);
+        h.to(at + vec2(90.0, 0.0));
+        h.button(at + vec2(90.0, 0.0), false);
+        h.frame(vec![]);
+        assert_eq!(start(&h), was, "given up");
+    }
+
+    /// The markers of the demo project in sight: 3.25, 4.5, 6.25 s.
+    fn on_markers() -> Hand {
+        let mut h = Hand::new();
+        h.t.scroll = 2.5;
+        h.st.set_cursor(Time::ZERO);
+        h.frame(vec![]);
+        h
+    }
+
+    #[test]
+    fn a_click_on_a_flag_chooses_its_marker() {
+        let mut h = on_markers();
+        h.st.selection = vec![h.clip().0];
+        h.click(h.flag(1));
+        assert_eq!((h.chosen(), h.st.cursor, h.st.selection.len()), (vec![1], Time::from_seconds(4.5), 0));
+        // With Ctrl, one more, then one less, and the cursor stays.
+        h.keys = egui::Modifiers::CTRL;
+        h.click(h.flag(0));
+        assert_eq!((h.chosen(), h.st.cursor), (vec![0, 1], Time::from_seconds(4.5)));
+        h.click(h.flag(1));
+        assert_eq!(h.chosen(), [0]);
+        // With Shift, all of them from the last one clicked.
+        h.keys = egui::Modifiers::NONE;
+        h.click(h.flag(0));
+        h.keys = egui::Modifiers::SHIFT;
+        h.click(h.flag(2));
+        assert_eq!((h.chosen(), h.st.cursor), (vec![0, 1, 2], Time::from_seconds(3.25)));
+        // Beside, on the ruler: the cursor goes there, they stay chosen. In the tracks, they no longer are.
+        h.keys = egui::Modifiers::NONE;
+        let beside = h.flag(0) - vec2(40.0, 0.0);
+        h.click(beside);
+        assert_eq!(h.chosen().len(), 3);
+        assert!(h.st.cursor < Time::from_seconds(3.25));
+        let (_, row, _) = h.clip();
+        h.click(pos2(beside.x, row.top + row.height * 0.6));
+        assert_eq!(h.chosen(), [0usize; 0]);
+        assert!(!h.st.selection.is_empty());
+    }
+
+    #[test]
+    fn markers_follow_the_mouse_together() {
+        let times = |h: &Hand| h.st.doc.project.markers.iter().map(|m| m.time.seconds()).collect::<Vec<_>>();
+        let mut h = on_markers();
+        let was = times(&h);
+        h.click(h.flag(0));
+        h.keys = egui::Modifiers::CTRL;
+        h.click(h.flag(1));
+        h.keys = egui::Modifiers::NONE;
+        h.time += 1.0;
+        let at = h.flag(1);
+        h.press(at);
+        assert_eq!(times(&h), was, "pressed");
+        // By one frame as soon as the mouse is on it, from there and back.
+        let frame = h.st.doc.project.settings.frame_rate.frame_duration().seconds();
+        for by in [frame, 0.5, -0.4, 0.0] {
+            h.to(at + vec2((by * 200.0) as f32, 0.0));
+            let now = times(&h);
+            assert!((now[0] - was[0] - by).abs() < frame && (now[1] - was[1] - by).abs() < frame, "{by}: {now:?}");
+            assert!((now[1] - now[0] - (was[1] - was[0])).abs() < 1e-9 && now[2..] == was[2..], "{by}: {now:?}");
+        }
+        h.to(at + vec2(100.0, 0.0));
+        for i in 0..5 {
+            assert_eq!(h.tips[0], "00:00:05:00  (+00:00:00:15)", "{i} frames later");
+            h.time += 0.3;
+            h.frame(vec![]);
+        }
+        h.button(at + vec2(100.0, 0.0), false);
+        assert_eq!(times(&h)[..2], [3.75, 5.0]);
+        assert_eq!(h.chosen(), [0, 1]);
+        // One step back undoes it all.
+        h.st.doc.undo();
+        assert_eq!(times(&h), was);
+        // And Escape, while it moves.
+        h.frame(vec![]);
+        h.time += 1.0;
+        h.press(at);
+        h.to(at + vec2(60.0, 0.0));
+        assert_ne!(times(&h), was);
+        h.key(egui::Key::Escape);
+        h.button(at + vec2(60.0, 0.0), false);
+        assert_eq!(times(&h), was);
+    }
+
+    #[test]
+    fn a_double_click_names_a_marker_where_it_is() {
+        let names = |h: &Hand| h.st.doc.project.markers.iter().map(|m| m.label.clone()).collect::<Vec<_>>();
+        let twice = |h: &mut Hand, p: Pos2| {
+            h.click(p);
+            h.button(p, true);
+            h.button(p, false);
+            h.frame(vec![]);
+            h.frame(vec![]);
+        };
+        let mut h = on_markers();
+        let was = names(&h);
+        let p = h.flag(1);
+        twice(&mut h, p);
+        // What it was is chosen: typing replaces it.
+        h.frame(vec![egui::Event::Text("Ace".into())]);
+        h.key(egui::Key::Enter);
+        assert_eq!(names(&h)[1], "Ace");
+        assert!(h.st.naming_marker(crate::markers_ui::Place::Ruler).is_none());
+        twice(&mut h, p);
+        h.frame(vec![egui::Event::Text("no".into())]);
+        h.key(egui::Key::Escape);
+        assert_eq!(names(&h)[1], "Ace", "left as it was");
+        // The marker with no name left has its number.
+        twice(&mut h, p);
+        h.key(egui::Key::Delete);
+        h.key(egui::Key::Enter);
+        assert_eq!(crate::markers_ui::name_of(&h.st.doc.project, h.st.doc.project.markers[1].id), "Marker 2");
+        h.st.doc.undo();
+        h.st.doc.undo();
+        assert_eq!(names(&h), was);
+    }
+
+    #[test]
+    fn a_right_click_on_a_flag_is_for_that_marker() {
+        let mut h = on_markers();
+        let right = |h: &mut Hand, p: Pos2| {
+            h.time += 1.0;
+            h.to(p);
+            h.frame(vec![]);
+            for pressed in [true, false] {
+                h.frame(vec![egui::Event::PointerButton { pos: p, button: egui::PointerButton::Secondary, pressed, modifiers: h.keys }]);
+            }
+            h.frame(vec![]);
+        };
+        let (flag, was) = (h.flag(2), h.st.cursor);
+        right(&mut h, flag);
+        assert_eq!((h.chosen(), h.t.context_ruler, h.st.cursor), (vec![2], Some(true), was));
+        assert!(egui::Popup::is_any_open(&h.ctx));
+        egui::Popup::close_all(&h.ctx);
+        h.frame(vec![]);
+        right(&mut h, flag - vec2(60.0, 0.0));
+        assert_eq!((h.chosen(), h.t.context_ruler), (vec![2], Some(false)));
+    }
+
+    #[test]
+    fn the_moment_of_a_marker_is_typed() {
+        let mut h = on_markers();
+        let (first, other) = (h.st.doc.project.markers[0].id, h.st.doc.project.markers[1].id);
+        let time = |h: &Hand, id: Id| h.st.doc.project.marker(id).unwrap().time.seconds();
+        // The Properties alone, with the mouse and the keys on them.
+        let show = |h: &mut Hand, events: Vec<egui::Event>| {
+            h.time += 0.4;
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(420.0, 400.0))), time: Some(h.time), events, ..Default::default() };
+            let (ctx, st) = (h.ctx.clone(), &mut h.st);
+            st.settle_markers(false);
+            let mut at = None;
+            let out = ctx.run_ui(input, |ui| {
+                crate::markers_ui::settings(ui, st);
+            });
+            for s in &out.shapes {
+                if let egui::Shape::Text(t) = &s.shape {
+                    if t.galley.text().starts_with("00:") {
+                        at = Some(t.pos + vec2(4.0, 6.0));
+                    }
+                }
+            }
+            at
+        };
+        let enter = |key: egui::Key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+        let write = |h: &mut Hand, text: &str| {
+            let p = show(h, vec![]).expect("its moment");
+            for pressed in [true, false] {
+                show(h, vec![egui::Event::PointerMoved(p), egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]);
+            }
+            let all = egui::Modifiers::COMMAND | egui::Modifiers::CTRL;
+            show(h, vec![egui::Event::ModifiersChanged(all), egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: all }]);
+            show(h, vec![egui::Event::ModifiersChanged(Default::default()), egui::Event::Text(text.into())]);
+        };
+        h.st.choose_markers(vec![first]);
+        write(&mut h, "2,5");
+        assert_eq!(time(&h, first), 3.25, "not before it is typed");
+        show(&mut h, vec![enter(egui::Key::Enter)]);
+        assert_eq!(time(&h, first), 2.5);
+        write(&mut h, "9");
+        show(&mut h, vec![enter(egui::Key::Escape)]);
+        write(&mut h, "what");
+        show(&mut h, vec![enter(egui::Key::Enter)]);
+        assert_eq!(time(&h, first), 2.5, "given up, then no moment at all");
+        // Another flag is clicked meanwhile: what was typed is for the first one.
+        write(&mut h, "1");
+        h.st.choose_markers(vec![other]);
+        show(&mut h, vec![]);
+        show(&mut h, vec![]);
+        assert_eq!((time(&h, first), time(&h, other)), (1.0, 4.5));
+    }
+
+    #[test]
+    fn a_marker_is_added_once_on_a_picture() {
+        let mut h = on_markers();
+        let n = h.st.doc.project.markers.len();
+        crate::markers_ui::add(&mut h.st, Time::from_seconds(5.0));
+        assert_eq!((h.st.doc.project.markers.len(), h.st.doc.project.markers[2].time), (n + 1, Time::from_seconds(5.0)));
+        // Again on the same picture: its name. While it plays: nothing.
+        h.st.playing = true;
+        crate::markers_ui::add(&mut h.st, Time::from_seconds(5.001));
+        assert_eq!(h.st.naming_marker(crate::markers_ui::Place::Ruler), None);
+        h.st.playing = false;
+        crate::markers_ui::add(&mut h.st, Time::from_seconds(5.001));
+        assert_eq!(h.st.naming_marker(crate::markers_ui::Place::Ruler), Some(h.st.doc.project.markers[2].id));
+        assert_eq!(h.st.doc.project.markers.len(), n + 1);
+        // Moved by the keys, by a picture; deleted.
+        h.st.choose_markers(vec![h.st.doc.project.markers[2].id]);
+        crate::markers_ui::nudge(&mut h.st, Time::from_millis(1));
+        assert_eq!(h.st.doc.project.markers[2].time, Time::from_seconds(5.0) + h.st.doc.project.settings.frame_rate.frame_duration());
+        crate::markers_ui::remove(&mut h.st);
+        assert_eq!((h.st.doc.project.markers.len(), h.chosen().len()), (n, 0));
     }
 
     /// So close that a frame is 100 px wide, on the last sound effect: its row, where it starts, and

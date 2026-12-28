@@ -523,14 +523,17 @@ impl History {
     /// History read from a file, if it does lead to the project `current` (otherwise `None`).
     pub fn from_file(text: &str, current: &Project) -> Option<History> {
         let file: HistoryFile = serde_json::from_str(text).ok()?;
-        if file.format != HISTORY_FORMAT || file.version > VERSION || file.project != *current {
+        // The steps are told from the project as it was written.
+        let mut same = file.project.clone();
+        crate::markers::adopt(&mut same);
+        if file.format != HISTORY_FORMAT || file.version > VERSION || same != *current {
             return None;
         }
         pictures::bring(&file.pictures);
         let unchain = |steps: &[StepFile]| -> Option<Vec<(String, Project)>> {
             let mut before = match steps.first() {
-                Some(StepFile::Lines { .. }) => serde_json::to_string_pretty(current).ok()?,
-                _ => json(current),
+                Some(StepFile::Lines { .. }) => serde_json::to_string_pretty(&file.project).ok()?,
+                _ => json(&file.project),
             };
             let mut out = Vec::with_capacity(steps.len());
             for some in steps.chunks(hands()) {
@@ -545,7 +548,9 @@ impl History {
                 });
                 for (step, p) in some.iter().zip(read) {
                     let (StepFile::Pieces { label, .. } | StepFile::Lines { label, .. }) = step;
-                    out.push((label.clone(), p?));
+                    let mut p: Project = p?;
+                    crate::markers::adopt(&mut p);
+                    out.push((label.clone(), p));
                 }
             }
             // The timelines that a step did not touch are the same ones, not others alike.

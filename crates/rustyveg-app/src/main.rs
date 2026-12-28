@@ -52,6 +52,7 @@ mod listening;
 mod layers_ui;
 mod looks_ui;
 mod loud_ui;
+mod markers_ui;
 mod masks;
 mod media_ui;
 mod memory;

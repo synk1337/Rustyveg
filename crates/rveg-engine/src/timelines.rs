@@ -357,6 +357,7 @@ pub fn duplicate(p: &mut Project, media: Id, name: &str) -> Option<Id> {
     }
     copy.media = id;
     renumbered(p, &mut copy.video_tracks, &mut copy.audio_tracks, &mut copy.buses);
+    copy.markers.iter_mut().for_each(|m| m.id = p.new_id());
     p.timelines.push(Shared::new(copy));
     Some(id)
 }
@@ -398,6 +399,7 @@ pub fn version(p: &mut Project, name: &str, mut changed: Project) -> Id {
     let others: HashMap<Id, Id> = others.into_iter().filter(|m| plays(m.id)).map(|m| (m.id, p.add_media(&m.name, m.source))).collect();
     replace_media(&mut new.video_tracks, &mut new.audio_tracks, &others);
     renumbered(p, &mut new.video_tracks, &mut new.audio_tracks, &mut new.buses);
+    new.markers.iter_mut().for_each(|m| m.id = p.new_id());
     p.timelines.push(Shared::new(new));
     id
 }
@@ -1137,10 +1139,10 @@ mod tests {
         assert_eq!((d.history.len(), d.view.cursor), (1, Time::ZERO));
         d.view.cursor = s(1.0);
         d.view.region = Some((s(0.0), s(1.0)));
-        d.edit("Marker", |p| p.markers.push(Marker { time: s(0.5), label: "here".into() }));
+        d.edit("Marker", |p| { p.add_marker(Marker::new(s(0.5), "here")); });
         d.go_to(main);
         assert_eq!((d.view.cursor, d.view.region), (s(3.0), None));
-        d.edit("Marker", |p| p.markers.push(Marker { time: s(2.0), label: "there".into() }));
+        d.edit("Marker", |p| { p.add_marker(Marker::new(s(2.0), "there")); });
 
         // The marker of the main one, then that of A: it is opened to be seen.
         let markers = d.project.markers.len();
@@ -1173,7 +1175,7 @@ mod tests {
 
         let mut a = Id(0);
         d.edit("Nest", |p| a = nest(p, &all_clips(p), "A").unwrap().timeline);
-        d.edit("Marker", |p| p.markers.insert(0, Marker { time: s(0.5), label: "here".into() }));
+        d.edit("Marker", |p| { p.add_marker(Marker::new(s(0.5), "here")); });
         d.view.cursor = s(2.0);
         d.view.region = Some((s(1.0), s(2.0)));
         d.save_as(&path).unwrap();

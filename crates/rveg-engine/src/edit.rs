@@ -2161,7 +2161,7 @@ pub(crate) mod tests {
         let (mut p, rt, clock, _) = project();
         let ids = strip(&mut p, &rt, clock, 0, &[(0.0, 2.0), (2.0, 5.0), (6.0, 8.0)]);
         strip(&mut p, &rt, clock, 1, &[(3.0, 4.0)]);
-        p.markers.push(Marker { time: s(7.0), label: "end".into() });
+        p.add_marker(Marker::new(s(7.0), "end"));
         p.video_tracks[0].opacity = Envelope::from_keys([Keyframe::at(0.0, 1.0, Curve::Linear), Keyframe::at(3.0, 0.2, Curve::Linear), Keyframe::at(7.0, 0.5, Curve::Linear)]);
 
         // Without ripple: a gap.

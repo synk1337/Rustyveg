@@ -16,7 +16,7 @@ use rveg_video::pancrop::Placing;
 use crate::app::State;
 use crate::theme;
 
-/// An end of a clip in hand: its first frame, or its last one.
+/// An end of a clip in hand: its first frame, or its last one. Or a marker, by its number.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Held {
     pub id: Id,
@@ -34,8 +34,12 @@ pub struct Side {
 impl Side {
     /// The end `held` in `p`: that of the picture grouped with it, for a sound. `None`: no such clip.
     pub fn of(p: &Project, held: Held) -> Option<Side> {
-        let id = picture_of(p, held.id).unwrap_or(held.id);
         let rate = p.settings.frame_rate;
+        // A marker being moved: the picture it is on.
+        if let Some(m) = p.marker(held.id) {
+            return Some(Side { held, frame: rate.frame_at(m.time) });
+        }
+        let id = picture_of(p, held.id).unwrap_or(held.id);
         let (start, end, _) = edit::span(p, id)?;
         let last = rate.frame_at(end - Time(1)).max(0);
         // A clip may start between two frames: the first one that shows it.
@@ -62,6 +66,9 @@ impl Side {
 
     /// Over its picture: which end this is, of which clip.
     pub fn caption(&self, ui: &egui::Ui, p: &Project, img: Rect) {
+        if let Some(m) = p.marker(self.held.id) {
+            return theme::caption(ui, img, &crate::markers_ui::name_of(p, m.id), crate::markers_ui::color_of(m.color));
+        }
         let name = crate::app::event_name(p, self.held.id);
         let picture = edit::video_event(p, self.held.id).is_some();
         let text = match (picture, self.held.first) {

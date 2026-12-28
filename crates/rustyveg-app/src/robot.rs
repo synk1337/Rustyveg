@@ -27,6 +27,8 @@ static FRAMES: AtomicU64 = AtomicU64::new(0);
 /// For what the file dialogs answer.
 static ANSWERS: Mutex<Dice> = Mutex::new(Dice(1));
 static LOG: Mutex<Option<File>> = Mutex::new(None);
+/// What can be held without being a widget of its own: the flags of the markers.
+static SPOTS: Mutex<Vec<Rect>> = Mutex::new(Vec::new());
 
 /// A frame longer than this is noted.
 const LONG: Duration = Duration::from_millis(700);
@@ -95,6 +97,13 @@ pub fn new_file(extension: &str) -> Option<PathBuf> {
 }
 
 // ---- Start --------------------------------------------------------------------------------------
+
+/// Says where they are, for a robot to aim at them too.
+pub fn spots(all: impl Iterator<Item = Rect>) {
+    if FOLDER.get().is_some() {
+        *SPOTS.lock().unwrap_or_else(|e| e.into_inner()) = all.collect();
+    }
+}
 
 /// Reads `RUSTYVEG_ROBOT` and moves the editor into the robot's folder. First thing in `main`: no
 /// other thread runs yet.
@@ -428,6 +437,11 @@ impl Robot {
         if self.dice.once_in(6) {
             let p = self.at + vec2(self.dice.between(-60.0, 60.0), self.dice.between(-60.0, 60.0));
             return ("nearby".into(), p.clamp(screen.min, screen.max));
+        }
+        let spots = SPOTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if !spots.is_empty() && self.dice.once_in(8) {
+            let rect = *self.dice.pick(&spots);
+            return ("a flag".into(), pos2(self.dice.between(rect.left(), rect.right()), self.dice.between(rect.top(), rect.bottom())));
         }
         let (mut above, mut all): (Vec<Rect>, Vec<_>) = Default::default();
         ctx.viewport(|v| {

@@ -30,6 +30,7 @@ use rveg_engine::cameras;
 use rveg_engine::cross::Cross;
 use rveg_engine::cutout::{self, Change, Click, Cutout, Shown};
 use rveg_engine::edit::{self, EditPoint, Ripple};
+use rveg_engine::markers::{self, MarkerColor};
 use rveg_engine::moves::{self, CAMERA_MOVES, MoveOptions};
 use rveg_engine::own_moves::{Copied, OwnMove};
 use rveg_engine::pieces::{self, Piece};
@@ -545,15 +546,14 @@ impl Robot<'_> {
                 self.loudness();
             }
             37 => {
-                let (t, k) = (self.time().max(Time::ZERO), self.dice.below(3));
-                act!("marker", |p, _rt| {
-                    if k == 0 && !p.markers.is_empty() {
-                        p.markers.pop();
-                    } else {
-                        p.markers.push(Marker { time: t, label: "é".into() });
-                        p.markers.sort_by_key(|m| m.time);
-                    }
-                }, t, k);
+                let (t, k, color) = (self.time(), self.dice.below(6), *self.dice.pick(&MarkerColor::ALL));
+                let some: Vec<Id> = self.doc.project.markers.iter().map(|m| m.id).filter(|_| self.dice.below(3) == 0).collect();
+                act!("marker", |p, _rt| match k {
+                    0 => markers::remove(p, &some),
+                    1 => { markers::shift(p, &some, t); },
+                    2 => markers::paint(p, &some, color),
+                    _ => { p.add_marker(Marker { color, ..Marker::new(t.max(Time::ZERO), if k == 3 { "" } else { "é" }) }); },
+                }, some, t, k, color);
             }
             38 | 39 => {
                 let (ids, every, how) = (self.selection(), self.every(), self.dice.below(3));

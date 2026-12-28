@@ -600,7 +600,7 @@ mod tests {
         // The settings, then what nobody hears.
         turn(&mut st, true, -18.0);
         frame(&mut st);
-        st.doc.edit("Marker", |p| p.markers.push(rveg_engine::model::Marker { time: s(1.0), label: "here".into() }));
+        st.doc.edit("Marker", |p| { p.add_marker(rveg_engine::model::Marker::new(s(1.0), "here")); });
         frame(&mut st);
         assert!(!first.load(Ordering::Relaxed));
         settle(&mut st, false);

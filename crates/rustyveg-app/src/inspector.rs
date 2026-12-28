@@ -64,12 +64,15 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         track_ui(ui, st, kind, track)
     } else if let Some(media) = st.selected_media {
         media_ui(ui, st, media)
+    } else if !st.markers.chosen.is_empty() {
+        crate::markers_ui::settings(ui, st)
     } else if let Some(bus) = st.selected_bus {
         crate::buses_ui::settings(ui, st, bus)
     } else if st.selected_master {
         crate::loud_ui::settings(ui, st)
     } else {
-        project_ui(ui, st)
+        project_ui(ui, st);
+        None
     };
     if let Some(label) = changed {
         st.live(label);
@@ -1722,10 +1725,9 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
     changed
 }
 
-/// Nothing is selected: project summary and markers. The settings are in the
+/// Nothing is selected: project summary. The settings are in the
 /// "Project properties" window (Ctrl+K).
-fn project_ui(ui: &mut egui::Ui, st: &mut State) -> Changed {
-    let mut changed = None;
+fn project_ui(ui: &mut egui::Ui, st: &mut State) {
     let s = &st.doc.project.settings;
     match crate::timelines_ui::open_name(&st.doc.project) {
         Some(name) => theme::title(ui, icons::TIMELINE, &name, i18n::trc("media item", "Timeline")),
@@ -1736,33 +1738,7 @@ fn project_ui(ui: &mut egui::Ui, st: &mut State) -> Changed {
     if ui.button(tr!("Project properties…")).on_hover_text(keys::with_key(tr!("Format, frame rate, audio, output FX"), Cmd::ProjectProperties)).clicked() {
         st.show_tab(Tab::Project);
     }
-    let p = &mut st.doc.project;
-    let rate = p.settings.frame_rate;
-
-    theme::section(ui, &keys::with_key(tr!("Markers"), Cmd::Marker));
-    let mut remove = None;
-    let mut jump = None;
-    for (i, m) in p.markers.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
-            if ui.button(RichText::new(rate.timecode(m.time)).monospace()).on_hover_text(tr!("Go to marker")).clicked() {
-                jump = Some(m.time);
-            }
-            if ui.add(egui::TextEdit::singleline(&mut m.label).desired_width(ui.available_width() - 30.0)).changed() {
-                changed = Some(n_("Rename marker"));
-            }
-            if theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked() {
-                remove = Some(i);
-            }
-        });
-    }
-    if let Some(i) = remove {
-        p.markers.remove(i);
-        changed = Some(n_("Delete marker"));
-    }
-    if let Some(t) = jump {
-        st.set_cursor(t);
-    }
-    changed
+    crate::markers_ui::all_of_them(ui, st);
 }
 
 /// Frame rates offered in the menu; any other value from 1 to 1000 fps can be typed.

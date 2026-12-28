@@ -350,7 +350,7 @@ mod tests {
         assert_eq!(
             of(&|p| {
                 p.add_audio_track("Voice").volume_db = (-6.0).into();
-                p.markers.push(Marker { time: s(0.5), label: "Here".into() });
+                p.add_marker(Marker::new(s(0.5), "Here"));
                 p.video_tracks[1].name = "Below".into();
                 p.video_tracks[1].events[0].group = Some(Id(99));
                 p.media[0].name = "Other".into();

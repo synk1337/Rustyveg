@@ -275,7 +275,7 @@ mod tests {
         e.fade_in_transition = Some(PluginRef::new("rveg.wipe", Default::default()));
         let take = |id, name: &str| Take { id: Id(id), name: name.into(), media: Id(0), camera: None, stream: 0, later: Time::ZERO, own: None };
         crate::edit::video_event_mut(&mut b.p, ids[0]).unwrap().takes = Some(Takes { playing: Id(900), all: vec![take(900, ""), take(901, "Best jump")] });
-        b.p.markers.push(Marker { time: s(7.0), label: "Fin du jeu".into() });
+        b.p.add_marker(Marker::new(s(7.0), "Fin du jeu"));
         b.p.video_tracks[0].name = "Gameplay".into();
         assert_eq!(found(&b.p, "joue"), [(What::Title, 12.0)]);
         assert_eq!(found(&b.p, "flou"), [(What::Effect, 12.0)]);

@@ -2749,6 +2749,31 @@ the countdown and a moment after the end: a word that started too early is found
 
 Automated tests and robots never open a real microphone.
 
+### 5.17 Markers
+
+**A marker is something one holds** (`rveg_engine::markers`), like a clip: it has an identifier, so it stays the same one when others
+are added before it, moved past it or undone. It has a moment, a name that may be empty, and a color. Its **number is not
+written**: it is its place from the left, on its flag, in the lists and for the keys 1 to 0. Two markers never have the same one, and none is
+missing.
+
+Projects from before have markers without identifiers, named by their number when nobody named them. They get an identifier when
+opened, and such a name is emptied, in every state of their history too: undo still works across the change. The usual
+color is not written, and older versions ignore the rest: they open these projects too.
+
+**On the ruler** (`timeline/flags.rs`), a flag is what is drawn, number and name, and what is drawn is what is clicked: the last
+one drawn first, and those that are chosen over the others. A flag comes before the playhead and before the ruler, which moves the cursor everywhere
+else. Those chosen move together by the flag that is held, from the first pixel (`grip`), and land on a frame or on what they snap to. The
+preview shows the picture under the one that is held, as for the edge of a clip.
+
+**One thing is chosen at a time** (`markers_ui.rs`): markers, or clips, or a track… Delete, the arrows of the numeric keypad and the Properties then have one
+meaning. Once a frame, the markers give way to whatever else was chosen since.
+
+M on a frame that has a marker asks for its name rather than putting a second one there, but not while playing: one taps along with the
+music without looking.
+
+**Escape gives a gesture up**, on the whole timeline. egui also ends the drag on that key: it is looked at first, or the
+gesture would be taken for finished, and kept.
+
 ## 6. In-house project format
 
 JSON text file (`.rveg` extension; a template, `.rvegt`, is one with the files it needs, § 4.5), versioned (`"version": 1` + migrations), readable

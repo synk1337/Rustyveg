@@ -302,7 +302,7 @@ mod tests {
         p.audio_tracks[0].show_volume = true;
         let named = p.clone();
         p.add_video_track("V1");
-        p.markers.push(crate::model::Marker { time: s(1.0), label: "here".into() });
+        p.add_marker(crate::model::Marker::new(s(1.0), "here"));
         p.loudness = Some(Loudness::default());
         assert_eq!(print(&p, &rt), first);
         assert!(alike(&named, &p));

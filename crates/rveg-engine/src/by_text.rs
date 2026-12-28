@@ -624,7 +624,7 @@ mod tests {
         let (mut p, _) = project();
         let track = voice(&p).id;
         p.audio_tracks[0].volume_db = Envelope::ramp(s(0.0), 0.0, s(9.0), -6.0, Curve::Linear);
-        p.markers.extend([2.0, 3.0, 8.0].map(|t| Marker { time: s(t), label: String::new() }));
+        [2.0, 3.0, 8.0].into_iter().for_each(|t| { p.add_marker(Marker::new(s(t), "")); });
         let v = p.video_tracks.iter_mut().flat_map(|t| &mut t.events).find(|e| e.group.is_some()).unwrap();
         v.velocity = Some(Envelope::ramp(s(0.0), 1.0, s(10.0), 2.0, Curve::Linear));
         let before = p.clone();

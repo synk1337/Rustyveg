@@ -392,6 +392,10 @@ msgstr "이 편집본의 템플릿"
 msgid "A template of this name exists: it will be replaced"
 msgstr "같은 이름의 템플릿이 있습니다: 바뀝니다"
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "A timecode, or minutes and seconds: 1:30"
+msgstr "타임코드 또는 분과 초: 1:30"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "A transition on {n} cut"
 msgid_plural "A different transition on each of {n} cuts: once more for another draw"
@@ -466,8 +470,16 @@ msgid "Add a keyframe here"
 msgstr "여기에 키프레임 추가"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Add a marker"
-msgstr "마커 추가"
+msgid "Add a marker (on one already: its name)"
+msgstr "마커 추가 (이미 있는 곳에서는 이름 입력)"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Add a marker at the cursor"
+msgstr "커서 위치에 마커 추가"
+
+#: crates/rustyveg-app/src/timeline/flags.rs
+msgid "Add a marker here"
+msgstr "여기에 마커 추가"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Add a title at the cursor, on a track of titles above the selected one"
@@ -553,7 +565,7 @@ msgstr "레이어 추가"
 msgid "Add light"
 msgstr "빛 더하기"
 
-#: crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/markers_ui.rs
 msgid "Add marker"
 msgstr "마커 추가"
 
@@ -773,6 +785,10 @@ msgstr "모두"
 #: crates/rustyveg-app/src/dock.rs
 msgid "All on the right"
 msgstr "모두 오른쪽에"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "All the markers ({n})"
+msgstr "모든 마커 ({n})"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "All these effects, in this order and with these settings, become a tile of the Video FX library"
@@ -1544,7 +1560,7 @@ msgstr "블록버스터"
 msgid "Bloom"
 msgstr "블룸"
 
-#: crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
+#: crates/rveg-engine/src/markers.rs crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
 msgid "Blue"
 msgstr "파랑"
 
@@ -2200,6 +2216,10 @@ msgstr "템플릿 고르기"
 msgid "Choose a track (click its header) or one of its events"
 msgstr "트랙(헤더 클릭) 또는 그 트랙의 이벤트를 선택하세요"
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Choose all the markers"
+msgstr "모든 마커 선택"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Choose an in point (I) and an out point (O) first"
 msgstr "먼저 시작점(I)과 종료점(O)을 정하세요"
@@ -2652,7 +2672,7 @@ msgstr "차가운 초록 틴트, 가라앉은 색, 강한 대비."
 msgid "Cold, clear light, restrained colors."
 msgstr "차갑고 맑은 빛, 절제된 색."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Color"
 msgstr "색상"
 
@@ -2723,6 +2743,10 @@ msgstr "색 분리됨: 색조 {hue}°, 채도 {saturation}%. 필요하면 범위
 #: crates/rveg-video/src/enhance.rs
 msgid "Color noise"
 msgstr "색상 노이즈"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Color of a marker"
+msgstr "마커 색상"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Color of the light"
@@ -3422,7 +3446,7 @@ msgstr "화면 간 지연"
 msgid "Delayed grid"
 msgstr "시간차 격자"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Delete"
 msgstr "삭제"
 
@@ -3486,7 +3510,7 @@ msgstr "키프레임 삭제"
 msgid "Delete layer"
 msgstr "레이어 삭제"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/markers_ui.rs
 msgid "Delete marker"
 msgstr "마커 삭제"
 
@@ -3510,6 +3534,10 @@ msgstr "프리셋 삭제"
 #: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Delete the bus"
 msgstr "이 버스 삭제"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Delete the chosen markers"
+msgstr "선택한 마커 삭제"
 
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete the folder and its tracks"
@@ -3547,6 +3575,11 @@ msgstr "이 플레어 삭제"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "이 키프레임 삭제"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Delete this marker"
+msgid_plural "Delete these {n} markers"
+msgstr[0] "마커 {n}개 삭제"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Delete this move"
@@ -3945,6 +3978,10 @@ msgstr "컷 지점, 겹친 부분 또는 비디오 클립의 빈 끝으로 드�
 msgid "Drag media here, from “Project media” or File Explorer"
 msgstr "“프로젝트 미디어” 또는 파일 탐색기에서 미디어를 여기로 드래그하세요"
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Drag one of their flags to move them together."
+msgstr "깃발 하나를 드래그하면 함께 이동합니다."
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Drag the camera of the player, or its edges, to where it is in the picture"
 msgstr "플레이어 카메라나 그 가장자리를 화면 속 위치로 드래그"
@@ -3972,6 +4009,10 @@ msgstr "드래그: 가운데를 기준으로 길게 또는 짧게"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: move it along the cut · click: its settings · double-click: play it · right-click: more"
 msgstr "드래그: 컷을 따라 이동 · 클릭: 설정 · 더블 클릭: 재생 · 오른쪽 클릭: 더 보기"
+
+#: crates/rustyveg-app/src/timeline/flags.rs
+msgid "Drag: move it · double-click: its name · right-click: color, delete…"
+msgstr "드래그: 이동 · 더블클릭: 이름 · 오른쪽 클릭: 색상, 삭제…"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag: move · edges: trim · Ctrl + edge: time stretch · Alt: slip · Ctrl + Alt: slide. The arrow on the right gives the other modes."
@@ -5066,6 +5107,10 @@ msgstr "필터"
 msgid "Find a clip, a title, an effect, a marker or words on the timeline"
 msgstr "타임라인에서 클립, 제목, 효과, 마커 또는 말 찾기"
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Find a marker"
+msgstr "마커 검색"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Find edges"
 msgstr "가장자리 찾기"
@@ -5877,7 +5922,7 @@ msgstr "이동"
 msgid "Go to a time (timecode)"
 msgstr "특정 시간으로 이동 (타임코드)"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/markers_ui.rs
 msgid "Go to marker"
 msgstr "마커로 이동"
 
@@ -6027,7 +6072,7 @@ msgstr "회색 (4)"
 msgid "Gray isolated (by saturation and luminance)."
 msgstr "회색 분리됨 (채도와 휘도 기준)."
 
-#: crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
+#: crates/rveg-engine/src/markers.rs crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
 msgid "Green"
 msgstr "초록"
 
@@ -7001,6 +7046,10 @@ msgstr "빛은 놓은 자리에 머물거나 키프레임 또는 개체를 따�
 msgid "Its middle comes on the cross"
 msgstr "가운데가 십자 위로 옵니다"
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Its name"
+msgstr "이름"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Its own colors"
 msgstr "원래 색"
@@ -7726,6 +7775,10 @@ msgstr "액체"
 msgid "List"
 msgstr "목록"
 
+#: crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/markers_ui.rs
+msgid "List of the markers"
+msgstr "마커 목록"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Listen again"
 msgstr "다시 듣기"
@@ -8108,7 +8161,15 @@ msgstr "대리석"
 msgid "Marker"
 msgstr "마커"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Marker {n}"
+msgstr "마커 {n}"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Marker {n} added  ·  {key} again: give it a name"
+msgstr "마커 {n} 추가됨  ·  {key} 다시: 이름 지정"
+
+#: crates/rustyveg-app/src/dock.rs
 msgid "Markers"
 msgstr "마커"
 
@@ -8459,6 +8520,10 @@ msgstr "5프레임 왼쪽으로 이동 (트리밍 중: 가장자리)"
 msgid "Move five frames right (when trimming: the edge)"
 msgstr "5프레임 오른쪽으로 이동 (트리밍 중: 가장자리)"
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "Move it to the cursor"
+msgstr "커서 위치로 이동"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Move it wherever you want, or copy it on another computer: open the project that is in it, and everything is there."
 msgstr "원하는 곳으로 옮기거나 다른 컴퓨터에 복사하세요: 그 안의 프로젝트를 열면 모두 들어 있습니다."
@@ -8466,6 +8531,10 @@ msgstr "원하는 곳으로 옮기거나 다른 컴퓨터에 복사하세요: �
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move layer"
 msgstr "레이어 이동"
+
+#: crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/timeline.rs
+msgid "Move marker"
+msgstr "마커 이동"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Move one frame left (when trimming: the edge)"
@@ -8679,7 +8748,7 @@ msgstr "나의 톱 5"
 msgid "My {place} {n}"
 msgstr "내 {place} {n}"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Name"
 msgstr "이름"
 
@@ -9014,6 +9083,10 @@ msgstr "자체 길이가 없음: 배치하면 {n}초입니다"
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "No look"
 msgstr "룩 없음"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "No marker has this name."
+msgstr "이 이름의 마커가 없습니다."
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No marker {n} ({key} to add one)"
@@ -9871,6 +9944,10 @@ msgstr "또는 클립을 더블클릭"
 msgid "Or press Delete"
 msgstr "또는 Delete 키"
 
+#: crates/rveg-engine/src/markers.rs
+msgid "Orange"
+msgstr "주황"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Orbit"
 msgstr "궤도"
@@ -10169,7 +10246,7 @@ msgstr[0] "클립 {n}개에 컬러 그레이딩 붙여넣기"
 msgid "Paste grade"
 msgstr "그레이딩 붙여넣기"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/timeline/flags.rs
 msgid "Paste here"
 msgstr "여기에 붙여넣기"
 
@@ -10333,6 +10410,10 @@ msgstr "핀치"
 #: crates/rveg-audio/src/effects.rs
 msgid "Ping-pong delay"
 msgstr "핑퐁 딜레이"
+
+#: crates/rveg-engine/src/markers.rs
+msgid "Pink"
+msgstr "분홍"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Pink and blue duotone"
@@ -10846,6 +10927,10 @@ msgstr "강렬한 자막"
 msgid "Punctuation"
 msgstr "문장 부호"
 
+#: crates/rveg-engine/src/markers.rs
+msgid "Purple"
+msgstr "보라"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
 msgstr "밀기"
@@ -11279,7 +11364,7 @@ msgstr "복구했습니다: 유지하려면 저장하세요"
 msgid "Rectangle"
 msgstr "사각형"
 
-#: crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
+#: crates/rveg-engine/src/markers.rs crates/rveg-video/src/color.rs crates/rveg-video/src/creative.rs
 msgid "Red"
 msgstr "빨강"
 
@@ -11623,7 +11708,7 @@ msgstr "50 또는 60 Hz 전원 험과 그 배음을 제거합니다."
 msgid "Removing what was copied…"
 msgstr "복사한 것을 지우는 중…"
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
 msgstr "이름 바꾸기"
 
@@ -11651,7 +11736,7 @@ msgstr "십자 이름 바꾸기"
 msgid "Rename layer"
 msgstr "레이어 이름 바꾸기"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/markers_ui.rs
 msgid "Rename marker"
 msgstr "마커 이름 바꾸기"
 
@@ -16659,6 +16744,10 @@ msgstr "휩팬"
 msgid "Whirlpool"
 msgstr "큰 소용돌이"
 
+#: crates/rveg-engine/src/markers.rs
+msgid "White"
+msgstr "흰색"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "White balance (eyedropper)"
 msgstr "화이트 밸런스 (스포이트)"
@@ -16830,6 +16919,10 @@ msgstr "글로 옮기기"
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "XML: Premiere, Resolve, Vegas"
 msgstr "XML: Premiere, Resolve, Vegas"
+
+#: crates/rveg-engine/src/markers.rs
+msgid "Yellow"
+msgstr "노랑"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "You already have everything “{name}” holds"
@@ -17074,6 +17167,10 @@ msgstr "데모 프로젝트"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "disabled"
 msgstr "사용 안 함"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "double-click"
+msgstr "더블클릭"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "double-click a clip: region over the whole clip;"
@@ -17927,6 +18024,10 @@ msgstr "이제 {key} 키는 “{new}”에 쓰입니다."
 msgid "{key} is now for “{new}”. “{old}” no longer has it."
 msgstr "이제 {key} 키는 “{new}”에 쓰입니다. “{old}”에서는 빠졌습니다."
 
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "{key} puts a marker at the cursor, even while playing."
+msgstr "{key}: 재생 중에도 커서 위치에 마커를 놓습니다."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{key} to open or close it"
 msgstr "{key}로 열거나 닫습니다"
@@ -18296,6 +18397,16 @@ msgstr[0] "{n}킬"
 msgid "{n} long video was copied whole, because a part of it would not have been exactly the same: {names}"
 msgid_plural "{n} long videos were copied whole, because a part of them would not have been exactly the same: {names}"
 msgstr[0] "긴 동영상 {n}개는 일부만으로는 완전히 똑같지 않아 전체를 복사했습니다: {names}"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "{n} marker"
+msgid_plural "{n} markers"
+msgstr[0] "마커 {n}개"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgid "{n} marker deleted"
+msgid_plural "{n} markers deleted"
+msgstr[0] "마커 {n}개 삭제됨"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
@@ -19375,6 +19486,11 @@ msgstr "보기"
 msgctxt "menu"
 msgid "Window"
 msgstr "창"
+
+#: crates/rustyveg-app/src/markers_ui.rs
+msgctxt "moment of a marker"
+msgid "At"
+msgstr "시간"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgctxt "pan/crop"

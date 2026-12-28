@@ -18,6 +18,8 @@ use rveg_video::stabilize::Stabilize;
 use rveg_video::tracking::Motion;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::markers::MarkerColor;
+
 pub use rveg_core::{Attach, Id};
 
 use crate::duck::Duck;
@@ -1034,12 +1036,22 @@ impl MediaItem {
     }
 }
 
-/// Timeline marker (M key).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// Timeline marker (M key): see [`crate::markers`].
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Marker {
+    /// 0: none yet, in a file from before they had one ([`crate::markers::adopt`]).
+    #[serde(default, skip_serializing_if = "unnamed")]
+    pub id: Id,
     pub time: Time,
+    /// Its name; empty: its number says enough.
     #[serde(default)]
     pub label: String,
+    #[serde(default, skip_serializing_if = "MarkerColor::is_usual")]
+    pub color: MarkerColor,
+}
+
+fn unnamed(id: &Id) -> bool {
+    *id == Id::default()
 }
 
 /// A timeline of the project while another one is open ([`crate::timelines`]): what the project
@@ -1275,6 +1287,9 @@ impl Project {
             }
         };
         for m in &self.media {
+            check_id(m.id, &mut errors);
+        }
+        for m in self.markers.iter().chain(self.timelines.iter().flat_map(|t| &t.markers)) {
             check_id(m.id, &mut errors);
         }
         for track in self.each_timeline().flat_map(|t| t.video) {

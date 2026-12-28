@@ -182,7 +182,8 @@ impl<'a> Describer<'a> {
         let l = line(self.p, self.lowered, key.0)?;
         let at = self.out.edit.sequences.len();
         let s = &self.p.settings;
-        let markers = l.markers.iter().map(|m| (m.time, m.label.clone())).collect();
+        // Without a name, its number: the others show nothing of a marker that has neither.
+        let markers = l.markers.iter().enumerate().map(|(i, m)| (m.time, if m.label.is_empty() { (i + 1).to_string() } else { m.label.clone() })).collect();
         self.out.edit.sequences.push(Sequence { name, size: Some(l.size), rate: Some(s.frame_rate), sample_rate: Some(s.sample_rate), inner: at > 0, markers, ..Sequence::default() });
         self.sequence_at.insert(key, at);
         self.effects(l.fx[0], false);

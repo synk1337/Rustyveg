@@ -170,6 +170,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   once, from the exact spot you took them. Prefer a little resistance against moves by accident? One box in the Edit menu.
 - **Sounds go anywhere** *(next version)*: a picture moves from frame to frame, a sound does not have to. Its place, its
   edges, its cuts, its fades and its points go right where you put them, and a sound grouped with its picture stays in sync with it.
+- **Markers you can handle** *(next version)*: click a flag to choose it, drag it, double-click it to name it in place, give
+  it a color. Several move together, and a panel lists them all, with a search.
 - Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.

@@ -145,6 +145,11 @@ pub fn go(st: &mut State, i: usize) {
                 st.pick_tracks(id, all);
             }
         }
+        (What::Marker, _) => {
+            st.set_cursor(f.at);
+            let found = st.doc.project.markers.iter().find(|m| m.time == f.at && m.label == f.text).map(|m| m.id);
+            st.choose_markers(found.into_iter().collect());
+        }
         _ => {
             st.set_cursor(f.at);
             st.selection = f.clips;

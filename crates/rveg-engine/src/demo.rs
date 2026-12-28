@@ -188,13 +188,9 @@ pub fn build() -> Project {
     p.audio_tracks = vec![music_track, sfx_track];
     p.master_fx.push(fx("rveg.compressor", values([("threshold", (-8.0).into()), ("ratio", 8.0.into()), ("attack", 1.0.into()), ("release", 80.0.into())])));
     p.master_volume_db = (-1.0).into();
-    p.markers = vec![
-        Marker { time: s(3.25), label: "Iris".into() },
-        Marker { time: s(4.5), label: "Smooth cut".into() },
-        Marker { time: s(6.25), label: "Wipe".into() },
-        Marker { time: s(9.25), label: "Zoom".into() },
-        Marker { time: s(10.0), label: "Impact".into() },
-    ];
+    for (at, name) in [(3.25, "Iris"), (4.5, "Smooth cut"), (6.25, "Wipe"), (9.25, "Zoom"), (10.0, "Impact")] {
+        p.add_marker(Marker::new(s(at), name));
+    }
     p
 }
 

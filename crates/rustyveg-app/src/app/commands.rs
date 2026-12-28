@@ -351,6 +351,7 @@ impl App {
             Cmd::ShowSounds => self.st.tab_requests.push((Tab::Sounds, true)),
             Cmd::ShowTranscript => self.st.tab_requests.push((Tab::Text, true)),
             Cmd::ShowHighlights => self.st.tab_requests.push((Tab::Highlights, true)),
+            Cmd::ShowMarkers => self.st.tab_requests.push((Tab::Markers, true)),
             Cmd::ShowTemplates => self.st.tab_requests.push((Tab::Templates, true)),
             Cmd::ShowFlare => self.st.tab_requests.push((Tab::Flare, true)),
             Cmd::ShowScopes => self.st.tab_requests.push((Tab::Scopes, true)),
@@ -540,6 +541,7 @@ impl App {
             Cmd::PasteInsert => self.paste(true),
             Cmd::Undo => self.undo(),
             Cmd::Redo => self.redo(),
+            Cmd::Delete if !self.st.markers.chosen.is_empty() => crate::markers_ui::remove(&mut self.st),
             // Envelope tool: the events stay locked, the selected points go.
             Cmd::Delete if self.st.tool == Tool::Envelope => self.timeline.delete_env_points(&mut self.st),
             // The keyframes selected in the Pan/Crop or the Effects panel, if they show some; else
@@ -594,6 +596,7 @@ impl App {
             Cmd::SelectNone => {
                 self.st.selection.clear();
                 self.st.transitions.ids.clear();
+                self.st.markers.chosen.clear();
                 self.st.trim_edge = None;
                 self.timeline.clear_env_points();
             }
@@ -633,7 +636,10 @@ impl App {
                 let here = self.clip_here();
                 crate::takes_ui::next(&mut self.st, here, cmd == Cmd::PrevTake);
             }
-            Cmd::Marker => self.add_marker(),
+            Cmd::Marker => {
+                let at = self.st.cursor;
+                crate::markers_ui::add(&mut self.st, at);
+            }
             Cmd::NextTool => self.st.set_tool(self.st.tool.cycle(1), self.st.mode),
             Cmd::PrevTool => self.st.set_tool(self.st.tool.cycle(-1), self.st.mode),
             Cmd::NormalTool => self.st.set_tool(Tool::Normal, Mode::Normal),
@@ -669,6 +675,8 @@ impl App {
                 };
                 if self.st.trim_edge.is_some() {
                     self.st.nudge_edge(step * dir);
+                } else if !self.st.markers.chosen.is_empty() {
+                    crate::markers_ui::nudge(&mut self.st, Time::from_seconds(step * dir));
                 } else {
                     self.move_selection(step * dir);
                 }
@@ -798,10 +806,7 @@ impl App {
     }
 
     fn go_to_marker(&mut self, n: u8) {
-        let markers = &self.st.doc.project.markers;
-        let label = n.to_string();
-        let found = markers.iter().find(|m| m.label == label).or_else(|| markers.get(n as usize - 1)).map(|m| m.time);
-        match found {
+        match self.st.doc.project.markers.get(n as usize - 1).map(|m| m.time) {
             Some(t) => self.st.set_cursor(t),
             None => self.st.status = tr!("No marker {n} ({key} to add one)", n = n, key = keys::said(Cmd::Marker)),
         }
@@ -972,15 +977,6 @@ impl App {
             Ok(()) => trn!("{n} subtitle exported to “{name}”", "{n} subtitles exported to “{name}”", cues.len(), name = name),
             Err(e) => tr!("Could not write {path}: {error}", path = path.display(), error = e),
         };
-    }
-
-    pub(super) fn add_marker(&mut self) {
-        let t = snap_to_frame(self.st.cursor, self.st.doc.project.settings.frame_rate);
-        self.st.doc.edit(n_("Add marker"), |p| {
-            let n = p.markers.len() + 1;
-            p.markers.push(rveg_engine::Marker { time: t, label: format!("{n}") });
-            p.markers.sort_by_key(|m| m.time);
-        });
     }
 
     /// Backspace: the previous region (up to 5, cycling).
@@ -1789,7 +1785,7 @@ pub(super) fn next_version(path: &Path) -> PathBuf {
 
 /// Time typed in "Go to": `HH:MM:SS:FF` (like the display), or hours, minutes and seconds
 /// (`1:30`, `90`, `12,5`).
-pub(super) fn parse_time(text: &str, rate: FrameRate) -> Option<Time> {
+pub(crate) fn parse_time(text: &str, rate: FrameRate) -> Option<Time> {
     let t = text.trim().replace(',', ".");
     if t.is_empty() {
         return None;

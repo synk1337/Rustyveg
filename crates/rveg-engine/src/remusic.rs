@@ -386,7 +386,7 @@ mod tests {
         b.rt.sync(&b.p);
         let shape = sounds::Shape::of(b.rt.audio(whip).unwrap().as_ref()).unwrap();
         let whip = sounds::place(&mut b.p, &b.rt, whip, shape, s(3.0), None);
-        b.p.markers.push(crate::model::Marker { time: s(4.0), label: String::new() });
+        b.p.add_marker(crate::model::Marker::new(s(4.0), ""));
 
         // At 150, bars from 0.3 s.
         let new = song(&mut b, "new", 60.0, Some(steady(150.0, 0.3, 0)));
