@@ -185,6 +185,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   beside the master in the mixer.
 - **Music that lowers itself when someone speaks** *(next version)*: one box on the music, and it goes down just before each
   voice, then comes back. Move, cut or record a voice, and it follows. No points to place, and nothing sent: your computer listens.
+- **The right loudness for YouTube, podcasts or the television** *(next version)*: one box, and the whole edit is measured and
+  brought to the level they expect, without distortion. You hear it at once, and a graph shows where it is too quiet.
 - Titles with your own fonts, animated by letter, word or line. SRT and VTT files are read too.
 - Recordings with several sound tracks (OBS): the game, the microphone and the chat each get their own.
 - The volume of each clip on its waveform, and its pitch in semitones.
@@ -286,7 +288,7 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Voice recording on the timeline *(next version)*
 - [x] Buses: several tracks under one volume and the same effects *(next version)*
 - [x] Music that lowers itself when someone speaks *(next version)*
-- [ ] Loudness standards for the web and television
+- [x] Loudness standards for the web and television *(next version)*
 - [ ] VST3 and CLAP plug-ins
 
 #### 0.13 · Professional picture

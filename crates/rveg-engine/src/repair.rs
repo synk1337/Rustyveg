@@ -322,6 +322,7 @@ impl Project {
             r.values(&mut b.pan, |v| v.clamp(-1.0, 1.0));
         }
         r.values(&mut self.master_volume_db, |v| v.min(LOUD));
+        r.0 += usize::from(self.loudness.as_mut().is_some_and(crate::loud::Loudness::tidy));
         for m in &mut self.markers {
             r.set(&mut m.time, |v| v.max(Time::ZERO));
         }

@@ -90,6 +90,9 @@ pub fn target(st: &State) -> Target {
     if let Some(bus) = st.selected_bus.filter(|id| p.bus(*id).is_some()) {
         return Target::Bus(bus);
     }
+    if st.selected_master {
+        return Target::Master;
+    }
     match p.audio_tracks.iter().flat_map(|t| &t.events).find(|e| e.start <= st.cursor && st.cursor < e.end()) {
         Some(e) => Target::Clips(vec![e.id]),
         None => Target::Master,

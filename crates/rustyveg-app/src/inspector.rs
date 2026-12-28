@@ -66,6 +66,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         media_ui(ui, st, media)
     } else if let Some(bus) = st.selected_bus {
         crate::buses_ui::settings(ui, st, bus)
+    } else if st.selected_master {
+        crate::loud_ui::settings(ui, st)
     } else {
         project_ui(ui, st)
     };
@@ -1865,7 +1867,7 @@ pub(crate) fn fx_target(st: &State) -> Option<FxTarget> {
         ([id], _) if edit::audio_event(p, *id).is_some() => Some(FxTarget::AudioEvent(*id)),
         ([], Some((Kind::Video, i))) => p.video_tracks.get(i).map(|t| FxTarget::VideoTrack(t.id)),
         ([], Some((Kind::Audio, i))) => p.audio_tracks.get(i).map(|t| FxTarget::AudioTrack(t.id)),
-        ([], None) => st.selected_bus.map(FxTarget::Bus),
+        ([], None) => st.selected_bus.map(FxTarget::Bus).or(st.selected_master.then_some(FxTarget::Master)),
         _ => None,
     })
 }
@@ -2008,6 +2010,7 @@ pub(crate) const FRAME_SIDES: std::ops::RangeInclusive<u32> = 16..=8192;
 fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
     let rt = st.rt.clone();
     let t = st.cursor;
+    let mut level_asked = false;
     let mut changed = None;
     let p = &mut st.doc.project;
     let rate = p.settings.frame_rate;
@@ -2104,7 +2107,15 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
             changed = Some(n_("Master volume"));
         }
         ui.end_row();
+        theme::name(ui, tr!("Loudness"));
+        let level = p.loudness.as_ref().filter(|l| l.on).map_or_else(|| tr!("As mixed").to_owned(), |l| crate::loud_ui::lufs(l.target));
+        level_asked = ui.button(level).on_hover_text(tr!("The level the whole comes out at. Click for its settings")).clicked();
+        ui.end_row();
     });
+    if level_asked {
+        crate::loud_ui::show(st);
+        return changed;
+    }
     frame_rate_error(ui);
     ui.label(theme::note(tr!("Motion blur only shows in “Best” quality and in exports.")));
     if p.settings.hdr.is_some() {

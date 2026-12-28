@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Align2, Color32, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
 use rveg_core::i18n::{decimal, n_, tr, trc};
 use rveg_core::{FrameRate, Time, tr, trn};
-use rveg_engine::export::{Device, VideoCodec, cards};
+use rveg_engine::export::{Device, Report, VideoCodec, cards};
+use rveg_engine::loud::Loudness;
 use rveg_engine::order::{Framing, GIF_RATES, Lines, Order, Shape, SoundCodec, What};
 use rveg_engine::{Project, ProjectSettings, Runtime};
 use rveg_media::convert;
@@ -23,7 +24,7 @@ const WIDTH: f32 = 780.0;
 /// The list of places.
 const LEFT: f32 = 206.0;
 /// The same whatever is chosen: the window does not jump.
-const HEIGHT: f32 = 404.0;
+const HEIGHT: f32 = 424.0;
 /// Room for the picture.
 const PICTURE: Vec2 = vec2(216.0, 124.0);
 /// An export in the list.
@@ -331,7 +332,7 @@ impl ExportDialog {
         self.target.follow(st);
         self.only_region &= st.region.is_some();
         let range = st.region.filter(|_| self.only_region);
-        let (mut closed, mut start) = (false, false);
+        let (mut closed, mut start, mut loudness) = (false, false, None);
         let window = egui::Window::new(tr!("Export")).id(egui::Id::unique("export")).title_bar(false).resizable(false).pivot(Align2::CENTER_CENTER).default_pos(ctx.viewport_rect().center());
         window.show(ctx, |ui| {
             ui.set_width(WIDTH);
@@ -342,10 +343,13 @@ impl ExportDialog {
             let line = area.left() + LEFT + 10.0;
             self.places(&mut side(ui, Rect::from_min_max(area.min, pos2(area.left() + LEFT, area.bottom())), "places"));
             theme::vline(ui.painter(), line, area.y_range(), 1.0, theme::LINE);
-            self.settings(&mut side(ui, Rect::from_min_max(pos2(line + 12.0, area.top()), area.max), "settings"), st, range);
+            self.settings(&mut side(ui, Rect::from_min_max(pos2(line + 12.0, area.top()), area.max), "settings"), st, range, &mut loudness);
             self.jobs(ui);
             start = self.footer(ui, st, range);
         });
+        if let Some(l) = loudness {
+            st.doc.edit(crate::loud_ui::LABEL, |p| p.loudness = Some(l.clone()));
+        }
         if start {
             let (project, rt) = snapshot();
             self.start(self.path(&st.doc.project.settings), project, rt, range);
@@ -433,7 +437,8 @@ impl ExportDialog {
         }
     }
 
-    fn settings(&mut self, ui: &mut egui::Ui, st: &State, range: Option<(Time, Time)>) {
+    /// `loudness`: that of the project, once changed here.
+    fn settings(&mut self, ui: &mut egui::Ui, st: &State, range: Option<(Time, Time)>, loudness: &mut Option<Loudness>) {
         let s = &st.doc.project.settings;
         let before = self.presets.order;
         let length = range.map_or(st.doc.project.duration(), |(a, b)| b - a);
@@ -469,6 +474,9 @@ impl ExportDialog {
             }
             if let What::Video(codec) = settled(order, s).what {
                 encoding_rows(ui, order, codec, s);
+            }
+            if order.what != What::Gif {
+                *loudness = crate::loud_ui::row(ui, &st.doc.project);
             }
             if order.what == What::Gif || matches!(order.what, What::Video(c) if c != VideoCodec::ProRes) {
                 limit_row(ui, order, self.presets.place);
@@ -820,6 +828,11 @@ fn limit_row(ui: &mut egui::Ui, order: &mut Order, place: Place) {
     ui.end_row();
 }
 
+/// What is said of a file, with the loudness its sound was brought to.
+fn level(text: String, r: &Report) -> String {
+    r.loud.as_ref().map_or(text.clone(), |l| format!("{text} · {}", crate::loud_ui::lufs(l.after.loudness)))
+}
+
 /// An export of the list, with how far it is. Returns whether it is to be stopped, or taken away.
 fn job_row(ui: &mut egui::Ui, job: &Job) -> bool {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), JOB), Sense::hover());
@@ -844,13 +857,13 @@ fn job_row(ui: &mut egui::Ui, job: &Job) -> bool {
             let took = decimal(r.seconds, 1);
             tip = r.path.display().to_string();
             if r.frames == 0 {
-                (tr!("{size} in {secs} s", size = weight, secs = took), theme::TEXT)
+                (level(tr!("{size} in {secs} s", size = weight, secs = took), r), theme::TEXT)
             } else {
                 tip += &format!("\n{}", tr!("{fps} fps, encoded by: {device}", fps = format!("{:.0}", r.frames as f64 / r.seconds.max(1e-3)), device = device_name(r.device)));
                 if let Some(but) = r.but() {
                     tip += &format!("\n{but}");
                 }
-                (tr!("{picture} · {fps} fps · {size} in {secs} s", picture = size_label(r.size), fps = fps_label(r.rate), size = weight, secs = took), theme::TEXT)
+                (level(tr!("{picture} · {fps} fps · {size} in {secs} s", picture = size_label(r.size), fps = fps_label(r.rate), size = weight, secs = took), r), theme::TEXT)
             }
         }
         export_queue::State::Done(Err(e)) => {

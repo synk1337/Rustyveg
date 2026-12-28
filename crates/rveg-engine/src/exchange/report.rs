@@ -95,6 +95,8 @@ pub struct Left {
     pub loud: usize,
     /// Clips whose sound has more than two channels.
     pub channels: usize,
+    /// The sound was brought to a loudness, which these files cannot say.
+    pub loudness: bool,
     /// It is an edit decision list, which knows neither the frame, nor the opacity, nor the volume.
     pub list: bool,
     /// Clips of a list whose speed changes, or that show another timeline.
@@ -122,6 +124,7 @@ impl Left {
         say(self.stretched, &|n| trn!("{n} clip is stretched: it keeps its proportions.", "{n} clips are stretched: they keep their proportions.", n));
         say(self.pans, &|n| trn!("{n} audio track is not in the middle: check it, few programs read it.", "{n} audio tracks are not in the middle: check them, few programs read it.", n));
         say(self.loud, &|n| trn!("{n} clip is louder than +12 dB: it stays at +12.", "{n} clips are louder than +12 dB: they stay at +12.", n));
+        say(usize::from(self.loudness), &|_| tr!("The loudness is not in this file: bring the sound to its level in the other program.").to_owned());
         say(self.channels, &|n| trn!("{n} sound has more than two channels: only the first two are there.", "{n} sounds have more than two channels: only the first two are there.", n));
         out
     }

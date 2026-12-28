@@ -32,6 +32,7 @@ pub mod facecam;
 pub mod folders;
 pub mod gather;
 pub mod highlights;
+pub mod loud;
 mod lost;
 pub mod model;
 pub mod moves;

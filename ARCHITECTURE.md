@@ -87,7 +87,7 @@ Audio chain (stateful, in blocks of 512 samples):
 
 ```
 events (playback rate, gain, fades, automatic crossfades) ─▶ track FX ─▶ track volume/pan
-      ─▶ (bus of the track: bus FX ─▶ bus volume/pan) ─▶ master bus ─▶ master FX ─▶ master volume
+      ─▶ (bus of the track: bus FX ─▶ bus volume/pan) ─▶ master bus ─▶ master FX ─▶ master volume ─▶ loudness
 ```
 
 Foundational choices that matter for what comes next:
@@ -345,6 +345,25 @@ point to lay by hand, and without the pumping of a compressor that listens to an
 - **In the interface**: a section of the Properties panel of a track or a bus, the menus of the headers and of the
   mixer, a mark where it is on. On the timeline the waveform of the music gets smaller, a violet line shows how far it
   goes down, and another one, at the foot of the clips, when someone speaks.
+
+**The whole comes out at a chosen loudness** (`rveg_audio::loud`, `rveg_engine::loud`, `loud_ui`): −14 LUFS for the web, −16 for a
+podcast, −23 and −24 for the television in Europe and in the United States, or any other, with its true peaks under a ceiling.
+- **It is measured like everybody does** (ITU-R BS.1770, EBU R 128): the weighting of the ear, the two gates, true peaks between the
+  samples, the loudness range. The tests are the signals of EBU Tech 3341 and 3342; on music, voices, a film and game recordings it says
+  the same as the `ebur128` of FFmpeg, to a tenth. About 1.3 ms for a second of sound.
+- **One gain for the whole, not a compressor**: a quiet passage stays quiet. What would go over the ceiling is held back
+  (`Leveler`) by a limiter that looks 4 ms ahead, stays down long enough not to distort a bass, and comes back in about 60 ms after a
+  peak alone, slower after a loud passage, so that it does not pump.
+- **The gain is found without hearing it again.** The measure keeps, for each millisecond, its energy and its true peak
+  (`Heard`): 8 bytes, enough to know what any gain and any ceiling would give, the holding of the peaks included. The settings answer while
+  they are dragged, 35 ms for 17 minutes of sound.
+- **What was found is in the project** (`Loudness::found`) with a print of all that makes the sound: opened again, nothing is measured
+  again, and playback starts at the right level. When the sound changes, it is listened to again in the background, once nothing has moved for
+  a second. What changes no sound (a title, a marker, these settings) does not start it again. It is no step of the history.
+- **An export measures what it exports**: a part of the timeline comes out at the level too. The mix is written once, measured
+  on the way, and brought to its level as it is read back by the encoder (`Mix::rework`).
+- **Each timeline has its own**; inside another one it sounds as it was mixed, or it would be brought to a level twice. Other programs are not
+  given it: the report of the export says so.
 
 **The volume of a clip is on the clip** (`timeline/volume.rs`): a line over the whole length of each
 sound, at the height of its volume on the scale of the faders, dragged up and down (Shift: finer;
@@ -2737,7 +2756,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), and as version 7 when something goes down while someone speaks (§ 4.2); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), and as version 8 when a timeline is brought to a loudness (§ 4.2); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older

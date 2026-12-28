@@ -52,7 +52,8 @@ impl Nested {
     pub(crate) fn new(project: &Project, content: Shared<Timeline>, rt: Runtime) -> Nested {
         let shown: HashSet<Id> = Tracks { media: None, video: &content.video_tracks, audio: &content.audio_tracks }.plays().collect();
         let media = project.media.iter().filter(|m| shown.contains(&m.id)).map(|m| bare(project, m, ducks(&content))).collect();
-        let project = Arc::new(project.alone(&content, media));
+        // Inside another one, it sounds as it was mixed.
+        let project = Arc::new(Project { loudness: None, ..project.alone(&content, media) });
         Nested::made(content, project, rt)
     }
 

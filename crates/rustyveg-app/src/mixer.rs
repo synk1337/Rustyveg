@@ -348,7 +348,7 @@ impl Mixer {
         let selected = match which {
             Strip::Track(_, id) => picked.contains(&id),
             Strip::Bus(id) => st.selected_bus == Some(id),
-            Strip::Master => false,
+            Strip::Master => st.selected_master,
         };
         // The whole strip first: what is on it comes in front of it.
         let back = ui.interact(r, uid.with("strip"), Sense::click());
@@ -423,6 +423,11 @@ impl Mixer {
                         crate::duck_ui::show(st, id);
                     }
                 }
+            } else {
+                let resp = ui.interact(head, uid.with("nom"), Sense::click()).on_hover_text(tr!("Everything goes through it last. Click for its settings"));
+                if resp.clicked() || back.clicked() {
+                    st.select_master();
+                }
             }
         }
 
@@ -464,6 +469,15 @@ impl Mixer {
             x += bw + 3.0;
         }
         y += 21.0;
+
+        // ---- The level the whole comes out at ----
+        if which == Strip::Master && r.height() >= 150.0 {
+            let row = Rect::from_min_size(pos2(r.left() + 6.0, y - 1.0), vec2(r.width() - 12.0, 15.0));
+            if crate::loud_ui::chip(ui, st, row, uid.with("loudness")) {
+                crate::loud_ui::show(st);
+            }
+            y += if r.height() < 170.0 { 16.0 } else { 19.0 };
+        }
 
         // In a low panel the fader comes first: no name under the pan, and only the levels that have
         // their name.

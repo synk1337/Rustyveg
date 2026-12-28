@@ -44,9 +44,10 @@ pub fn describe(p: &Project, facts: &HashMap<Id, Facts>, of: &HashMap<Id, Id>, b
     let name = p.open_timeline.and_then(|id| p.media_item(id)).map(|m| m.name.clone()).unwrap_or_default();
     d.sequence((p.open_timeline, None), name);
     let left = &mut d.out.left;
+    left.loudness = p.loudness.as_ref().is_some_and(|l| l.on);
     if list {
         // Said once for all.
-        *left = Left { list, stretched: 0, pans: 0, loud: 0, ..std::mem::take(left) };
+        *left = Left { list, loudness: false, stretched: 0, pans: 0, loud: 0, ..std::mem::take(left) };
     }
     d.out
 }

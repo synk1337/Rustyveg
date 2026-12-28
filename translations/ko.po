@@ -1056,6 +1056,10 @@ msgstr "녹음된 그대로"
 msgid "As large as its own proportions ask"
 msgstr "화면 비율에 맞는 크기"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+msgid "As mixed"
+msgstr "믹스 상태"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Asked again at the next start"
 msgstr "다음에 시작할 때 다시 묻습니다"
@@ -1099,6 +1103,10 @@ msgstr "커서 위치"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "커서 위치에 (필요하면 그곳에 키프레임 생성)"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "At the level of:"
+msgstr "다음 레벨로:"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "At the project's cursor, pushing what follows"
@@ -1152,7 +1160,7 @@ msgstr "오디오 파일"
 msgid "Audio generator (sound effect)"
 msgstr "오디오 생성기 (효과음)"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Audio master"
 msgstr "오디오 마스터"
 
@@ -1759,6 +1767,14 @@ msgstr "플레어 요소의 밝기"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Bring the edge being trimmed (or the nearest one of the selection) to the cursor"
 msgstr "트리밍 중인 가장자리(또는 선택 항목에서 가장 가까운 가장자리)를 커서로 가져오기"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Bring the sound to this level"
+msgstr "소리를 이 레벨로 맞추기"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Bring the whole to the level YouTube, podcasts or the television expect. Click for its settings"
+msgstr "전체를 YouTube, 팟캐스트, 텔레비전이 요구하는 레벨로 맞춥니다. 클릭하면 설정이 열립니다"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Brings the colors of the clip (or the selected clips) closer to this image: lift, gamma and gain wheels and saturation in the Color panel"
@@ -2784,6 +2800,10 @@ msgstr "돌아오는 시간"
 msgid "Comes in"
 msgstr "등장"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Comes out"
+msgstr "출력"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Comic book"
 msgstr "만화책"
@@ -3229,6 +3249,10 @@ msgstr "커브"
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/creative.rs
 msgid "Custom"
 msgstr "사용자 지정"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Custom level"
+msgstr "사용자 지정 레벨"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Custom progress (Properties panel): a curve replaces it"
@@ -4601,6 +4625,10 @@ msgstr "말할 때마다 단어가 빛나요"
 msgid "Everything but the chosen color"
 msgstr "선택한 색 이외의 전체"
 
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Everything goes through it last. Click for its settings"
+msgstr "모든 소리가 마지막으로 지나가는 곳입니다. 클릭하면 설정이 열립니다"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "Everything happens on this computer: no sound is sent anywhere."
 msgstr "모든 작업은 이 컴퓨터에서 이루어지며 소리는 전송되지 않습니다."
@@ -5512,6 +5540,10 @@ msgstr "전환으로 검은 화면에서: “전환” 패널에서 여기로 �
 msgid "From bottom to top; a tall picture is climbed whole"
 msgstr "아래에서 위로. 세로로 긴 그림은 전체를 훑습니다"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "From its quiet passages to its loud ones: small for a video that is loud all along, large for a film"
+msgstr "조용한 부분에서 큰 부분까지의 폭: 내내 큰 비디오에서는 작고, 영화에서는 큽니다"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "From left to right; a panorama is crossed from one end to the other"
 msgstr "왼쪽에서 오른쪽으로. 파노라마는 끝에서 끝까지 훑습니다"
@@ -6289,6 +6321,10 @@ msgstr "고음: 주파수"
 msgid "High: gain"
 msgstr "고음: 게인"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Highest peak"
+msgstr "가장 높은 피크"
+
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/title.rs
 msgid "Highlight"
 msgstr "강조 표시"
@@ -6428,6 +6464,14 @@ msgstr "프레임이 움직이는 동안 셔터가 열려 있는 정도: 0%는 �
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "셔터가 열려 있는 정도: 50%는 영화 카메라처럼, 100%는 매우 강하게. 프레임 레이트와 관계없이 모든 영상에 적용됩니다."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "How loud it is over three seconds. Click to go there"
+msgstr "3초 동안의 라우드니스입니다. 클릭하면 그곳으로 이동합니다"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "How loud the whole is to the ear, silences left out. The nearer to 0, the louder"
+msgstr "무음을 뺀, 귀에 들리는 전체의 크기입니다. 0에 가까울수록 큽니다"
 
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "How loud your voice is: up to about two thirds is right. In the red, it is distorted: speak further away, or lower the microphone in the settings of the system"
@@ -6817,6 +6861,10 @@ msgstr "색 분리: 색조, 채도, 휘도"
 msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
 msgstr "열려 있는 타임라인의 클립이 됩니다. 탭을 트랙으로 끌어도 됩니다"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "It cannot get louder: its peaks are too far above the rest. Lower the loudest sounds in the mix."
+msgstr "더 키울 수 없습니다: 피크가 나머지보다 너무 높습니다. 믹스에서 가장 큰 소리를 낮추세요."
+
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It does not work here: {error}"
 msgstr "여기서는 작동하지 않습니다: {error}"
@@ -6848,6 +6896,10 @@ msgstr "{from}부터 {to}까지 자체 트래킹된 움직임이 있습니다. �
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "다른 모든 소리가 들어 있습니다: 함께 재생하면 모두 두 번 들립니다"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "It is already at this level."
+msgstr "이미 이 레벨입니다."
 
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It is already down when the voice starts"
@@ -6956,6 +7008,10 @@ msgstr "원래 색"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Its own timeline, {width} × {height}: the other one stays as it was"
 msgstr "별도의 타임라인, {width} × {height}: 다른 타임라인은 그대로입니다"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Its peaks are held back a lot: it may sound flat. Lower the loudest sounds in the mix, or ask for less."
+msgstr "피크가 많이 눌립니다: 밋밋하게 들릴 수 있습니다. 믹스에서 가장 큰 소리를 낮추거나 레벨을 낮추세요."
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Its picture does not have the size of this timeline"
@@ -7855,6 +7911,18 @@ msgstr "반복 애니메이션"
 msgid "Loud and safe (master)"
 msgstr "크고 안전하게 (마스터)"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudest moment"
+msgstr "가장 큰 순간"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudness"
+msgstr "라우드니스"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudness range"
+msgstr "라우드니스 범위"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Low cut"
 msgstr "로우 컷"
@@ -7938,6 +8006,10 @@ msgstr "MEDIA NOT FOUND"
 #: crates/rveg-video/src/generator.rs
 msgid "MEDIA OFFLINE"
 msgstr "MEDIA OFFLINE"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Made for"
+msgstr "용도"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Magazine print"
@@ -8057,15 +8129,15 @@ msgid "Mask · {n} window"
 msgid_plural "Mask · {n} windows"
 msgstr[0] "마스크 · 윈도우 {n}개"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master"
 msgstr "마스터"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Master bus FX (audio)"
 msgstr "마스터 버스 효과 (오디오)"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master volume"
 msgstr "마스터 볼륨"
 
@@ -8138,6 +8210,10 @@ msgstr "매트: 남는 부분을 흰색으로 보여 가장자리를 확인합�
 #: crates/rveg-audio/src/effects.rs
 msgid "Maximum reduction"
 msgstr "최대 감소량"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Measuring the loudness: {percent}%"
+msgstr "라우드니스 측정 중: {percent}%"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Media"
@@ -8982,6 +9058,10 @@ msgstr "그쪽에 선택한 다른 이벤트가 없습니다"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "No other track can lower it. Put the voices on a track of their own."
 msgstr "이것을 낮출 수 있는 다른 트랙이 없습니다. 목소리를 별도의 트랙에 두세요."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "No peak needs holding back."
+msgstr "누를 피크가 없습니다."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "No pictures left beyond this cut: trim one of the clips first"
@@ -10162,6 +10242,14 @@ msgstr "중간에 멈춤"
 msgid "Peak luminance: that of the mastering display. 1000 cd/m² is almost always right."
 msgstr "피크 휘도: 마스터링 디스플레이의 휘도입니다. 거의 항상 1000 cd/m²가 적당합니다."
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Peaks at most"
+msgstr "피크 최대"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Peaks held back by {n} dB at most, {percent}% of the time."
+msgstr "피크를 최대 {n} dB 누름, 전체 시간의 {percent}%."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Pen"
 msgstr "펜"
@@ -10429,6 +10517,10 @@ msgstr "어디서나 재생됨"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Plop"
 msgstr "퐁"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Podcast"
+msgstr "팟캐스트"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Podcast voice"
@@ -14023,6 +14115,14 @@ msgstr "청록 스릴러"
 msgid "Telephone"
 msgstr "전화"
 
+#: crates/rveg-engine/src/loud.rs
+msgid "Television, Europe"
+msgstr "텔레비전, 유럽"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Television, United States"
+msgstr "텔레비전, 미국"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Temperature"
 msgstr "색온도"
@@ -14359,6 +14459,10 @@ msgstr "그래픽 카드로 인코딩합니다: 비슷한 파일 크기에 몇 �
 msgid "The height of the camera, of that of the picture"
 msgstr "화면 높이에 대한 카메라의 높이"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The highest the sound gets, between its samples too. At −1, it still does not clip once compressed in MP3 or AAC"
+msgstr "샘플 사이까지 포함해 소리가 닿는 가장 높은 값입니다. −1이면 MP3나 AAC로 압축한 뒤에도 깨지지 않습니다"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "설치 프로그램이 준비되고 확인되었습니다. 편집기가 닫히고(프로젝트를 먼저 저장) 최신 버전으로 다시 열립니다."
@@ -14399,6 +14503,10 @@ msgstr "대비를 조정해도 변하지 않는 레벨 (0.41 = 18% 회색)"
 msgid "The level goes up and down in rhythm."
 msgstr "레벨이 리듬에 맞춰 오르내립니다."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The level the whole comes out at. Click for its settings"
+msgstr "전체가 출력되는 레벨입니다. 클릭하면 설정이 열립니다"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The light follows an object: click it in the preview, a cross follows it by itself"
 msgstr "빛이 대상을 따라갑니다: 미리보기에서 클릭하면 십자가 저절로 따라갑니다"
@@ -14434,6 +14542,14 @@ msgstr "찾은 것 전체 목록"
 #: crates/rveg-video/src/flare.rs
 msgid "The long line of the anamorphic lenses of cinema"
 msgstr "영화용 아나모픽 렌즈의 긴 라인"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The loudest three seconds"
+msgstr "가장 큰 3초"
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "The loudness is not in this file: bring the sound to its level in the other program."
+msgstr "라우드니스는 이 파일에 들어 있지 않습니다: 다른 프로그램에서 소리를 그 레벨로 맞추세요."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
@@ -14917,6 +15033,10 @@ msgstr "목소리가 높아지거나 낮아져도 생쥐나 거인이 아니라 
 msgid "The whites (black doesn't move)"
 msgstr "흰색 (검정은 그대로)"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole comes out at {level}. Click for its settings"
+msgstr "전체가 {level}(으)로 출력됩니다. 클릭하면 설정이 열립니다"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The whole flare"
 msgstr "플레어 전체"
@@ -14949,6 +15069,10 @@ msgstr "화면 전체를 검은 배경 위에"
 msgid "The whole picture, over itself enlarged and blurred"
 msgstr "화면 전체를, 확대해 흐리게 한 같은 화면 위에"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole sound is turned up or down once and for all, and its highest peaks are held back so that nothing clips. It is the last thing it goes through, when it plays as in exports: the mix itself stays as it is"
+msgstr "소리 전체를 한 번에 키우거나 줄이고, 아무것도 깨지지 않도록 가장 높은 피크를 누릅니다. 재생할 때나 내보낼 때나 마지막으로 거치는 단계입니다: 믹스 자체는 그대로입니다"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "The whole source visible, with bars if needed"
 msgstr "소스 전체를 표시하고 필요하면 검은 띠 추가"
@@ -14956,6 +15080,10 @@ msgstr "소스 전체를 표시하고 필요하면 검은 띠 추가"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The whole source, upright, at the output's proportions"
 msgstr "소스 전체를 똑바로, 출력 화면비로"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole timeline is listened to, to know how loud it is. The work goes on meanwhile"
+msgstr "얼마나 큰지 알기 위해 타임라인 전체를 듣습니다. 그동안 작업을 계속할 수 있습니다"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The width of the camera, of that of the picture"
@@ -15012,6 +15140,10 @@ msgstr "그곳에는 이 트랙의 소리가 없습니다"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "There is no video in the project"
 msgstr "프로젝트에 동영상이 없습니다"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "There is nothing to hear yet."
+msgstr "아직 들을 것이 없습니다."
 
 #: crates/rveg-video/src/creative.rs
 msgid "Thermal"
@@ -15734,9 +15866,17 @@ msgstr "이미지를 시계 반대 방향으로 90° 회전"
 msgid "Turn tracking into keyframes"
 msgstr "추적을 키프레임으로 변환"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Turned down by {n} dB."
+msgstr "{n} dB 낮춤."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Turned off, it keeps its strength: turn it off and on to compare."
 msgstr "꺼도 강도가 유지됩니다: 껐다 켜서 비교하세요."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Turned up by {n} dB."
+msgstr "{n} dB 높임."
 
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
@@ -16174,7 +16314,7 @@ msgstr "목소리, 음악, 효과음"
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr "목소리는 말한 자리에 저절로 놓입니다. 일부 무선 마이크와 목소리를 바꾸는 일부 프로그램은 알리지 않고 늦습니다: 항상 늦게 들어오면 얼마나 늦는지 여기에 적으세요"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "볼륨"
 
@@ -16329,6 +16469,10 @@ msgstr "물결 글자"
 #: crates/rveg-video/src/transition.rs
 msgid "Wavy wipe down"
 msgstr "아래로 물결 와이프"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Web video, music"
+msgstr "웹 비디오, 음악"
 
 #: crates/rveg-video/src/title.rs
 msgid "Weight"
@@ -16527,6 +16671,10 @@ msgstr "화이트 밸런스: 색온도 {temperature}, 틴트 {tint}"
 msgid "White outline"
 msgstr "흰색 외곽선"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Who the video is for: each asks for its own level"
+msgstr "비디오의 용도: 저마다 요구하는 레벨이 있습니다"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Whole"
 msgstr "전체"
@@ -16686,6 +16834,10 @@ msgstr "XML: Premiere, Resolve, Vegas"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "You already have everything “{name}” holds"
 msgstr "“{name}”에 든 것은 이미 모두 있습니다"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "YouTube and Spotify turn down what is louder, and what is quieter sounds weak beside the others. Spotify asks for −14 LUFS; YouTube, TikTok and Instagram do not publish theirs: −14 is what most people use"
+msgstr "YouTube와 Spotify는 더 큰 소리를 낮추고, 더 작은 소리는 다른 것 옆에서 약하게 들립니다. Spotify는 −14 LUFS를 요구합니다. YouTube, TikTok, Instagram은 값을 공개하지 않으며, −14가 가장 많이 쓰입니다"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "YouTube, television"
@@ -17110,6 +17262,10 @@ msgstr "그래픽 카드 확인 중…"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "looped region playback"
 msgstr "구간 반복 재생"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "loudness: {level} LUFS ({gain} dB, peaks held back by {held} dB at most)"
+msgstr "라우드니스: {level} LUFS ({gain} dB, 피크를 최대 {held} dB 누름)"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "low"
@@ -17978,6 +18134,14 @@ msgid "{n} cut: the project is {length} shorter"
 msgid_plural "{n} cuts: the project is {length} shorter"
 msgstr[0] "{n}곳을 잘라 프로젝트가 {length} 짧아졌습니다"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "{n} dB too loud for this level."
+msgstr "이 레벨보다 {n} dB 큽니다."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "{n} dB too quiet for this level."
+msgstr "이 레벨보다 {n} dB 작습니다."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
 msgid_plural "{n} effects copied"
@@ -18776,9 +18940,21 @@ msgstr "“{text}”: 1~{max} fps 사이의 프레임 속도를 입력하세요"
 msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "“{text}”: 타임코드(00:01:30:12) 또는 초(90.5)를 입력하세요"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−16 LUFS: what Apple Podcasts asks for"
+msgstr "−16 LUFS: Apple Podcasts가 요구하는 값"
+
 #: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1: 완전히 왼쪽 · 0: 중앙 · 1: 완전히 오른쪽"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−23 LUFS: the EBU R 128 standard, required by the channels"
+msgstr "−23 LUFS: 방송사가 요구하는 EBU R 128 표준"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−24 LUFS and peaks at −2: the ATSC A/85 standard, required by the channels"
+msgstr "−24 LUFS, 피크 −2: 방송사가 요구하는 ATSC A/85 표준"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgctxt "bars"

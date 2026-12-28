@@ -1069,6 +1069,10 @@ msgstr "Kaydedildiği gibi"
 msgid "As large as its own proportions ask"
 msgstr "Kendi oranlarının gerektirdiği kadar büyük"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+msgid "As mixed"
+msgstr "Mikste"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Asked again at the next start"
 msgstr "Bir sonraki açılışta yeniden sorulur"
@@ -1112,6 +1116,10 @@ msgstr "İmleçte"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "İmleçte (gerekirse orada bir ana kare oluşturulur)"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "At the level of:"
+msgstr "Şunun düzeyinde:"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "At the project's cursor, pushing what follows"
@@ -1165,7 +1173,7 @@ msgstr "Ses dosyaları"
 msgid "Audio generator (sound effect)"
 msgstr "Ses üreteci (efekt sesi)"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Audio master"
 msgstr "Ana ses çıkışı"
 
@@ -1772,6 +1780,14 @@ msgstr "Parlama öğesinin parlaklığı"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Bring the edge being trimmed (or the nearest one of the selection) to the cursor"
 msgstr "Kırpılan kenarı (veya seçimin en yakın kenarını) imlece getir"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Bring the sound to this level"
+msgstr "Sesi bu düzeye getir"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Bring the whole to the level YouTube, podcasts or the television expect. Click for its settings"
+msgstr "Bütünü YouTube'un, podcast'lerin veya televizyonun beklediği düzeye getirir. Ayarları için tıklayın"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Brings the colors of the clip (or the selected clips) closer to this image: lift, gamma and gain wheels and saturation in the Color panel"
@@ -2799,6 +2815,10 @@ msgstr "Geri gelme süresi"
 msgid "Comes in"
 msgstr "Giriş"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Comes out"
+msgstr "Çıkışta"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Comic book"
 msgstr "Çizgi roman"
@@ -3246,6 +3266,10 @@ msgstr "Eğriler"
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/creative.rs
 msgid "Custom"
 msgstr "Özel"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Custom level"
+msgstr "Özel düzey"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Custom progress (Properties panel): a curve replaces it"
@@ -4623,6 +4647,10 @@ msgstr "Her kelime sen söyleyince parlıyor"
 msgid "Everything but the chosen color"
 msgstr "Seçilen renk dışında her şey"
 
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Everything goes through it last. Click for its settings"
+msgstr "Tüm ses en son buradan geçer. Ayarları için tıklayın"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "Everything happens on this computer: no sound is sent anywhere."
 msgstr "Her şey bu bilgisayarda olur: hiçbir ses gönderilmez."
@@ -5537,6 +5565,10 @@ msgstr "Geçişle siyahtan: “Geçişler” panelinden buraya bir tane sürükl
 msgid "From bottom to top; a tall picture is climbed whole"
 msgstr "Aşağıdan yukarıya; uzun bir görüntü baştan sona taranır"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "From its quiet passages to its loud ones: small for a video that is loud all along, large for a film"
+msgstr "Sessiz bölümlerden yüksek bölümlere: baştan sona yüksek bir videoda küçük, bir filmde büyüktür"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "From left to right; a panorama is crossed from one end to the other"
 msgstr "Soldan sağa; bir panorama uçtan uca taranır"
@@ -6317,6 +6349,10 @@ msgstr "Tiz: frekans"
 msgid "High: gain"
 msgstr "Tiz: gain"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Highest peak"
+msgstr "En yüksek tepe"
+
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/title.rs
 msgid "Highlight"
 msgstr "Vurgula"
@@ -6456,6 +6492,14 @@ msgstr "Çerçeve hareket ederken deklanşörün açık kalma süresi: %0 net, %
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "Deklanşörün açık kalma süresi: %50 sinema kamerası gibi, %100 çok güçlü. Kare hızı ne olursa olsun her videoya uygulanır."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "How loud it is over three seconds. Click to go there"
+msgstr "Üç saniye boyunca ne kadar yüksek olduğu. Oraya gitmek için tıklayın"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "How loud the whole is to the ear, silences left out. The nearer to 0, the louder"
+msgstr "Sessizlikler dışında bütünün kulağa ne kadar yüksek geldiği. 0'a ne kadar yakınsa o kadar yüksek"
 
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "How loud your voice is: up to about two thirds is right. In the red, it is distorted: speak further away, or lower the microphone in the settings of the system"
@@ -6845,6 +6889,10 @@ msgstr "Bir rengi ayır: ton, doygunluk, luminans"
 msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
 msgstr "Açık zaman çizelgesinin bir klibi olur; ya da sekmesini izlere sürükleyin"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "It cannot get louder: its peaks are too far above the rest. Lower the loudest sounds in the mix."
+msgstr "Daha yüksek olamaz: tepeleri geri kalanın çok üzerinde. Mikste en yüksek sesleri kısın."
+
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It does not work here: {error}"
 msgstr "Burada çalışmıyor: {error}"
@@ -6876,6 +6924,10 @@ msgstr "Kendi izlenen hareketi var, {from} ile {to} arasında: taşımak onu bun
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "Diğerlerinin hepsini içerir: onlarla birlikte her şey iki kez duyulur"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "It is already at this level."
+msgstr "Zaten bu düzeyde."
 
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It is already down when the voice starts"
@@ -6984,6 +7036,10 @@ msgstr "Kendi renkleri"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Its own timeline, {width} × {height}: the other one stays as it was"
 msgstr "Kendi zaman çizelgesi, {width} × {height}: diğeri olduğu gibi kalır"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Its peaks are held back a lot: it may sound flat. Lower the loudest sounds in the mix, or ask for less."
+msgstr "Tepeleri çok fazla tutuluyor: ses düz gelebilir. Mikste en yüksek sesleri kısın veya daha azını isteyin."
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Its picture does not have the size of this timeline"
@@ -7885,6 +7941,18 @@ msgstr "Döngü animasyonu"
 msgid "Loud and safe (master)"
 msgstr "Yüksek ve güvenli (ana çıkış)"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudest moment"
+msgstr "En yüksek an"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudness"
+msgstr "Gürlük"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudness range"
+msgstr "Gürlük aralığı"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Low cut"
 msgstr "Alçak kesme"
@@ -7968,6 +8036,10 @@ msgstr "MEDYA BULUNAMADI"
 #: crates/rveg-video/src/generator.rs
 msgid "MEDIA OFFLINE"
 msgstr "MEDYA CEVRIMDISI"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Made for"
+msgstr "Kullanım yeri"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Magazine print"
@@ -8089,15 +8161,15 @@ msgid_plural "Mask · {n} windows"
 msgstr[0] "Maske · {n} pencere"
 msgstr[1] "Maske · {n} pencere"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master"
 msgstr "Ana çıkış"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Master bus FX (audio)"
 msgstr "Ana çıkış efektleri (ses)"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master volume"
 msgstr "Ana ses düzeyi"
 
@@ -8172,6 +8244,10 @@ msgstr "Maske: kenarı denetlemek için, kalan kısım beyaz"
 #: crates/rveg-audio/src/effects.rs
 msgid "Maximum reduction"
 msgstr "Azami azaltma"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Measuring the loudness: {percent}%"
+msgstr "Gürlük ölçülüyor: %{percent}"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Media"
@@ -9016,6 +9092,10 @@ msgstr "O tarafta seçili başka klip yok"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "No other track can lower it. Put the voices on a track of their own."
 msgstr "Başka hiçbir parça onu kısamaz. Konuşmaları kendi parçalarına koyun."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "No peak needs holding back."
+msgstr "Tutulması gereken tepe yok."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "No pictures left beyond this cut: trim one of the clips first"
@@ -10211,6 +10291,14 @@ msgstr "Ortada duraklama"
 msgid "Peak luminance: that of the mastering display. 1000 cd/m² is almost always right."
 msgstr "Tepe luminans: mastering ekranınınki. 1000 cd/m² neredeyse her zaman doğrudur."
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Peaks at most"
+msgstr "Tepeler en çok"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Peaks held back by {n} dB at most, {percent}% of the time."
+msgstr "Tepeler en çok {n} dB tutuldu, sürenin %{percent} kadarında."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Pen"
 msgstr "Kalem"
@@ -10478,6 +10566,10 @@ msgstr "Her yerde çalar"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Plop"
 msgstr "Plop"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Podcast"
+msgstr "Podcast"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Podcast voice"
@@ -14081,6 +14173,14 @@ msgstr "Camgöbeği gerilim"
 msgid "Telephone"
 msgstr "Telefon"
 
+#: crates/rveg-engine/src/loud.rs
+msgid "Television, Europe"
+msgstr "Televizyon, Avrupa"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Television, United States"
+msgstr "Televizyon, ABD"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Temperature"
 msgstr "Sıcaklık"
@@ -14417,6 +14517,10 @@ msgstr "Ekran kartı kodlar: birkaç kat daha hızlı, dosya boyutu aşağı yuk
 msgid "The height of the camera, of that of the picture"
 msgstr "Kameranın, görüntünün yüksekliğine göre yüksekliği"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The highest the sound gets, between its samples too. At −1, it still does not clip once compressed in MP3 or AAC"
+msgstr "Örneklerinin arası dahil, sesin ulaştığı en yüksek nokta. −1'de, MP3 veya AAC olarak sıkıştırıldığında da kırpılmaz"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "Yükleyici hazır ve doğrulandı. Düzenleyici kapanacak (önce proje kaydedilir), ardından güncel hâliyle yeniden açılacak."
@@ -14457,6 +14561,10 @@ msgstr "Kontrastın sabit bıraktığı seviye (0,41 = %18 gri)"
 msgid "The level goes up and down in rhythm."
 msgstr "Seviye ritimle yükselip alçalır."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The level the whole comes out at. Click for its settings"
+msgstr "Bütünün çıktığı düzey. Ayarları için tıklayın"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The light follows an object: click it in the preview, a cross follows it by itself"
 msgstr "Işık bir nesneyi izler: önizlemede üzerine tıklayın, bir artı onu kendiliğinden izler"
@@ -14492,6 +14600,14 @@ msgstr "Bulunan her şeyin listesi"
 #: crates/rveg-video/src/flare.rs
 msgid "The long line of the anamorphic lenses of cinema"
 msgstr "Sinemadaki anamorfik merceklerin uzun çizgisi"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The loudest three seconds"
+msgstr "En yüksek üç saniye"
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "The loudness is not in this file: bring the sound to its level in the other program."
+msgstr "Gürlük bu dosyada yok: sesi öteki programda kendi düzeyine getirin."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
@@ -14977,6 +15093,10 @@ msgstr "Ses tizleşir ya da pesleşir ve aynı kişinin sesi olarak kalır; ne f
 msgid "The whites (black doesn't move)"
 msgstr "Beyazlar (siyah kıpırdamaz)"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole comes out at {level}. Click for its settings"
+msgstr "Bütün {level} düzeyinde çıkar. Ayarları için tıklayın"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The whole flare"
 msgstr "Parlamanın tamamı"
@@ -15009,6 +15129,10 @@ msgstr "Görüntünün tamamı, siyah üzerinde"
 msgid "The whole picture, over itself enlarged and blurred"
 msgstr "Görüntünün tamamı, büyütülmüş ve bulanık hâlinin üzerinde"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole sound is turned up or down once and for all, and its highest peaks are held back so that nothing clips. It is the last thing it goes through, when it plays as in exports: the mix itself stays as it is"
+msgstr "Tüm ses bir kereliğine yükseltilir veya kısılır, en yüksek tepeleri de hiçbir şey kırpılmasın diye tutulur. Dışa aktarmada olduğu gibi oynatırken de geçtiği son aşamadır: miksin kendisi değişmez"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "The whole source visible, with bars if needed"
 msgstr "Kaynağın tamamı görünür, gerekirse siyah bantlarla"
@@ -15016,6 +15140,10 @@ msgstr "Kaynağın tamamı görünür, gerekirse siyah bantlarla"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The whole source, upright, at the output's proportions"
 msgstr "Tüm kaynak, düz, çıkışın en-boy oranında"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole timeline is listened to, to know how loud it is. The work goes on meanwhile"
+msgstr "Ne kadar yüksek olduğunu bilmek için tüm zaman çizelgesi dinlenir. Bu sırada çalışmaya devam edilebilir"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The width of the camera, of that of the picture"
@@ -15072,6 +15200,10 @@ msgstr "Orada bu parçanın sesi yok"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "There is no video in the project"
 msgstr "Projede video yok"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "There is nothing to hear yet."
+msgstr "Henüz duyulacak bir şey yok."
 
 #: crates/rveg-video/src/creative.rs
 msgid "Thermal"
@@ -15795,9 +15927,17 @@ msgstr "Görüntüyü 90° saat yönünün tersine döndür"
 msgid "Turn tracking into keyframes"
 msgstr "İzlemeyi anahtar karelere dönüştür"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Turned down by {n} dB."
+msgstr "{n} dB kısıldı."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Turned off, it keeps its strength: turn it off and on to compare."
 msgstr "Kapatıldığında gücünü korur: karşılaştırmak için kapatıp açın."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Turned up by {n} dB."
+msgstr "{n} dB yükseltildi."
 
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
@@ -16235,7 +16375,7 @@ msgstr "İnsan sesi, müzik ve efekt sesleri"
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr "Sesler, söylediğin yere kendiliğinden yerleşir. Bazı kablosuz mikrofonlar ve sesi değiştiren bazı programlar haber vermeden gecikir: seninki hep geç geliyorsa ne kadar olduğunu buraya yaz"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "Ses düzeyi"
 
@@ -16390,6 +16530,10 @@ msgstr "Dalgalı yazı"
 #: crates/rveg-video/src/transition.rs
 msgid "Wavy wipe down"
 msgstr "Aşağı dalgalı silme"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Web video, music"
+msgstr "Web videosu, müzik"
 
 #: crates/rveg-video/src/title.rs
 msgid "Weight"
@@ -16589,6 +16733,10 @@ msgstr "Beyaz dengesi: sıcaklık {temperature}, renk tonu {tint}"
 msgid "White outline"
 msgstr "Beyaz kontur"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Who the video is for: each asks for its own level"
+msgstr "Videonun kimin için olduğu: her biri kendi düzeyini ister"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Whole"
 msgstr "Tamamı"
@@ -16748,6 +16896,10 @@ msgstr "XML: Premiere, Resolve, Vegas"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "You already have everything “{name}” holds"
 msgstr "“{name}” içindekilerin hepsi zaten sizde"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "YouTube and Spotify turn down what is louder, and what is quieter sounds weak beside the others. Spotify asks for −14 LUFS; YouTube, TikTok and Instagram do not publish theirs: −14 is what most people use"
+msgstr "YouTube ve Spotify daha yüksek olanı kısar, daha alçak olan da ötekilerin yanında zayıf kalır. Spotify −14 LUFS ister; YouTube, TikTok ve Instagram kendi değerlerini yayımlamaz: en çok −14 kullanılır"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "YouTube, television"
@@ -17172,6 +17324,10 @@ msgstr "ekran kartı aranıyor…"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "looped region playback"
 msgstr "döngülü bölge oynatma"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "loudness: {level} LUFS ({gain} dB, peaks held back by {held} dB at most)"
+msgstr "gürlük: {level} LUFS ({gain} dB, tepeler en çok {held} dB tutuldu)"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "low"
@@ -18071,6 +18227,14 @@ msgid_plural "{n} cuts: the project is {length} shorter"
 msgstr[0] "{n} kesim: proje {length} kısaldı"
 msgstr[1] "{n} kesim: proje {length} kısaldı"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "{n} dB too loud for this level."
+msgstr "Bu düzey için {n} dB fazla yüksek."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "{n} dB too quiet for this level."
+msgstr "Bu düzey için {n} dB fazla alçak."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
 msgid_plural "{n} effects copied"
@@ -18951,9 +19115,21 @@ msgstr "“{text}”: 1 ile {max} fps arasında bir kare hızı yazın"
 msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "“{text}”: bir zaman kodu (00:01:30:12) veya saniye (90,5) yazın"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−16 LUFS: what Apple Podcasts asks for"
+msgstr "−16 LUFS: Apple Podcasts'in istediği"
+
 #: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1: tam sol · 0: orta · 1: tam sağ"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−23 LUFS: the EBU R 128 standard, required by the channels"
+msgstr "−23 LUFS: kanalların zorunlu tuttuğu EBU R 128 standardı"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−24 LUFS and peaks at −2: the ATSC A/85 standard, required by the channels"
+msgstr "−24 LUFS ve −2'de tepeler: kanalların zorunlu tuttuğu ATSC A/85 standardı"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgctxt "bars"

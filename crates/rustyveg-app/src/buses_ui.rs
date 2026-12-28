@@ -26,15 +26,16 @@ impl State {
     pub fn select_bus(&mut self, id: Id) {
         self.selection.clear();
         self.transitions.ids.clear();
-        (self.selected_track, self.selected_media, self.selected_bus) = (None, None, Some(id));
+        (self.selected_track, self.selected_media, self.selected_bus, self.selected_master) = (None, None, Some(id), false);
     }
 
-    /// Once a frame: the bus is no longer chosen when it is gone, or when something else is.
+    /// Once a frame: the bus is no longer chosen when it is gone, or when something else is; nor the master bus.
     pub fn settle_bus(&mut self) {
         let other = !self.selection.is_empty() || !self.transitions.ids.is_empty() || self.selected_track.is_some() || self.selected_media.is_some();
         if other || self.selected_bus.is_some_and(|id| self.doc.project.bus(id).is_none()) {
             self.selected_bus = None;
         }
+        self.selected_master &= !other && self.selected_bus.is_none();
         if self.name_bus.is_some() && self.name_bus != self.selected_bus {
             self.name_bus = None;
         }

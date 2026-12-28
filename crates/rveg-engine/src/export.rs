@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 use std::sync::{OnceLock, Condvar, Mutex, MutexGuard};
 use std::time::Instant;
 
+use rveg_audio::loud::{Fitted as Leveled, Leveler, Meter};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_media::convert::{self, Fit, Fitted};
@@ -23,7 +24,7 @@ use rveg_media::{EncodeOptions, Encoder, Mix};
 pub use rveg_media::{Device, VideoCodec, cards};
 use rveg_video::Coding;
 
-use crate::duck;
+use crate::{duck, loud};
 use crate::order::{Lines, Order, What};
 use crate::render_audio::render_audio_to;
 use crate::{Node, Project, Runtime, run};
@@ -112,6 +113,8 @@ pub struct Report {
     pub rate: FrameRate,
     /// Frames of slow motion asked of the AI engine, that the optical flow made ([`crate::between`]).
     pub without_ai: u64,
+    /// How its sound was brought to the loudness of the project.
+    pub loud: Option<Leveled>,
 }
 
 impl Report {
@@ -369,16 +372,33 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     progress.total.store(total, Ordering::Relaxed);
     let cancelled = || if progress.cancel.load(Ordering::Relaxed) { Err(tr(CANCELLED).to_owned()) } else { Ok(()) };
     cancelled()?;
-    let mut report = Report { path: out.to_path_buf(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate, without_ai: 0 };
+    let mut report = Report { path: out.to_path_buf(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate, without_ai: 0, loud: None };
     let missed = crate::between::missed();
     // What goes down while someone speaks: all the voices have to be known.
     let Some((spoken, voices)) = duck::ready(own, rt, &|_| !progress.cancel.load(Ordering::Relaxed)) else { return Err(tr(CANCELLED).to_owned()) };
+    // Brought to its loudness once it is known whole; nobody hears a GIF.
+    let level = own.loudness.as_ref().filter(|l| l.on && order.what != What::Gif);
+    let mut meter = level.map(|_| Meter::new(s.sample_rate, s.channels));
     let sound = Mix::record(s.sample_rate, s.channels, |write| {
-        render_audio_to(&spoken, &voices, from, to, |block| {
+        render_audio_to(&loud::as_mixed(&spoken), &voices, from, to, |block| {
             cancelled()?;
+            if let Some(m) = &mut meter {
+                m.push(block);
+            }
             write(block)
         })
     })?;
+    if let (Some(l), Some(meter)) = (level, meter) {
+        report.loud = meter.finish().fit(l.target, l.ceiling);
+        if let Some(f) = &report.loud {
+            let mut leveler = Leveler::new(s.sample_rate, s.channels);
+            sound.rework(leveler.late(), |block| {
+                cancelled()?;
+                leveler.level(block, f.gain_db, l.ceiling);
+                Ok(())
+            })?;
+        }
+    }
     let done = Draft::new(out, "partial", order.what.extension());
     match order.what {
         What::Sound(codec) => convert::write_sound(&sound, &done.0, codec, order.audio_kbps, &mut progress.tell())?,
@@ -815,6 +835,24 @@ mod tests {
             audio.read(96_000, &mut buf);
             assert!(buf.rms() > 0.01, "{codec:?}: no beep");
         }
+        // Brought to a loudness: that of what is exported, whatever was found for the whole.
+        let mut p = p;
+        p.loudness = Some(crate::loud::Loudness { target: -18.0, ceiling: -2.0, on: true, found: Some(crate::loud::Found { print: 0, target: -18.0, ceiling: -2.0, gain_db: 25.0 }) });
+        for (what, name) in [(What::Sound(SoundCodec::Wav), "loud.wav"), (What::Video(rveg_media::VideoCodec::H264), "loud.mp4")] {
+            let out = dir.join(name);
+            let report = export(&p, &rt, &out, &Order { what, ..Default::default() }, Some((Time::from_seconds(1.5), Time::from_seconds(4.0))), &Progress::default()).unwrap();
+            assert!((report.loud.unwrap().after.loudness + 18.0).abs() < 0.1);
+            let mut q = Project::new(ProjectSettings::default());
+            let sound = q.add_media("S", MediaSource::File { path: out });
+            let audio = Runtime::for_project(&q).audio(sound).unwrap();
+            let mut whole = rveg_audio::AudioBuffer::new(2, 120_000);
+            audio.read(0, &mut whole);
+            let mut meter = Meter::new(48_000, 2);
+            meter.push(&whole);
+            let r = meter.finish().reading();
+            assert!((r.loudness + 18.0).abs() < 0.3 && r.peak < -1.5, "{name}: {r:?}");
+        }
+        assert_eq!(export(&p, &rt, &dir.join("loud.gif"), &gif, second, &Progress::default()).unwrap().loud, None);
         std::fs::remove_dir_all(dir).ok();
     }
 

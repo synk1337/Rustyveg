@@ -17,6 +17,7 @@
 //! - [`ears`]: what is heard in a sound: a voice, a laugh, shots;
 //! - [`speech`]: a voice cut into pieces for a speech recognizer, and its words placed in time;
 //! - [`talk`]: when someone speaks in a sound;
+//! - [`loud`]: how loud a sound is to the ear, and what brings it to a given loudness;
 //! - [`recording`]: what a microphone gives, written as it comes, and where it belongs in what was playing;
 //! - [`outline`]: the waveform of a sound, at every scale.
 
@@ -27,6 +28,7 @@ pub mod ears;
 pub mod effects;
 pub mod fourier;
 pub mod fx;
+pub mod loud;
 pub mod outline;
 pub mod presets;
 pub mod rates;

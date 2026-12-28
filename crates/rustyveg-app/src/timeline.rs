@@ -2911,7 +2911,7 @@ impl Timeline {
                         None => {
                             st.selection.clear();
                             st.transitions.ids.clear();
-                            (st.selected_track, st.selected_bus) = (None, None);
+                            (st.selected_track, st.selected_bus, st.selected_master) = (None, None, false);
                         }
                     }
                     // As in Vegas, a click in the timeline also places the cursor.

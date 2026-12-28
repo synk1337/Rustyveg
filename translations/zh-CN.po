@@ -1066,6 +1066,10 @@ msgstr "保持录制时的原样"
 msgid "As large as its own proportions ask"
 msgstr "按其自身比例决定大小"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+msgid "As mixed"
+msgstr "混音时"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Asked again at the next start"
 msgstr "下次启动时会再次询问"
@@ -1109,6 +1113,10 @@ msgstr "光标处"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "在光标处（必要时在那里创建关键帧）"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "At the level of:"
+msgstr "达到以下用途的电平："
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "At the project's cursor, pushing what follows"
@@ -1162,7 +1170,7 @@ msgstr "音频文件"
 msgid "Audio generator (sound effect)"
 msgstr "音频生成器（音效）"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Audio master"
 msgstr "音频主控"
 
@@ -1769,6 +1777,14 @@ msgstr "光晕元素的亮度"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Bring the edge being trimmed (or the nearest one of the selection) to the cursor"
 msgstr "将正在修剪的边缘（或所选内容中最近的边缘）移到光标处"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Bring the sound to this level"
+msgstr "将声音调整到此电平"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Bring the whole to the level YouTube, podcasts or the television expect. Click for its settings"
+msgstr "将整体调整到 YouTube、播客或电视所要求的电平。点击查看设置"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Brings the colors of the clip (or the selected clips) closer to this image: lift, gamma and gain wheels and saturation in the Color panel"
@@ -2794,6 +2810,10 @@ msgstr "恢复用时"
 msgid "Comes in"
 msgstr "入场"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Comes out"
+msgstr "输出时"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Comic book"
 msgstr "漫画书"
@@ -3239,6 +3259,10 @@ msgstr "曲线"
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/creative.rs
 msgid "Custom"
 msgstr "自定义"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Custom level"
+msgstr "自定义电平"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Custom progress (Properties panel): a curve replaces it"
@@ -4611,6 +4635,10 @@ msgstr "说到哪里字幕就亮到哪里"
 msgid "Everything but the chosen color"
 msgstr "所选颜色以外的全部"
 
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Everything goes through it last. Click for its settings"
+msgstr "所有声音最后都经过这里。点击查看设置"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "Everything happens on this computer: no sound is sent anywhere."
 msgstr "一切都在本机完成：不会发送任何声音。"
@@ -5522,6 +5550,10 @@ msgstr "带转场从黑场开始：从“转场”面板拖一个到此处"
 msgid "From bottom to top; a tall picture is climbed whole"
 msgstr "从下到上；高图会完整掠过"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "From its quiet passages to its loud ones: small for a video that is loud all along, large for a film"
+msgstr "从安静段落到响亮段落的幅度：一直很响的视频较小，电影较大"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "From left to right; a panorama is crossed from one end to the other"
 msgstr "从左到右；全景图会从一端移到另一端"
@@ -6299,6 +6331,10 @@ msgstr "高频：频率"
 msgid "High: gain"
 msgstr "高频：增益"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Highest peak"
+msgstr "最高峰值"
+
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/title.rs
 msgid "Highlight"
 msgstr "突出显示"
@@ -6438,6 +6474,14 @@ msgstr "取景框移动时快门开启的时长：0% 清晰，50% 如同电影�
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "快门开启的时长：50% 如同电影摄影机，100% 非常强。适用于所有视频，无论帧率是多少。"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "How loud it is over three seconds. Click to go there"
+msgstr "三秒内的响度。点击跳转到那里"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "How loud the whole is to the ear, silences left out. The nearer to 0, the louder"
+msgstr "整体在耳中听起来有多响，不计静音。越接近 0 越响"
 
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "How loud your voice is: up to about two thirds is right. In the red, it is distorted: speak further away, or lower the microphone in the settings of the system"
@@ -6827,6 +6871,10 @@ msgstr "选取颜色：色相、饱和度、亮度"
 msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
 msgstr "它会成为当前打开的时间线中的一个剪辑；也可以把它的标签拖到轨道上"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "It cannot get louder: its peaks are too far above the rest. Lower the loudest sounds in the mix."
+msgstr "无法更响：峰值比其余部分高出太多。请在混音中降低最响的声音。"
+
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It does not work here: {error}"
 msgstr "在这里无法运行：{error}"
@@ -6858,6 +6906,10 @@ msgstr "它有自己的跟踪运动，从 {from} 到 {to}：移动窗口会在�
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "它包含其他所有声音：一起播放时一切都会听到两遍"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "It is already at this level."
+msgstr "已经处于此电平。"
 
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It is already down when the voice starts"
@@ -6966,6 +7018,10 @@ msgstr "原本的颜色"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Its own timeline, {width} × {height}: the other one stays as it was"
 msgstr "单独的时间线，{width} × {height}：另一条保持不变"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Its peaks are held back a lot: it may sound flat. Lower the loudest sounds in the mix, or ask for less."
+msgstr "峰值被大幅压制：声音可能显得平淡。请在混音中降低最响的声音，或选择更低的电平。"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Its picture does not have the size of this timeline"
@@ -7865,6 +7921,18 @@ msgstr "循环动画"
 msgid "Loud and safe (master)"
 msgstr "响亮且安全（主总线）"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudest moment"
+msgstr "最响的时刻"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudness"
+msgstr "响度"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudness range"
+msgstr "响度范围"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Low cut"
 msgstr "低切"
@@ -7948,6 +8016,10 @@ msgstr "MEDIA NOT FOUND"
 #: crates/rveg-video/src/generator.rs
 msgid "MEDIA OFFLINE"
 msgstr "MEDIA OFFLINE"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Made for"
+msgstr "用途"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Magazine print"
@@ -8067,15 +8139,15 @@ msgid "Mask · {n} window"
 msgid_plural "Mask · {n} windows"
 msgstr[0] "蒙版 · {n} 个窗口"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master"
 msgstr "主控"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Master bus FX (audio)"
 msgstr "主总线特效（音频）"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master volume"
 msgstr "主音量"
 
@@ -8148,6 +8220,10 @@ msgstr "遮罩：保留部分显示为白色，便于检查边缘"
 #: crates/rveg-audio/src/effects.rs
 msgid "Maximum reduction"
 msgstr "最大衰减"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Measuring the loudness: {percent}%"
+msgstr "正在测量响度：{percent}%"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Media"
@@ -8992,6 +9068,10 @@ msgstr "该侧没有其他所选事件"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "No other track can lower it. Put the voices on a track of their own."
 msgstr "没有其他轨道可以让它降低。请把人声放在单独的轨道上。"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "No peak needs holding back."
+msgstr "没有需要压制的峰值。"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "No pictures left beyond this cut: trim one of the clips first"
@@ -10172,6 +10252,14 @@ msgstr "中间停顿"
 msgid "Peak luminance: that of the mastering display. 1000 cd/m² is almost always right."
 msgstr "峰值亮度：即母版监视器的峰值亮度。1000 cd/m² 几乎总是合适的。"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Peaks at most"
+msgstr "峰值上限"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Peaks held back by {n} dB at most, {percent}% of the time."
+msgstr "峰值最多压制 {n} dB，占 {percent}% 的时间。"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Pen"
 msgstr "钢笔"
@@ -10439,6 +10527,10 @@ msgstr "随处可播放"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Plop"
 msgstr "啵"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Podcast"
+msgstr "播客"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Podcast voice"
@@ -14033,6 +14125,14 @@ msgstr "青色惊悚"
 msgid "Telephone"
 msgstr "电话"
 
+#: crates/rveg-engine/src/loud.rs
+msgid "Television, Europe"
+msgstr "电视（欧洲）"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Television, United States"
+msgstr "电视（美国）"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Temperature"
 msgstr "色温"
@@ -14369,6 +14469,10 @@ msgstr "由显卡编码：速度快数倍，文件大小相近。"
 msgid "The height of the camera, of that of the picture"
 msgstr "摄像头高度占画面高度的比例"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The highest the sound gets, between its samples too. At −1, it still does not clip once compressed in MP3 or AAC"
+msgstr "声音达到的最高值，包括采样点之间。设为 −1 时，压缩为 MP3 或 AAC 后仍不会削波"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "安装程序已就绪并通过校验。编辑器将关闭（会先保存项目），然后以最新版本重新打开。"
@@ -14409,6 +14513,10 @@ msgstr "对比度不变的电平（0.41 = 18% 灰）"
 msgid "The level goes up and down in rhythm."
 msgstr "电平随节奏起伏。"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The level the whole comes out at. Click for its settings"
+msgstr "整体输出的电平。点击查看设置"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The light follows an object: click it in the preview, a cross follows it by itself"
 msgstr "光源跟随对象：在预览中单击它，十字会自动跟随"
@@ -14444,6 +14552,14 @@ msgstr "所有查找结果的列表"
 #: crates/rveg-video/src/flare.rs
 msgid "The long line of the anamorphic lenses of cinema"
 msgstr "电影变形镜头的长光线"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The loudest three seconds"
+msgstr "最响的三秒"
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "The loudness is not in this file: bring the sound to its level in the other program."
+msgstr "此文件不包含响度设置：请在另一个软件中将声音调整到相应电平。"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
@@ -14927,6 +15043,10 @@ msgstr "人声升高或降低后仍是同一个人的声音，既不像老鼠也
 msgid "The whites (black doesn't move)"
 msgstr "白色（黑色不变）"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole comes out at {level}. Click for its settings"
+msgstr "整体以 {level} 输出。点击查看设置"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The whole flare"
 msgstr "整个光晕"
@@ -14959,6 +15079,10 @@ msgstr "完整画面，黑色背景"
 msgid "The whole picture, over itself enlarged and blurred"
 msgstr "完整画面，背景为其放大模糊的自身"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole sound is turned up or down once and for all, and its highest peaks are held back so that nothing clips. It is the last thing it goes through, when it plays as in exports: the mix itself stays as it is"
+msgstr "整个声音统一调高或调低，并压制最高的峰值，避免削波。无论播放还是导出，这都是最后一步：混音本身保持不变"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "The whole source visible, with bars if needed"
 msgstr "素材全部可见，必要时加黑边"
@@ -14966,6 +15090,10 @@ msgstr "素材全部可见，必要时加黑边"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The whole source, upright, at the output's proportions"
 msgstr "整个源，摆正，按输出宽高比"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole timeline is listened to, to know how loud it is. The work goes on meanwhile"
+msgstr "会听完整个时间线，以便知道它有多响。期间可以继续工作"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The width of the camera, of that of the picture"
@@ -15022,6 +15150,10 @@ msgstr "此轨道在那里没有声音"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "There is no video in the project"
 msgstr "项目中没有视频"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "There is nothing to hear yet."
+msgstr "还没有可听的内容。"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Thermal"
@@ -15744,9 +15876,17 @@ msgstr "将画面逆时针旋转 90°"
 msgid "Turn tracking into keyframes"
 msgstr "将跟踪转换为关键帧"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Turned down by {n} dB."
+msgstr "已调低 {n} dB。"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Turned off, it keeps its strength: turn it off and on to compare."
 msgstr "关闭后仍保留其强度：可反复开关以作比较。"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Turned up by {n} dB."
+msgstr "已调高 {n} dB。"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
@@ -16184,7 +16324,7 @@ msgstr "人声、音乐和音效"
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr "人声会自动放在你说出它的位置。有些无线麦克风和变声程序会有延迟却不告知：如果你的声音总是偏晚，请在此填写偏晚多少"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "音量"
 
@@ -16339,6 +16479,10 @@ msgstr "波浪文字"
 #: crates/rveg-video/src/transition.rs
 msgid "Wavy wipe down"
 msgstr "向下波浪擦除"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Web video, music"
+msgstr "网络视频、音乐"
 
 #: crates/rveg-video/src/title.rs
 msgid "Weight"
@@ -16537,6 +16681,10 @@ msgstr "白平衡：色温 {temperature}，色调 {tint}"
 msgid "White outline"
 msgstr "白色描边"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Who the video is for: each asks for its own level"
+msgstr "视频的用途：各有各的电平要求"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Whole"
 msgstr "完整"
@@ -16696,6 +16844,10 @@ msgstr "XML：Premiere、Resolve、Vegas"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "You already have everything “{name}” holds"
 msgstr "您已经拥有“{name}”中的所有内容"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "YouTube and Spotify turn down what is louder, and what is quieter sounds weak beside the others. Spotify asks for −14 LUFS; YouTube, TikTok and Instagram do not publish theirs: −14 is what most people use"
+msgstr "YouTube 和 Spotify 会调低更响的声音，而更轻的在其他视频旁边显得无力。Spotify 要求 −14 LUFS；YouTube、TikTok 和 Instagram 没有公布数值：−14 最为常用"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "YouTube, television"
@@ -17120,6 +17272,10 @@ msgstr "正在检测显卡…"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "looped region playback"
 msgstr "区域循环播放"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "loudness: {level} LUFS ({gain} dB, peaks held back by {held} dB at most)"
+msgstr "响度：{level} LUFS（{gain} dB，峰值最多压制 {held} dB）"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "low"
@@ -17988,6 +18144,14 @@ msgid "{n} cut: the project is {length} shorter"
 msgid_plural "{n} cuts: the project is {length} shorter"
 msgstr[0] "剪切 {n} 处：项目缩短了 {length}"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "{n} dB too loud for this level."
+msgstr "比此电平响 {n} dB。"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "{n} dB too quiet for this level."
+msgstr "比此电平轻 {n} dB。"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
 msgid_plural "{n} effects copied"
@@ -18786,9 +18950,21 @@ msgstr "“{text}”：请输入 1 至 {max} fps 之间的帧率"
 msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "“{text}”：请输入时间码（00:01:30:12）或秒数（90.5）"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−16 LUFS: what Apple Podcasts asks for"
+msgstr "−16 LUFS：Apple Podcasts 的要求"
+
 #: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1：最左 · 0：居中 · 1：最右"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−23 LUFS: the EBU R 128 standard, required by the channels"
+msgstr "−23 LUFS：EBU R 128 标准，电视台强制要求"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−24 LUFS and peaks at −2: the ATSC A/85 standard, required by the channels"
+msgstr "−24 LUFS，峰值 −2：ATSC A/85 标准，电视台强制要求"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgctxt "bars"

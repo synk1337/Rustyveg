@@ -1071,6 +1071,10 @@ msgstr "So, wie er aufgenommen wurde"
 msgid "As large as its own proportions ask"
 msgstr "So groß, wie es ihre Proportionen verlangen"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+msgid "As mixed"
+msgstr "Im Mix"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Asked again at the next start"
 msgstr "Wird beim nächsten Start erneut gefragt"
@@ -1114,6 +1118,10 @@ msgstr "Am Cursor"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "Am Cursor (dort wird bei Bedarf ein Keyframe angelegt)"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "At the level of:"
+msgstr "Auf dem Pegel für:"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "At the project's cursor, pushing what follows"
@@ -1167,7 +1175,7 @@ msgstr "Audiodateien"
 msgid "Audio generator (sound effect)"
 msgstr "Audiogenerator (Soundeffekt)"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Audio master"
 msgstr "Audio-Master"
 
@@ -1774,6 +1782,14 @@ msgstr "Helligkeit eines Flare-Elements"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Bring the edge being trimmed (or the nearest one of the selection) to the cursor"
 msgstr "Die gerade getrimmte Kante (oder die nächste der Auswahl) zum Cursor bringen"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Bring the sound to this level"
+msgstr "Den Ton auf diesen Pegel bringen"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Bring the whole to the level YouTube, podcasts or the television expect. Click for its settings"
+msgstr "Bringt das Ganze auf den Pegel, den YouTube, Podcasts oder das Fernsehen erwarten. Klicken Sie für die Einstellungen"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Brings the colors of the clip (or the selected clips) closer to this image: lift, gamma and gain wheels and saturation in the Color panel"
@@ -2801,6 +2817,10 @@ msgstr "Kommt zurück in"
 msgid "Comes in"
 msgstr "Eingang"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Comes out"
+msgstr "Am Ausgang"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Comic book"
 msgstr "Comic"
@@ -3248,6 +3268,10 @@ msgstr "Kurven"
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/creative.rs
 msgid "Custom"
 msgstr "Benutzerdefiniert"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Custom level"
+msgstr "Eigener Pegel"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Custom progress (Properties panel): a curve replaces it"
@@ -4625,6 +4649,10 @@ msgstr "Jedes Wort leuchtet auf, wenn du es sagst"
 msgid "Everything but the chosen color"
 msgstr "Alles außer der gewählten Farbe"
 
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Everything goes through it last. Click for its settings"
+msgstr "Der ganze Ton geht zuletzt hier durch. Klicken Sie für die Einstellungen"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "Everything happens on this computer: no sound is sent anywhere."
 msgstr "Alles geschieht auf diesem Computer: kein Ton wird versendet."
@@ -5539,6 +5567,10 @@ msgstr "Aus Schwarz mit einem Übergang: einen aus dem Bedienfeld „Übergänge
 msgid "From bottom to top; a tall picture is climbed whole"
 msgstr "Von unten nach oben; ein hohes Bild wird ganz durchfahren"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "From its quiet passages to its loud ones: small for a video that is loud all along, large for a film"
+msgstr "Von den leisen zu den lauten Stellen: klein bei einem durchgehend lauten Video, groß bei einem Film"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "From left to right; a panorama is crossed from one end to the other"
 msgstr "Von links nach rechts; ein Panorama wird von einem Ende zum anderen durchfahren"
@@ -6319,6 +6351,10 @@ msgstr "Höhen: Frequenz"
 msgid "High: gain"
 msgstr "Höhen: Gain"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Highest peak"
+msgstr "Höchste Spitze"
+
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/title.rs
 msgid "Highlight"
 msgstr "Hervorheben"
@@ -6458,6 +6494,14 @@ msgstr "Wie lange der Verschluss offen bleibt, während sich der Rahmen bewegt: 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "Wie lange der Verschluss offen bleibt: 50 % wie eine Filmkamera, 100 % sehr stark. Gilt für jedes Video, egal mit welcher Bildrate."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "How loud it is over three seconds. Click to go there"
+msgstr "Wie laut es über drei Sekunden ist. Klicken, um dorthin zu springen"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "How loud the whole is to the ear, silences left out. The nearer to 0, the louder"
+msgstr "Wie laut das Ganze für das Ohr ist, Stille nicht mitgerechnet. Je näher an 0, desto lauter"
 
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "How loud your voice is: up to about two thirds is right. In the red, it is distorted: speak further away, or lower the microphone in the settings of the system"
@@ -6847,6 +6891,10 @@ msgstr "Farbe isolieren: Farbton, Sättigung, Luminanz"
 msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
 msgstr "Sie wird zu einem Clip der geöffneten Timeline; oder ziehen Sie ihren Tab auf die Spuren"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "It cannot get louder: its peaks are too far above the rest. Lower the loudest sounds in the mix."
+msgstr "Lauter geht es nicht: Die Spitzen liegen zu weit über dem Rest. Senken Sie die lautesten Töne im Mix ab."
+
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It does not work here: {error}"
 msgstr "Sie funktioniert hier nicht: {error}"
@@ -6878,6 +6926,10 @@ msgstr "Es hat eine eigene verfolgte Bewegung, von {from} bis {to}: Verschieben 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "Enthält alle anderen: zusammen mit ihnen ist alles doppelt zu hören"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "It is already at this level."
+msgstr "Schon auf diesem Pegel."
 
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It is already down when the voice starts"
@@ -6986,6 +7038,10 @@ msgstr "Eigene Farben"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Its own timeline, {width} × {height}: the other one stays as it was"
 msgstr "Eine eigene Timeline, {width} × {height}: Die andere bleibt, wie sie war"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Its peaks are held back a lot: it may sound flat. Lower the loudest sounds in the mix, or ask for less."
+msgstr "Die Spitzen werden stark zurückgehalten: Es kann flach klingen. Senken Sie die lautesten Töne im Mix ab oder verlangen Sie weniger."
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Its picture does not have the size of this timeline"
@@ -7887,6 +7943,18 @@ msgstr "Animation in Schleife"
 msgid "Loud and safe (master)"
 msgstr "Laut und sicher (Master)"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudest moment"
+msgstr "Lautester Moment"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudness"
+msgstr "Lautheit"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Loudness range"
+msgstr "Lautheitsumfang"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Low cut"
 msgstr "Hochpass"
@@ -7970,6 +8038,10 @@ msgstr "MEDIUM NICHT GEFUNDEN"
 #: crates/rveg-video/src/generator.rs
 msgid "MEDIA OFFLINE"
 msgstr "MEDIUM OFFLINE"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Made for"
+msgstr "Gedacht für"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Magazine print"
@@ -8091,15 +8163,15 @@ msgid_plural "Mask · {n} windows"
 msgstr[0] "Maske · {n} Fenster"
 msgstr[1] "Maske · {n} Fenster"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master"
 msgstr "Master"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Master bus FX (audio)"
 msgstr "Master-Bus-FX (Audio)"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master volume"
 msgstr "Master-Lautstärke"
 
@@ -8174,6 +8246,10 @@ msgstr "Maske: was bleibt, in Weiß, um den Rand zu prüfen"
 #: crates/rveg-audio/src/effects.rs
 msgid "Maximum reduction"
 msgstr "Maximale Absenkung"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Measuring the loudness: {percent}%"
+msgstr "Lautheit wird gemessen: {percent} %"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Media"
@@ -9018,6 +9094,10 @@ msgstr "Kein weiteres ausgewähltes Event auf dieser Seite"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "No other track can lower it. Put the voices on a track of their own."
 msgstr "Keine andere Spur kann es absenken. Legen Sie die Stimmen auf eine eigene Spur."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "No peak needs holding back."
+msgstr "Keine Spitze muss zurückgehalten werden."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "No pictures left beyond this cut: trim one of the clips first"
@@ -10213,6 +10293,14 @@ msgstr "Pause in der Mitte"
 msgid "Peak luminance: that of the mastering display. 1000 cd/m² is almost always right."
 msgstr "Spitzenluminanz: die des Mastering-Displays. 1000 cd/m² passt fast immer."
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Peaks at most"
+msgstr "Spitzen höchstens"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Peaks held back by {n} dB at most, {percent}% of the time."
+msgstr "Spitzen um höchstens {n} dB zurückgehalten, {percent} % der Zeit."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Pen"
 msgstr "Zeichenstift"
@@ -10480,6 +10568,10 @@ msgstr "Läuft überall"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Plop"
 msgstr "Plopp"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Podcast"
+msgstr "Podcast"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Podcast voice"
@@ -14083,6 +14175,14 @@ msgstr "Blaugrüner Thriller"
 msgid "Telephone"
 msgstr "Telefon"
 
+#: crates/rveg-engine/src/loud.rs
+msgid "Television, Europe"
+msgstr "Fernsehen, Europa"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Television, United States"
+msgstr "Fernsehen, USA"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Temperature"
 msgstr "Temperatur"
@@ -14419,6 +14519,10 @@ msgstr "Die Grafikkarte kodiert: um ein Mehrfaches schneller, bei etwa gleich gr
 msgid "The height of the camera, of that of the picture"
 msgstr "Die Höhe der Kamera im Verhältnis zu der des Bildes"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The highest the sound gets, between its samples too. At −1, it still does not clip once compressed in MP3 or AAC"
+msgstr "Der höchste Wert, den der Ton erreicht, auch zwischen seinen Samples. Bei −1 übersteuert er auch nach der Komprimierung in MP3 oder AAC nicht"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "Das Installationsprogramm ist bereit und geprüft. Der Editor wird geschlossen (das Projekt wird vorher gespeichert) und dann aktualisiert wieder geöffnet."
@@ -14459,6 +14563,10 @@ msgstr "Der Pegel, den der Kontrast nicht verändert (0,41 = 18 % Grau)"
 msgid "The level goes up and down in rhythm."
 msgstr "Der Pegel steigt und fällt im Rhythmus."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The level the whole comes out at. Click for its settings"
+msgstr "Der Pegel, mit dem das Ganze herauskommt. Klicken Sie für die Einstellungen"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The light follows an object: click it in the preview, a cross follows it by itself"
 msgstr "Das Licht folgt einem Objekt: Klicken Sie es in der Vorschau an, ein Kreuz folgt ihm von selbst"
@@ -14494,6 +14602,14 @@ msgstr "Die Liste aller Treffer"
 #: crates/rveg-video/src/flare.rs
 msgid "The long line of the anamorphic lenses of cinema"
 msgstr "Die lange Linie der anamorphotischen Kinoobjektive"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The loudest three seconds"
+msgstr "Die drei lautesten Sekunden"
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "The loudness is not in this file: bring the sound to its level in the other program."
+msgstr "Die Lautheit steht nicht in dieser Datei: Bringen Sie den Ton im anderen Programm auf seinen Pegel."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
@@ -14979,6 +15095,10 @@ msgstr "Die Stimme wird höher oder tiefer und bleibt die derselben Person, wede
 msgid "The whites (black doesn't move)"
 msgstr "Die Weißtöne (Schwarz bleibt unverändert)"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole comes out at {level}. Click for its settings"
+msgstr "Das Ganze kommt mit {level} heraus. Klicken Sie für die Einstellungen"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The whole flare"
 msgstr "Der ganze Flare"
@@ -15011,6 +15131,10 @@ msgstr "Das ganze Bild, auf Schwarz"
 msgid "The whole picture, over itself enlarged and blurred"
 msgstr "Das ganze Bild, auf sich selbst vergrößert und unscharf"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole sound is turned up or down once and for all, and its highest peaks are held back so that nothing clips. It is the last thing it goes through, when it plays as in exports: the mix itself stays as it is"
+msgstr "Der ganze Ton wird ein für alle Mal lauter oder leiser gemacht, und seine höchsten Spitzen werden zurückgehalten, damit nichts übersteuert. Das ist der letzte Schritt, bei der Wiedergabe wie beim Export: Der Mix selbst bleibt, wie er ist"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "The whole source visible, with bars if needed"
 msgstr "Die ganze Quelle sichtbar, bei Bedarf mit Balken"
@@ -15018,6 +15142,10 @@ msgstr "Die ganze Quelle sichtbar, bei Bedarf mit Balken"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The whole source, upright, at the output's proportions"
 msgstr "Die ganze Quelle, gerade, im Seitenverhältnis der Ausgabe"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "The whole timeline is listened to, to know how loud it is. The work goes on meanwhile"
+msgstr "Die ganze Timeline wird angehört, um zu wissen, wie laut sie ist. Die Arbeit kann währenddessen weitergehen"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The width of the camera, of that of the picture"
@@ -15074,6 +15202,10 @@ msgstr "Dort hat diese Spur keinen Ton"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "There is no video in the project"
 msgstr "Das Projekt enthält kein Video"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "There is nothing to hear yet."
+msgstr "Es gibt noch nichts zu hören."
 
 #: crates/rveg-video/src/creative.rs
 msgid "Thermal"
@@ -15797,9 +15929,17 @@ msgstr "Bild um 90° gegen den Uhrzeigersinn drehen"
 msgid "Turn tracking into keyframes"
 msgstr "Tracking in Keyframes umwandeln"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Turned down by {n} dB."
+msgstr "Um {n} dB leiser gemacht."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Turned off, it keeps its strength: turn it off and on to compare."
 msgstr "Ausgeschaltet behält sie ihre Stärke: zum Vergleichen aus- und wieder einschalten."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Turned up by {n} dB."
+msgstr "Um {n} dB lauter gemacht."
 
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
@@ -16237,7 +16377,7 @@ msgstr "Stimme, Musik und Soundeffekte"
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr "Stimmen landen von selbst dort, wo Sie sie gesprochen haben. Manche Funkmikrofone und manche Programme, die die Stimme verändern, sind verzögert, ohne es zu melden: Kommt Ihre immer zu spät, tragen Sie hier ein, um wie viel"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "Lautstärke"
 
@@ -16392,6 +16532,10 @@ msgstr "Wellentext"
 #: crates/rveg-video/src/transition.rs
 msgid "Wavy wipe down"
 msgstr "Wellen-Wischblende nach unten"
+
+#: crates/rveg-engine/src/loud.rs
+msgid "Web video, music"
+msgstr "Webvideo, Musik"
 
 #: crates/rveg-video/src/title.rs
 msgid "Weight"
@@ -16591,6 +16735,10 @@ msgstr "Weißabgleich: Temperatur {temperature}, Tönung {tint}"
 msgid "White outline"
 msgstr "Weiße Kontur"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "Who the video is for: each asks for its own level"
+msgstr "Für wen das Video ist: Jeder verlangt seinen eigenen Pegel"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Whole"
 msgstr "Ganz"
@@ -16750,6 +16898,10 @@ msgstr "XML: Premiere, Resolve, Vegas"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "You already have everything “{name}” holds"
 msgstr "Sie haben schon alles, was „{name}“ enthält"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "YouTube and Spotify turn down what is louder, and what is quieter sounds weak beside the others. Spotify asks for −14 LUFS; YouTube, TikTok and Instagram do not publish theirs: −14 is what most people use"
+msgstr "YouTube und Spotify machen leiser, was lauter ist, und was leiser ist, klingt neben den anderen schwach. Spotify verlangt −14 LUFS; YouTube, TikTok und Instagram veröffentlichen ihren Wert nicht: −14 ist am gebräuchlichsten"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "YouTube, television"
@@ -17174,6 +17326,10 @@ msgstr "Grafikkarte wird gesucht…"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "looped region playback"
 msgstr "Loop-Wiedergabe des Bereichs"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "loudness: {level} LUFS ({gain} dB, peaks held back by {held} dB at most)"
+msgstr "Lautheit: {level} LUFS ({gain} dB, Spitzen um höchstens {held} dB zurückgehalten)"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "low"
@@ -18073,6 +18229,14 @@ msgid_plural "{n} cuts: the project is {length} shorter"
 msgstr[0] "{n} Schnitt: Das Projekt ist {length} kürzer"
 msgstr[1] "{n} Schnitte: Das Projekt ist {length} kürzer"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "{n} dB too loud for this level."
+msgstr "{n} dB zu laut für diesen Pegel."
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "{n} dB too quiet for this level."
+msgstr "{n} dB zu leise für diesen Pegel."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
 msgid_plural "{n} effects copied"
@@ -18953,9 +19117,21 @@ msgstr "„{text}“: Bildrate von 1 bis {max} fps eingeben"
 msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "„{text}“: Timecode (00:01:30:12) oder Sekunden (90,5) eingeben"
 
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−16 LUFS: what Apple Podcasts asks for"
+msgstr "−16 LUFS: was Apple Podcasts verlangt"
+
 #: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1: ganz links · 0: Mitte · 1: ganz rechts"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−23 LUFS: the EBU R 128 standard, required by the channels"
+msgstr "−23 LUFS: die Norm EBU R 128, von den Sendern verlangt"
+
+#: crates/rustyveg-app/src/loud_ui.rs
+msgid "−24 LUFS and peaks at −2: the ATSC A/85 standard, required by the channels"
+msgstr "−24 LUFS und Spitzen bei −2: die Norm ATSC A/85, von den Sendern verlangt"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgctxt "bars"

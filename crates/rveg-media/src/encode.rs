@@ -9,7 +9,7 @@
 //! The same quality setting stands for the same picture whoever encodes, the processor or a graphics
 //! card: each encoder has its own scale, matched by measure ([`level`]).
 
-use std::io::{BufWriter, Read, Write};
+use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
@@ -287,6 +287,38 @@ impl Mix {
         bytes as f64 / 4.0 / self.channels.max(1) as f64 / f64::from(self.sample_rate.max(1))
     }
 
+    /// Everything goes through `work`, block after block, in its place; what comes out of it is `late` samples
+    /// late.
+    pub fn rework(&self, late: usize, mut work: impl FnMut(&mut AudioBuffer) -> Result<(), String>) -> Result<(), String> {
+        const BLOCK: usize = 1 << 14;
+        let failed = |e: std::io::Error| rveg_core::tr!("temporary audio file: {error}", error = e);
+        let (from, to) = (std::fs::File::open(&self.path).map_err(failed)?, std::fs::File::options().write(true).open(&self.path).map_err(failed)?);
+        let (mut from, mut to) = (BufReader::with_capacity(1 << 20, from), BufWriter::with_capacity(1 << 20, to));
+        let step = 4 * self.channels.max(1);
+        let frames = std::fs::metadata(&self.path).map_err(failed)?.len() as usize / step;
+        let (mut block, mut bytes, mut at) = (AudioBuffer::default(), Vec::new(), 0);
+        while at < frames + late {
+            let n = BLOCK.min(frames + late - at);
+            // After its end, silence: until the last sample is out.
+            bytes.clear();
+            bytes.resize(n * step, 0);
+            from.read_exact(&mut bytes[..n.min(frames.saturating_sub(at)) * step]).map_err(failed)?;
+            block.resize(self.channels, n);
+            for (i, x) in bytes.chunks_exact(4).enumerate() {
+                block.channel_mut(i % self.channels)[i / self.channels] = f32::from_le_bytes([x[0], x[1], x[2], x[3]]);
+            }
+            work(&mut block)?;
+            // It is written behind what is read.
+            for i in late.saturating_sub(at).min(n)..n {
+                for ch in 0..self.channels {
+                    to.write_all(&block.channel(ch)[i].to_le_bytes()).map_err(failed)?;
+                }
+            }
+            at += n;
+        }
+        to.flush().map_err(failed)
+    }
+
     /// Gives it to FFmpeg, as its next input.
     pub(crate) fn input(&self, cmd: &mut Command) {
         cmd.args(["-f", "f32le", "-ar", &self.sample_rate.to_string(), "-ac", &self.channels.to_string(), "-i"]).arg(&self.path);
@@ -430,6 +462,29 @@ impl Drop for Encoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mix_goes_through_something_that_answers_late() {
+        let n = 40_000;
+        let x = AudioBuffer::from_channels(vec![(0..n).map(|i| i as f32).collect(), (0..n).map(|i| -(i as f32)).collect()]);
+        let mix = Mix::of(&x, 48_000).unwrap();
+        let late = 700;
+        let mut line = std::collections::VecDeque::from(vec![[0.0f32; 2]; late]);
+        mix.rework(late, |b| {
+            for i in 0..b.frames() {
+                line.push_back([b.channel(0)[i], b.channel(1)[i]]);
+                let [l, r] = line.pop_front().unwrap();
+                (b.channel_mut(0)[i], b.channel_mut(1)[i]) = (l * 2.0, r);
+            }
+            Ok(())
+        })
+        .unwrap();
+        let bytes = std::fs::read(&mix.path).unwrap();
+        let all: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+        assert_eq!(all.len(), 2 * n);
+        assert!(all.chunks_exact(2).enumerate().all(|(i, x)| x == [2.0 * i as f32, -(i as f32)]));
+        assert!(mix.rework(0, |_| Err("no".into())).is_err());
+    }
 
     #[test]
     fn a_quality_setting_is_one_picture_for_all() {

@@ -31,16 +31,18 @@ use crate::model::{Id, Project, Resample, VideoEvent};
 use crate::settle;
 
 pub const FORMAT: &str = "rustyveg-project";
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 pub const EXTENSION: &str = "rveg";
 
 /// The version of the file of a project: that of the first Rustyveg that can read it whole. 2: it has
 /// several timelines; 3: a clip shows one of the cameras of a timeline; 4: an object is cut out of a picture, or
 /// the AI engine makes the frames a slowed-down clip lacks; 5: a sound is taken apart; 6: sounds go through a bus; 7: one
-/// goes down while someone speaks.
+/// goes down while someone speaks; 8: a timeline is brought to a loudness.
 fn version_of(p: &Project) -> u32 {
     let any = |is: fn(&VideoEvent) -> bool| p.each_timeline().flat_map(|t| t.video).flat_map(|t| &t.events).any(is);
-    if crate::duck::is_used(p) {
+    if p.loudness.is_some() || p.timelines.iter().any(|t| t.loudness.is_some()) {
+        8
+    } else if crate::duck::is_used(p) {
         7
     } else if !p.buses.is_empty() || p.timelines.iter().any(|t| !t.buses.is_empty()) {
         6

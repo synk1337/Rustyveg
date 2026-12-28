@@ -220,18 +220,19 @@ impl Project {
             video_output_grade: take(&mut self.video_output_grade),
             master_fx: take(&mut self.master_fx),
             master_volume_db: replace(&mut self.master_volume_db, 0.0.into()),
+            loudness: self.loudness.take(),
             markers: take(&mut self.markers),
             folders: take(&mut self.folders),
         }
     }
 
     fn put_back(&mut self, t: Timeline) {
-        let Timeline { media, width, height, motion_blur, video_tracks, audio_tracks, buses, video_output_fx, video_output_grade, master_fx, master_volume_db, markers, folders } = t;
+        let Timeline { media, width, height, motion_blur, video_tracks, audio_tracks, buses, video_output_fx, video_output_grade, master_fx, master_volume_db, loudness, markers, folders } = t;
         (self.settings.width, self.settings.height, self.settings.motion_blur) = (width, height, motion_blur);
         (self.video_tracks, self.audio_tracks, self.markers, self.folders) = (video_tracks, audio_tracks, markers, folders);
         self.buses = buses;
         (self.video_output_fx, self.video_output_grade) = (video_output_fx, video_output_grade);
-        (self.master_fx, self.master_volume_db) = (master_fx, master_volume_db);
+        (self.master_fx, self.master_volume_db, self.loudness) = (master_fx, master_volume_db, loudness);
         self.open_timeline = Some(media);
     }
 
@@ -306,6 +307,7 @@ pub fn add(p: &mut Project, name: &str) -> Id {
         video_output_grade: None,
         master_fx: Vec::new(),
         master_volume_db: 0.0.into(),
+        loudness: None,
         markers: Vec::new(),
         folders: Vec::new(),
     }));

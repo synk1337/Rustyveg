@@ -121,6 +121,8 @@ struct Robot<'a> {
     eye: Dice,
     /// Those of what goes down while someone speaks.
     ear: Dice,
+    /// Those of the loudness.
+    level: Dice,
     watched: Option<Watched>,
 }
 
@@ -132,7 +134,7 @@ impl Robot<'_> {
         let mut dice = Dice(seed);
         let project = if dice.once_in(3) { demo::build() } else { Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() }) };
         let rt = Runtime::for_project(&project);
-        let mut robot = Robot { dice, doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), watched: None };
+        let mut robot = Robot { dice, doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), watched: None };
         let _ = std::fs::create_dir_all(&robot.folder);
         for _ in 0..4 {
             robot.new_media();
@@ -540,6 +542,7 @@ impl Robot<'_> {
                 self.tracks();
                 self.buses();
                 self.voices();
+                self.loudness();
             }
             37 => {
                 let (t, k) = (self.time().max(Time::ZERO), self.dice.below(3));
@@ -888,6 +891,38 @@ impl Robot<'_> {
         for (id, line) in duck::on_timeline(self.p(), self.p().open_timeline) {
             let wrong: Vec<String> = curve(&line, |v| (-60.0..=0.0).contains(v)).into_iter().collect();
             assert!(wrong.is_empty(), "{id:?} goes down: {wrong:?}");
+        }
+    }
+
+    /// The loudness of the timeline, and what brings it there.
+    fn loudness(&mut self) {
+        use rveg_engine::loud::{self, CEILING, Found, LOUDNESS, Loudness};
+        let how = self.level.below(6);
+        let (target, ceiling) = (self.level.between(LOUDNESS.0 as f64, LOUDNESS.1 as f64) as f32, self.level.between(CEILING.0 as f64, CEILING.1 as f64) as f32);
+        let (from, long) = (Time::from_seconds(self.level.between(0.0, 8.0)), Time::from_seconds(self.level.between(0.0, 2.0)));
+        self.journal.note(format!("loudness how={how} target={target} ceiling={ceiling} from={from:?} long={long:?}"));
+        match how {
+            0..=2 => {
+                self.doc.edit("Loudness", |p| match how {
+                    0 => p.loudness = Some(Loudness { target, ceiling, ..Loudness::default() }),
+                    1 => p.loudness.iter_mut().for_each(|l| (l.target, l.ceiling) = (target, ceiling)),
+                    _ => p.loudness.iter_mut().for_each(|l| l.on = !l.on),
+                });
+            }
+            _ => {
+                let p = self.p();
+                let print = loud::print(p, &self.rt);
+                assert_eq!(print, loud::print(p, &self.rt), "the same sound, another print");
+                let Some(l) = p.loudness.clone() else { return };
+                let heard = loud::listen(p, &self.rt, from, from + long, &|_| true).expect("not stopped");
+                let fitted = heard.fit(l.target, l.ceiling);
+                if let Some(f) = &fitted {
+                    let r = &f.after;
+                    assert!(f.gain_db <= 30.0 && f.held_db >= -0.001 && r.loudness < l.target + 0.1 && r.peak < l.ceiling + 0.01, "{l:?}: {f:?}");
+                }
+                let gain_db = fitted.map_or(0.0, |f| f.gain_db);
+                self.doc.note(|p| p.loudness.iter_mut().for_each(|l| l.found = Some(Found { print, target: l.target, ceiling: l.ceiling, gain_db })));
+            }
         }
     }
 
@@ -1526,6 +1561,8 @@ impl Robot<'_> {
             for c in 0..block.channels() {
                 let loudest = block.channel(c).iter().fold(0.0f32, |m, v| if v.is_finite() { m.max(v.abs()) } else { f32::INFINITY });
                 assert!(loudest < 1e6, "sound of channel {c}: {loudest}");
+                let most = self.doc.project.loudness.as_ref().and_then(|l| l.level()).map_or(f32::MAX, |l| rveg_audio::db_to_gain(l.1));
+                assert!(loudest <= most * 1.0001, "sound of channel {c}: {loudest} over {most}");
             }
             at += 512;
         }
@@ -1617,6 +1654,11 @@ fn faults(p: &Project) -> Vec<String> {
             all.push(format!("bus {:?} is there twice", b.id));
         }
         all.extend(curve(&b.volume_db, |v| v.is_finite()).into_iter().chain(curve(&b.pan, |v| (-1.0..=1.0).contains(v))).map(|m| format!("bus {:?}: {m}", b.id)));
+    }
+    if let Some(l) = &p.loudness
+        && (!(-36.0..=-6.0).contains(&l.target) || !(-9.0..=0.0).contains(&l.ceiling) || l.found.is_some_and(|f| !f.gain_db.is_finite() || f.gain_db > 30.0))
+    {
+        all.push(format!("loudness: {l:?}"));
     }
     for d in p.audio_tracks.iter().filter_map(|t| t.duck.as_ref()).chain(p.buses.iter().filter_map(|b| b.duck.as_ref())) {
         if !(0.0..=60.0).contains(&d.depth) || [d.down, d.up, d.pauses].iter().any(|t| *t < Time::ZERO || *t > Time::from_seconds(10.0)) || d.ignored.iter().any(|id| p.audio_tracks.iter().all(|t| t.id != *id)) {

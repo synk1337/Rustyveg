@@ -1,6 +1,7 @@
 //! Block-based audio mixing: events (their own FX, gain and fades) → track FX → track
 //! volume/pan → the bus of the track, if it has one (FX, volume/pan) → master bus. A track or a bus that goes
-//! down while someone speaks ([`crate::duck`]) does so with its volume.
+//! down while someone speaks ([`crate::duck`]) does so with its volume. The last of all is the loudness the
+//! whole is brought to ([`crate::loud`]).
 //!
 //! Unlike video, audio has state (reverb, compressor…): rendering is sequential and
 //! [`AudioRenderer::reset`] must be called on every playback jump.
@@ -12,11 +13,13 @@
 //! Some effects answer late, for they have to hear what comes next. Nothing is late for all that: each
 //! effect asks the one before it, and in the end the clips, for the sound it needs, ahead ([`Pass`]).
 
+use rveg_audio::loud::Leveler;
 use rveg_audio::stretch::{Map, Stretch, Taped, tape};
 use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, AudioSource, db_to_gain};
 use rveg_core::{Envelope, Param, Params, PluginRef, Time, VelocityMap};
 
 use crate::duck::Lowered;
+use crate::loud::Loudness;
 use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project};
 use crate::runtime::Runtime;
 
@@ -43,6 +46,28 @@ impl Link {
 
 type Chain = Vec<Option<Link>>;
 
+/// What brings the whole to its loudness, and the sample that goes on from what it heard.
+struct Level {
+    leveler: Leveler,
+    next: i64,
+}
+
+impl Level {
+    /// Like [`Pass::pull`]: what comes out of it from the sample `at`.
+    fn pull(&mut self, (gain, ceiling): (f32, f32), at: i64, out: &mut AudioBuffer, source: &mut dyn FnMut(i64, &mut AudioBuffer)) {
+        let late = self.leveler.late() as i64;
+        if self.next != at + late {
+            self.leveler.reset();
+            let mut ahead = AudioBuffer::new(out.channels(), late as usize);
+            source(at, &mut ahead);
+            self.leveler.level(&mut ahead, gain, ceiling);
+        }
+        source(at + late, out);
+        self.leveler.level(out, gain, ceiling);
+        self.next = at + late + out.frames() as i64;
+    }
+}
+
 #[derive(Default)]
 pub struct AudioRenderer {
         /// Signature of the structure the processors were created for.
@@ -53,6 +78,7 @@ pub struct AudioRenderer {
     track_fx: Vec<Chain>,
     bus_fx: Vec<Chain>,
     master_fx: Chain,
+    level: Option<Level>,
     /// By how much each goes down while someone speaks.
     lowered: Lowered,
     clips: Clips,
@@ -179,6 +205,7 @@ impl AudioRenderer {
         self.track_fx = project.audio_tracks.iter().map(|t| build(&t.fx)).collect();
         self.bus_fx = project.buses.iter().map(|b| build(&b.fx)).collect();
         self.master_fx = build(&project.master_fx);
+        self.level = None;
         // An event keeps its processors (and their state) while its chain stays the same.
         let mut old = std::mem::take(&mut self.clips.event_fx);
         let kept = |id: Id, chain: &[PluginRef]| self.layout.iter().any(|(i, l)| *i == id && l.iter().eq(chain.iter().map(|r| &r.plugin)));
@@ -197,6 +224,7 @@ impl AudioRenderer {
     pub fn reset(&mut self) {
         let clips = self.clips.event_fx.iter_mut().map(|(_, chain)| chain);
         self.track_fx.iter_mut().chain(&mut self.bus_fx).chain([&mut self.master_fx]).chain(clips).flatten().flatten().for_each(Link::reset);
+        self.level = None;
         self.clips.voices.clear();
     }
 
@@ -223,7 +251,7 @@ impl AudioRenderer {
             out.resize(s.channels, n);
         }
         let heard = project.heard();
-        let AudioRenderer { track_fx, bus_fx, master_fx, lowered, clips, track_buf, bus_buf, .. } = self;
+        let AudioRenderer { track_fx, bus_fx, master_fx, level, lowered, clips, track_buf, bus_buf, .. } = self;
         let pass = |chain| Pass { rt, chain, sample_rate: sr, scrub: clips.scrub };
         let (master, passes) = (pass(&project.master_fx), project.audio_tracks.iter().map(|t| pass(&t.fx)).collect::<Vec<_>>());
         let through: Vec<_> = project.buses.iter().map(|b| pass(&b.fx)).collect();
@@ -257,19 +285,28 @@ impl AudioRenderer {
                 note(&mut of_buses, bus.id, apply_volume_pan((&bus.volume_db, lowered.of(bus.id), &bus.pan), bus_buf, out, &pass.context(at)));
             }
         };
-        master.pull(master_fx, start, out, &mut all);
-        levels.tracks.append(&mut of_buses);
-        let ctx = master.context(start);
-        let (g0, g1) = (db_to_gain(project.master_volume_db.value_at(ctx.time)), db_to_gain(project.master_volume_db.value_at(ctx.end(n))));
-        for ch in out.channels_mut() {
-            for (i, x) in ch.iter_mut().enumerate() {
-                *x *= g0 + (g1 - g0) * i as f32 / n as f32;
-                // Safeguard: a diverging effect must never send NaN to the speakers.
-                if !x.is_finite() {
-                    *x = 0.0;
+        let mut mixed = |at: i64, out: &mut AudioBuffer| {
+            master.pull(master_fx, at, out, &mut all);
+            let (ctx, n) = (master.context(at), out.frames());
+            let (g0, g1) = (db_to_gain(project.master_volume_db.value_at(ctx.time)), db_to_gain(project.master_volume_db.value_at(ctx.end(n))));
+            for ch in out.channels_mut() {
+                for (i, x) in ch.iter_mut().enumerate() {
+                    *x *= g0 + (g1 - g0) * i as f32 / n as f32;
+                    // Safeguard: a diverging effect must never send NaN to the speakers.
+                    if x.is_nan() || x.abs() >= 1e9 {
+                        *x = 0.0;
+                    }
                 }
             }
+        };
+        match project.loudness.as_ref().and_then(Loudness::level) {
+            Some(to) => level.get_or_insert_with(|| Level { leveler: Leveler::new(sr, s.channels), next: i64::MIN }).pull(to, start, out, &mut mixed),
+            None => {
+                *level = None;
+                mixed(start, out);
+            }
         }
+        levels.tracks.append(&mut of_buses);
         levels.master = peaks(out);
         self.levels.merge(&levels);
     }

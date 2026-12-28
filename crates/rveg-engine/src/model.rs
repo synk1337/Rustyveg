@@ -21,6 +21,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub use rveg_core::{Attach, Id};
 
 use crate::duck::Duck;
+use crate::loud::Loudness;
 
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MotionBlur {
@@ -1065,6 +1066,9 @@ pub struct Timeline {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub master_fx: Vec<PluginRef>,
     pub master_volume_db: Param,
+    /// How loud it comes out in the end ([`crate::loud`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loudness: Option<Loudness>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<Marker>,
     /// The folders its tracks are in ([`crate::folders`]).
@@ -1156,6 +1160,9 @@ pub struct Project {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub master_fx: Vec<PluginRef>,
     pub master_volume_db: Param,
+    /// How loud it comes out in the end ([`crate::loud`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loudness: Option<Loudness>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<Marker>,
     /// The folders its tracks are in ([`crate::folders`]).
@@ -1189,6 +1196,7 @@ impl Project {
             video_output_grade: None,
             master_fx: Vec::new(),
             master_volume_db: 0.0.into(),
+            loudness: None,
             markers: Vec::new(),
             folders: Vec::new(),
             open_timeline: None,

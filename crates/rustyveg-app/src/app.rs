@@ -100,6 +100,8 @@ pub struct State {
     pub tracks: Vec<Id>,
     /// The audio bus chosen in the mixer, if nothing else is; and the one whose name is to be typed there.
     pub selected_bus: Option<Id>,
+    /// The master bus is chosen there, and nothing else is.
+    pub selected_master: bool,
     pub name_bus: Option<Id>,
     /// The track last clicked among the clips: what is copied goes there.
     pub aimed: Option<Aimed>,
@@ -213,6 +215,7 @@ pub struct State {
     pub rhythm: crate::rhythm::Rhythm,
     /// What goes down while someone speaks, and the voices found for it.
     pub ducking: crate::duck_ui::Ducking,
+    pub loudness: crate::loud_ui::Listening,
     pub own_ramps: crate::ramps::OwnRamps,
     pub own_moves: crate::own_moves_ui::OwnMoves,
     /// Keyframes copied.
@@ -285,6 +288,7 @@ impl State {
             selected_track: None,
             tracks: Vec::new(),
             selected_bus: None,
+            selected_master: false,
             name_bus: None,
             aimed: None,
             clips_copied: false,
@@ -345,6 +349,7 @@ impl State {
             stabilizing: Default::default(),
             rhythm: Default::default(),
             ducking: Default::default(),
+            loudness: Default::default(),
             own_ramps: Default::default(),
             own_moves: Default::default(),
             keys_clip: Default::default(),
@@ -391,7 +396,7 @@ impl State {
         (self.cursor_moved, self.turned) = (true, true);
         (self.region_play, self.region_of_clip) = (false, None);
         self.selection.clear();
-        (self.selected_track, self.selected_bus, self.aimed, self.trim_edge, self.trim_from) = (None, None, None, None, None);
+        (self.selected_track, self.selected_bus, self.selected_master, self.aimed, self.trim_edge, self.trim_from) = (None, None, false, None, None, None);
         (self.pancrop, self.fx_target, self.color_target, self.fx_mask) = (None, None, None, None);
         self.transitions.ids.clear();
         out
@@ -1128,6 +1133,13 @@ impl App {
                     if let Some(id) = p.audio_tracks.get(n).map(|t| t.id) {
                         crate::duck_ui::turn(&mut self.st, &[id], true);
                     }
+                }
+                // master, the master bus chosen; master:LUFS, brought to that loudness.
+                "master" => {
+                    if let Ok(target) = v.parse() {
+                        self.st.doc.edit(crate::loud_ui::LABEL, |p| p.loudness = Some(rveg_engine::loud::Loudness { target, ..Default::default() }));
+                    }
+                    self.st.select_master();
                 }
                 "bus" => {
                     if let Some(id) = p.buses.get(n).map(|b| b.id) {
@@ -3065,6 +3077,7 @@ impl eframe::App for App {
                     crate::align_ui::progress(ui, &mut self.st);
                     crate::separate_ui::progress(ui, &mut self.st);
                     crate::duck_ui::progress(ui, &self.st);
+                    crate::loud_ui::progress(ui, &self.st);
                     let n = self.st.doc.history.len();
                     ui.label(theme::note(trn!("{n} history step", "{n} history steps", n)));
                     ui.separator();
@@ -3204,6 +3217,7 @@ impl eframe::App for App {
         self.st.proxies.tick(&ctx, &self.st.doc.project, &self.st.rt, wanted, gb);
         let revision = self.st.content();
         let project = self.project_arc();
+        crate::loud_ui::poll(&mut self.st, &ctx, &project);
         let rt = self.st.rt.clone();
         for r in std::mem::take(&mut self.st.gallery_requests) {
             self.gallery.request(r, &mut self.st, project.clone(), rt.clone(), &ctx);

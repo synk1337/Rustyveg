@@ -41,7 +41,7 @@ use rveg_ai::between::{Finder, looked_at};
 use rveg_core::{FrameRate, Time, VelocityMap, tr, trn};
 use rveg_engine::export::{Progress, VideoCodec};
 use rveg_engine::order::{Lines, Order, Shape, SoundCodec, What};
-use rveg_engine::{Project, Quality, Runtime, demo, document, exchange, render_audio, render_frames};
+use rveg_engine::{Project, Quality, Runtime, demo, document, exchange, loud, render_audio, render_frames};
 use rveg_video::between::Ways;
 use rveg_video::draw::{fill_circle, fill_rect, polyline, stroke_line};
 use rveg_video::text::{draw_text, text_width};
@@ -276,6 +276,9 @@ fn export_film(project_path: Option<&Path>, file: &Path, mut order: Order, chose
     })?;
     if report.frames == 0 {
         println!("  {}", tr!("{size} MB in {seconds} s → {file}", size = format!("{:.1}", report.bytes as f64 / 1e6), seconds = format!("{:.1}", report.seconds), file = report.path.display()));
+        if let Some(l) = &report.loud {
+            say_loudness(l.after.loudness, l.gain_db, l.held_db);
+        }
         return Ok(());
     }
     println!(
@@ -289,10 +292,18 @@ fn export_film(project_path: Option<&Path>, file: &Path, mut order: Order, chose
             file = report.path.display()
         )
     );
+    if let Some(l) = &report.loud {
+        say_loudness(l.after.loudness, l.gain_db, l.held_db);
+    }
     if let Some(but) = report.but() {
         println!("  {but}");
     }
     Ok(())
+}
+
+/// How loud the sound comes out, and what brought it there.
+fn say_loudness(level: f32, gain: f32, held: f32) {
+    println!("  {}", tr!("loudness: {level} LUFS ({gain} dB, peaks held back by {held} dB at most)", level = format!("{level:.1}"), gain = format!("{gain:+.1}"), held = format!("{:.1}", held.abs())));
 }
 
 fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), Box<dyn std::error::Error>> {
@@ -350,10 +361,12 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
     }
 
     let t0 = Instant::now();
-    let audio = match rveg_engine::duck::ready(&project, &rt, &|_| true) {
-        Some((spoken, voices)) => render_audio(&spoken, &voices, Time::ZERO, project.duration()),
-        None => render_audio(&project, &rt, Time::ZERO, project.duration()),
+    let mixed = |p: &Project, rt: &Runtime| render_audio(&loud::as_mixed(p), rt, Time::ZERO, project.duration());
+    let mut audio = match rveg_engine::duck::ready(&project, &rt, &|_| true) {
+        Some((spoken, voices)) => mixed(&spoken, &voices),
+        None => mixed(&project, &rt),
     };
+    let brought = loud::bring(&mut audio, &project);
     println!(
         "  {}",
         tr!(
@@ -363,6 +376,9 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
             peak = format!("{:.1}", rveg_audio::gain_to_db(audio.peak()))
         )
     );
+    if let Some(l) = brought {
+        say_loudness(l.after.loudness, l.gain_db, l.held_db);
+    }
     write(out_dir.join("mixage.wav"), &rveg_audio::wav::encode_wav16(&audio, s.sample_rate))?;
     write(out_dir.join("forme_onde.png"), &export::png(&waveform(&audio, s.sample_rate, is_demo)))?;
 

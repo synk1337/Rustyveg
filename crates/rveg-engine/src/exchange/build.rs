@@ -160,6 +160,7 @@ pub fn project(edit: Edit, found: &[Found]) -> Opened {
                 video_output_grade: None,
                 master_fx: Vec::new(),
                 master_volume_db: 0.0.into(),
+                loudness: None,
                 markers,
                 folders: Vec::new(),
             }));
