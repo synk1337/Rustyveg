@@ -40,6 +40,13 @@ jobs:
       - name: Tests
         run: cargo test --workspace --release
 
+      # Its author's page does not always serve it to machines: kept once it was.
+      - name: Weights of the slow motion model
+        uses: actions/cache@v4
+        with:
+          path: target/between/RIFEv4.25_0919.zip
+          key: rife-4.25-e63d481b
+
       - name: Inno Setup
         run: choco install innosetup -y --no-progress
 

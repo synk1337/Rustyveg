@@ -36,15 +36,33 @@ use std::process::ExitCode;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
+use rveg_ai::Engine;
+use rveg_ai::between::{Finder, looked_at};
 use rveg_core::{FrameRate, Time, VelocityMap, tr, trn};
 use rveg_engine::export::{Progress, VideoCodec};
 use rveg_engine::order::{Lines, Order, Shape, SoundCodec, What};
 use rveg_engine::{Project, Quality, Runtime, demo, document, exchange, render_audio, render_frames};
+use rveg_video::between::Ways;
 use rveg_video::draw::{fill_circle, fill_rect, polyline, stroke_line};
 use rveg_video::text::{draw_text, text_width};
 use rveg_video::{Frame, Rgba};
 
+/// The frames that slowed-down clips lack, made by the AI engine where they are asked for, as in the editor.
+fn make_frames_with_ai() {
+    let frames = Finder::new(Engine::beside(std::env::current_exe().unwrap_or_default()));
+    if frames.is_ready() {
+        rveg_engine::between::make_with(looked_at, move |pair, t| {
+            let [a, b] = &pair.pictures;
+            let found = frames.find((pair.width as usize, pair.height as usize), [a, b], t)?;
+            Ways::new(found.width, found.height, found.covered, found.places)
+        });
+    }
+}
+
 fn main() -> ExitCode {
+    // Started by itself to run the AI models: nothing else.
+    rveg_ai::serve_if_asked();
+    make_frames_with_ai();
     let mut out_dir = PathBuf::from("out");
     let mut video = false;
     let mut project_path = None;
@@ -271,6 +289,9 @@ fn export_film(project_path: Option<&Path>, file: &Path, mut order: Order, chose
             file = report.path.display()
         )
     );
+    if let Some(but) = report.but() {
+        println!("  {but}");
+    }
     Ok(())
 }
 

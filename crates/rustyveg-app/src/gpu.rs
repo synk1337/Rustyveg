@@ -48,7 +48,7 @@ const BUDGET: u64 = 1 << 30;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 113] = [
+const KERNELS: [&str; 114] = [
     "fx_open_flare", "fx_flare_cells", "fx_flare_one", "fx_flare_peaks", "fx_flare_several", "fx_flare_bins",
     "fx_particles",
     "fx_light_leak",
@@ -97,6 +97,7 @@ const KERNELS: [&str; 113] = [
     "split",
     "composite",
     "transition",
+    "between",
     "motion_trail",
     "smear",
     "fx_affine",
@@ -1160,13 +1161,23 @@ impl Exec<'_> {
                 self.pass("opaque", &out, None, None, &[], &[]);
                 Ok(out)
             }
-            Node::Between { a, b, progress, key } => {
+            Node::Between { a, b, progress, key, ai } => {
                 // The optical flow is estimated on the processor from both frames reduced here
                 // (as `Frame::downscale` does), then the smooth cut's kernel moves them.
                 let (ia, ib) = (self.exec(*a)?, self.exec(*b)?);
                 if (ia.w, ia.h) != (ib.w, ib.h) {
                     self.free(ib);
                     return Ok(ia);
+                }
+                if ai {
+                    let ways = rveg_engine::between::ways(key, progress, (ia.w, ia.h), |w, h| Ok::<_, String>([self.reduced(&ia, w, h)?, self.reduced(&ib, w, h)?]))?;
+                    if let Some(ways) = ways {
+                        let out = self.alloc(ia.w, ia.h)?;
+                        self.pass("between", &out, Some(&ia), Some(&ib), &ways.params(), &ways.places);
+                        self.free(ia);
+                        self.free(ib);
+                        return Ok(out);
+                    }
                 }
                 let (fw, fh) = rveg_video::flow::flow_size(ia.w, ia.h);
                 let flow = rveg_engine::cached_flow(key, || Ok::<_, String>(Flow::between(&self.reduced(&ia, fw, fh)?, &self.reduced(&ib, fw, fh)?)))?;
@@ -2207,6 +2218,48 @@ mod tests {
         p.video_tracks[0].events[0].resample = rveg_engine::Resample::Blend;
         let blend = run(plan_at(&p, &rt, rate.time_of_frame(10), Quality::FULL));
         assert!(diff(&flow, &blend).1 > 0.05, "the optical flow looks like a blend: {:?}", diff(&flow, &blend));
+    }
+
+    #[test]
+    fn frames_made_by_the_ai_match_the_cpu() {
+        let Some(g) = gpu() else { return };
+        // The same clock at 25 %, an odd size, and ways that go everywhere: across the edges too.
+        let mut p = project(480, 270);
+        let ck = p.add_media("clock", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", values([("rate", ParamValue::Choice(0))])), width: 437, height: 251 });
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut v1 = VideoTrack::new(ids[0], "V1");
+        v1.add(VideoEvent::new(ids[1], ck, Time::ZERO, s(4.0)).with_velocity(Envelope::constant(0.25)).with_resample(rveg_engine::Resample::Ai));
+        p.video_tracks.push(v1);
+        let rt = Runtime::for_project(&p);
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let told = seen.clone();
+        // Looked at in small: the card reduces the pictures.
+        rveg_engine::between::make_with(|w, h| (w / 2, h / 2), move |pair, t| {
+            told.lock().unwrap().push((pair.width, pair.height, pair.pictures.clone()));
+            let (w, h) = (pair.width.div_ceil(2) as usize, pair.height.div_ceil(2) as usize);
+            let places = (0..w * h).flat_map(|i| {
+                let (x, y) = ((i % w) as f32, (i / w) as f32);
+                [(y * 0.3).sin() * 9.0 * t, (x * 0.2).cos() * 7.0, x * 0.05 - 2.0, -t * 3.0, (x * 0.4 + y * 0.1).sin() * 0.5 + 0.5]
+            });
+            rveg_video::between::Ways::new(w, h, [pair.width as f32 / 2.0, pair.height as f32 / 2.0], places.collect())
+        });
+        let rate = p.settings.frame_rate;
+        for (f, q) in [(9, Quality::FULL), (10, Quality::FULL), (11, Quality::FULL), (10, Quality::preview(0.5)), (10, Quality::FULL)] {
+            rveg_engine::between::forget();
+            let gpu = g.render(plan_at(&p, &rt, rate.time_of_frame(f), q)).unwrap();
+            rveg_engine::between::forget();
+            let cpu = run(plan_at(&p, &rt, rate.time_of_frame(f), q));
+            let (mean, max) = diff(&cpu, &gpu);
+            assert!(mean <= TIGHT.0 && max <= TIGHT.1, "frame {f}: mean difference {mean}, maximum {max}");
+        }
+        // Both were shown the same pictures, but for a rounding.
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 10, "each engine asked for its own");
+        for two in seen.chunks_exact(2) {
+            assert_eq!((two[0].0, two[0].1), (two[1].0, two[1].1));
+            let off = (0..2).flat_map(|k| two[0].2[k].iter().zip(&two[1].2[k])).map(|(a, b)| a.abs_diff(*b)).max();
+            assert!(off <= Some(1), "{off:?}");
+        }
     }
 
     fn e_speed(p: &mut Project, speed: f64) {

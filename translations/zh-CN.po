@@ -66,8 +66,8 @@ msgid " (others off)"
 msgstr "（其余已取消）"
 
 #: crates/rustyveg-app/src/app.rs
-msgid " (proxy)"
-msgstr "（代理）"
+msgid " (quick preview)"
+msgstr "（快速预览）"
 
 #: crates/rustyveg-app/src/app.rs
 msgid " (rendering…)"
@@ -414,6 +414,10 @@ msgstr "位于镜头中心一侧、由细光线组成的宽弧"
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
 msgstr "访问已授权"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "AI (sharpest slow motion)"
+msgstr "AI（最清晰的慢动作）"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "AI engine"
@@ -11371,10 +11375,6 @@ msgstr "复制"
 msgid "Resample"
 msgstr "重新采样"
 
-#: crates/rustyveg-app/src/rhythm.rs
-msgid "Resample: optical flow, for this clip"
-msgstr "重新采样：光流，仅此片段"
-
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
 msgstr "重置"
@@ -12675,6 +12675,10 @@ msgstr[0] "平滑点"
 msgid "Smooth points"
 msgstr "平滑点"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Smooth slow motion: where the clip has too few frames of its own for the project, the missing ones are made by following the motion. Everywhere else, only its own frames. Slower to compute"
+msgstr "流畅的慢动作：当片段自身的帧不足以满足项目时，会沿着运动生成缺少的帧。其他地方只使用片段自身的帧。计算较慢"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Smooth the slow motion"
 msgstr "让慢动作更流畅"
@@ -13728,6 +13732,10 @@ msgstr "保留纹理"
 msgid "Thanks for watching"
 msgstr "感谢观看"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The AI engine cannot make them, the optical flow does: {error}"
+msgstr "AI 引擎无法生成这些帧，改由光流生成：{error}"
+
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "The AI engine could not follow the object: {error}"
 msgstr "AI 引擎无法跟踪对象：{error}"
@@ -13935,10 +13943,6 @@ msgstr "取景框及其关键帧、翻转和黑边"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "将光标处的取景框用于整个片段"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
-msgstr "跟随运动生成的最近两帧之间的帧：流畅的慢动作；运动无法解释之处使用最近的帧。计算较慢"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame follows a face or an object"
@@ -14341,6 +14345,10 @@ msgstr "相同，但相距太远的两个人会上下分屏显示"
 msgid "The same, inserted: what follows makes room"
 msgstr "同上，以插入方式：后面的内容让出位置"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The same, with the missing frames made by AI: sharper, truer when things move fast. Much slower to compute: playback shows the optical flow, the frame at rest, the RAM preview and the export show the AI"
+msgstr "同样的方式，但缺少的帧由 AI 生成：更清晰，快速运动时更准确。计算慢得多：播放时显示光流，静止画面、RAM 预览和导出显示 AI 的结果"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "The second cross goes on the same clip as the first one"
 msgstr "第二个十字须放在与第一个相同的剪辑上"
@@ -14690,6 +14698,10 @@ msgstr "此片段只有画面：它的版本也需要有画面"
 msgid "This clip has only one take. Drop a media on it while holding Ctrl to add one"
 msgstr "此片段只有一个版本。按住 Ctrl 将媒体拖到它上面即可添加"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip has {n} frames per second. Below {value}% of its speed, that is too few for the project, and the missing ones are made. Above, only its own frames are shown."
+msgstr "此片段每秒有 {n} 帧。速度低于 {value}% 时，对项目来说帧数不足，会生成缺少的帧。高于此速度时，只显示片段自身的帧。"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "This clip is a sound: its takes need one"
 msgstr "此片段是声音：它的版本也需要有声音"
@@ -14702,7 +14714,7 @@ msgstr "此片段太短，无法添加转场"
 msgid "This clip itself goes with an object of another one"
 msgstr "此剪辑本身随另一剪辑中的对象移动"
 
-#: crates/rustyveg-app/src/ai_ui.rs
+#: crates/rustyveg-app/src/ai_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "This copy of Rustyveg came without it."
 msgstr "此 Rustyveg 副本不包含它。"
 
@@ -15951,6 +15963,10 @@ msgstr "程序已预留的内存不算可用内存，即使它们尚未使用。
 msgid "What this flare is made of, and its settings"
 msgstr "此光晕的组成及其设置"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What to show when the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or, where the clip lacks some, frames made by following the motion (optical flow) or by AI (sharper, slower to compute)"
+msgstr "当片段被放慢或加快，或其帧率与项目不同时显示什么：对应每个时刻的帧（清晰）、最接近的两帧的混合（更平滑，但有重影），或在片段帧数不足的地方，沿运动生成的帧（光流）或由 AI 生成的帧（更清晰，计算更慢）"
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "未保存的内容已保留：下次启动时可以恢复。"
@@ -15983,10 +15999,6 @@ msgstr "有东西从对象前经过时它也会消失，并随对象一起重新
 msgid "When the beats fall between those you hear"
 msgstr "当拍点落在您听到的节拍之间时"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
-msgstr "片段减速或加速，或其帧率与项目不同时：覆盖每个时刻的帧（清晰）、最近两帧的混合（更流畅，但有重影），或跟随运动生成的两帧之间的帧（光流：流畅慢动作，计算较慢）"
-
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where I put it"
 msgstr "在我放置的位置"
@@ -16003,6 +16015,10 @@ msgstr "放置位置"
 #: crates/rveg-video/src/flare.rs
 msgid "Where it is on the axis: 0 % on the light, 100 % on the center of the lens, 200 % as far on the other side"
 msgstr "在轴线上的位置：0 % 为光源处，100 % 为镜头中心，200 % 为另一侧同等距离"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)"
+msgstr "在最慢的地方，此片段自身的帧不足以满足项目：会生成缺少的帧（光流）"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
@@ -16363,6 +16379,10 @@ msgstr "音频：{length} 秒，混音用时 {seconds} 秒，峰值 {peak} dBFS"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "before the start of the timeline: {names}"
 msgstr "早于时间线起点：{names}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "below {value}%"
+msgstr "低于 {value}%"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"
@@ -16728,6 +16748,10 @@ msgstr "不是 Rustyveg 项目（格式“{format}”）"
 msgid "not a WAV file (RIFF/WAVE header missing)"
 msgstr "不是 WAV 文件（缺少 RIFF/WAVE 文件头）"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "not needed here"
+msgstr "此处不需要"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "nothing in common, at the end: {names}"
 msgstr "没有共同之处，放在末尾：{names}"
@@ -16864,6 +16888,11 @@ msgstr "临时音频文件：{error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "临时文件夹：{error}"
+
+#: crates/rveg-engine/src/export.rs
+msgid "the AI engine could not make {n} frame of the slow motion, the optical flow did"
+msgid_plural "the AI engine could not make {n} frames of the slow motion, the optical flow did"
+msgstr[0] "AI 引擎未能生成慢动作的 {n} 帧，已由光流生成"
 
 #: crates/rveg-ai/src/client.rs
 msgid "the AI engine stopped ({reason})"
@@ -17104,6 +17133,10 @@ msgstr "警告：媒体“{name}”：{error}"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "white"
 msgstr "白色"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "without AI"
+msgstr "未用 AI"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "wrote {file}"

@@ -16,4 +16,5 @@ path = "src/main.rs"
 rveg-core.workspace = true
 rveg-video.workspace = true
 rveg-audio.workspace = true
+rveg-ai.workspace = true
 rveg-engine.workspace = true

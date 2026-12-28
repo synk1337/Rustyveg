@@ -1106,7 +1106,7 @@ impl App {
                 }
                 // resample:N: the selected clips resampled with the N-th mode.
                 "resample" => {
-                    let (sel, mode) = (self.st.selection.clone(), crate::inspector::RESAMPLES[n.min(2)].0);
+                    let (sel, mode) = (self.st.selection.clone(), crate::inspector::RESAMPLES[n.min(3)].0);
                     self.st.doc.edit(n_("Resample"), |p| {
                         for id in &sel {
                             if let Some(e) = edit::video_event_mut(p, *id) {
@@ -2276,7 +2276,7 @@ impl App {
                 state = if self.preview.in_ram(frame) {
                     " (RAM)"
                 } else if self.preview.shows_copies() {
-                    tr!(" (proxy)")
+                    tr!(" (quick preview)")
                 } else if self.preview.is_ready(frame) {
                     ""
                 } else {

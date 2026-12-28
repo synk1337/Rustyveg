@@ -16,8 +16,8 @@ use rveg_video::tracking::Motion;
 use rveg_video::{CropRect, Fit, Placing, VideoSource};
 
 use crate::cross::Cross;
-use crate::model::{Id, Project, Resample, VideoEvent};
-use crate::render_video::{Shutter, clamp_index, source_run, stabilization};
+use crate::model::{Id, Project, VideoEvent};
+use crate::render_video::{Cadence, Shutter, clamp_index, source_run, stabilization};
 use crate::runtime::Runtime;
 
 /// The frame of reference something attached is in.
@@ -64,11 +64,12 @@ pub struct Scene<'a> {
     pub project: &'a Project,
     pub rt: &'a Runtime,
     pub(crate) shutter: Option<Shutter>,
+    pub(crate) cadence: Cadence,
 }
 
 impl<'a> Scene<'a> {
     pub fn new(project: &'a Project, rt: &'a Runtime) -> Scene<'a> {
-        Scene { project, rt, shutter: None }
+        Scene { project, rt, shutter: None, cadence: Cadence::of(project) }
     }
 
     /// The size of the picture of a clip, in pixels of the project for an adjustment clip.
@@ -116,16 +117,12 @@ impl<'a> Scene<'a> {
             return 0.0;
         }
         let now = source_run(src, e, local);
-        let pos = match (e.resample, self.shutter) {
-            _ if src.is_continuous() => now,
-            (Resample::Nearest, None) => (now + 1e-6).floor(),
-            // As its motion blur goes: from the picture shown, at its pace.
-            (Resample::Nearest, Some(s)) => {
-                let opening = source_run(src, e, (local - s.since).max(Time::ZERO));
-                (opening + 1e-6).floor() + (now - opening)
-            }
-            _ => now,
-        };
+        // With motion blur, as it goes: from the picture shown when the shutter opens, at its pace.
+        let opens = self.shutter.map_or(local, |s| (local - s.since).max(Time::ZERO));
+        let pos = self.cadence.whole(src, e, opens).filter(|_| !src.is_continuous()).map_or(now, |k| {
+            let opening = source_run(src, e, opens);
+            (opening + k).floor() + (now - opening)
+        });
         let whole = (pos + 1e-9).floor();
         clamp_index(src, e, whole as i64) as f64 + (pos - whole).max(0.0)
     }
@@ -154,7 +151,7 @@ impl<'a> Scene<'a> {
             m = Motion { scale: d[0].hypot(d[1]).max(1e-4), angle: d[1].atan2(d[0]).to_degrees(), ..m };
             seen = seen.min(second.presence(pos, FADE));
         }
-        if let Some(inverse) = stabilization(src.as_ref(), shown, local) {
+        if let Some(inverse) = stabilization(src.as_ref(), shown, local, self.cadence.whole(src.as_ref(), shown, local)) {
             m = m.then(&inverse.inverse());
         }
         if matches!(space, Space::Picture(e) if e.id == shown.id) {
@@ -186,13 +183,14 @@ impl<'a> Scene<'a> {
         let src = self.rt.shown(e);
         let local = t - e.start;
         let q = self.to_picture(e, t, p.map(f64::from), 0).map(|v| v as f32);
-        let q = stabilization(src.as_ref(), e, local).map_or(q, |reads| reads.apply(q));
+        let q = stabilization(src.as_ref(), e, local, self.cadence.whole(src.as_ref(), e, local)).map_or(q, |reads| reads.apply(q));
         (self.picture(src.as_ref(), e, local), q)
     }
 
     /// The other way round: where a place of the picture of clip `e` is in the frame at time `t`.
     pub fn in_frame(&self, e: &VideoEvent, t: Time, p: [f32; 2]) -> [f32; 2] {
-        let reads = stabilization(self.rt.shown(e).as_ref(), e, t - e.start);
+        let (src, local) = (self.rt.shown(e), t - e.start);
+        let reads = stabilization(src.as_ref(), e, local, self.cadence.whole(src.as_ref(), e, local));
         let q = reads.map_or(p, |reads| reads.inverse().apply(p));
         self.to_frame(e, t, q.map(f64::from), 0).map(|v| v as f32)
     }
@@ -334,7 +332,7 @@ impl<'a> Scene<'a> {
         let local = (t - shown.start).max(Time::ZERO).min((shown.length - Time(1)).max(Time::ZERO));
         let (pw, ph) = src.size();
         let figure = cutout.at(self.picture(src.as_ref(), shown, local), pw as f32 / ph.max(1) as f32)?;
-        let steadied = stabilization(src.as_ref(), shown, local).map(|reads| reads.inverse());
+        let steadied = stabilization(src.as_ref(), shown, local, self.cadence.whole(src.as_ref(), shown, local)).map(|reads| reads.inverse());
         let map = |p: [f64; 2]| {
             let q = p.map(|v| v as f32);
             let q = steadied.map_or(q, |m| m.apply(q)).map(f64::from);

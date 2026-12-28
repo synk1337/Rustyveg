@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rveg_audio::stretch::Shift;
-use rveg_core::{Curve, Envelope, FrameRate, Param, PluginRef, Time, VelocityMap, tr};
+use rveg_core::{Curve, Envelope, FrameRate, Keyframe, MAX_VELOCITY, MIN_VELOCITY, Param, PluginRef, Time, VelocityMap, tr};
 use rveg_video::PanCrop;
 use rveg_video::color::{Grade, Hdr};
 use rveg_video::stabilize::Stabilize;
@@ -195,11 +195,31 @@ pub enum Resample {
     Nearest,
         /// Blend of the two neighboring frames: smoother slow motion, but ghosting.
     Blend,
-        /// The frame between the two neighbors, made by moving each along the optical flow
-        /// between them (`rveg_video::flow`, the smooth cut's morph): smooth slow motion
-        /// without double images; where the motion explains nothing (what was hidden), the
-        /// nearest frame takes over quickly. The slowest of the three.
+        /// Where the clip has too few frames of its own for the output (see [`lacks_frames`]), the
+        /// frame between the two neighbors, made by moving each along the optical flow between
+        /// them (`rveg_video::flow`, the smooth cut's morph): smooth slow motion without double
+        /// images; where the motion explains nothing (what was hidden), the nearest frame takes
+        /// over quickly. Everywhere else, the nearest of its frames, as it was filmed.
     OpticalFlow,
+    /// The same frames, where the clip has too few, made by the AI engine: sharper, truer where one thing
+    /// passes before another, slower. The optical flow stands for it where there is no such engine, and
+    /// during playback ([`crate::between`]).
+    Ai,
+}
+
+impl Resample {
+    /// Are the frames a slowed-down clip lacks made, not repeated or mixed?
+    pub fn makes_frames(self) -> bool {
+        matches!(self, Resample::OpticalFlow | Resample::Ai)
+    }
+}
+
+/// Too few frames of a media of `fps` frames a second, gone through at `speed`, to show `needed` of
+/// them a second? A clip filmed at 600 has enough for a project at 60 down to a tenth of its speed.
+///
+/// To within one in a hundred: a clip at 59.94 is not short of any in a project at 60.
+pub fn lacks_frames(speed: f64, fps: f64, needed: f64) -> bool {
+    speed.abs() * fps < 0.99 * needed
 }
 
 fn one() -> f64 {
@@ -506,6 +526,32 @@ impl VideoEvent {
     pub fn with_resample(mut self, resample: Resample) -> Self {
         self.resample = resample;
         self
+    }
+
+    /// How fast it goes through its media at local time `local` (1: its own speed; negative:
+    /// backwards).
+    pub fn speed(&self, local: Time) -> f64 {
+        self.playback_rate * self.velocity.as_ref().map_or(1.0, |v| v.value_at(local).clamp(MIN_VELOCITY, MAX_VELOCITY))
+    }
+
+    /// The slowest it goes through its media, either way (1: its own speed): 0 where it turns back.
+    /// Where it stands still does not count (`None`: all along).
+    pub fn slowest(&self) -> Option<f64> {
+        let Some(v) = &self.velocity else { return Some(self.playback_rate.abs()).filter(|s| *s > 0.0) };
+        let at = |k: &Keyframe<f64>| self.speed(k.time.max(Time::ZERO).min(self.length));
+        // The speed goes straight from one point to the next: it is the slowest at one of them, or on
+        // the way when it turns back.
+        let turns = |k: &[Keyframe<f64>]| k[0].curve != Curve::Hold && at(&k[0]) * at(&k[1]) < 0.0;
+        if v.keys().windows(2).any(turns) {
+            return Some(0.0);
+        }
+        v.keys().iter().map(|k| at(k).abs()).filter(|s| *s > 0.0).min_by(f64::total_cmp)
+    }
+
+    /// Does it, somewhere, show fewer than `needed` frames a second of a media that has `fps`? Not
+    /// where it stands still.
+    pub fn lacks_frames(&self, fps: f64, needed: f64) -> bool {
+        self.slowest().is_some_and(|speed| lacks_frames(speed, fps, needed))
     }
 
         /// Position in the media (seconds, before looping) at local time `local`.

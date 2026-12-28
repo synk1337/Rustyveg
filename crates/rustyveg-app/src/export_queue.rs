@@ -134,8 +134,9 @@ impl Queue {
         let job = self.jobs.iter_mut().find(|j| matches!(&j.state, State::Running(handle, ..) if handle.is_finished()))?;
         let State::Running(handle, engine) = std::mem::replace(&mut job.state, State::Waiting) else { return None };
         let result = handle.join().unwrap_or_else(|_| Err(tr!("the render crashed").into()));
+        let but = result.as_ref().ok().and_then(|r| r.but()).map_or_else(String::new, |b| format!(" · {b}"));
         let said = match &result {
-            Ok(r) => tr!("Export finished in {secs} s ({engine}) → {path}", secs = decimal(r.seconds, 1), engine = tr(engine), path = r.path.display()),
+            Ok(r) => tr!("Export finished in {secs} s ({engine}) → {path}", secs = decimal(r.seconds, 1), engine = tr(engine), path = r.path.display()) + &but,
             Err(e) => tr!("Export: {error}", error = e),
         };
         let canceled = job.progress.cancel.load(Ordering::Relaxed);

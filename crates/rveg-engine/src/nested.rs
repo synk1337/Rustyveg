@@ -419,6 +419,43 @@ mod tests {
     }
 
     #[test]
+    fn slowed_down_the_missing_pictures_of_what_is_on_it_are_made_from_the_media() {
+        let (mut p, mut rt, media) = fast();
+        p.add_video_track("V");
+        let id = p.new_id();
+        p.video_tracks[0].add(VideoEvent::new(id, media, Time::ZERO, s(8.0)));
+        let made = timelines::nest(&mut p, &[id], "Slow").unwrap();
+        // The numbers of the media shown one after the other, at 240 a second in a project at 30.
+        let mut numbers = |rate: f64, inside: f64, resample: Resample| -> (Vec<f32>, bool) {
+            let e = edit::video_event_mut(&mut p, made.clips[0]).unwrap();
+            (e.playback_rate, e.resample) = (rate, resample);
+            let timeline = p.timelines.iter_mut().find(|t| t.media == made.timeline).unwrap();
+            timeline.make_mut().video_tracks[0].events[0].playback_rate = inside;
+            rt.sync(&p);
+            // And whether there is something to smooth, by the videos on it too.
+            let repeats = crate::render_video::repeats_frames(&rt, edit::video_event(&p, made.clips[0]).unwrap(), 30.0);
+            ((24..48).map(|f| red(&p, &rt, f) * 1000.0).collect(), repeats)
+        };
+        let whole = |all: &[f32]| all.iter().all(|n| (n - n.round()).abs() < 0.005);
+        // Enough of them down to an eighth of the speed, whichever of the two slows it down.
+        for (rate, inside) in [(1.0, 1.0), (0.125, 1.0), (0.25, 0.5), (0.5, 0.25), (2.0, 0.0625)] {
+            let (all, repeats) = numbers(rate, inside, Resample::OpticalFlow);
+            assert!(whole(&all) && !repeats, "{rate} × {inside}");
+        }
+        // Below, those that are missing are made, each at its instant.
+        for (rate, inside) in [(0.05, 1.0), (0.1, 0.5), (0.5, 0.1), (1.0, 0.05)] {
+            let (all, repeats) = numbers(rate, inside, Resample::OpticalFlow);
+            assert!(!whole(&all) && repeats, "{rate} × {inside}");
+            for (f, n) in (24..48).zip(&all) {
+                let exact = f as f32 * 8.0 * (rate * inside) as f32;
+                assert!((n - exact).abs() < 0.03, "{rate} × {inside}: {n} for {exact}");
+            }
+            // Not asked for, none is.
+            assert!(whole(&numbers(rate, inside, Resample::Nearest).0), "{rate} × {inside}");
+        }
+    }
+
+    #[test]
     fn it_is_transparent_where_nothing_is_and_sharp_when_zoomed_in() {
         let mut p = Project::default();
         (p.settings.width, p.settings.height, p.settings.motion_blur) = (64, 36, None);

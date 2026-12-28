@@ -737,10 +737,11 @@ fn progress_graph(ui: &mut egui::Ui, curve: &mut Curve, keys: &mut Vec<ProgressK
 }
 
 /// The resampling modes, with what each one does (shown on hover).
-pub(crate) const RESAMPLES: [(Resample, &str); 3] = [
+pub(crate) const RESAMPLES: [(Resample, &str); 4] = [
     (Resample::Nearest, n_("The frame that covers each instant: always sharp, choppy in slow motion")),
     (Resample::Blend, n_("A blend of the two nearest frames: smoother, but with double images")),
-    (Resample::OpticalFlow, n_("The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute")),
+    (Resample::OpticalFlow, n_("Smooth slow motion: where the clip has too few frames of its own for the project, the missing ones are made by following the motion. Everywhere else, only its own frames. Slower to compute")),
+    (Resample::Ai, n_("The same, with the missing frames made by AI: sharper, truer when things move fast. Much slower to compute: playback shows the optical flow, the frame at rest, the RAM preview and the export show the AI")),
 ];
 
 /// Name of a resampling mode.
@@ -749,6 +750,7 @@ pub(crate) fn resample_name(mode: Resample) -> &'static str {
         Resample::Nearest => tr!("Disabled (sharp frames)"),
         Resample::Blend => tr!("Frame blending"),
         Resample::OpticalFlow => tr!("Optical flow (smooth slow motion)"),
+        Resample::Ai => tr!("AI (sharpest slow motion)"),
     }
 }
 
@@ -958,6 +960,9 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let linked = edit::linked_sounds(&st.doc.project, id);
     let sounds = (!linked.is_empty()).then(|| sound_speed_of(&st.doc.project, &linked));
     let crosses = crate::crosses::OfClip::new(&st.doc.project, id)?;
+    // The frames per second of its media, if it is made of frames.
+    let adjusts = edit::video_event(&st.doc.project, id).is_some_and(|e| st.doc.project.is_adjustment(e.media));
+    let filmed = edit::video_event(&st.doc.project, id).filter(|_| !adjusts).map(|e| rt.shown(e)).filter(|v| !v.is_still() && !v.is_continuous()).map(|v| v.frame_rate());
     theme::title(ui, icons::FILM, &media_name, tr!("Video event"));
     crate::takes_ui::section(ui, st, id);
     let e = edit::video_event_mut(&mut st.doc.project, id)?;
@@ -976,11 +981,26 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
                 changed = Some(n_("Playback rate"));
             }
             ui.end_row();
-            theme::name(ui, tr!("Resample")).on_hover_text(tr!("When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"));
-            theme::combo("resample").selected_text(resample_name(e.resample)).show_ui(ui, |ui| {
-                for (mode, hint) in RESAMPLES {
-                    if ui.selectable_value(&mut e.resample, mode, resample_name(mode)).on_hover_text(i18n::tr(hint)).changed() {
-                        changed = Some(n_("Resample"));
+            theme::name(ui, tr!("Resample")).on_hover_text(tr!("What to show when the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or, where the clip lacks some, frames made by following the motion (optical flow) or by AI (sharper, slower to compute)"));
+            ui.horizontal(|ui| {
+                theme::combo("resample").selected_text(resample_name(e.resample)).show_ui(ui, |ui| {
+                    for (mode, hint) in RESAMPLES {
+                        if ui.selectable_value(&mut e.resample, mode, resample_name(mode)).on_hover_text(i18n::tr(hint)).changed() {
+                            changed = Some(n_("Resample"));
+                        }
+                    }
+                });
+                // From which speed down frames are made, if this clip ever gets there.
+                if let Some(own) = filmed.filter(|_| e.resample.makes_frames()) {
+                    let (n, limit) = (crate::app::fps_label(own), format!("{:.0}", (100.0 * rate.fps() / own.fps()).max(1.0)));
+                    let text = if e.lacks_frames(own.fps(), rate.fps()) { tr!("below {value}%", value = limit) } else { tr!("not needed here").to_owned() };
+                    ui.label(theme::note(text)).on_hover_text(tr!("This clip has {n} frames per second. Below {value}% of its speed, that is too few for the project, and the missing ones are made. Above, only its own frames are shown.", n = n, value = limit));
+                }
+                // The AI does nothing here: said where it is asked for.
+                if e.resample == Resample::Ai {
+                    let trouble = if st.ai.frames.is_ready() { st.ai.frames.trouble() } else { Some(tr!("This copy of Rustyveg came without it.").into()) };
+                    if let Some(why) = trouble {
+                        ui.label(theme::note(tr!("without AI")).color(theme::WARN)).on_hover_text(tr!("The AI engine cannot make them, the optical flow does: {error}", error = why));
                     }
                 }
             });
@@ -1008,7 +1028,9 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         if own.is_some() {
             ui.label(theme::strong(tr!("Ready-made")));
         }
-        let (ask, c) = crate::rhythm::ramps_section(ui, &mut st.rhythm, id, (e.velocity.as_ref(), e.length), Some(&mut e.resample), beat, &music);
+        // Slower than its own speed, and too slow for the project.
+        let lacks = !adjusts && rveg_engine::repeats_frames(&rt, e, rate.fps());
+        let (ask, c) = crate::rhythm::ramps_section(ui, &mut st.rhythm, id, (e.velocity.as_ref(), e.length), Some((&mut e.resample, lacks)), beat, &music);
         ramp = Some(ask);
         changed = c.or(changed);
     }

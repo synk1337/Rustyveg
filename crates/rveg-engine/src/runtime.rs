@@ -123,6 +123,12 @@ pub struct Unopened {
     settings: ProjectSettings,
 }
 
+/// The picture of a media that could not be opened: as large as the project, and why.
+fn in_its_place(error: &str, s: &ProjectSettings) -> Arc<dyn VideoSource> {
+    let reason: String = error.chars().rev().take(48).collect::<Vec<_>>().into_iter().rev().collect();
+    Arc::new(OfflineMedia::new(s.width.max(2), s.height.max(2), &reason))
+}
+
 /// Files opened at the same time: each one runs FFmpeg and decodes a whole sound track.
 const OPENERS: usize = 6;
 
@@ -185,7 +191,15 @@ impl Runtime {
                 changed = true;
             }
         }
-        // Another timeline may be open, of another size.
+        // Another timeline may be open, or this one now be of another size.
+        for e in self.entries.values_mut().filter(|e| !e.opening) {
+            if let (Some(error), Some(video)) = (&e.error, &e.video)
+                && video.size() != (s.width.max(2), s.height.max(2))
+            {
+                e.video = Some(in_its_place(error, s));
+                changed = true;
+            }
+        }
         if changed || self.offline.size() != (s.width.max(2), s.height.max(2)) {
             self.offline = Arc::new(OfflineMedia::new(s.width.max(2), s.height.max(2), tr!("MEDIA NOT FOUND")));
         }
@@ -439,8 +453,7 @@ impl Runtime {
             }
         }
         if let (Some(err), true) = (&entry.error, entry.video.is_none()) {
-            let reason: String = err.chars().rev().take(48).collect::<Vec<_>>().into_iter().rev().collect();
-            entry.video = Some(Arc::new(OfflineMedia::new(s.width.max(2), s.height.max(2), &reason)));
+            entry.video = Some(in_its_place(err, s));
         }
         entry.choose(None);
         entry
@@ -604,6 +617,12 @@ mod tests {
         assert_eq!(rt.video(missing).size(), (64, 36), "offline pattern at the project size");
         // Nothing changed → nothing is reopened.
         assert!(!rt.sync(&p));
+        // The project turned upright: the pattern too, and back.
+        for size in [(36, 64), (64, 36)] {
+            (p.settings.width, p.settings.height) = size;
+            assert!(rt.sync(&p) && !rt.sync(&p));
+            assert_eq!((rt.video(missing).size(), rt.video(missing_video).size(), rt.is_offline(missing)), (size, size, true));
+        }
         // Opened ahead, then added: not opened again.
         let source = p.media[3].source.clone();
         let ahead = rt.open_ahead(&source, &p.settings);

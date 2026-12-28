@@ -62,8 +62,8 @@ msgid " (others off)"
 msgstr " (las demás, desactivadas)"
 
 #: crates/rustyveg-app/src/app.rs
-msgid " (proxy)"
-msgstr " (proxy)"
+msgid " (quick preview)"
+msgstr " (vista rápida)"
 
 #: crates/rustyveg-app/src/app.rs
 msgid " (rendering…)"
@@ -412,6 +412,10 @@ msgstr "Un gran arco de rayos finos, del lado del centro del objetivo"
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
 msgstr "ACCESO CONCEDIDO"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "AI (sharpest slow motion)"
+msgstr "IA (la cámara lenta más nítida)"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "AI engine"
@@ -11413,10 +11417,6 @@ msgstr "Replicar"
 msgid "Resample"
 msgstr "Remuestreo"
 
-#: crates/rustyveg-app/src/rhythm.rs
-msgid "Resample: optical flow, for this clip"
-msgstr "Remuestreo: flujo óptico, para este clip"
-
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
 msgstr "Restablecer"
@@ -12719,6 +12719,10 @@ msgstr[1] "Puntos suaves"
 msgid "Smooth points"
 msgstr "Puntos suaves"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Smooth slow motion: where the clip has too few frames of its own for the project, the missing ones are made by following the motion. Everywhere else, only its own frames. Slower to compute"
+msgstr "Cámara lenta fluida: donde el clip tiene muy pocos fotogramas propios para el proyecto, los que faltan se crean siguiendo el movimiento. En el resto, solo sus propios fotogramas. Más lento de calcular"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Smooth the slow motion"
 msgstr "Suavizar la cámara lenta"
@@ -13773,6 +13777,10 @@ msgstr "Textura conservada"
 msgid "Thanks for watching"
 msgstr "Gracias por ver"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The AI engine cannot make them, the optical flow does: {error}"
+msgstr "El motor de IA no puede crearlos, lo hace el flujo óptico: {error}"
+
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "The AI engine could not follow the object: {error}"
 msgstr "El motor de IA no pudo seguir el objeto: {error}"
@@ -13980,10 +13988,6 @@ msgstr "El encuadre y sus fotogramas clave, los volteos y las bandas"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "El encuadre del cursor para todo el clip"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
-msgstr "El fotograma entre los dos más cercanos, creado siguiendo el movimiento: cámara lenta fluida y, donde el movimiento no explica nada, el fotograma más cercano. Más lento de calcular"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame follows a face or an object"
@@ -14387,6 +14391,10 @@ msgstr "Igual, pero dos personas demasiado alejadas se muestran una encima de la
 msgid "The same, inserted: what follows makes room"
 msgstr "Lo mismo, insertado: lo que sigue hace sitio"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The same, with the missing frames made by AI: sharper, truer when things move fast. Much slower to compute: playback shows the optical flow, the frame at rest, the RAM preview and the export show the AI"
+msgstr "Lo mismo, pero los fotogramas que faltan los crea la IA: más nítidos y más fieles cuando algo se mueve rápido. Mucho más lento de calcular: la reproducción muestra el flujo óptico; el fotograma en reposo, la vista previa en RAM y la exportación muestran la IA"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "The second cross goes on the same clip as the first one"
 msgstr "La segunda cruz va en el mismo clip que la primera"
@@ -14737,6 +14745,10 @@ msgstr "Este clip solo tiene imagen: sus tomas necesitan una"
 msgid "This clip has only one take. Drop a media on it while holding Ctrl to add one"
 msgstr "Este clip solo tiene una toma. Suelta un medio sobre él manteniendo Ctrl para añadir otra"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip has {n} frames per second. Below {value}% of its speed, that is too few for the project, and the missing ones are made. Above, only its own frames are shown."
+msgstr "Este clip tiene {n} fotogramas por segundo. Por debajo del {value} % de su velocidad, son muy pocos para el proyecto y los que faltan se crean. Por encima, solo se muestran sus propios fotogramas."
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "This clip is a sound: its takes need one"
 msgstr "Este clip es un sonido: sus tomas necesitan uno"
@@ -14749,7 +14761,7 @@ msgstr "Este clip es demasiado corto para una transición"
 msgid "This clip itself goes with an object of another one"
 msgstr "Este clip va a su vez con un objeto de otro"
 
-#: crates/rustyveg-app/src/ai_ui.rs
+#: crates/rustyveg-app/src/ai_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "This copy of Rustyveg came without it."
 msgstr "Esta copia de Rustyveg vino sin él."
 
@@ -15999,6 +16011,10 @@ msgstr "Lo que los programas han reservado no está libre, aunque todavía no lo
 msgid "What this flare is made of, and its settings"
 msgstr "De qué está hecho este destello, y sus ajustes"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What to show when the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or, where the clip lacks some, frames made by following the motion (optical flow) or by AI (sharper, slower to compute)"
+msgstr "Qué se muestra cuando el clip se ralentiza o se acelera, o cuando su velocidad de fotogramas no es la del proyecto: el fotograma que cubre cada instante (nítido), una mezcla de los dos más cercanos (más suave, pero con imágenes dobles) o, donde al clip le faltan, fotogramas creados siguiendo el movimiento (flujo óptico) o por la IA (más nítidos, más lentos de calcular)"
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "Lo que no estaba guardado se ha conservado: se le ofrecerá en el próximo inicio."
@@ -16031,10 +16047,6 @@ msgstr "Cuando algo pasa por delante del objeto, desaparece también, y vuelve c
 msgid "When the beats fall between those you hear"
 msgstr "Cuando los tiempos caen entre los que oyes"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
-msgstr "Cuando el clip se ralentiza o se acelera, o su frecuencia de fotogramas no es la del proyecto: el fotograma que cubre cada instante (nítido), una mezcla de los dos más cercanos (más fluido, pero con imágenes dobles), o el fotograma entre ellos creado siguiendo el movimiento (flujo óptico: cámara lenta fluida, más lento de calcular)"
-
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where I put it"
 msgstr "Donde lo pongo"
@@ -16052,6 +16064,10 @@ msgstr "Dónde va"
 #: crates/rveg-video/src/flare.rs
 msgid "Where it is on the axis: 0 % on the light, 100 % on the center of the lens, 200 % as far on the other side"
 msgstr "Dónde está en el eje: 0 % en la luz, 100 % en el centro del objetivo, 200 % igual de lejos al otro lado"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)"
+msgstr "Donde es más lento, este clip tiene muy pocos fotogramas propios para el proyecto: los que faltan se crean (flujo óptico)"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
@@ -16412,6 +16428,10 @@ msgstr "audio: {length} s mezclados en {seconds} s, pico {peak} dBFS"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "before the start of the timeline: {names}"
 msgstr "antes del inicio de la línea de tiempo: {names}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "below {value}%"
+msgstr "por debajo del {value} %"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"
@@ -16777,6 +16797,10 @@ msgstr "no es un proyecto de Rustyveg (formato «{format}»)"
 msgid "not a WAV file (RIFF/WAVE header missing)"
 msgstr "no es un archivo WAV (falta el encabezado RIFF/WAVE)"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "not needed here"
+msgstr "no hace falta aquí"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "nothing in common, at the end: {names}"
 msgstr "nada en común, al final: {names}"
@@ -16914,6 +16938,12 @@ msgstr "archivo de audio temporal: {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "carpeta temporal: {error}"
+
+#: crates/rveg-engine/src/export.rs
+msgid "the AI engine could not make {n} frame of the slow motion, the optical flow did"
+msgid_plural "the AI engine could not make {n} frames of the slow motion, the optical flow did"
+msgstr[0] "el motor de IA no pudo crear {n} fotograma de la cámara lenta; lo hizo el flujo óptico"
+msgstr[1] "el motor de IA no pudo crear {n} fotogramas de la cámara lenta; los hizo el flujo óptico"
 
 #: crates/rveg-ai/src/client.rs
 msgid "the AI engine stopped ({reason})"
@@ -17158,6 +17188,10 @@ msgstr "aviso: medio «{name}»: {error}"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "white"
 msgstr "blanco"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "without AI"
+msgstr "sin IA"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "wrote {file}"

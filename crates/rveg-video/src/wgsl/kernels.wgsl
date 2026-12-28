@@ -674,6 +674,62 @@ fn morph_pixel(x: f32, y: f32, p: f32, fw: u32, fh: u32, sx: f32, sy: f32, k: f3
     return lerp4(sample_a_mirror(x - p * f.x, y - p * f.y), sample_b_mirror(x + (1.0 - p) * f.x, y + (1.0 - p) * f.y), weight);
 }
 
+/// Bilinear sampling where the edges of the picture go on beyond it (`between::sample_edge`).
+fn sample_a_edge(x: f32, y: f32) -> vec4<f32> {
+    let fx = clamp(x - 0.5, -1.0, f32(a_w()));
+    let fy = clamp(y - 0.5, -1.0, f32(a_h()));
+    let x0 = floor(fx);
+    let y0 = floor(fy);
+    let ix = i32(x0);
+    let iy = i32(y0);
+    let top = lerp4(get_a_clamped(ix, iy), get_a_clamped(ix + 1, iy), fx - x0);
+    let bottom = lerp4(get_a_clamped(ix, iy + 1), get_a_clamped(ix + 1, iy + 1), fx - x0);
+    return lerp4(top, bottom, fy - y0);
+}
+
+fn sample_b_edge(x: f32, y: f32) -> vec4<f32> {
+    let fx = clamp(x - 0.5, -1.0, f32(b_w()));
+    let fy = clamp(y - 0.5, -1.0, f32(b_h()));
+    let x0 = floor(fx);
+    let y0 = floor(fy);
+    let ix = i32(x0);
+    let iy = i32(y0);
+    let top = lerp4(get_b_clamped(ix, iy), get_b_clamped(ix + 1, iy), fx - x0);
+    let bottom = lerp4(get_b_clamped(ix, iy + 1), get_b_clamped(ix + 1, iy + 1), fx - x0);
+    return lerp4(top, bottom, fy - y0);
+}
+
+/// The frame between two others whose points come from where the table says (`between::Ways::picture`): for
+/// each place, across and down in a, across and down in b, how much of a.
+/// K: places in a line and lines of them, how many the picture covers across and down.
+@compute @workgroup_size(16, 16)
+fn between(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let gw = pu(K);
+    let gh = pu(K + 1u);
+    let sx = f32(out_w()) / pf(K + 2u);
+    let sy = f32(out_h()) / pf(K + 3u);
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let gx = clamp(x / sx - 0.5, 0.0, f32(gw - 1u));
+    let gy = clamp(y / sy - 0.5, 0.0, f32(gh - 1u));
+    let x0 = u32(floor(gx));
+    let y0 = u32(floor(gy));
+    let x1 = min(x0 + 1u, gw - 1u);
+    let y1 = min(y0 + 1u, gh - 1u);
+    let tx = gx - f32(x0);
+    let ty = gy - f32(y0);
+    var way = array<f32, 5>();
+    for (var k = 0u; k < 5u; k++) {
+        let top = T[(y0 * gw + x0) * 5u + k] * (1.0 - tx) + T[(y0 * gw + x1) * 5u + k] * tx;
+        let bottom = T[(y1 * gw + x0) * 5u + k] * (1.0 - tx) + T[(y1 * gw + x1) * 5u + k] * tx;
+        way[k] = top * (1.0 - ty) + bottom * ty;
+    }
+    let first = sample_a_edge(x + way[0] * sx, y + way[1] * sy);
+    let second = sample_b_edge(x + way[2] * sx, y + way[3] * sy);
+    img_out[id.y * out_w() + id.x] = lerp4(second, first, way[4]);
+}
+
 /// Motion blur between two neighboring frames (`exposure::expose`): the average of the positions
 /// along their optical flow (table), both in linear light, back on the display curve.
 /// K: from, to, positions, flow width and height, `MISS_SHARP`.

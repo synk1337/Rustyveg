@@ -27,19 +27,23 @@ use serde::{Deserialize, Serialize};
 use rveg_core::i18n::n_;
 use rveg_core::{Time, pictures, tr};
 
-use crate::model::{Id, Project};
+use crate::model::{Id, Project, Resample, VideoEvent};
 use crate::settle;
 
 pub const FORMAT: &str = "rustyveg-project";
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 pub const EXTENSION: &str = "rveg";
 
 /// The version of the file of a project: that of the first Rustyveg that can read it whole. 2: it has
-/// several timelines; 3: a clip shows one of the cameras of a timeline.
+/// several timelines; 3: a clip shows one of the cameras of a timeline; 4: the AI engine makes the frames a
+/// slowed-down clip lacks.
 fn version_of(p: &Project) -> u32 {
-    if p.open_timeline.is_none() && p.timelines.is_empty() {
+    let any = |is: fn(&VideoEvent) -> bool| p.each_timeline().flat_map(|t| t.video).flat_map(|t| &t.events).any(is);
+    if any(|e| e.resample == Resample::Ai) {
+        4
+    } else if p.open_timeline.is_none() && p.timelines.is_empty() {
         1
-    } else if p.each_timeline().flat_map(|t| t.video).flat_map(|t| &t.events).any(|e| e.camera.is_some()) {
+    } else if any(|e| e.camera.is_some()) {
         3
     } else {
         2

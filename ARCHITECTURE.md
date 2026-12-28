@@ -128,8 +128,8 @@ what goes there is told in plain ones (`in_plain_curves`).
 Resampling of a slowed-down clip or of another frame rate, per clip (clip properties, or the
 clip's right-click menu for every selected clip): the frame that covers each instant (sharp, the
 default for new clips, as in Premiere Pro and Resolve), a blend of the two nearest (smoother, with
-double images; Vegas turns it on everywhere), or **optical flow**: the frame between the two
-nearest, each moved along the flow between them (`Node::Between`, `transition::interpolate`: the
+double images; Vegas turns it on everywhere), or **optical flow**: where the clip has too few frames,
+the one between the two nearest, each moved along the flow between them (`Node::Between`, `transition::interpolate`: the
 smooth cut's morph, § 4.4), for smooth slow motion from a 24 to 60 fps source and frame-rate
 conversion. Unlike the smooth cut, it follows the whole motion whatever the flow's trust (a thin
 hand that turns explains little of the picture, yet it is all the motion there is); where the
@@ -139,6 +139,25 @@ around the middle instead of a double image. The flow (~60 ms in Full HD on one 
 four frames in a row are made between the same two), under a fingerprint of both frames' pixels
 and their size, shared by both engines. The setting is saved with each clip, so projects made
 before keep their blend.
+
+**A frame is made only where one is missing** (`lacks_frames`, `render_video::Cadence`). Going through its
+media at a given speed, a clip shows speed × its own frame rate frames each second; as long as that is no
+less than the project's rate, optical flow shows the nearest of the clip's own frames, as they were
+filmed. In a project at 60, a clip filmed at 600 has enough down to 10 % of its speed, at 240 down to 25 %, at
+120 down to 50 %. It is decided **at each instant**: along a ramp, frames are made only while it is too slow.
+The limit is taken to within 1 %, so that a clip at 59.94 is not redrawn for a project at 60. The nearest frame, not
+the one that covers the instant: where a ramp crosses the limit, the picture is then never more than half a frame
+of the source from where the flow takes over, and does not jump. The project is the one being rendered: an
+export at another rate follows its own. What reads the shown picture (tracking crosses,
+stabilization, cut-outs, motion blur) asks the same question, so it stays on it; the analyses of a clip (colors)
+always read one of its own frames. For a clip that is itself a timeline, there is no picture to make from two others: what
+is on it is computed at the exact instant, titles and moves included, and the setting reaches the videos on
+it, each with its own rate and both speeds counted.
+
+**Made by AI** (`Resample::Ai`, § 5.14): the same frames, where and when they are missing by the same rule, made by the
+RIFE network, for the hardest motions (what passes before something else, what is fast or thin). It takes longer
+than a frame lasts, so playback and the moving cursor show the optical flow; the frame at rest, the RAM preview and
+the export show the AI.
 See `out/velocite.png` and `out/images/1_velocite_400pc.png`.
 
 **Motion blur** (`rveg_video::exposure`, `render_video::trail`). What a camera lets in while its
@@ -177,7 +196,8 @@ and beyond (150 %). With **Same first and last pictures** (the default), the spe
 that the clip goes through the same seconds of its media as before the ramp: it keeps its place and
 its cuts, and does not run out of pictures, where a ramp drawn by hand shifts all that
 follows it in the clip. The result is an ordinary velocity envelope, edited like any other.
-A slowed-down clip that repeats frames offers optical flow in one click. Time-stretching a clip
+A clip slowed down until it repeats frames, given its own rate and the project's, offers optical flow
+in one click. Time-stretching a clip
 (Ctrl + drag an edge) stretches its envelope too, so its content does not change.
 
 **The sound follows** (`edit::follow_pictures`, `rveg_audio::stretch`). Vegas leaves the sound of a
@@ -268,10 +288,6 @@ was drawn: neither the strength nor "Same first and last pictures" changes it. T
 the start of the clip, its points as far from one another as they were; at the cursor, the first change of
 speed on it, the clip keeping its speed before and after (a smooth joint of 0.15 s, no more); or over the
 whole clip. The clip menu also copies a speed curve and pastes it on other clips, in another project too.
-
-**To do.**
-- A learned frame interpolation (the RIFE network — MIT license — through ONNX Runtime) for
-  the hardest motions (occlusions, fast and thin objects), beside the optical flow.
 
 ### 4.2 SFX (audio)
 
@@ -2414,7 +2430,7 @@ that a font may have a license.
 
 ### 5.12 The AI engine
 
-`rveg_ai` runs AI models (ONNX files) for the tools of 0.11. A model may ask the driver of the graphics card for
+`rveg_ai` runs AI models (ONNX graphs) for the tools of 0.11. A model may ask the driver of the graphics card for
 something it cannot do, or take all the memory: it never runs in the editor.
 
 **A process of its own.** The editor starts its own executable again (`--ai-engine`, looked at first in `main`), so that
@@ -2422,7 +2438,8 @@ both are always of the same version. They talk through pipes: a line of JSON, th
 nothing of the tools; it loads a model, runs it, and keeps its outputs on the graphics card for the next model when it
 is asked to. What to run, and in which order, is decided on the editor's side (`Engine::work`).
 
-- It is started when there is work, by one tool at a time, and ends after a minute without any, or with the editor.
+- It is started when there is work, by one tool at a time, and ends after a minute without any, or with the editor. The frames
+  of slow motion have an engine to themselves (`between::Finder`): someone waits for them, while a cut-out lasts.
 - *It falls*: the work is started again in a new one. It falls twice on the graphics card: the processor does the work.
 - *It no longer answers*: it is ended after three minutes on the same request.
 - *It is stopped*: at once if it can, otherwise the process is ended after two seconds.
@@ -2435,7 +2452,7 @@ They ship with Rustyveg, in the folder `ai-engine` beside the editor: nothing to
 free of charge but not open source; Microsoft's terms allow it in an application for Windows, and the `README.txt` of the
 folder names the terms of each file. `packaging/ai-engine.ps1` makes that folder: it takes both libraries from the package
 that Microsoft publishes, whose fingerprint it checks, and adds the C++ runtime they need, which Windows does not have by
-itself. It also makes the files of the models (§ 5.13). `package.ps1` calls it; after building from the sources, call it
+itself. It also makes the files of the models (§ 5.13, § 5.14). `package.ps1` calls it; after building from the sources, call it
 once, or do without the AI tools.
 
 **The preview first.** The graphics card serves the programs in the order of their priority
@@ -2542,6 +2559,42 @@ time, are no quicker.
 **Checks.** `tests/cutout.rs` (ignored: it needs the models) measures it on pictures given to it, corrections included. The outlines,
 what a click adds or takes away, the order in which corrections are carried, the object on a clip that is cut, sped up, reversed, reframed or stabilized, and the undo steps have ordinary tests.
 
+### 5.14 Slow motion made by AI
+
+Where a slowed-down clip has too few frames, RIFE 4.25 (by hzwer, MIT license) says what is between two of them.
+
+**The network finds, the editor moves.** RIFE ends by moving the points of both pictures and mixing them, with nothing added
+after that. So its graph stops one step before: for each place of the new picture, where it comes from in one picture, where in
+the other, and how much of each (`rveg_ai::between`). `rveg_video::between::Ways` then moves the points of the pictures
+themselves, on the processor or in the `between` kernel. The network sees 8 bits a color; the picture keeps its
+full depth, its HDR and its transparency.
+
+**A graph of our own.** The author publishes the weights as a PyTorch file. `rveg-ai-pack between` reads that file without running
+anything in it (`rife.rs`: a zip whose tables are found by name), and writes the graph around them: 23 MB become 5.8, with
+weights on 8 bits, like the cut-out. Positions stay in 32 bits on the graphics card, and the points are read in 32 bits: the
+sampler of DirectML 1.15 gives numbers that are none when the picture is in 16 bits and the positions in 32.
+
+What was tried, on 8 pairs of a film (one picture of two taken away, then made again) and 14 of a game at 600 frames per second;
+nearness to the true picture, in dB and in likeness (SSIM):
+
+| | Film | Game |
+|---|---|---|
+| Optical flow | 29.5 · 0.904 | 28.7 · 0.870 |
+| RIFE, one place for 2 × 2 points, weights on 8 bits: **kept** | 31.4 · 0.932 | 29.1 · 0.875 |
+| The same, weights on 16 bits | 31.4 · 0.932 | 29.1 · 0.877 |
+| Pictures looked at in half their size | 31.1 · 0.931 | 28.1 · 0.849 |
+
+So the pictures are looked at in full, up to 2560 × 1440 points; larger ones are reduced to that. Neither of them follows a blade that
+crosses the picture in two frames. On an RTX 5070, a picture takes 0.03 s in 720p, 0.05 s in 1080p, 0.09 s in 1440p; on the processor, 1.2 s in 1080p.
+
+**Who asks, and what if it cannot.** `rveg_engine` does not know the engine: the editor and `rustyveg-render` give it something that
+makes these frames (`rveg_engine::between::make_with`), which both render engines call. It keeps what was found (256 MB) and
+the last pairs of pictures. Without the folder `ai-engine`, or when the engine falls, the optical flow makes the frame; the engine is
+tried again a minute later. The clip properties say so (**without AI**), and so does the end of an export, with the number of
+frames: nothing is replaced in silence.
+
+A project with such a clip is written as version 4 (§ 6): an older Rustyveg says it comes from a newer one.
+
 ## 6. In-house project format
 
 JSON text file (`.rveg` extension; a template, `.rvegt`, is one with the files it needs, § 4.5), versioned (`"version": 1` + migrations), readable
@@ -2549,7 +2602,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, and as version 3 when a clip shows one camera of a timeline (§ 5.7); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), and as version 4 when the AI makes frames of a clip (§ 5.14); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older

@@ -847,6 +847,9 @@ fn job_row(ui: &mut egui::Ui, job: &Job) -> bool {
                 (tr!("{size} in {secs} s", size = weight, secs = took), theme::TEXT)
             } else {
                 tip += &format!("\n{}", tr!("{fps} fps, encoded by: {device}", fps = format!("{:.0}", r.frames as f64 / r.seconds.max(1e-3)), device = device_name(r.device)));
+                if let Some(but) = r.but() {
+                    tip += &format!("\n{but}");
+                }
                 (tr!("{picture} · {fps} fps · {size} in {secs} s", picture = size_label(r.size), fps = fps_label(r.rate), size = weight, secs = took), theme::TEXT)
             }
         }

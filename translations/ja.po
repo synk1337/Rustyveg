@@ -57,8 +57,8 @@ msgid " (others off)"
 msgstr "（他は解除）"
 
 #: crates/rustyveg-app/src/app.rs
-msgid " (proxy)"
-msgstr "（プロキシ）"
+msgid " (quick preview)"
+msgstr "（簡易プレビュー）"
 
 #: crates/rustyveg-app/src/app.rs
 msgid " (rendering…)"
@@ -405,6 +405,10 @@ msgstr "レンズの中心側に広がる、細い光線の大きな弧"
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
 msgstr "アクセス許可"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "AI (sharpest slow motion)"
+msgstr "AI（最もくっきりしたスロー）"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "AI engine"
@@ -11362,10 +11366,6 @@ msgstr "複製"
 msgid "Resample"
 msgstr "リサンプル"
 
-#: crates/rustyveg-app/src/rhythm.rs
-msgid "Resample: optical flow, for this clip"
-msgstr "リサンプル：オプティカルフロー（このクリップ）"
-
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
 msgstr "リセット"
@@ -12666,6 +12666,10 @@ msgstr[0] "スムーズポイント"
 msgid "Smooth points"
 msgstr "スムーズポイント"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Smooth slow motion: where the clip has too few frames of its own for the project, the missing ones are made by following the motion. Everywhere else, only its own frames. Slower to compute"
+msgstr "なめらかなスローモーション: クリップ自身のフレームがプロジェクトに対して足りないところでは、足りないフレームを動きに沿って作ります。それ以外では、クリップ自身のフレームだけを使います。計算に時間がかかります"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Smooth the slow motion"
 msgstr "スローをなめらかにする"
@@ -13719,6 +13723,10 @@ msgstr "残す質感"
 msgid "Thanks for watching"
 msgstr "ご視聴ありがとうございました"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The AI engine cannot make them, the optical flow does: {error}"
+msgstr "AI エンジンでは作れないため、オプティカルフローで作ります: {error}"
+
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "The AI engine could not follow the object: {error}"
 msgstr "AI エンジンは対象を追跡できませんでした：{error}"
@@ -13926,10 +13934,6 @@ msgstr "フレームとそのキーフレーム、反転、帯"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "カーソル位置のフレームをクリップ全体に"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
-msgstr "動きを追って作る、近い2枚の間のフレーム：なめらかなスロー。動きで説明できない部分は近いフレーム。計算は遅め"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame follows a face or an object"
@@ -14332,6 +14336,10 @@ msgstr "同じですが、離れすぎた 2 人は上下に並べて表示しま
 msgid "The same, inserted: what follows makes room"
 msgstr "同じ範囲を挿入：後ろの部分がずれます"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The same, with the missing frames made by AI: sharper, truer when things move fast. Much slower to compute: playback shows the optical flow, the frame at rest, the RAM preview and the export show the AI"
+msgstr "同じく足りないフレームを、AI が作ります: よりくっきりし、速い動きにもより正確です。計算ははるかに遅くなります: 再生中はオプティカルフロー、停止中のフレーム・RAM プレビュー・書き出しでは AI が表示されます"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "The second cross goes on the same clip as the first one"
 msgstr "2 つ目の十字は、1 つ目と同じクリップに置きます"
@@ -14681,6 +14689,10 @@ msgstr "このクリップは映像のみです。テイクにも映像が必要
 msgid "This clip has only one take. Drop a media on it while holding Ctrl to add one"
 msgstr "このクリップのテイクは 1 つだけです。Ctrl を押しながらメディアをドロップすると追加できます"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip has {n} frames per second. Below {value}% of its speed, that is too few for the project, and the missing ones are made. Above, only its own frames are shown."
+msgstr "このクリップは毎秒 {n} フレームです。速度が {value}% を下回るとプロジェクトに対して足りなくなり、足りないフレームが作られます。それより上では、クリップ自身のフレームだけが表示されます。"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "This clip is a sound: its takes need one"
 msgstr "このクリップは音です。テイクにも音が必要です"
@@ -14693,7 +14705,7 @@ msgstr "このクリップはトランジションには短すぎます"
 msgid "This clip itself goes with an object of another one"
 msgstr "このクリップ自体が別のクリップの対象に追従しています"
 
-#: crates/rustyveg-app/src/ai_ui.rs
+#: crates/rustyveg-app/src/ai_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "This copy of Rustyveg came without it."
 msgstr "この Rustyveg には含まれていません。"
 
@@ -15942,6 +15954,10 @@ msgstr "ソフトが確保したメモリは、まだ使われていなくても
 msgid "What this flare is made of, and its settings"
 msgstr "このフレアの構成と設定"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What to show when the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or, where the clip lacks some, frames made by following the motion (optical flow) or by AI (sharper, slower to compute)"
+msgstr "クリップを遅くまたは速くしたとき、あるいはフレームレートがプロジェクトと異なるときに表示するもの: その瞬間にあたるフレーム (くっきり)、最も近い 2 つのブレンド (なめらかですが二重に見えます)、またはフレームが足りないところで、動きに沿って作ったフレーム (オプティカルフロー) か AI が作ったフレーム (よりくっきり、計算に時間がかかります)"
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "保存していなかった作業は残してあります。次回の起動時に復元できます。"
@@ -15974,10 +15990,6 @@ msgstr "何かが対象の前を横切ると一緒に消え、対象とともに
 msgid "When the beats fall between those you hear"
 msgstr "聞こえる拍と拍の間にずれているとき"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
-msgstr "クリップをスロー／早送りにしたとき、またはフレームレートがプロジェクトと異なるとき：各瞬間をカバーするフレーム（くっきり）、近い2枚のブレンド（なめらかだが二重像が出る）、または動きを追って作るその間のフレーム（オプティカルフロー：なめらかなスロー、計算は遅め）"
-
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where I put it"
 msgstr "置いた場所に"
@@ -15994,6 +16006,10 @@ msgstr "配置する位置"
 #: crates/rveg-video/src/flare.rs
 msgid "Where it is on the axis: 0 % on the light, 100 % on the center of the lens, 200 % as far on the other side"
 msgstr "軸上の位置：0%は光、100%はレンズの中心、200%は反対側の同じ距離"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)"
+msgstr "最も遅いところで、このクリップ自身のフレームがプロジェクトに対して足りません。足りないフレームを作ります (オプティカルフロー)"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
@@ -16354,6 +16370,10 @@ msgstr "オーディオ：{length} 秒を {seconds} 秒でミックス、ピー�
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "before the start of the timeline: {names}"
 msgstr "タイムラインの先頭より前：{names}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "below {value}%"
+msgstr "{value}% 未満"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"
@@ -16719,6 +16739,10 @@ msgstr "Rustyveg プロジェクトではありません（フォーマット「
 msgid "not a WAV file (RIFF/WAVE header missing)"
 msgstr "WAV ファイルではありません（RIFF/WAVE ヘッダーがありません）"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "not needed here"
+msgstr "ここでは不要"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "nothing in common, at the end: {names}"
 msgstr "共通の音声がないため末尾に配置：{names}"
@@ -16855,6 +16879,11 @@ msgstr "一時オーディオファイル：{error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "一時フォルダー：{error}"
+
+#: crates/rveg-engine/src/export.rs
+msgid "the AI engine could not make {n} frame of the slow motion, the optical flow did"
+msgid_plural "the AI engine could not make {n} frames of the slow motion, the optical flow did"
+msgstr[0] "AI エンジンでスローモーションの {n} フレームを作れなかったため、オプティカルフローで作りました"
 
 #: crates/rveg-ai/src/client.rs
 msgid "the AI engine stopped ({reason})"
@@ -17095,6 +17124,10 @@ msgstr "警告：メディア「{name}」：{error}"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "white"
 msgstr "白"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "without AI"
+msgstr "AI なし"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "wrote {file}"

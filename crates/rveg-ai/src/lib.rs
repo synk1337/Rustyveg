@@ -19,12 +19,14 @@
 //! can be tested without them.
 
 mod adapters;
+pub mod between;
 mod check;
 mod client;
 pub mod cutout;
 mod onnx;
 mod ort;
 mod packed;
+mod rife;
 mod sam;
 mod serve;
 mod system;
@@ -33,6 +35,7 @@ mod wire;
 
 pub use check::{Checked, check};
 pub use client::{Asked, Device, Engine, Feed, Got, Job, Kept, Model, Trouble, Want};
+pub use rife::pack_rife;
 pub use sam::pack_sam;
 pub use serve::serve_if_asked;
 pub use tensor::{Kind, Tensor};

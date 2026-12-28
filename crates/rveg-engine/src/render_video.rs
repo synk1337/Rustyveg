@@ -24,12 +24,12 @@ use rveg_video::secondary::MaskView;
 use rveg_video::exposure::{Exposure, Seen, expose};
 use rveg_video::flow::{Flow, flow_size};
 use rveg_video::optics::{to_display, to_linear};
-use rveg_video::transition::{CROSSFADE_ID, TransitionFx, interpolate, interpolate_along};
+use rveg_video::transition::{CROSSFADE_ID, TransitionFx, interpolate_along};
 use rveg_video::{CropRect, Frame, FxContext, Picture, Planes, Rgba, VideoFx, VideoSource};
 
 use crate::attached::{Scene, Space};
 use crate::cameras::{self, Camera};
-use crate::model::{BlendMode, Id, Matte, MatteKind, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
+use crate::model::{BlendMode, Id, Matte, MatteKind, Project, ProjectSettings, Resample, VideoEvent, VideoTrack, lacks_frames};
 use rveg_video::blend;
 use rveg_video::time::{EchoMode, Temporal};
 use crate::nested::Nested;
@@ -122,7 +122,8 @@ pub enum Node {
         /// The frame `progress` of the way from `a` to `b`, two neighboring frames of a clip
         /// resampled with the optical flow ([`rveg_video::transition::interpolate`]); the flow
         /// between them is kept under `key` ([`cached_flow`]).
-    Between { a: Box<Node>, b: Box<Node>, progress: f32, key: FlowKey },
+    /// `ai`: made by the AI engine, if it can ([`crate::between`]).
+    Between { a: Box<Node>, b: Box<Node>, progress: f32, key: FlowKey, ai: bool },
     /// Motion blur between two neighboring frames ([`rveg_video::exposure`]): what is seen of the
     /// way from `a` to `b` while the shutter is open, in linear light. Without a `key`, the flow is
     /// kept under what the two pictures look like. `grade`: applied to both once the flow is
@@ -234,12 +235,12 @@ fn local_in(e: &VideoEvent, t: Time) -> Time {
 
 /// Source frame of an event at project time `t` (before grading, effects and Pan/Crop),
 /// reduced so its longest side doesn't exceed `max`, and the color space detected in
-/// its file.
+/// its file. For the analyses: one of its own frames, even where the render makes one.
 pub fn event_source(rt: &Runtime, e: &VideoEvent, t: Time, max: u32) -> (Frame, ColorSpace) {
     let src = rt.shown(e);
     let local = local_in(e, t);
     let frame = reduce(&source_frame(src.as_ref(), e, local, max), max);
-    let frame = match stabilization(src.as_ref(), e, local) {
+    let frame = match stabilization(src.as_ref(), e, local, whole_frame(e.resample)) {
         Some(inverse) => rveg_video::stabilize::warp(&frame, &inverse),
         None => frame,
     };
@@ -247,15 +248,74 @@ pub fn event_source(rt: &Runtime, e: &VideoEvent, t: Time, max: u32) -> (Frame, 
 }
 
 /// The stabilization of an event at local time `local`: where each pixel of its source frame
-/// reads (`None`: not stabilized).
-pub(crate) fn stabilization(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Option<Motion> {
+/// reads (`None`: not stabilized). `whole`: see [`Cadence::whole`].
+pub(crate) fn stabilization(src: &dyn VideoSource, e: &VideoEvent, local: Time, whole: Option<f64>) -> Option<Motion> {
     let s = e.stabilize.as_ref().filter(|s| s.active())?;
     let pos = source_position(src, e, local);
-    let pos = match e.resample {
-        Resample::Nearest if !src.is_continuous() => clamp_index(src, e, (pos + 1e-6).floor() as i64) as f64,
-        _ => pos,
-    };
-    s.inverse_at(pos)
+    s.inverse_at(whole.filter(|_| !src.is_continuous()).map_or(pos, |k| clamp_index(src, e, (pos + k).floor() as i64) as f64))
+}
+
+/// What to add to a position in the source before its integer part, for the frame that stands for
+/// it: the one that covers the instant, or the nearest one. `None`: both neighbors, blended.
+fn whole_frame(resample: Resample) -> Option<f64> {
+    match resample {
+        Resample::Nearest => Some(1e-6),
+        // A little more than half: halfway between two frames, always the same one.
+        Resample::OpticalFlow | Resample::Ai => Some(0.5 + 1e-6),
+        Resample::Blend => None,
+    }
+}
+
+/// Is the clip `e`, or a video on the timeline it shows, slowed down somewhere until it has too few
+/// frames of its own for an output that shows `needed` a second?
+pub fn repeats_frames(rt: &Runtime, e: &VideoEvent, needed: f64) -> bool {
+    fn within(rt: &Runtime, e: &VideoEvent, needed: f64, outer: f64) -> bool {
+        let Some(speed) = e.slowest().map(|s| s * outer) else { return false };
+        if let Some(nested) = rt.nested(e.media) {
+            return nested.project().video_tracks.iter().flat_map(|t| &t.events).any(|x| within(nested.rt(), x, needed, speed));
+        }
+        let src = rt.shown(e);
+        let fps = src.frame_rate().fps();
+        // At its own speed, a media that has fewer than the output is not slow motion.
+        !src.is_still() && !src.is_continuous() && lacks_frames(speed, fps, needed.min(fps))
+    }
+    within(rt, e, needed, 1.0)
+}
+
+/// How fast the output goes through a timeline: what says whether the clips on it have enough
+/// frames of their own, or whether some are to be made.
+#[derive(Copy, Clone, Debug)]
+pub(crate) struct Cadence {
+    /// Frames shown for each second of the timeline: those of the project, more of them inside a
+    /// slowed-down clip.
+    needed: f64,
+    /// The clip this timeline is in asks for the frames that are missing, made this way.
+    made: Option<Resample>,
+}
+
+impl Cadence {
+    pub(crate) fn of(project: &Project) -> Cadence {
+        Cadence { needed: project.settings.frame_rate.fps(), made: None }
+    }
+
+    /// The pace of what is on the timeline the clip `e` shows, at local time `local`.
+    fn within(self, e: &VideoEvent, local: Time) -> Cadence {
+        // Standing still, no frame follows: it is as if they were all needed.
+        Cadence { needed: self.needed / e.speed(local).abs().max(1e-6), made: Some(self.mode(e)).filter(|m| m.makes_frames()) }
+    }
+
+    /// How the clip `e` is resampled, by its own setting or by that of the clip its timeline is in.
+    fn mode(self, e: &VideoEvent) -> Resample {
+        self.made.filter(|_| e.resample == Resample::Nearest).unwrap_or(e.resample)
+    }
+
+    /// [`whole_frame`] of the clip `e` at local time `local`. `None` too where it has too few of them
+    /// and the missing ones are made.
+    pub(crate) fn whole(self, src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Option<f64> {
+        let mode = self.mode(e);
+        let made = mode.makes_frames() && lacks_frames(e.speed(local), src.frame_rate().fps(), self.needed);
+        whole_frame(mode).filter(|_| !made)
+    }
 }
 
 /// The source frames an event shows (first, last), for the analysis of its stabilization.
@@ -329,6 +389,7 @@ struct Ctx<'a> {
     thumbnail: bool,
     /// Only one of the cameras of this timeline is seen: which one, among those.
     camera: Option<(Id, &'a [Camera])>,
+    cadence: Cadence,
 }
 
 /// Pixels to decode for each second of playback beyond which the originals do not follow: a 4K clip at
@@ -347,7 +408,7 @@ fn pixels_per_second(e: &VideoEvent, src: &dyn VideoSource) -> f64 {
 impl<'a> Ctx<'a> {
     fn new(project: &'a Project, rt: &'a Runtime, q: Quality) -> Ctx<'a> {
         let (width, height) = output_size(&project.settings, q);
-        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None, hdr: project.settings.hdr.as_ref(), clear: false, thumbnail: false, camera: None }
+        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None, hdr: project.settings.hdr.as_ref(), clear: false, thumbnail: false, camera: None, cadence: Cadence::of(project) }
     }
 
     /// The size an event is read at from the copy of its media, if one can stand for it: `exact` is
@@ -400,7 +461,7 @@ impl<'a> Ctx<'a> {
 
     /// Where what is attached to a cross goes, at this instant of the shutter.
     fn scene(&self) -> Scene<'a> {
-        Scene { project: self.project, rt: self.rt, shutter: self.shutter }
+        Scene { project: self.project, rt: self.rt, shutter: self.shutter, cadence: self.cadence }
     }
 
     /// The operations of color grade `g` at `local`, for its owner (`t` in the project), its windows
@@ -508,7 +569,7 @@ fn instants(project: &Project, rt: &Runtime, t: Time, open: Time, size: (u32, u3
             let Some(fx) = rt.registry.video_fx(&r.plugin) else { return false };
             let kernel = |since: Time| {
                 let time = time + since;
-                let scene = Scene { project, rt, shutter: Some(Shutter { since, gap: open }) };
+                let scene = Scene { shutter: Some(Shutter { since, gap: open }), ..Scene::new(project, rt) };
                 let placed = scene.params(fx.info(), r, space, t + since, time).map(|p| p.0);
                 fx.kernel(&Params::new(fx.info().params, placed.as_ref().unwrap_or(&r.params)), &FxContext { time, scale: 1.0, frame_rate: project.settings.frame_rate, length }, size.0, size.1)
             };
@@ -639,10 +700,10 @@ fn plan_whole(c: &Ctx, t: Time) -> Node {
 
 /// What a timeline inside another one shows at its time `t`, in a picture of `size`, for one of the
 /// clips of `c`; `camera`: from that one only.
-fn plan_nested(c: &Ctx, nested: &Nested, camera: Option<Id>, t: Time, size: (u32, u32), shutter: Option<Shutter>) -> Node {
+fn plan_nested(c: &Ctx, nested: &Nested, camera: Option<Id>, t: Time, size: (u32, u32), shutter: Option<Shutter>, cadence: Cadence) -> Node {
     let project = nested.project();
     let scale = size.0 as f32 / project.settings.width.max(1) as f32;
-    let inside = Ctx { project, rt: nested.rt(), width: size.0, height: size.1, scale, mask_view: None, shutter, sizes: RefCell::default(), clear: true, camera: nested.camera(camera).map(|id| (id, nested.cameras())), ..*c };
+    let inside = Ctx { project, rt: nested.rt(), width: size.0, height: size.1, scale, mask_view: None, shutter, sizes: RefCell::default(), clear: true, camera: nested.camera(camera).map(|id| (id, nested.cameras())), cadence, ..*c };
     plan_whole(&inside, t)
 }
 
@@ -651,14 +712,14 @@ fn plan_nested(c: &Ctx, nested: &Nested, camera: Option<Id>, t: Time, size: (u32
 pub(crate) fn picture_of(nested: &Nested, camera: Option<Id>, t: Time, size: (u32, u32), copies: Copies, thumbnail: bool) -> Frame {
     let q = Quality { copies, ..Quality::preview(1.0) };
     let c = Ctx { thumbnail, ..Ctx::new(nested.project(), nested.rt(), q) };
-    run(plan_nested(&c, nested, camera, t, size, None))
+    run(plan_nested(&c, nested, camera, t, size, None, c.cadence))
 }
 
 /// Whether what a timeline shows at time `t` can be read in no time.
 pub(crate) fn is_at_hand(nested: &Nested, camera: Option<Id>, t: Time, size: (u32, u32)) -> bool {
     let found = Cell::new(Reading::default());
     let c = Ctx { reading: Some(&found), ..Ctx::new(nested.project(), nested.rt(), Quality::preview(1.0)) };
-    drop(plan_nested(&c, nested, camera, t, size, None));
+    drop(plan_nested(&c, nested, camera, t, size, None, c.cadence));
     !found.get().slow
 }
 
@@ -765,16 +826,16 @@ fn plan_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Node> {
 }
 
 /// The source frames an event shows at local time `local` (velocity and resampling): one, or
-/// two neighbors and how far the instant is from the first.
+/// two neighbors and how far the instant is from the first. `whole`: see [`Cadence::whole`].
 enum Pick {
     One(i64),
     Two(i64, i64, f32),
 }
 
-fn pick(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Pick {
+fn pick(src: &dyn VideoSource, e: &VideoEvent, local: Time, whole: Option<f64>) -> Pick {
     let pos = source_position(src, e, local);
-    if e.resample == Resample::Nearest {
-        return Pick::One(clamp_index(src, e, (pos + 1e-6).floor() as i64));
+    if let Some(k) = whole {
+        return Pick::One(clamp_index(src, e, (pos + k).floor() as i64));
     }
     let f0 = pos.floor();
     let w = (pos - f0) as f32;
@@ -794,20 +855,18 @@ fn pick(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Pick {
 /// that stands still.
 ///
 /// Whatever the clip's resampling, the frames between are made along the motion. One that shows
-/// whole frames only ([`Resample::Nearest`]) keeps its pace: the trail starts from the frame shown.
+/// whole frames only ([`Cadence::whole`]) keeps its pace: the trail starts from the frame shown.
 fn trail(c: &Ctx, src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Option<(i64, i64, Exposure)> {
     let shutter = c.shutter.filter(|_| !src.is_still())?;
     let (now, next) = (source_run(src, e, local), source_run(src, e, local + shutter.gap));
     if (next - now).abs() < 1e-4 {
         return None;
     }
-    let from = match e.resample {
-        Resample::Nearest => {
-            let opening = source_run(src, e, (local - shutter.since).max(Time::ZERO));
-            (opening + 1e-6).floor() + (now - opening)
-        }
-        Resample::Blend | Resample::OpticalFlow => now,
-    };
+    let opens = (local - shutter.since).max(Time::ZERO);
+    let from = c.cadence.whole(src, e, opens).map_or(now, |k| {
+        let opening = source_run(src, e, opens);
+        (opening + k).floor() + (now - opening)
+    });
     let to = from + (next - now);
     // Very fast, the frames are several apart.
     let stride = (next - now).abs().round().max(1.0) as i64;
@@ -937,22 +996,18 @@ pub fn forget_flows() {
     }
 }
 
-/// Source frame of an event at local time `local` (velocity and resampling included), about to be
-/// reduced so that its longest side is `max`: it may already be.
+/// Source frame of an event at local time `local` (velocity included), about to be reduced so that
+/// its longest side is `max`: it may already be.
 fn source_frame(src: &dyn VideoSource, e: &VideoEvent, local: Time, max: u32) -> Frame {
     let size = size_within(src.size(), max);
-    match pick(src, e, local) {
+    match pick(src, e, local, whole_frame(e.resample)) {
         Pick::One(i) => src.frame_for(i, size, false),
         Pick::Two(i0, i1, w) => {
             let (mut a, mut b) = (src.frame_for(i0, size, false), src.frame_for(i1, size, false));
             if a.size() != b.size() {
                 (a, b) = (a.downscale(size.0, size.1), b.downscale(size.0, size.1));
             }
-            if e.resample == Resample::OpticalFlow {
-                interpolate(&a, &b, w)
-            } else {
-                a.lerp(&b, w)
-            }
+            a.lerp(&b, w)
         }
     }
 }
@@ -1156,15 +1211,23 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64, 
         Node::Expose { a: a.boxed(), b: b.boxed(), exposure, key: Some(key), grade: None }
     });
     let unblurred = blurred.is_none();
-    let mut node = blurred.unwrap_or_else(|| match pick(src.as_ref(), e, local) {
+    let whole = c.cadence.whole(src.as_ref(), e, local);
+    let mut node = blurred.unwrap_or_else(|| match pick(src.as_ref(), e, local, whole) {
         // Not one of its frames: what is on it at that very instant.
         _ if nested.is_some() => nested.map_or_else(|| Node::Backdrop { width: size.0, height: size.1 }, |n| nested_source(c, n, e, local, size)),
         Pick::One(i) => shrink(read(i)),
-        // Optical flow: both neighbors go into the graph and the frame between them is made on the
-        // engine that renders (the GPU too).
-        Pick::Two(i0, i1, w) if e.resample == Resample::OpticalFlow => {
+        // Both neighbors go into the graph and the frame between them is made on the engine that
+        // renders (the GPU too).
+        Pick::Two(i0, i1, w) if c.cadence.mode(e).makes_frames() => {
             let (a, b, key) = pair(i0, i1);
-            Node::Between { a: a.boxed(), b: b.boxed(), progress: w, key }
+            // The AI takes longer than a frame lasts: as for the copies of the originals, not during
+            // playback nor while the cursor moves.
+            let asked = c.cadence.mode(e) == Resample::Ai && !c.thumbnail;
+            let ai = asked && c.copies == Copies::Never;
+            if let Some(r) = c.reading.filter(|_| asked && !ai && crate::between::is_made()) {
+                r.set(Reading { slow: true, copied: true });
+            }
+            Node::Between { a: a.boxed(), b: b.boxed(), progress: w, key, ai }
         }
         // The mix of both neighbors, on that engine too (a crossfade without a plug-in).
         Pick::Two(i0, i1, w) => {
@@ -1172,7 +1235,7 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64, 
             Node::Transition { a, b, fx: None, params: ParamValues::default(), progress: w, ctx: c.fx(local, k as f32) }
         }
     });
-    if let Some(inverse) = stabilization(src.as_ref(), e, local).filter(|_| unblurred) {
+    if let Some(inverse) = stabilization(src.as_ref(), e, local, whole).filter(|_| unblurred) {
         node = Node::Stabilize { input: node.boxed(), inverse };
     }
     // Color grade. Without grading (or in "before" comparison), an HDR source is still
@@ -1195,7 +1258,8 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64, 
 }
 
 /// What a clip of a timeline shows of it at local time `local`: slowed down, all the pictures of
-/// what is on it. Its motion blur is that of what moves on it, at the pace of the clip.
+/// what is on it, and the missing ones are made there, from the media themselves. Its motion blur is
+/// that of what moves on it, at the pace of the clip.
 fn nested_source(c: &Ctx, nested: &Nested, e: &VideoEvent, local: Time, size: (u32, u32)) -> Node {
     let (rate, lasts) = (nested.project().settings.frame_rate, nested.length().seconds());
     let at = |seconds: f64| Time::from_seconds(if e.loop_media { seconds.rem_euclid(lasts) } else { seconds });
@@ -1204,10 +1268,11 @@ fn nested_source(c: &Ctx, nested: &Nested, e: &VideoEvent, local: Time, size: (u
         let pace = ((e.source_seconds(local + s.gap) - now) / s.gap.seconds().max(1e-9)).abs();
         Shutter { since: s.since.scale(pace), gap: s.gap.scale(pace) }
     });
-    let plan = |seconds: f64| plan_nested(c, nested, e.camera, at(seconds), size, shutter);
+    let cadence = c.cadence.within(e, local);
+    let plan = |seconds: f64| plan_nested(c, nested, e.camera, at(seconds), size, shutter, cadence);
     let frame = now * rate.fps();
     let part = (frame - frame.floor()) as f32;
-    if e.resample == Resample::Nearest || shutter.is_some() || !(1e-3..=1.0 - 1e-3).contains(&part) {
+    if e.resample != Resample::Blend || shutter.is_some() || !(1e-3..=1.0 - 1e-3).contains(&part) {
         // On a frame, but for a rounding: that one.
         let whole = frame.round();
         return plan(if (frame - whole).abs() < 1e-3 { rate.time_of_frame(whole as i64).seconds() } else { now });
@@ -1215,12 +1280,7 @@ fn nested_source(c: &Ctx, nested: &Nested, e: &VideoEvent, local: Time, size: (u
     // Two of its frames, and the way from one to the other.
     let [i, j] = [frame.floor() as i64, frame.floor() as i64 + 1];
     let [a, b] = [i, j].map(|i| plan(rate.time_of_frame(i).seconds()).boxed());
-    if e.resample == Resample::OpticalFlow {
-        let key = FlowKey { print: 0xcbf2_9ce4_8422_2325, width: size.0, height: size.1 }.with([nested.print(), nested.camera(e.camera).map_or(0, |c| c.0), i as u64, j as u64]);
-        Node::Between { a, b, progress: part, key }
-    } else {
-        Node::Transition { a, b, fx: None, params: ParamValues::default(), progress: part, ctx: c.fx(local, size.0 as f32 / nested.project().settings.width.max(1) as f32) }
-    }
+    Node::Transition { a, b, fx: None, params: ParamValues::default(), progress: part, ctx: c.fx(local, size.0 as f32 / nested.project().settings.width.max(1) as f32) }
 }
 
 /// An event's opacity, then its blend mode, after its effects.
@@ -1346,10 +1406,14 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
                 None => fa.lerp(&fb, progress),
             }
         }
-        Node::Between { a, b, progress, key } => {
+        Node::Between { a, b, progress, key, ai } => {
             let (fa, fb) = (run(*a), run(*b));
             if fa.size() != fb.size() {
                 return fa;
+            }
+            let small = |w, h| Ok::<_, ()>([&fa, &fb].map(|f| if f.size() == (w, h) { f.clone() } else { f.downscale(w, h) }));
+            if ai && let Ok(Some(ways)) = crate::between::ways(key, progress, fa.size(), small) {
+                return ways.picture(&fa, &fb);
             }
             let (fw, fh) = flow_size(fa.width(), fa.height());
             match cached_flow(key, || Ok::<_, ()>(Flow::between(&fa.downscale(fw, fh), &fb.downscale(fw, fh)))) {
@@ -1596,12 +1660,131 @@ mod tests {
         p.video_tracks[0].events[0].resample = Resample::Blend;
         let blend = error(&render_frame(&p, &rt, 1, Quality::FULL), 1.0);
         assert!(flow < blend / 3.0, "optical flow {flow}, blend {blend}");
-        // At ½ preview too, and in the source frames read for the analyses.
+        // At ½ preview too; the analyses read a frame of the clip, not one that was made.
         p.video_tracks[0].events[0].resample = Resample::OpticalFlow;
         let half = render_frame(&p, &rt, 1, Quality::preview(0.5));
         assert_eq!(half.size(), (48, 27));
         let (made, _) = event_source(&rt, &p.video_tracks[0].events[0], p.settings.frame_rate.time_of_frame(1), 96);
-        assert!(error(&made, 1.0) < blend / 3.0);
+        assert!(error(&made, 0.0).min(error(&made, 2.0)) < 1e-4);
+    }
+
+    /// A number that grows by one at each picture, of a media filmed at so many a second.
+    #[derive(Debug)]
+    struct Filmed(FrameRate);
+    impl VideoSource for Filmed {
+        fn size(&self) -> (u32, u32) {
+            (32, 18)
+        }
+        fn frame_rate(&self) -> FrameRate {
+            self.0
+        }
+        fn duration(&self) -> Option<Time> {
+            Some(s(10.0))
+        }
+        fn frame(&self, index: i64) -> Frame {
+            Frame::filled(32, 18, Rgba::rgb(index as f32 / 1000.0, 0.0, 0.0))
+        }
+    }
+
+    /// A clip of ten seconds of [`Filmed`] in a project at 60, its missing frames made.
+    fn filmed(num: u32, den: u32) -> (Project, Runtime) {
+        let mut p = Project::new(ProjectSettings { frame_rate: FrameRate { num: 60, den: 1 }, ..settings() });
+        let m = p.add_media("filmed", MediaSource::File { path: "Z:/nowhere/filmed.mp4".into() });
+        let mut rt = Runtime::for_project(&p);
+        rt.set_video(m, std::sync::Arc::new(Filmed(FrameRate { num, den })));
+        let id = p.new_id();
+        p.add_video_track("V1").add(VideoEvent::new(id, m, Time::ZERO, s(10.0)).with_resample(Resample::OpticalFlow));
+        (p, rt)
+    }
+
+    /// The numbers shown over the frames `over`, each with where the clip exactly is.
+    fn numbers(p: &Project, rt: &Runtime, over: std::ops::Range<i64>) -> Vec<(f64, f64)> {
+        let e = &p.video_tracks[0].events[0];
+        over.map(|f| {
+            let local = p.settings.frame_rate.time_of_frame(f);
+            let src = rt.shown(e);
+            let shown = f64::from(red_at(p, rt, f));
+            // What is attached to the clip follows the picture that is shown, made or not.
+            let followed = Scene::new(p, rt).picture(src.as_ref(), e, local);
+            assert!((followed - shown).abs() < 0.02, "frame {f}: {shown} shown, {followed} followed");
+            (shown, source_position(src.as_ref(), e, local))
+        })
+        .collect()
+    }
+
+    fn is_whole(n: f64) -> bool {
+        (n - n.round()).abs() < 0.005
+    }
+
+    #[test]
+    fn frames_are_made_only_where_the_clip_has_too_few_of_its_own() {
+        let cases = [
+            (600, 1, 1.0, false), (600, 1, 0.37, false), (600, 1, 0.15, false), (600, 1, 0.1, false), (600, 1, 0.09, true), (600, 1, 0.02, true),
+            (240, 1, 0.3, false), (240, 1, 0.25, false), (240, 1, 0.2, true),
+            (120, 1, 0.55, false), (120, 1, 0.5, false), (120, 1, 0.4, true),
+            (60, 1, 1.0, false), (60, 1, 1.3, false), (60, 1, 0.9, true),
+            // A clip that has less than the project to begin with, and one all but at its rate.
+            (30, 1, 1.0, true), (30, 1, 2.0, false), (60_000, 1001, 1.0, false),
+        ];
+        for (num, den, speed, made) in cases {
+            let (mut p, rt) = filmed(num, den);
+            // It does not go backwards faster than its own speed.
+            for sign in [1.0, -1.0].into_iter().filter(|sign| sign * speed >= -1.0) {
+                let e = &mut p.video_tracks[0].events[0];
+                // Half a frame of the media further, where the nearest one is the least certain.
+                e.take_offset = s(5.0 + 0.5 / rt.shown(e).frame_rate().fps());
+                e.velocity = Some(Envelope::constant(sign * speed));
+                let shown = numbers(&p, &rt, 0..60);
+                let some = shown.iter().any(|(n, _)| !is_whole(*n));
+                assert_eq!(some, made, "{num}/{den} at {speed}: {shown:?}");
+                for (n, exact) in &shown {
+                    assert!((n - exact).abs() < if made { 0.02 } else { 0.501 }, "{num}/{den} at {speed}: {n} for {exact}");
+                }
+                // None is shown twice, none is stepped over at the slowest they allow.
+                let steps: Vec<f64> = shown.windows(2).map(|w| sign * (w[1].0 - w[0].0)).collect();
+                assert!(steps.iter().all(|d| *d > 0.01 || den != 1), "{num}/{den} at {speed}: {steps:?}");
+                // The playback rate does the same as the velocity.
+                if sign > 0.0 {
+                    let e = &mut p.video_tracks[0].events[0];
+                    (e.velocity, e.playback_rate) = (None, speed);
+                    assert_eq!(numbers(&p, &rt, 0..60).iter().any(|(n, _)| !is_whole(*n)), made, "{num}/{den} at the rate {speed}");
+                    p.video_tracks[0].events[0].playback_rate = 1.0;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn along_a_ramp_frames_are_made_as_long_as_it_is_too_slow() {
+        let (mut p, rt) = filmed(600, 1);
+        // Down from its own speed to 2 %, then back up: too slow below 10 %.
+        let ramp = Envelope::constant(1.0).key(s(0.5), 1.0, Curve::Smooth).key(s(1.5), 0.02, Curve::Smooth).key(s(2.0), 0.02, Curve::Smooth).key(s(3.0), 1.0, Curve::Smooth);
+        p.video_tracks[0].events[0].velocity = Some(ramp);
+        let shown = numbers(&p, &rt, 0..200);
+        let e = &p.video_tracks[0].events[0];
+        let slow = |f: usize| e.speed(p.settings.frame_rate.time_of_frame(f as i64)) < 0.099;
+        let made = shown.iter().filter(|(n, _)| !is_whole(*n)).count();
+        assert!(made > 30, "{made} made");
+        for (f, (n, exact)) in shown.iter().enumerate() {
+            assert!(slow(f) || is_whole(*n), "frame {f}: {n} was made at {}", e.speed(p.settings.frame_rate.time_of_frame(f as i64)));
+            assert!((n - exact).abs() < if slow(f) { 0.02 } else { 0.501 }, "frame {f}: {n} for {exact}");
+        }
+        // On either side of the limit, it neither goes back nor jumps.
+        assert!(shown.windows(2).all(|w| w[1].0 > w[0].0 && (w[1].0 - w[0].0) - (w[1].1 - w[0].1) < 1.01));
+        assert!(e.lacks_frames(600.0, 60.0) && !e.lacks_frames(6000.0, 60.0));
+        assert!(repeats_frames(&rt, e, 60.0) && !repeats_frames(&rt, e, 10.0));
+        // Standing still, it stays on the picture it stopped at; and it is short of none.
+        p.video_tracks[0].events[0].velocity = Some(Envelope::constant(1.0).key(s(0.5), 1.0, Curve::Hold).key(s(1.0), 0.0, Curve::Hold));
+        let shown = numbers(&p, &rt, 60..90);
+        assert!(shown.iter().all(|(n, _)| (n - shown[0].0).abs() < 1e-3 && is_whole(*n)), "{shown:?}");
+        assert!(!p.video_tracks[0].events[0].lacks_frames(600.0, 60.0));
+        // Between two fast points, one way then the other, it is slow in the middle.
+        p.video_tracks[0].events[0].velocity = Some(Envelope::constant(1.0).key(s(1.0), -1.0, Curve::Linear));
+        assert!(p.video_tracks[0].events[0].lacks_frames(600.0, 60.0));
+        // A point past the end of the clip changes nothing on it.
+        let e = &mut p.video_tracks[0].events[0];
+        (e.length, e.velocity) = (s(1.0), Some(Envelope::constant(1.0).key(s(1.5), 1.0, Curve::Linear).key(s(9.0), 0.01, Curve::Linear)));
+        assert!(!e.lacks_frames(600.0, 60.0));
     }
 
     fn red_at(p: &Project, rt: &Runtime, frame: i64) -> f32 {
@@ -2155,7 +2338,7 @@ mod tests {
             render_frame(&p, &rt, frame, Quality::FULL)
         };
         for (speed, shutter) in [(1.0, 0.5), (1.0, 1.0), (4.0, 0.5), (4.0, 1.0)] {
-            for resample in [Resample::Nearest, Resample::Blend, Resample::OpticalFlow] {
+            for resample in [Resample::Nearest, Resample::Blend, Resample::OpticalFlow, Resample::Ai] {
                 let (made, start) = (at(speed, resample, shutter, 3), 6.0 * speed as f32);
                 let off = off_shutter(&made, start, start + 2.0 * speed as f32 * shutter);
                 assert!(off < 0.004, "{speed} {shutter} {resample:?}: {off}");

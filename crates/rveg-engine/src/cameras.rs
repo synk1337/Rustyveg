@@ -569,6 +569,11 @@ mod tests {
         assert!(text(&p).contains("\"version\": 2") && !text(&p).contains("camera"));
         let two = cut_to(&mut p, clip, Some(cams[1]), s(6.0)).unwrap();
         assert!(text(&p).contains("\"version\": 3"));
+        // Its frames made by the AI engine: an older Rustyveg would not know what to do of it.
+        edit::video_event_mut(&mut p, two).unwrap().resample = crate::Resample::Ai;
+        assert!(text(&p).contains("\"version\": 4") && text(&p).contains("\"ai\""));
+        assert_eq!(from_json(&text(&p)).unwrap(), p);
+        edit::video_event_mut(&mut p, two).unwrap().resample = crate::Resample::Nearest;
         assert_eq!(from_json(&text(&p)).unwrap(), p);
         // The clips of the camera take the place of the piece, with the title; one sound.
         assert_eq!(timelines::unnest_check(&p, two), Some(Ok(())));

@@ -171,7 +171,10 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.
-- Optical flow for smooth slow motion, and sources up to 1000 frames per second.
+- Optical flow for smooth slow motion, and sources up to 1000 frames per second. New pictures are made only where the clip
+  has too few of its own *(next version)*: a 600 fps clip in a 60 fps project keeps its real pictures down to 10% speed.
+- **Slow motion made by AI** *(next version)*: one choice on the clip, for the shots where things move fast. The AI is
+  included and runs on your computer: nothing to download, nothing sent.
 
 **Titles and sound**
 - Titles with your own fonts, animated by letter, word or line. SRT and VTT files are read too.
@@ -272,7 +275,7 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] An AI engine included in Rustyveg, in a program of its own: if it fails, your edit goes on *(next version)*
 - [x] Cut out a person or an object with one click *(next version)*
 - [x] Voice cleanup: hiss, fan and keyboard go away behind a voice *(next version)*
-- [ ] Cleaner slow motion for very fast movements
+- [x] Slow motion made by AI, cleaner when things move fast *(next version)*
 - [ ] Voice and music separation, if the license of the models allows it
 
 Nothing is sent online: the models run on your computer.

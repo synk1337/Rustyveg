@@ -514,7 +514,7 @@ impl Robot<'_> {
                 let id = self.picture();
                 let (opacity, blend) = (self.envelope(Time::from_seconds(3.0), |d| d.between(0.0, 1.0) as f32), BlendMode::GROUPS.concat());
                 let blend = *self.dice.pick(&blend);
-                let resample = *self.dice.pick(&[Resample::Nearest, Resample::Blend, Resample::OpticalFlow]);
+                let resample = *self.dice.pick(&[Resample::Nearest, Resample::Blend, Resample::OpticalFlow, Resample::Ai]);
                 act!("opacity", |p, _rt| if let Some(e) = edit::video_event_mut(p, id) {
                     (e.opacity, e.blend, e.resample) = (opacity, blend, resample);
                 }, id, blend, resample);

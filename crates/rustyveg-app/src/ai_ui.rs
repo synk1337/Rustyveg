@@ -1,5 +1,6 @@
 //! View → AI engine: the program that runs the AI tools on this computer ([`rveg_ai`]). Where it works,
-//! and whether it works here.
+//! and whether it works here. A second one makes the frames that slowed-down clips lack: these are waited
+//! for, while the works of the first one are long.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -7,8 +8,10 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
 use eframe::egui;
+use rveg_ai::between::{Finder, looked_at};
 use rveg_ai::{Checked, Device, Engine, Trouble, check};
 use rveg_core::tr;
+use rveg_video::between::Ways;
 use serde_json::{Value, json};
 
 use crate::{icons, theme, user_file};
@@ -30,6 +33,8 @@ impl Drop for Trial {
 /// The engine of the editor, and its settings.
 pub struct Ai {
     pub engine: Arc<Engine>,
+    /// The one of the slow motion ([`rveg_engine::between`]).
+    pub frames: Arc<Finder>,
     trial: Option<Trial>,
     /// What the last trial found.
     found: Option<Result<Checked, Trouble>>,
@@ -37,12 +42,21 @@ pub struct Ai {
 
 impl Default for Ai {
     fn default() -> Ai {
-        let engine = here();
+        let (engine, frames) = (here(), Finder::new(here()));
         let kept: Option<Value> = user_file::read(FILE).and_then(|t| serde_json::from_str(&t).ok());
         if kept.is_some_and(|v| v.get("processor").and_then(Value::as_bool) == Some(true)) {
             engine.set_device(Device::Processor);
+            frames.engine().set_device(Device::Processor);
         }
-        Ai { engine: Arc::new(engine), trial: None, found: None }
+        if frames.is_ready() {
+            let frames = frames.clone();
+            rveg_engine::between::make_with(looked_at, move |pair, t| {
+                let [a, b] = &pair.pictures;
+                let found = frames.find((pair.width as usize, pair.height as usize), [a, b], t)?;
+                Ways::new(found.width, found.height, found.covered, found.places)
+            });
+        }
+        Ai { engine: Arc::new(engine), frames, trial: None, found: None }
     }
 }
 
@@ -103,6 +117,8 @@ impl Ai {
 
     fn set_device(&mut self, device: Device, ctx: &egui::Context) {
         self.engine.set_device(device);
+        self.frames.engine().set_device(device);
+        self.frames.forgive();
         user_file::save(FILE, &json!({ "processor": device == Device::Processor }).to_string());
         self.try_it(ctx);
     }

@@ -86,6 +86,7 @@ $texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-audio\assets\de
 $lines.Add("DeepFilterNet 3 (weights converted) - MIT - [$($texts.Count)]")
 $texts.Add(([IO.File]::ReadAllText((Join-Path $root "LICENSE-APACHE"))).Trim())
 $lines.Add("Segment Anything Model 2.1 (tiny, by Meta; weights converted: small tables in the executables, the rest in ai-engine\cutout.models) - Apache-2.0 - [$($texts.Count)]")
+$lines.Add("RIFE 4.25 (by hzwer; weights converted: ai-engine\between.models) - MIT - ai-engine\RIFE-LICENSE.txt")
 [void]$doc.AppendLine("Rustyveg $version - third-party licenses")
 [void]$doc.AppendLine("")
 [void]$doc.AppendLine("Rustyveg is distributed under the MIT or Apache-2.0 license (LICENSE-MIT, LICENSE-APACHE).")

@@ -20,6 +20,9 @@ struct Part {
     name: String,
     /// Where its operations are.
     graph: (usize, usize),
+    /// The one for halves, when it says itself what stays in 32 bits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    halves: Option<(usize, usize)>,
     weights: Vec<Weight>,
 }
 
@@ -114,7 +117,12 @@ fn rounded(t: &Tensor) -> (Stored, Vec<u8>) {
 }
 
 /// Models in one file, each with its name.
-pub(crate) fn pack(models: &[(&str, Graph)]) -> Result<Vec<u8>, String> {
+pub(crate) fn pack<'a>(models: impl IntoIterator<Item = (&'a str, Graph)>) -> Result<Vec<u8>, String> {
+    pack_with(&models.into_iter().map(|(name, g)| (name, g, None)).collect::<Vec<_>>())
+}
+
+/// The same with, for some of them, a graph written for halves: it has the same weights.
+pub(crate) fn pack_with(models: &[(&str, Graph, Option<Graph>)]) -> Result<Vec<u8>, String> {
     let mut data: Vec<u8> = Vec::new();
     // What several of them have is there once.
     let mut there = std::collections::HashMap::new();
@@ -124,14 +132,15 @@ pub(crate) fn pack(models: &[(&str, Graph)]) -> Result<Vec<u8>, String> {
             (data.len() - bytes.len(), bytes.len())
         })
     };
-    let parts: Vec<Part> = models.iter().map(|(name, g)| {
+    let parts: Vec<Part> = models.iter().map(|(name, g, halves)| {
         let graph = put(&g.without_weights());
+        let halves = halves.as_ref().map(|g| put(&g.without_weights()));
         let weights = g.weights.iter().map(|(name, t)| {
             let (stored, bytes) = rounded(t);
             let (at, len) = put(&bytes);
             Weight { name: name.clone(), shape: t.shape().to_vec(), stored, at, len }
         }).collect();
-        Part { name: (*name).to_owned(), graph, weights }
+        Part { name: (*name).to_owned(), graph, halves, weights }
     }).collect();
     let table = serde_json::to_vec(&parts).map_err(|e| e.to_string())?;
     let mut out = MARK.to_vec();
@@ -150,14 +159,16 @@ pub(crate) fn unpack(file: &[u8], name: &str, halves: bool) -> Result<Vec<u8>, S
     let parts: Vec<Part> = serde_json::from_slice(table).map_err(|_| broken())?;
     let part = parts.into_iter().find(|p| p.name == name).ok_or_else(|| format!("no model {name}"))?;
     let piece = |at: usize, len: usize| data.get(at..at.checked_add(len)?);
-    let graph = piece(part.graph.0, part.graph.1).ok_or_else(broken)?;
+    let ready = part.halves.filter(|_| halves);
+    let (at, len) = ready.unwrap_or(part.graph);
+    let graph = piece(at, len).ok_or_else(broken)?;
     let scales = scales_of(graph);
     let weights = each(&part.weights, |w| {
         let t = read(&w.shape, w.stored, piece(w.at, w.len)?, halves && !scales.contains(&w.name))?;
         Some(weight(&w.name, &t).0)
     });
     let weights = weights.into_iter().collect::<Option<Vec<_>>>().ok_or_else(broken)?;
-    let graph = if halves { in_halves(graph, &scales).0 } else { graph.to_vec() };
+    let graph = if halves && ready.is_none() { in_halves(graph, &scales).0 } else { graph.to_vec() };
     Ok(with_weights(graph, &weights))
 }
 
@@ -313,7 +324,7 @@ mod tests {
         g.nodes.reverse();
         g.tidy().unwrap();
         assert_eq!(g.nodes.iter().map(|n| n.op.as_str()).collect::<Vec<_>>(), ["MatMul", "Add", "Cast", "Reshape"]);
-        let file = pack(&[("other", Graph::read(&small()).unwrap()), ("small", g)]).unwrap();
+        let file = pack(vec![("other", Graph::read(&small()).unwrap()), ("small", g)]).unwrap();
         // Both have the same table: it is there once, on 8 bits.
         assert!((64 * 80..2 * 64 * 80).contains(&file.len()), "{}", file.len());
         for halves in [false, true] {

@@ -13,7 +13,7 @@ if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
 Write-Host "Installing $($setup.Name) into $dir"
 $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/CURRENTUSER", "/DIR=`"$dir`"", "/TASKS=`"`"", "/LANCER=0" -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "the installer failed (code $($p.ExitCode))" }
-foreach ($f in @("rustyveg.exe", "rustyveg-render.exe", "unins000.exe", "THIRD-PARTY-LICENSES.txt", "LICENSE-MIT", "LICENSE-APACHE", "ai-engine\onnxruntime.dll", "ai-engine\DirectML.dll", "ai-engine\msvcp140.dll", "ai-engine\cutout.models", "ai-engine\README.txt")) {
+foreach ($f in @("rustyveg.exe", "rustyveg-render.exe", "unins000.exe", "THIRD-PARTY-LICENSES.txt", "LICENSE-MIT", "LICENSE-APACHE", "ai-engine\onnxruntime.dll", "ai-engine\DirectML.dll", "ai-engine\msvcp140.dll", "ai-engine\cutout.models", "ai-engine\between.models", "ai-engine\RIFE-LICENSE.txt", "ai-engine\README.txt")) {
     if (-not (Test-Path (Join-Path $dir $f))) { throw "$f is missing after installation" }
 }
 $log = Join-Path $dir "version.txt"

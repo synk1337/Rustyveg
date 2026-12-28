@@ -5,6 +5,8 @@
 #   target\, and checked;
 # - the models of its tools (cutout.models), from the graphs of SAM 2.1 as they are published:
 #   downloaded once into target\cutout, checked, then made lighter and put in one file;
+# - the model of the slow motion (between.models), from the weights of RIFE 4.25 that its author publishes:
+#   downloaded once into target\between, checked, then made lighter; its graph is written by rveg-ai;
 # - the C++ runtime they need, from Visual Studio or its Build Tools: Windows does not have it.
 #
 # Without them the editor works, but not its AI tools. package.ps1 calls this script.
@@ -44,6 +46,10 @@ Receive-File "$graphs/mask_decoder.onnx" "$cutout\mask_decoder.onnx" "6e75023b52
 Receive-File "$graphs/memory_attention.onnx" "$cutout\memory_attention.onnx" "afd5045a8fe48628d4da49a82b77351a43f7554f1f101a5052ab74aae69e3737" "the third one (32 MB)"
 Receive-File "$graphs/memory_encoder.onnx" "$cutout\memory_encoder.onnx" "3a97e8ba25180b39e938ab52a0c4d085007b25f3e919f5672d4ecbcdd2ab9ee3" "the last one (6 MB)"
 
+# RIFE 4.25, from the page of its author (https://github.com/hzwer/Practical-RIFE): only its weights are used.
+$between = Join-Path $root "target\between"
+Receive-File "https://drive.usercontent.google.com/download?id=1ZKjcbmt1hypiFprJPIKW0Tt0lr_2i7bg&export=download&confirm=t" "$between\RIFEv4.25_0919.zip" "e63d481b7ae5d4a4e6ad7ac5b410ff78f3bf7be3b51b2e38ca8152747abde5b4" "the weights of RIFE 4.25 (23 MB)"
+
 $folder = Join-Path $To "ai-engine"
 New-Item -ItemType Directory -Force $folder | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -62,12 +68,23 @@ try {
     }
 } finally { $zip.Dispose() }
 
-# The models, lighter: half as many bits, only what the editor uses, in one file.
+$weights = Join-Path $between "flownet.pkl"
+$zip = [IO.Compression.ZipFile]::OpenRead("$between\RIFEv4.25_0919.zip")
+try {
+    $entry = $zip.GetEntry("train_log/flownet.pkl")
+    if (-not $entry) { throw "the weights of RIFE are not in their package" }
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $weights, $true)
+} finally { $zip.Dispose() }
+
+# The models, lighter: fewer bits, only what the editor uses, a file for each tool.
 Push-Location $root
 try {
-    cargo run --quiet --release -p rveg-ai --bin rveg-ai-pack -- $cutout (Join-Path $folder "cutout.models")
-    if ($LASTEXITCODE -ne 0) { throw "the models could not be made" }
+    cargo run --quiet --release -p rveg-ai --bin rveg-ai-pack -- cutout $cutout (Join-Path $folder "cutout.models")
+    if ($LASTEXITCODE -ne 0) { throw "the models of the cutout tool could not be made" }
+    cargo run --quiet --release -p rveg-ai --bin rveg-ai-pack -- between $weights (Join-Path $folder "between.models")
+    if ($LASTEXITCODE -ne 0) { throw "the model of the slow motion could not be made" }
 } finally { Pop-Location }
+Copy-Item -Force (Join-Path $PSScriptRoot "RIFE-LICENSE.txt") $folder
 Copy-Item -Force (Join-Path $root "LICENSE-APACHE") (Join-Path $folder "SAM-2.1-LICENSE.txt")
 
 # The most recent C++ runtime of this computer that may be shipped with a program.
@@ -92,6 +109,10 @@ $about = @(
     "  Apache License 2.0, see SAM-2.1-LICENSE.txt. Changed for Rustyveg: its numbers are kept on fewer bits,",
     "  its graphs are cut and joined otherwise, from their ONNX version:",
     "  https://huggingface.co/jax-image-tools/sam21-tiny-video-onnx",
+    "",
+    "between.models: RIFE 4.25, by hzwer: https://github.com/hzwer/Practical-RIFE",
+    "  MIT license, see RIFE-LICENSE.txt. Changed for Rustyveg: its numbers are kept on fewer bits, its graph was",
+    "  written anew and says where the points of a picture come from, in place of the picture.",
     "",
     "Without this folder Rustyveg works, except its AI tools."
 ) -join "`r`n"

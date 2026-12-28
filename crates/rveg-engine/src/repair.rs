@@ -6,7 +6,8 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use rveg_core::{Envelope, FLICKS_PER_SECOND, FrameRate, Lerp, ParamKind, ParamValue, PluginRef, Time};
+use rveg_core::window::{Motion, Window};
+use rveg_core::{Attach, Envelope, FLICKS_PER_SECOND, FrameRate, Lerp, ParamKind, ParamValue, PluginRef, Time};
 use rveg_video::color::{Grade, Wheel};
 use serde_json::Value;
 
@@ -67,8 +68,23 @@ impl Repair {
         curve.each_value(|v| self.set(v, &good));
     }
 
+    /// What follows a cross: a number that says nothing of where the cross was goes back to none.
+    fn attached<'a>(&mut self, all: impl IntoIterator<Item = &'a mut Attach>) {
+        let near = |v: f32| if v.abs() < 1e6 { v } else { 0.0 };
+        for a in all {
+            self.set(&mut a.from, |m| Motion { x: near(m.x), y: near(m.y), scale: if (1e-4..1e6).contains(&m.scale) { m.scale } else { 1.0 }, angle: near(m.angle) });
+            self.set(&mut a.smooth, |v| v.clamp(0.0, 2.0));
+        }
+    }
+
+    fn windows(&mut self, all: &mut [Window]) {
+        self.attached(all.iter_mut().filter_map(|w| w.attach.as_mut()));
+    }
+
     /// The settings of an effect, brought back within their limits when they are nowhere near them.
     fn effect(&mut self, known: &Registry, fx: &mut PluginRef) {
+        self.attached(fx.attach.values_mut());
+        self.windows(&mut fx.mask);
         for spec in known.info(&fx.plugin).map_or(&[][..], |i| i.params) {
             match (&spec.kind, fx.params.get_mut(spec.id)) {
                 (&ParamKind::Float { min, max, .. }, Some(ParamValue::Float(curve))) => {
@@ -93,7 +109,10 @@ impl Repair {
         for wheel in [&mut g.lift, &mut g.gain, &mut g.offset, &mut g.shadows, &mut g.midtones, &mut g.highlights] {
             self.values(wheel, |w| Wheel { x: near(w.x), y: near(w.y), master: near(w.master) });
         }
-        g.layers.iter_mut().for_each(|l| self.grade(&mut l.correction));
+        for l in &mut g.layers {
+            self.windows(&mut l.windows);
+            self.grade(&mut l.correction);
+        }
     }
 
     fn fade(&mut self, f: &mut Fade) {
@@ -242,7 +261,9 @@ impl Project {
             if let Some(v) = &mut e.velocity {
                 r.values(v, speed);
             }
+            r.attached(e.attach.as_mut());
             if let Some(pc) = &mut e.pan_crop {
+                r.attached(pc.follow.as_mut().and_then(|f| f.window.attach.as_mut()));
                 // Far enough apart, so that editing it afterwards does not make it damage again.
                 let place = |v: f64| if v.abs() > 1e10 { v.clamp(-1e7, 1e7) } else { v };
                 r.values(&mut pc.frame, |mut f| {
@@ -384,6 +405,33 @@ mod tests {
         let far = to_json(&crate::demo::build()).replacen("\"start\": 0", "\"start\": 9223372036854775807", 1).replacen("\"value\": 1.0", "\"value\": 1e300", 1);
         let back = from_json(&far).unwrap();
         assert!(back.validate().is_ok() && back.duration() > Time::ZERO);
+    }
+
+    #[test]
+    fn what_follows_a_cross_from_nowhere_follows_it_from_where_it_is() {
+        let good = Attach { from: Motion { x: 0.3, y: -0.2, scale: 1.4, angle: 170.0 }, smooth: 0.5, ..Attach::default() };
+        // One on each kind of thing: the clip, a point of an effect, a mask, a window of a grade.
+        let project = |a: &Attach| {
+            let mut p = full();
+            let e = &mut p.video_tracks[0].events[0];
+            e.attach = Some(a.clone());
+            e.fx[0].attach.insert("center".into(), a.clone());
+            e.fx[0].mask[0].attach = Some(a.clone());
+            e.grade.as_mut().unwrap().layers[0].windows[0].attach = Some(a.clone());
+            p
+        };
+        assert_eq!(project(&good).repair(), 0);
+        for (from, smooth, back) in [
+            ([0.3, -0.2, 0.0, 170.0], 0.5, [0.3, -0.2, 1.0, 170.0]),
+            ([0.3, -0.2, -1.0, 170.0], 0.5, [0.3, -0.2, 1.0, 170.0]),
+            ([1e15, -0.2, 1.4, 170.0], 0.5, [0.0, -0.2, 1.4, 170.0]),
+            ([0.3, -1e15, 1e15, -1e15], 0.5, [0.3, 0.0, 1.0, 0.0]),
+            ([0.3, -0.2, 1.4, 170.0], -7.0, [0.3, -0.2, 1.4, 170.0]),
+        ] {
+            let mut p = project(&Attach { from: from.into(), smooth, ..good.clone() });
+            assert_eq!(p.repair(), 4, "{from:?} {smooth}");
+            assert!(p == project(&Attach { from: back.into(), smooth: smooth.max(0.0), ..good.clone() }), "{from:?} {smooth}");
+        }
     }
 
     #[test]

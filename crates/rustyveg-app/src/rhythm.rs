@@ -353,10 +353,11 @@ pub fn card(ui: &mut egui::Ui, size: egui::Vec2, ramp: &Card) -> egui::Response 
 pub const BEAT: Color32 = theme::MARK;
 
 /// The ready-made ramps, under the velocity envelope of the clip `id`, as long as `length`. `resample`: how a video
-/// clip makes its frames; a sound has none, and no ramp on the beat (it may be the music itself).
+/// clip makes its frames, and whether it has too few of its own somewhere; a sound has none, and no ramp
+/// on the beat (it may be the music itself).
 /// `beat`: some music's beat is known; `music`: otherwise, what to listen to ([`music_name`]). The
 /// choice comes back in the request, a change of `resample` as a history step.
-pub fn ramps_section(ui: &mut egui::Ui, rhythm: &mut Rhythm, id: Id, (velocity, length): (Option<&Envelope<f64>>, Time), resample: Option<&mut Resample>, beat: bool, music: &Option<(Id, String)>) -> (RampRequest, Option<&'static str>) {
+pub fn ramps_section(ui: &mut egui::Ui, rhythm: &mut Rhythm, id: Id, (velocity, length): (Option<&Envelope<f64>>, Time), resample: Option<(&mut Resample, bool)>, beat: bool, music: &Option<(Id, String)>) -> (RampRequest, Option<&'static str>) {
     let mut ask = RampRequest::default();
     let mut changed = None;
     let current = rhythm.ramp_of(id, velocity, length).map(|a| a.preset);
@@ -414,9 +415,8 @@ pub fn ramps_section(ui: &mut egui::Ui, rhythm: &mut Rhythm, id: Id, (velocity, 
         ask.preset = current.and_then(speed::preset);
     }
     // Slow motion made of repeated frames: the way to a smooth one.
-    let slow = velocity.is_some_and(|v| v.keys().iter().any(|k| k.value > 0.0 && k.value < 0.75));
-    if let Some(resample) = resample.filter(|r| slow && **r != Resample::OpticalFlow)
-        && ui.button(tr!("Smooth the slow motion")).on_hover_text(tr!("Resample: optical flow, for this clip")).clicked()
+    if let Some((resample, _)) = resample.filter(|(r, lacks)| *lacks && !r.makes_frames())
+        && ui.button(tr!("Smooth the slow motion")).on_hover_text(tr!("Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)")).clicked()
     {
         *resample = Resample::OpticalFlow;
         changed = Some(n_("Resample"));

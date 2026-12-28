@@ -64,8 +64,8 @@ msgid " (others off)"
 msgstr " (pozostałe wyłączone)"
 
 #: crates/rustyveg-app/src/app.rs
-msgid " (proxy)"
-msgstr " (proxy)"
+msgid " (quick preview)"
+msgstr " (szybki podgląd)"
 
 #: crates/rustyveg-app/src/app.rs
 msgid " (rendering…)"
@@ -416,6 +416,10 @@ msgstr "Szeroki łuk z cienkich promieni po stronie środka obiektywu"
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
 msgstr "DOSTĘP PRZYZNANY"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "AI (sharpest slow motion)"
+msgstr "AI (najostrzejsze zwolnione tempo)"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "AI engine"
@@ -11461,10 +11465,6 @@ msgstr "Powielanie"
 msgid "Resample"
 msgstr "Przepróbkowanie"
 
-#: crates/rustyveg-app/src/rhythm.rs
-msgid "Resample: optical flow, for this clip"
-msgstr "Przepróbkowanie: przepływ optyczny, dla tego klipu"
-
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
 msgstr "Resetuj"
@@ -12769,6 +12769,10 @@ msgstr[2] "Punkty gładkie"
 msgid "Smooth points"
 msgstr "Punkty gładkie"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Smooth slow motion: where the clip has too few frames of its own for the project, the missing ones are made by following the motion. Everywhere else, only its own frames. Slower to compute"
+msgstr "Płynne zwolnione tempo: tam, gdzie klip ma za mało własnych klatek dla projektu, brakujące są tworzone przez śledzenie ruchu. Wszędzie indziej tylko jego własne klatki. Wolniejsze w obliczaniu"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Smooth the slow motion"
 msgstr "Wygładź spowolnienie"
@@ -13824,6 +13828,10 @@ msgstr "Zachowana faktura"
 msgid "Thanks for watching"
 msgstr "Dzięki za obejrzenie"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The AI engine cannot make them, the optical flow does: {error}"
+msgstr "Silnik AI nie może ich utworzyć, robi to przepływ optyczny: {error}"
+
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "The AI engine could not follow the object: {error}"
 msgstr "Silnik AI nie mógł śledzić obiektu: {error}"
@@ -14031,10 +14039,6 @@ msgstr "Kadr i jego klatki kluczowe, odbicia i pasy"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "Kadr z miejsca kursora na cały klip"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
-msgstr "Klatka pomiędzy dwiema najbliższymi, utworzona przez śledzenie ruchu: płynne spowolnienie, a tam, gdzie ruch niczego nie wyjaśnia, najbliższa klatka. Wolniejsze obliczanie"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame follows a face or an object"
@@ -14439,6 +14443,10 @@ msgstr "To samo, ale dwie zbyt oddalone osoby są pokazane jedna nad drugą"
 msgid "The same, inserted: what follows makes room"
 msgstr "To samo, ze wstawieniem: dalsza część robi miejsce"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The same, with the missing frames made by AI: sharper, truer when things move fast. Much slower to compute: playback shows the optical flow, the frame at rest, the RAM preview and the export show the AI"
+msgstr "To samo, ale brakujące klatki tworzy AI: ostrzejsze i wierniejsze, gdy coś szybko się porusza. Znacznie wolniejsze w obliczaniu: odtwarzanie pokazuje przepływ optyczny, a zatrzymana klatka, podgląd RAM i eksport pokazują AI"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "The second cross goes on the same clip as the first one"
 msgstr "Drugi krzyżyk trafia na ten sam klip co pierwszy"
@@ -14790,6 +14798,10 @@ msgstr "Ten klip ma tylko obraz: jego ujęcia muszą go mieć"
 msgid "This clip has only one take. Drop a media on it while holding Ctrl to add one"
 msgstr "Ten klip ma tylko jedno ujęcie. Upuść na niego materiał, trzymając Ctrl, aby dodać kolejne"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip has {n} frames per second. Below {value}% of its speed, that is too few for the project, and the missing ones are made. Above, only its own frames are shown."
+msgstr "Ten klip ma {n} klatek na sekundę. Poniżej {value}% jego prędkości to za mało dla projektu, więc brakujące są tworzone. Powyżej wyświetlane są tylko jego własne klatki."
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "This clip is a sound: its takes need one"
 msgstr "Ten klip jest dźwiękiem: jego ujęcia muszą go mieć"
@@ -14802,7 +14814,7 @@ msgstr "Ten klip jest za krótki na przejście"
 msgid "This clip itself goes with an object of another one"
 msgstr "Ten klip sam idzie z obiektem z innego klipu"
 
-#: crates/rustyveg-app/src/ai_ui.rs
+#: crates/rustyveg-app/src/ai_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "This copy of Rustyveg came without it."
 msgstr "Ta kopia Rustyveg nie zawiera go."
 
@@ -16053,6 +16065,10 @@ msgstr "To, co programy zarezerwowały, nie jest wolne, nawet jeśli jeszcze teg
 msgid "What this flare is made of, and its settings"
 msgstr "Z czego składa się ta flara i jej ustawienia"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What to show when the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or, where the clip lacks some, frames made by following the motion (optical flow) or by AI (sharper, slower to compute)"
+msgstr "Co pokazywać, gdy klip jest zwolniony lub przyspieszony albo jego liczba klatek na sekundę różni się od projektu: klatkę obejmującą daną chwilę (ostra), mieszankę dwóch najbliższych (płynniejsza, ale z podwójnymi obrazami) lub, tam, gdzie klipowi ich brakuje, klatki tworzone przez śledzenie ruchu (przepływ optyczny) albo przez AI (ostrzejsze, wolniejsze w obliczaniu)"
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "Niezapisana praca została zachowana: pojawi się propozycja jej odzyskania przy następnym uruchomieniu."
@@ -16085,10 +16101,6 @@ msgstr "Gdy coś przechodzi przed obiektem, też znika i wraca razem z nim"
 msgid "When the beats fall between those you hear"
 msgstr "Gdy uderzenia wypadają między tymi, które słyszysz"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
-msgstr "Gdy klip jest spowolniony lub przyspieszony albo jego liczba klatek różni się od projektu: klatka obejmująca każdą chwilę (ostra), mieszanka dwóch najbliższych (płynniej, ale z podwójnym obrazem) lub klatka pomiędzy nimi utworzona przez śledzenie ruchu (przepływ optyczny: płynne spowolnienie, wolniejsze obliczanie)"
-
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where I put it"
 msgstr "Tam, gdzie ją położę"
@@ -16107,6 +16119,10 @@ msgstr "Gdzie trafia"
 #: crates/rveg-video/src/flare.rs
 msgid "Where it is on the axis: 0 % on the light, 100 % on the center of the lens, 200 % as far on the other side"
 msgstr "Gdzie jest na osi: 0 % na świetle, 100 % na środku obiektywu, 200 % tak samo daleko po drugiej stronie"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)"
+msgstr "Tam, gdzie jest najwolniejszy, ten klip ma za mało własnych klatek dla projektu: brakujące są tworzone (przepływ optyczny)"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
@@ -16467,6 +16483,10 @@ msgstr "audio: {length} s zmiksowane w {seconds} s, szczyt {peak} dBFS"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "before the start of the timeline: {names}"
 msgstr "przed początkiem osi czasu: {names}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "below {value}%"
+msgstr "poniżej {value}%"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"
@@ -16832,6 +16852,10 @@ msgstr "to nie jest projekt Rustyveg (format „{format}”)"
 msgid "not a WAV file (RIFF/WAVE header missing)"
 msgstr "to nie jest plik WAV (brak nagłówka RIFF/WAVE)"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "not needed here"
+msgstr "tu niepotrzebne"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "nothing in common, at the end: {names}"
 msgstr "nic wspólnego, na końcu: {names}"
@@ -16970,6 +16994,13 @@ msgstr "tymczasowy plik audio: {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "folder tymczasowy: {error}"
+
+#: crates/rveg-engine/src/export.rs
+msgid "the AI engine could not make {n} frame of the slow motion, the optical flow did"
+msgid_plural "the AI engine could not make {n} frames of the slow motion, the optical flow did"
+msgstr[0] "silnik AI nie mógł utworzyć {n} klatki zwolnionego tempa, zrobił to przepływ optyczny"
+msgstr[1] "silnik AI nie mógł utworzyć {n} klatek zwolnionego tempa, zrobił to przepływ optyczny"
+msgstr[2] "silnik AI nie mógł utworzyć {n} klatek zwolnionego tempa, zrobił to przepływ optyczny"
 
 #: crates/rveg-ai/src/client.rs
 msgid "the AI engine stopped ({reason})"
@@ -17218,6 +17249,10 @@ msgstr "ostrzeżenie: materiał „{name}”: {error}"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "white"
 msgstr "biel"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "without AI"
+msgstr "bez AI"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "wrote {file}"

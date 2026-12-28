@@ -263,7 +263,7 @@ pub fn pack_sam(read: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<Vec<u8
     for (name, g) in &mut all {
         g.tidy().map_err(|e| format!("{name}: {e}"))?;
     }
-    pack(&all)
+    pack(all)
 }
 
 /// Looks at a picture.

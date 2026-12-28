@@ -17,7 +17,7 @@ use std::sync::{OnceLock, Condvar, Mutex, MutexGuard};
 use std::time::Instant;
 
 use rveg_core::i18n::{n_, tr};
-use rveg_core::{FrameRate, Time, tr};
+use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_media::convert::{self, Fit, Fitted};
 use rveg_media::{EncodeOptions, Encoder, Mix};
 pub use rveg_media::{Device, VideoCodec, cards};
@@ -109,6 +109,15 @@ pub struct Report {
     /// What the picture became to fit.
     pub size: (u32, u32),
     pub rate: FrameRate,
+    /// Frames of slow motion asked of the AI engine, that the optical flow made ([`crate::between`]).
+    pub without_ai: u64,
+}
+
+impl Report {
+    /// What is to be told besides, if anything did not go as asked.
+    pub fn but(&self) -> Option<String> {
+        (self.without_ai > 0).then(|| trn!("the AI engine could not make {n} frame of the slow motion, the optical flow did", "the AI engine could not make {n} frames of the slow motion, the optical flow did", self.without_ai))
+    }
 }
 
 pub const CANCELLED: &str = convert::STOPPED;
@@ -359,7 +368,8 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     progress.total.store(total, Ordering::Relaxed);
     let cancelled = || if progress.cancel.load(Ordering::Relaxed) { Err(tr(CANCELLED).to_owned()) } else { Ok(()) };
     cancelled()?;
-    let mut report = Report { path: out.to_path_buf(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate };
+    let mut report = Report { path: out.to_path_buf(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate, without_ai: 0 };
+    let missed = crate::between::missed();
     let sound = Mix::record(s.sample_rate, s.channels, |write| {
         render_audio_to(own, rt, from, to, |block| {
             cancelled()?;
@@ -396,6 +406,7 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     report.path = done.settle(out)?;
     report.bytes = std::fs::metadata(&report.path).map_or(0, |m| m.len());
     report.seconds = started.elapsed().as_secs_f64();
+    report.without_ai = crate::between::missed().saturating_sub(missed).min(total.max(0) as u64);
     Ok(report)
 }
 

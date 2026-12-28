@@ -43,6 +43,7 @@
 
 pub mod animate;
 pub mod artistic;
+pub mod between;
 pub mod blend;
 pub mod color;
 pub mod cutout;
