@@ -32,6 +32,7 @@ pub mod speech;
 pub mod stretch;
 mod synth;
 pub mod together;
+pub mod voice;
 pub mod wav;
 
 pub use buffer::AudioBuffer;

@@ -161,6 +161,8 @@ impl Project {
 
         for m in &mut self.media {
             r.keep(&mut m.parts, |part| part.end > part.start);
+            // Without a path, it is nowhere: what goes with it stays where it is.
+            r.keep(&mut m.crosses, |c| !c.path.is_empty());
             for c in &mut m.crosses {
                 r.set(&mut c.look.radius, |v| v.clamp(crate::cross::MIN_RADIUS, crate::cross::MAX_RADIUS));
                 c.look.about.iter_mut().for_each(|a| r.set(a, |v| v.clamp(-crate::cross::MAX_RADIUS, crate::cross::MAX_RADIUS)));
@@ -175,6 +177,12 @@ impl Project {
             for c in &mut m.cutouts {
                 r.set(&mut c.step, |v| v.clamp(1, 1000));
                 r.set(&mut c.first, |v| v.clamp(0, i64::from(u32::MAX)));
+                if c.shown.is_empty() {
+                    // Without a picture to tell what it is, it could not be followed any further.
+                    let seen = c.outlines.iter().position(|o| !o.is_nothing()).unwrap_or(0) as i64;
+                    c.shown.push(crate::cutout::Shown { picture: c.first + c.step * seen, ..Default::default() });
+                    r.0 += 1;
+                }
                 // Carried from a picture that has an outline, within those that have one.
                 let known = c.shown.iter().map(|s| c.outline(s.picture).is_some()).collect::<Vec<_>>();
                 let (first, last) = (c.first, c.last());
@@ -376,6 +384,21 @@ mod tests {
         let far = to_json(&crate::demo::build()).replacen("\"start\": 0", "\"start\": 9223372036854775807", 1).replacen("\"value\": 1.0", "\"value\": 1e300", 1);
         let back = from_json(&far).unwrap();
         assert!(back.validate().is_ok() && back.duration() > Time::ZERO);
+    }
+
+    #[test]
+    fn a_cut_out_object_keeps_a_picture_that_tells_what_it_is() {
+        use crate::cutout::{Cutout, Shown};
+        use rveg_core::outline::Outline;
+        let mut p = crate::demo::build();
+        let mut c = Cutout::new(Id(900), Shown { picture: 33, ..Shown::default() }, 2, Outline::nothing());
+        c.extend(true, [crate::cutout::tests::disc([0.0, 0.0], 0.2, 1.5)]);
+        c.shown.clear();
+        p.media[0].cutouts.push(c);
+        assert_eq!(p.repair(), 1);
+        let c = &p.media[0].cutouts[0];
+        assert!(c.shown.len() == 1 && c.outline(c.shown[0].picture).is_some_and(|o| !o.is_nothing()), "{:?}", c.shown);
+        assert_eq!(p.repair(), 0);
     }
 
     /// A clip of one second that uses all there is to grade, mask and frame a picture, on a graded track.

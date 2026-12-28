@@ -7,9 +7,12 @@
 //! The engine receives the project **on every block**: during playback, the interface can change
 //! a setting (volume, effect parameter) and the effect is immediate. The DSP processors are
 //! only recreated if the structure (tracks, effect chains) changes.
+//!
+//! Some effects answer late, for they have to hear what comes next. Nothing is late for all that: each
+//! effect asks the one before it, and in the end the clips, for the sound it needs, ahead ([`Pass`]).
 
 use rveg_audio::stretch::{Map, Stretch, Taped, tape};
-use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, db_to_gain};
+use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, AudioSource, db_to_gain};
 use rveg_core::{Envelope, Params, PluginRef, Time, VelocityMap};
 
 use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project};
@@ -18,7 +21,25 @@ use crate::runtime::Runtime;
 /// Default block size (≈ 10.7 ms at 48 kHz).
 pub const BLOCK: usize = 512;
 
-type Chain = Vec<Option<Box<dyn AudioProcessor>>>;
+/// An effect at work.
+struct Link {
+    proc: Box<dyn AudioProcessor>,
+    /// The sample that goes on from what it heard ([`Pass`]).
+    next: i64,
+}
+
+impl Link {
+    fn new(proc: Box<dyn AudioProcessor>) -> Link {
+        Link { proc, next: i64::MIN }
+    }
+
+    fn reset(&mut self) {
+        self.proc.reset();
+        self.next = i64::MIN;
+    }
+}
+
+type Chain = Vec<Option<Link>>;
 
 #[derive(Default)]
 pub struct AudioRenderer {
@@ -27,9 +48,17 @@ pub struct AudioRenderer {
     format: (u32, usize),
     track_fx: Vec<Chain>,
     master_fx: Chain,
+    clips: Clips,
+    track_buf: AudioBuffer,
+        /// Peaks measured since the last call to [`AudioRenderer::take_levels`].
+    levels: Levels,
+}
+
+/// What the clips need to be heard.
+#[derive(Default)]
+struct Clips {
         /// The chains of the events that have effects, by event.
     event_fx: Vec<(Id, Chain)>,
-    track_buf: AudioBuffer,
     event_buf: AudioBuffer,
     /// The events that play at another speed while their pitch stays, or at another pitch: where
     /// each one is.
@@ -38,8 +67,6 @@ pub struct AudioRenderer {
     scrub: bool,
         /// An event's samples in the block, at the project's channels, for its effects.
     clip_buf: AudioBuffer,
-        /// Peaks measured since the last call to [`AudioRenderer::take_levels`].
-    levels: Levels,
 }
 
 struct Voice {
@@ -113,19 +140,19 @@ impl AudioRenderer {
             return;
         }
         let build = |chain: &[PluginRef]| -> Chain {
-            chain.iter().map(|r| rt.registry.audio_fx(&r.plugin).map(|fx| fx.instantiate(format.0, format.1))).collect()
+            chain.iter().map(|r| rt.registry.audio_fx(&r.plugin).map(|fx| Link::new(fx.instantiate(format.0, format.1)))).collect()
         };
         self.track_fx = project.audio_tracks.iter().map(|t| build(&t.fx)).collect();
         self.master_fx = build(&project.master_fx);
         // An event keeps its processors (and their state) while its chain stays the same.
-        let mut old = std::mem::take(&mut self.event_fx);
+        let mut old = std::mem::take(&mut self.clips.event_fx);
         let kept = |id: Id, chain: &[PluginRef]| self.layout.iter().any(|(i, l)| *i == id && l.iter().eq(chain.iter().map(|r| &r.plugin)));
         for e in project.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| !e.fx.is_empty()) {
             let procs = match old.iter().position(|(i, _)| *i == e.id).filter(|_| kept(e.id, &e.fx) && format == self.format) {
                 Some(i) => old.swap_remove(i).1,
                 None => build(&e.fx),
             };
-            self.event_fx.push((e.id, procs));
+            self.clips.event_fx.push((e.id, procs));
         }
         self.layout = layout;
         self.format = format;
@@ -133,16 +160,16 @@ impl AudioRenderer {
 
         /// Forgets the effects' state (to call after a playback jump).
     pub fn reset(&mut self) {
-        self.track_fx.iter_mut().flatten().flatten().for_each(|p| p.reset());
-        self.master_fx.iter_mut().flatten().for_each(|p| p.reset());
-        self.event_fx.iter_mut().flat_map(|(_, c)| c).flatten().for_each(|p| p.reset());
-        self.voices.clear();
+        let clips = self.clips.event_fx.iter_mut().map(|(_, chain)| chain);
+        self.track_fx.iter_mut().chain([&mut self.master_fx]).chain(clips).flatten().flatten().for_each(Link::reset);
+        self.clips.voices.clear();
     }
 
     /// The blocks to come are asked for backward (shuttle), each on its own: a pitch cannot be
-    /// kept from one to the next, all sounds play like a tape.
+    /// kept from one to the next, all sounds play like a tape. Nor is an effect heard that has to listen
+    /// for a while beforehand.
     pub fn scrub(&mut self, on: bool) {
-        self.scrub = on;
+        self.clips.scrub = on;
     }
 
         /// Peaks measured since the previous call (reset to zero).
@@ -155,26 +182,30 @@ impl AudioRenderer {
         self.prepare(project, rt);
         let s = &project.settings;
         let (sr, n) = (s.sample_rate, out.frames());
-        let ctx = AudioContext { sample_rate: sr, time: Time::from_samples(start, sr) };
         if out.channels() != s.channels {
             out.resize(s.channels, n);
         }
-        out.clear();
         let solo = project.audio_tracks.iter().any(|t| t.solo);
+        let AudioRenderer { track_fx, master_fx, clips, track_buf, .. } = self;
+        let pass = |chain| Pass { rt, chain, sample_rate: sr, scrub: clips.scrub };
+        let (master, passes) = (pass(&project.master_fx), project.audio_tracks.iter().map(|t| pass(&t.fx)).collect::<Vec<_>>());
         let mut levels = Levels::default();
-        for (ti, track) in project.audio_tracks.iter().enumerate() {
-            if !track.plays(solo) {
-                levels.tracks.push((track.id, [0.0; 2]));
-                continue;
+        // All the tracks, from any sample: the master effects may ask for them ahead.
+        let mut tracks = |at: i64, out: &mut AudioBuffer| {
+            levels.tracks.clear();
+            out.clear();
+            for ((track, pass), links) in project.audio_tracks.iter().zip(&passes).zip(track_fx.iter_mut()) {
+                if !track.plays(solo) {
+                    levels.tracks.push((track.id, [0.0; 2]));
+                    continue;
+                }
+                track_buf.resize(s.channels, out.frames());
+                pass.pull(links, at, track_buf, &mut |at, buf| clips.mix(project, rt, track, at, buf));
+                levels.tracks.push((track.id, apply_volume_pan(track, track_buf, out, &pass.context(at))));
             }
-            self.track_buf.resize(s.channels, n);
-            for (ei, event) in track.events.iter().enumerate() {
-                self.mix_event(project, rt, track, ei, event, start);
-            }
-            run_chain(rt, &track.fx, &mut self.track_fx[ti], &mut self.track_buf, &ctx);
-            levels.tracks.push((track.id, apply_volume_pan(track, &self.track_buf, out, &ctx)));
-        }
-        run_chain(rt, &project.master_fx, &mut self.master_fx, out, &ctx);
+        };
+        master.pull(master_fx, start, out, &mut tracks);
+        let ctx = master.context(start);
         let (g0, g1) = (db_to_gain(project.master_volume_db.value_at(ctx.time)), db_to_gain(project.master_volume_db.value_at(ctx.end(n))));
         for ch in out.channels_mut() {
             for (i, x) in ch.iter_mut().enumerate() {
@@ -188,51 +219,41 @@ impl AudioRenderer {
         levels.master = peaks(out);
         self.levels.merge(&levels);
     }
+}
 
-        /// Adds the part of `event` that falls in the block to the track buffer.
-    fn mix_event(&mut self, project: &Project, rt: &Runtime, track: &AudioTrack, index: usize, event: &AudioEvent, block_start: i64) {
+impl Clips {
+    /// The clips of a track together, from the timeline sample `at`.
+    fn mix(&mut self, project: &Project, rt: &Runtime, track: &AudioTrack, at: i64, out: &mut AudioBuffer) {
+        out.clear();
+        for index in 0..track.events.len() {
+            self.mix_event(project, rt, track, index, at, out);
+        }
+    }
+
+        /// Adds the part of an event that falls in the block to `out`.
+    fn mix_event(&mut self, project: &Project, rt: &Runtime, track: &AudioTrack, index: usize, block_start: i64, out: &mut AudioBuffer) {
+        let event = &track.events[index];
         let sr = project.settings.sample_rate;
-        let n = self.track_buf.frames() as i64;
+        let n = out.frames() as i64;
         let (ev_start, ev_end) = (event.start.to_samples(sr), event.end().to_samples(sr));
         let (from, to) = (block_start.max(ev_start), (block_start + n).min(ev_end));
         if from >= to {
             return;
         }
         let Some(src) = rt.sound(event.media, event.stream) else { return };
-        let src_channels = src.channels().max(1);
-        self.event_buf.resize(src_channels, (to - from) as usize);
-        let shift = event.shift();
-        if event.at_own_speed() && (shift.is_none() || self.scrub) {
-            src.read(event.take_offset.to_samples(sr) + (from - ev_start), &mut self.event_buf);
-        } else {
-            // Position in the media (samples) at each sample of the clip.
-            let speeds = event.velocity.as_ref().map(|v| VelocityMap::new(v.clone()));
-            let (offset, rate, per_second) = (event.take_offset.seconds(), event.playback_rate, f64::from(sr));
-            let map: Map = &|t: f64| {
-                let local = t / per_second;
-                (offset + rate * speeds.as_ref().map_or(local, |v| v.source_offset(Time::from_seconds(local)))) * per_second
-            };
-            // The speed of another clock is no reason to work on the pitch: nobody hears it move.
-            let like_tape = !event.at_own_speed() && (event.pitch == Pitch::Tape || event.at_clock_speed());
-            if self.scrub || (like_tape && shift.is_none()) {
-                tape(&*src, map, from - ev_start, &mut self.event_buf);
-            } else {
-                let speed = like_tape.then(|| (event.take_offset, event.playback_rate, event.velocity.clone()));
-                self.voices.retain(|v| v.event != event.id || (v.media == event.media && v.tape == speed));
-                let i = self.voices.iter().position(|v| v.event == event.id).unwrap_or_else(|| {
-                    self.voices.push(Voice { event: event.id, media: event.media, tape: speed, sound: Stretch::new(sr, src_channels) });
-                    self.voices.len() - 1
-                });
-                let voice = &mut self.voices[i].sound;
-                if like_tape {
-                    voice.shift(&Taped { src: &*src, map }, &|t| t, shift, from - ev_start, &mut self.event_buf);
-                } else {
-                    voice.shift(&*src, map, shift, from - ev_start, &mut self.event_buf);
-                }
-                if to == ev_end {
-                    self.voices.swap_remove(i);
-                }
-            }
+        // The event's sound in the block, through its own effects, which see the clip's time. They may ask for
+        // it ahead, or from before the clip: the file goes on.
+        let (channels, len) = (out.channels(), (to - from) as usize);
+        self.clip_buf.resize(channels, len);
+        let Clips { event_fx, event_buf, voices, scrub, clip_buf } = self;
+        let scrub = *scrub;
+        let mut sound = |at: i64, out: &mut AudioBuffer| read_event(event, &*src, sr, scrub, voices, event_buf, at, out);
+        match event_fx.iter_mut().find(|(id, _)| *id == event.id) {
+            Some((_, links)) => Pass { rt, chain: &event.fx, sample_rate: sr, scrub }.pull(links, from - ev_start, clip_buf, &mut sound),
+            None => sound(from - ev_start, clip_buf),
+        }
+        if to == ev_end {
+            voices.retain(|v| v.event != event.id);
         }
 
         // An overlap on the track becomes an automatic crossfade: the incoming sound
@@ -247,20 +268,6 @@ impl AudioRenderer {
             Some(nx) => (event.end() - nx.start, nx.transition_curve.reciprocal()),
             None => (event.fade_out.length, event.fade_out.curve),
         };
-        // The event's sound in the block, at the project's channels (a mono source on all of
-        // them), through its own effects, which see the clip's time.
-        let channels = self.track_buf.channels();
-        let len = (to - from) as usize;
-        self.clip_buf.resize(channels, len);
-        for ch in 0..channels {
-            for i in 0..len {
-                self.clip_buf.channel_mut(ch)[i] = self.event_buf.channel(ch.min(src_channels - 1))[i];
-            }
-        }
-        if let Some((_, procs)) = self.event_fx.iter_mut().find(|(id, _)| *id == event.id) {
-            let ctx = AudioContext { sample_rate: sr, time: Time::from_samples(from - ev_start, sr) };
-            run_chain(rt, &event.fx, procs, &mut self.clip_buf, &ctx);
-        }
         // A volume that moves is read every `STEP` samples of the clip, whatever the blocks.
         const STEP: i64 = 64;
         let gain = db_to_gain(event.gain_db);
@@ -287,17 +294,93 @@ impl AudioRenderer {
             }
             let dst = (from - block_start) as usize + i;
             for ch in 0..channels {
-                self.track_buf.channel_mut(ch)[dst] += self.clip_buf.channel(ch)[i] * g;
+                out.channel_mut(ch)[dst] += clip_buf.channel(ch)[i] * g;
             }
         }
     }
 }
 
-fn run_chain(rt: &Runtime, chain: &[PluginRef], procs: &mut Chain, buf: &mut AudioBuffer, ctx: &AudioContext) {
-    for (r, proc) in chain.iter().zip(procs.iter_mut()) {
-        if let (true, Some(proc), Some(fx)) = (r.enabled, proc.as_mut(), rt.registry.audio_fx(&r.plugin)) {
-            proc.process(buf, &Params::new(fx.info().params, &r.params), ctx);
+/// The sound of an event from its sample `at`, at the channels of `out` (a mono source on all of them),
+/// before its effects.
+#[allow(clippy::too_many_arguments)]
+fn read_event(event: &AudioEvent, src: &dyn AudioSource, sr: u32, scrub: bool, voices: &mut Vec<Voice>, buf: &mut AudioBuffer, at: i64, out: &mut AudioBuffer) {
+    let src_channels = src.channels().max(1);
+    buf.resize(src_channels, out.frames());
+    let shift = event.shift();
+    if event.at_own_speed() && (shift.is_none() || scrub) {
+        src.read(event.take_offset.to_samples(sr) + at, buf);
+    } else {
+        // Position in the media (samples) at each sample of the clip.
+        let speeds = event.velocity.as_ref().map(|v| VelocityMap::new(v.clone()));
+        let (offset, rate, per_second) = (event.take_offset.seconds(), event.playback_rate, f64::from(sr));
+        let map: Map = &|t: f64| {
+            let local = t / per_second;
+            (offset + rate * speeds.as_ref().map_or(local, |v| v.source_offset(Time::from_seconds(local)))) * per_second
+        };
+        // The speed of another clock is no reason to work on the pitch: nobody hears it move.
+        let like_tape = !event.at_own_speed() && (event.pitch == Pitch::Tape || event.at_clock_speed());
+        if scrub || (like_tape && shift.is_none()) {
+            tape(src, map, at, buf);
+        } else {
+            let speed = like_tape.then(|| (event.take_offset, event.playback_rate, event.velocity.clone()));
+            voices.retain(|v| v.event != event.id || (v.media == event.media && v.tape == speed));
+            let i = voices.iter().position(|v| v.event == event.id).unwrap_or_else(|| {
+                voices.push(Voice { event: event.id, media: event.media, tape: speed, sound: Stretch::new(sr, src_channels) });
+                voices.len() - 1
+            });
+            let voice = &mut voices[i].sound;
+            if like_tape {
+                voice.shift(&Taped { src, map }, &|t| t, shift, at, buf);
+            } else {
+                voice.shift(src, map, shift, at, buf);
+            }
         }
+    }
+    for ch in 0..out.channels() {
+        out.channel_mut(ch).copy_from_slice(buf.channel(ch.min(src_channels - 1)));
+    }
+}
+
+/// A sound going through a chain of effects.
+struct Pass<'a> {
+    rt: &'a Runtime,
+    chain: &'a [PluginRef],
+    sample_rate: u32,
+    scrub: bool,
+}
+
+impl Pass<'_> {
+    fn context(&self, at: i64) -> AudioContext {
+        AudioContext { sample_rate: self.sample_rate, time: Time::from_samples(at, self.sample_rate) }
+    }
+
+    /// What comes out of the effects of `links` from the sample `at`; `source` gives what goes in, from any
+    /// sample.
+    ///
+    /// The last one asks the others for its sound, as far ahead as it is late. When it does not go on from
+    /// what it last heard, it begins by what comes before, for as long as it needs to get used to it.
+    fn pull(&self, links: &mut [Option<Link>], at: i64, out: &mut AudioBuffer, source: &mut dyn FnMut(i64, &mut AudioBuffer)) {
+        let Some((link, before)) = links.split_last_mut() else { return source(at, out) };
+        let r = &self.chain[before.len()];
+        let (true, Some(link), Some(fx)) = (r.enabled, link, self.rt.registry.audio_fx(&r.plugin)) else { return self.pull(before, at, out, source) };
+        let (late, habit) = (link.proc.latency() as i64, link.proc.habit() as i64);
+        if self.scrub && habit > 0 {
+            return self.pull(before, at, out, source);
+        }
+        let params = Params::new(fx.info().params, &r.params);
+        if late + habit > 0 && link.next != at + late {
+            link.proc.reset();
+            let (mut from, mut part) = (at - habit, AudioBuffer::default());
+            while from < at + late {
+                part.resize(out.channels(), (at + late - from).min(BLOCK as i64) as usize);
+                self.pull(before, from, &mut part, source);
+                link.proc.process(&mut part, &params, &self.context(from - late));
+                from += part.frames() as i64;
+            }
+        }
+        self.pull(before, at + late, out, source);
+        link.proc.process(out, &params, &self.context(at));
+        link.next = at + late + out.frames() as i64;
     }
 }
 
@@ -699,5 +782,95 @@ mod tests {
         // The echo arrives 100 ms later, when the event is already over.
         assert!(peak(&out, 0, 0.11, 0.14) > 0.2);
         assert!(peak(&out, 0, 0.16, 0.3) < 1e-6);
+    }
+
+    /// Effects that change nothing, but answer late.
+    fn late() -> [(&'static str, PluginRef); 3] {
+        [
+            ("limiter", PluginRef::new("rveg.limiter", Default::default())),
+            ("noise reduction", PluginRef::new("rveg.audio_denoise", values([("reduction", 0.0.into())]))),
+            ("voice cleanup", PluginRef::new("rveg.voice_cleanup", values([("amount", 0.0.into())]))),
+        ]
+    }
+
+    #[test]
+    fn an_effect_that_answers_late_leaves_the_sound_in_its_place() {
+        for rate in [SR, 44_100, 96_000] {
+            let project = |fx: &[(usize, &PluginRef)]| {
+                let mut p = Project::new(ProjectSettings { width: 32, height: 18, sample_rate: rate, ..Default::default() });
+                let set = |hz: f32| values([("freq", hz.into()), ("level", (-16.0).into()), ("length", 3.0.into())]);
+                let media = |p: &mut Project, hz| p.add_media("beep", MediaSource::AudioGenerator { generator: PluginRef::new("rveg.gen.tone", set(hz)) });
+                let (a, b) = (media(&mut p, 311.3), media(&mut p, 527.9));
+                p.add_audio_track("A1");
+                p.add_audio_track("A2");
+                let (first, second) = (p.new_id(), p.new_id());
+                p.audio_tracks[0].add(AudioEvent { take_offset: s(0.4), ..AudioEvent::new(first, a, s(0.2), s(0.5)) });
+                p.audio_tracks[1].add(AudioEvent::new(second, b, s(0.4), s(0.5)));
+                for (on, r) in fx {
+                    match on {
+                        0 => p.audio_tracks[0].events[0].fx.push((*r).clone()),
+                        1 => p.audio_tracks[0].fx.push((*r).clone()),
+                        _ => p.master_fx.push((*r).clone()),
+                    }
+                }
+                p
+            };
+            let whole = |p: &Project| render_audio(p, &Runtime::for_project(p), Time::ZERO, s(1.0));
+            let bare = whole(&project(&[]));
+            // The edges of the clips aside: their click has frequencies that the way to 48 kHz and back
+            // does not keep.
+            let edge = |i: usize| [0.2, 0.4, 0.7, 0.9].iter().any(|e| (i as f64 / f64::from(rate) - e).abs() < 0.003);
+            let apart = |out: &AudioBuffer, from: usize| {
+                let gap = |i: usize| (out.channel(0)[i] - bare.channel(0)[from + i]).abs();
+                (0..out.frames()).filter(|i| !edge(from + i)).map(gap).fold(0.0, f32::max)
+            };
+            let fx = late();
+            let mut chains: Vec<(String, Vec<(usize, &PluginRef)>)> = Vec::new();
+            for (name, r) in &fx {
+                chains.extend(["the clip", "the track", "all"].iter().enumerate().map(|(on, place)| (format!("{name} on {place}"), vec![(on, r)])));
+            }
+            chains.push(("everywhere".into(), (0..3).flat_map(|on| fx.iter().map(move |(_, r)| (on, r))).collect()));
+            for (name, chain) in &chains {
+                let p = project(chain);
+                let worst = apart(&whole(&p), 0);
+                assert!(worst < 1e-3, "{name}, {rate} Hz: {worst}");
+                // After a jump, from the first block.
+                let rt = Runtime::for_project(&p);
+                let (mut r, mut block) = (AudioRenderer::new(), AudioBuffer::new(2, BLOCK));
+                r.render(&p, &rt, 0, &mut block);
+                for at in [s(0.5), s(0.3)] {
+                    let at = at.to_samples(rate);
+                    r.reset();
+                    r.render(&p, &rt, at, &mut block);
+                    let worst = apart(&block, at as usize);
+                    assert!(worst < 1e-3, "{name}, {rate} Hz, after a jump: {worst}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_late_effect_can_be_turned_off_or_muted_while_it_plays() {
+        let (mut p, tone, _) = project();
+        let id = p.new_id();
+        p.audio_tracks[0].add(AudioEvent::new(id, tone, Time::ZERO, s(3.0)));
+        let bare = render_audio(&p, &Runtime::for_project(&p), Time::ZERO, s(1.0));
+        p.audio_tracks[0].fx.push(late()[2].1.clone());
+        let rt = Runtime::for_project(&p);
+        let (mut r, mut block) = (AudioRenderer::new(), AudioBuffer::new(2, BLOCK));
+        for k in 0..80 {
+            p.audio_tracks[0].fx[0].enabled = !(20..30).contains(&k);
+            p.audio_tracks[0].muted = (50..60).contains(&k);
+            r.render(&p, &rt, (k * BLOCK) as i64, &mut block);
+            let expected = if p.audio_tracks[0].muted { &[0.0; BLOCK] } else { &bare.channel(0)[k * BLOCK..][..BLOCK] };
+            let worst = block.channel(0).iter().zip(expected).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+            assert!(worst < 1e-3, "block {k}: {worst}");
+        }
+        // Backward, block by block, it is not heard: it would have to listen again to what comes before.
+        p.audio_tracks[0].fx[0].params.insert("amount".into(), 100.0.into());
+        r.scrub(true);
+        r.reset();
+        r.render(&p, &rt, 40 * BLOCK as i64, &mut block);
+        assert_eq!(block.channel(0), &bare.channel(0)[40 * BLOCK..][..BLOCK]);
     }
 }

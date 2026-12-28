@@ -18,6 +18,7 @@ use crate::{AudioBuffer, db_to_gain, gain_to_db};
 pub(crate) fn all() -> Vec<Arc<dyn AudioFx>> {
     vec![
         Arc::new(Filter),
+        Arc::new(crate::voice::VoiceCleanup),
         Arc::new(NoiseReduction),
         Arc::new(HumRemover),
         Arc::new(DeEsser),

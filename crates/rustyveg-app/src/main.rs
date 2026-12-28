@@ -86,6 +86,7 @@ mod tools;
 mod transition_ui;
 mod update;
 mod vertical_ui;
+mod voice_ui;
 mod user_file;
 mod waves;
 mod window_overlay;

@@ -82,6 +82,8 @@ $texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-video\assets\yu
 $lines.Add("YuNet (face_detection_yunet_2023mar, weights converted) - MIT - [$($texts.Count)]")
 $texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-audio\assets\yamnet.LICENSE"))).Trim())
 $lines.Add("YAMNet (weights converted) - Apache-2.0 - [$($texts.Count)]")
+$texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-audio\assets\deepfilternet.LICENSE"))).Trim())
+$lines.Add("DeepFilterNet 3 (weights converted) - MIT - [$($texts.Count)]")
 $texts.Add(([IO.File]::ReadAllText((Join-Path $root "LICENSE-APACHE"))).Trim())
 $lines.Add("Segment Anything Model 2.1 (tiny, by Meta; weights converted: small tables in the executables, the rest in ai-engine\cutout.models) - Apache-2.0 - [$($texts.Count)]")
 [void]$doc.AppendLine("Rustyveg $version - third-party licenses")

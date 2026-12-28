@@ -807,7 +807,7 @@ msgstr "環境音"
 msgid "Ambiences"
 msgstr "環境音いろいろ"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/voice.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
 msgstr "適用量"
 
@@ -2196,6 +2196,10 @@ msgstr "クリーンブラック"
 #: crates/rveg-video/src/fx.rs
 msgid "Clean key"
 msgstr "クリーンなキー"
+
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Clean the voice"
+msgstr "声をきれいにする"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Clean title"
@@ -6154,6 +6158,10 @@ msgstr "蛍光ペンのキャプション"
 msgid "Highlights"
 msgstr "ハイライト"
 
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Hiss, a fan, a keyboard, the street go away behind the voice. Not for music. How much: in the Effects panel"
+msgstr "声の後ろのヒスノイズ、ファン、キーボード、街の音が消えます。音楽には向きません。量は「エフェクト」パネルで調整します"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Histogram"
 msgstr "ヒストグラム"
@@ -6901,6 +6909,10 @@ msgstr "低音・高音・帯域だけを残すか、ひとつの周波数を除
 #: crates/rustyveg-app/src/masks.rs
 msgid "Keeps the part of the picture inside a shape: the tracks beneath show around it"
 msgstr "形状の内側だけを残します：周りには下のトラックが見えます"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps the voice and takes away the rest: hiss, a fan, a keyboard, the street. Not for music, which would go too."
+msgstr "声だけを残し、ヒスノイズ、ファン、キーボード、街の音を取り除きます。音楽も消えてしまうので、音楽には使わないでください。"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Kept before and after what is shown, to adjust the cuts later"
@@ -11378,7 +11390,7 @@ msgstr "レゾナンス"
 msgid "Respawn"
 msgstr "リスポーン"
 
-#: crates/rveg-audio/src/effects.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/voice.rs
 msgid "Restoration"
 msgstr "修復"
 
@@ -15685,6 +15697,10 @@ msgstr "ボイスチェンジャー"
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice clarity"
 msgstr "声の明瞭さ"
+
+#: crates/rveg-audio/src/voice.rs
+msgid "Voice cleanup"
+msgstr "声のクリーンアップ"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"

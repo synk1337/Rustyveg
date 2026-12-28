@@ -776,7 +776,7 @@ msgstr ""
 msgid "Ambiences"
 msgstr ""
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/voice.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
 msgstr ""
 
@@ -2166,6 +2166,10 @@ msgstr ""
 
 #: crates/rveg-video/src/fx.rs
 msgid "Clean key"
+msgstr ""
+
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Clean the voice"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -6121,6 +6125,10 @@ msgstr ""
 msgid "Highlights"
 msgstr ""
 
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Hiss, a fan, a keyboard, the street go away behind the voice. Not for music. How much: in the Effects panel"
+msgstr ""
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Histogram"
 msgstr ""
@@ -6867,6 +6875,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/masks.rs
 msgid "Keeps the part of the picture inside a shape: the tracks beneath show around it"
+msgstr ""
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps the voice and takes away the rest: hiss, a fan, a keyboard, the street. Not for music, which would go too."
 msgstr ""
 
 #: crates/rustyveg-app/src/gather_ui.rs
@@ -11362,7 +11374,7 @@ msgstr ""
 msgid "Respawn"
 msgstr ""
 
-#: crates/rveg-audio/src/effects.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/voice.rs
 msgid "Restoration"
 msgstr ""
 
@@ -15671,6 +15683,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice clarity"
+msgstr ""
+
+#: crates/rveg-audio/src/voice.rs
+msgid "Voice cleanup"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs

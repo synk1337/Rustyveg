@@ -63,7 +63,7 @@ Causes often cited by the Vegas community (to be confirmed with your own crashes
 rustyveg/
 ├── crates/rveg-core     exact time, curves, envelopes, velocity      (0 dependencies)
 ├── crates/rveg-video    reference CPU renderer: Pan/Crop, transitions, effects, generators, color grading; WGSL shaders
-├── crates/rveg-audio    buffers, sources, 22 effects (EQ, dynamics, noise reduction, pitch, modulation…), presets, 90 synthesized sound effects, beat detection, time stretching
+├── crates/rveg-audio    buffers, sources, 23 effects (EQ, dynamics, voice cleanup, pitch, modulation…), presets, 90 synthesized sound effects, beat detection, time stretching
 ├── crates/rveg-media    import/export through out-of-process FFmpeg: probing, exact frame access, audio, encoding, exact partial copies
 ├── crates/rveg-ai       AI models run by ONNX Runtime in a process of its own, the graphics card first
 ├── crates/rveg-engine   serializable project, registry, editing, undo/redo, video and audio rendering, export
@@ -378,6 +378,43 @@ with a DC blocker), bitcrusher, **pitch shift** (two read heads gliding through 
 crossfaded by sin²: the pitch changes, the length does not, unlike the playback rate) and
 ping-pong delay, stereo tools (width down to mono, swap, polarity).
 
+**Voice cleanup** (`rveg_audio::voice`; right click on a clip or an audio track → **Clean the voice**). The
+voice stays; hiss, a fan, a keyboard, the street go. The network is DeepFilterNet 3 (H. Schröter and
+others; MIT or Apache 2.0, weights included), computed here without any library; its weights are
+`assets/deepfilternet.i8`, 2.2 MB on 8 bits, and `assets/deepfilternet.LICENSE` goes with them.
+
+- 100 times a second it hears 481 frequencies, through a window of 20 ms. It answers a gain for each of
+  32 bands, and, below 4.8 kHz, how to add up five instants in a row so that the voice is what is left.
+  Five layers of 256 numbers remember what was heard.
+- Its answers are those of the published network: a test compares some of them, on a sound made for it. On
+  8 bits, what is left of a voice in noise is the same to 0.2 dB as with the whole weights.
+- Both sides of a stereo sound are heard together, and what is answered is done to each: a voice stays
+  where it is, and stereo costs no more than one side for the network.
+- It works at 48 kHz. In a project at another rate, the sound goes there and back through a windowed
+  sinc, true up to nine tenths of the highest frequency.
+- Measured on one recorded voice under a fan, a hiss, a keyboard and two recorded noises. As loud as the
+  voice, the noise ends 8 to 14 dB under it; 10 dB under it, 14 to 20 dB. Between the words, its loudest moments
+  fall by 28 to 43 dB, except for one of the recorded noises: the network takes it for a voice now and then, and
+  lowers it by 3 dB. On a clean voice alone, what changes is 39 dB under it. Two things that the authors
+  offer were tried and are not used: a filter at the end, which lowers what is left between the words but
+  takes the voice further from the clean one, and a silence where the network hears no voice, which does the same.
+- A digital silence is not listened to, neither before the first sound nor between two clips: the network
+  would take the noise that comes next for something new, and let it through for a second.
+- **Amount** says how much of the rest stays: nothing at 100 %, 20 dB less at 50 %.
+- 0.2 ms for 10.7 ms of sound: 2 % of a core for each clip or track that has it.
+
+**Effects that answer late** (`render_audio::Pass`). The voice cleanup needs 40 ms of what comes next, the
+noise reduction 10.7 ms, the limiter 1.5 ms (`AudioProcessor::latency`). Nothing is late for all that. The
+last effect of a chain asks the one before it for its sound, as far ahead as it is late, and so on to the
+clips, which read their file ahead: on a clip, on a track, on the master bus, or on all three at once, the
+sound stays on its picture, and each setting is read at the instant that comes out. When an effect does not
+go on from what it last heard (a jump, a clip that begins, a track heard again), it starts from what comes
+just before, as long as it needs to get used to it (`AudioProcessor::habit`): a fifth of a second for the
+voice cleanup, computed in 5 ms, after which it answers as if it had always been listening. Played backward,
+block by block, this one is left out. The tests put each of them on a clip, a track and the master, at
+44.1, 48 and 96 kHz, from the start and after a jump: the sound is the one without effects to a
+thousandth.
+
 **The Audio FX library** (`audio_library`, the "Audio FX" tab). Thirty presets in five groups
 (`rveg_audio::presets`): dialogue (clean up dialogue, podcast voice, voice clarity, broadcast
 loudness…), voice changer (robot, monster, chipmunk, deep voice, alien, ghost), radio & phone
@@ -398,8 +435,7 @@ Both libraries, audio and video, keep them with the same code (`shelf`), in
 
 **To do.**
 - Out-of-process **CLAP** and **VST3** hosting (the VST3 SDK moved to the MIT license with
-  version 3.8 in late 2025 — to be confirmed at integration time), latency compensation (the
-  noise reduction and the limiter report theirs through `AudioProcessor::latency`).
+  version 3.8 in late 2025 — to be confirmed at integration time).
 - Aux buses and sends, resampling (`rubato`), a learned noise profile ("learn from a selection").
 - A pitch that changes along the clip (an envelope of semitones).
 - Online sound banks in the sound effects library.

@@ -61,7 +61,7 @@ pub const PRESET_CATEGORIES: [&str; 5] = [DIALOGUE, VOICE, RADIO, ROOMS, MUSIC];
 
 pub const AUDIO_PRESETS: &[AudioPreset] = &[
     // Dialogue.
-    AudioPreset { id: "apreset.clean_dialogue", name: n_("Clean up dialogue"), category: DIALOGUE, chain: &[("rveg.dehum", &[]), ("rveg.audio_denoise", &[]), ("rveg.deesser", &[])] },
+    AudioPreset { id: "apreset.clean_dialogue", name: n_("Clean up dialogue"), category: DIALOGUE, chain: &[("rveg.voice_cleanup", &[]), ("rveg.deesser", &[])] },
     AudioPreset {
         id: "apreset.podcast",
         name: n_("Podcast voice"),
@@ -196,6 +196,7 @@ pub fn about(id: &str) -> Option<&'static str> {
         "rveg.delay" => n_("Repeats the sound after a delay: an echo."),
         "rveg.reverb" => n_("Puts the sound in a room, from a small room to a cathedral."),
         "rveg.filter" => n_("Keeps only the lows, the highs or a band, or removes one frequency."),
+        "rveg.voice_cleanup" => n_("Keeps the voice and takes away the rest: hiss, a fan, a keyboard, the street. Not for music, which would go too."),
         "rveg.audio_denoise" => n_("Lowers a steady hiss or background noise. It learns the noise by itself, between words."),
         "rveg.dehum" => n_("Removes the 50 or 60 Hz mains hum and its harmonics."),
         "rveg.deesser" => n_("Softens the harsh “s” and “sh” sounds of a voice."),

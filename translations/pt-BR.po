@@ -818,7 +818,7 @@ msgstr "Ambiente"
 msgid "Ambiences"
 msgstr "Ambientes"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/voice.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
 msgstr "Quantidade"
 
@@ -2209,6 +2209,10 @@ msgstr "Limpar pretos"
 #: crates/rveg-video/src/fx.rs
 msgid "Clean key"
 msgstr "Recorte limpo"
+
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Clean the voice"
+msgstr "Limpar a voz"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Clean title"
@@ -6182,6 +6186,10 @@ msgstr "Legendas marca-texto"
 msgid "Highlights"
 msgstr "Realces"
 
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Hiss, a fan, a keyboard, the street go away behind the voice. Not for music. How much: in the Effects panel"
+msgstr "O chiado, um ventilador, um teclado, a rua somem atrás da voz. Não serve para música. A quantidade: no painel Efeitos"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Histogram"
 msgstr "Histograma"
@@ -6929,6 +6937,10 @@ msgstr "Mantém só os graves, os agudos ou uma banda, ou remove uma frequência
 #: crates/rustyveg-app/src/masks.rs
 msgid "Keeps the part of the picture inside a shape: the tracks beneath show around it"
 msgstr "Mantém a parte da imagem dentro de uma forma: as faixas de baixo aparecem em volta"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps the voice and takes away the rest: hiss, a fan, a keyboard, the street. Not for music, which would go too."
+msgstr "Mantém a voz e tira o resto: chiado, ventilador, teclado, rua. Não serve para música, que também sumiria."
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Kept before and after what is shown, to adjust the cuts later"
@@ -11432,7 +11444,7 @@ msgstr "Ressonância"
 msgid "Respawn"
 msgstr "Renascimento"
 
-#: crates/rveg-audio/src/effects.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/voice.rs
 msgid "Restoration"
 msgstr "Restauração"
 
@@ -15745,6 +15757,10 @@ msgstr "Modificador de voz"
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice clarity"
 msgstr "Clareza da voz"
+
+#: crates/rveg-audio/src/voice.rs
+msgid "Voice cleanup"
+msgstr "Limpeza de voz"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"

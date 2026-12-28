@@ -817,7 +817,7 @@ msgstr "Ortam"
 msgid "Ambiences"
 msgstr "Ortam sesleri"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/voice.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
 msgstr "Miktar"
 
@@ -2208,6 +2208,10 @@ msgstr "Siyahları temizle"
 #: crates/rveg-video/src/fx.rs
 msgid "Clean key"
 msgstr "Temiz anahtarlama"
+
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Clean the voice"
+msgstr "Konuşmayı temizle"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Clean title"
@@ -6181,6 +6185,10 @@ msgstr "Fosforlu kalem altyazısı"
 msgid "Highlights"
 msgstr "Vurgular"
 
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Hiss, a fan, a keyboard, the street go away behind the voice. Not for music. How much: in the Effects panel"
+msgstr "Tıslama, fan, klavye ve sokak konuşmanın arkasından kaybolur. Müzik için değildir. Miktarı: Efektler panelinde"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Histogram"
 msgstr "Histogram"
@@ -6928,6 +6936,10 @@ msgstr "Yalnızca basları, tizleri veya bir bandı tutar ya da bir frekansı ç
 #: crates/rustyveg-app/src/masks.rs
 msgid "Keeps the part of the picture inside a shape: the tracks beneath show around it"
 msgstr "Görüntünün bir şeklin içindeki kısmını tutar: çevresinde alttaki izler görünür"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps the voice and takes away the rest: hiss, a fan, a keyboard, the street. Not for music, which would go too."
+msgstr "Konuşmayı tutar, gerisini alır: tıslama, fan, klavye, sokak. Müzik için değildir, o da giderdi."
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Kept before and after what is shown, to adjust the cuts later"
@@ -11431,7 +11443,7 @@ msgstr "Rezonans"
 msgid "Respawn"
 msgstr "Yeniden doğuş"
 
-#: crates/rveg-audio/src/effects.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/voice.rs
 msgid "Restoration"
 msgstr "Onarım"
 
@@ -15744,6 +15756,10 @@ msgstr "Ses değiştirici"
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice clarity"
 msgstr "Ses netliği"
+
+#: crates/rveg-audio/src/voice.rs
+msgid "Voice cleanup"
+msgstr "Ses temizleme"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"

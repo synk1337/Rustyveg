@@ -806,7 +806,7 @@ msgstr "환경음"
 msgid "Ambiences"
 msgstr "환경음 모음"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/voice.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
 msgstr "양"
 
@@ -2195,6 +2195,10 @@ msgstr "클린 블랙"
 #: crates/rveg-video/src/fx.rs
 msgid "Clean key"
 msgstr "깔끔한 키"
+
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Clean the voice"
+msgstr "목소리 정리하기"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Clean title"
@@ -6153,6 +6157,10 @@ msgstr "형광펜 자막"
 msgid "Highlights"
 msgstr "하이라이트"
 
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Hiss, a fan, a keyboard, the street go away behind the voice. Not for music. How much: in the Effects panel"
+msgstr "목소리 뒤의 히스 잡음, 팬, 키보드, 거리 소리가 사라집니다. 음악에는 맞지 않습니다. 양은 '효과' 패널에서 조절합니다"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Histogram"
 msgstr "히스토그램"
@@ -6900,6 +6908,10 @@ msgstr "저음, 고음, 한 대역만 남기거나 한 주파수를 제거합니
 #: crates/rustyveg-app/src/masks.rs
 msgid "Keeps the part of the picture inside a shape: the tracks beneath show around it"
 msgstr "모양 안쪽 영상만 남깁니다: 둘레에는 아래 트랙이 보입니다"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps the voice and takes away the rest: hiss, a fan, a keyboard, the street. Not for music, which would go too."
+msgstr "목소리만 남기고 히스 잡음, 팬, 키보드, 거리 소리를 없앱니다. 음악도 사라지므로 음악에는 쓰지 마세요."
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Kept before and after what is shown, to adjust the cuts later"
@@ -11377,7 +11389,7 @@ msgstr "레조넌스"
 msgid "Respawn"
 msgstr "리스폰"
 
-#: crates/rveg-audio/src/effects.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/voice.rs
 msgid "Restoration"
 msgstr "복원"
 
@@ -15684,6 +15696,10 @@ msgstr "음성 변조"
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice clarity"
 msgstr "목소리 선명도"
+
+#: crates/rveg-audio/src/voice.rs
+msgid "Voice cleanup"
+msgstr "목소리 정리"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"

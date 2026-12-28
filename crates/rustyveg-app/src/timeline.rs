@@ -1701,6 +1701,12 @@ impl Timeline {
                         ui.close();
                     }
                 }
+                if row.kind == Kind::Audio {
+                    let picked = st.picked_tracks();
+                    if crate::voice_ui::track_menu(ui, st, if picked.contains(&row.id) { &picked } else { std::slice::from_ref(&row.id) }) {
+                        ui.close();
+                    }
+                }
                 ui.separator();
                 self.tracks_menu(ui, st, row, &name, &mut asked);
             });
@@ -4292,6 +4298,9 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
         ui.close();
     }
     crate::clip_sounds::menu(ui, st, id, &targets);
+    if crate::voice_ui::clip_menu(ui, st, id, &targets) {
+        ui.close();
+    }
     if let Some(e) = edit::video_event(&st.doc.project, id).cloned() {
         if crate::rhythm::beat_menu(ui, st, &targets) || crate::moves_ui::menu(ui, st, &targets) || crate::own_moves_ui::copy_menu(ui, st, id, &targets) || crate::masks::menu(ui, st, &targets) || crate::crosses::menu(ui, st, &targets) {
             ui.close();

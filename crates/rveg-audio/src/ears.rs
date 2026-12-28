@@ -137,32 +137,31 @@ fn ranked(values: &[f32], q: f32) -> f32 {
 // ---------------------------------------------------------------------------------------------
 // The sound
 
-/// A sound read at [`RATE`], whatever its own rate: a windowed sinc, computed once for each place a
-/// sample may take between two others.
-pub(crate) struct Slower {
-    rate: u32,
+/// The way from a rate to another: a windowed sinc, computed once for each place a sample may take
+/// between two others.
+pub(crate) struct Sinc {
     /// Both rates, without what they have in common.
-    up: i64,
-    down: i64,
+    pub(crate) up: i64,
+    pub(crate) down: i64,
     /// Samples read on each side.
-    half: i64,
+    pub(crate) half: i64,
     taps: Vec<f32>,
 }
 
-impl Slower {
-    pub(crate) fn new(rate: u32) -> Slower {
-        /// Zeros of the sinc on each side.
-        const ZEROS: f64 = 12.0;
+impl Sinc {
+    /// `zeros` of the sinc on each side: the more, the closer to the highest frequency it stays true.
+    pub(crate) fn new(from: u32, to: u32, zeros: f64) -> Sinc {
+        let (from, to) = (from.max(1), to.max(1));
         let common = {
-            let (mut a, mut b) = (rate.max(1), RATE);
+            let (mut a, mut b) = (from, to);
             while b != 0 {
                 (a, b) = (b, a % b);
             }
             a
         };
-        let (up, down) = (i64::from(RATE / common), i64::from(rate.max(1) / common));
-        let ratio = (f64::from(RATE) / f64::from(rate.max(1))).min(1.0);
-        let half = (ZEROS / ratio).ceil() as i64;
+        let (up, down) = (i64::from(to / common), i64::from(from / common));
+        let ratio = (f64::from(to) / f64::from(from)).min(1.0);
+        let half = (zeros / ratio).ceil() as i64;
         let cut = ratio * 0.95;
         let mut taps = Vec::with_capacity((up * 2 * half) as usize);
         for phase in 0..up {
@@ -175,7 +174,26 @@ impl Slower {
                 taps.push((sinc * window * cut) as f32);
             }
         }
-        Slower { rate, up, down, half, taps }
+        Sinc { up, down, half, taps }
+    }
+
+    /// The sound at `place`, in parts of a sample ([`Sinc::up`] in each); `samples` begins at `first`.
+    pub(crate) fn at(&self, place: i64, samples: &[f32], first: i64) -> f32 {
+        let (wide, phase) = (2 * self.half as usize, place.rem_euclid(self.up) as usize);
+        let from = (place.div_euclid(self.up) + 1 - self.half - first) as usize;
+        samples[from..from + wide].iter().zip(&self.taps[phase * wide..][..wide]).map(|(s, t)| s * t).sum()
+    }
+}
+
+/// A sound read at [`RATE`], whatever its own rate.
+pub(crate) struct Slower {
+    rate: u32,
+    way: Sinc,
+}
+
+impl Slower {
+    pub(crate) fn new(rate: u32) -> Slower {
+        Slower { rate, way: Sinc::new(rate, RATE, 12.0) }
     }
 
     /// `len` samples from the sample `at`, at [`RATE`], all channels together.
@@ -183,15 +201,11 @@ impl Slower {
         if self.rate == RATE {
             return sound(src, at, len);
         }
-        let place = |n: i64| ((at + n) * self.down).div_euclid(self.up);
-        let first = place(0) + 1 - self.half;
-        let samples = sound(src, first, (place(len as i64) + self.half + 1 - first) as usize);
-        let wide = 2 * self.half as usize;
-        (0..len as i64).map(|n| {
-            let phase = ((at + n) * self.down).rem_euclid(self.up) as usize;
-            let from = (place(n) + 1 - self.half - first) as usize;
-            samples[from..from + wide].iter().zip(&self.taps[phase * wide..][..wide]).map(|(s, t)| s * t).sum()
-        }).collect()
+        let Sinc { up, down, half, .. } = self.way;
+        let place = |n: i64| ((at + n) * down).div_euclid(up);
+        let first = place(0) + 1 - half;
+        let samples = sound(src, first, (place(len as i64) + half + 1 - first) as usize);
+        (0..len as i64).map(|n| self.way.at((at + n) * down, &samples, first)).collect()
     }
 }
 

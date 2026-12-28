@@ -816,7 +816,7 @@ msgstr "环境声"
 msgid "Ambiences"
 msgstr "环境声类"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/voice.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
 msgstr "强度"
 
@@ -2205,6 +2205,10 @@ msgstr "黑场清理"
 #: crates/rveg-video/src/fx.rs
 msgid "Clean key"
 msgstr "干净抠像"
+
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Clean the voice"
+msgstr "净化人声"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Clean title"
@@ -6163,6 +6167,10 @@ msgstr "荧光笔字幕"
 msgid "Highlights"
 msgstr "高光"
 
+#: crates/rustyveg-app/src/voice_ui.rs
+msgid "Hiss, a fan, a keyboard, the street go away behind the voice. Not for music. How much: in the Effects panel"
+msgstr "人声背后的嘶声、风扇、键盘和街道声会消失。不适合音乐。强度在“特效”面板中调整"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Histogram"
 msgstr "直方图"
@@ -6910,6 +6918,10 @@ msgstr "只保留低频、高频或某个频段，或去掉一个频率。"
 #: crates/rustyveg-app/src/masks.rs
 msgid "Keeps the part of the picture inside a shape: the tracks beneath show around it"
 msgstr "只保留形状内的画面：周围显示下方的轨道"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps the voice and takes away the rest: hiss, a fan, a keyboard, the street. Not for music, which would go too."
+msgstr "只保留人声，去掉其余声音：嘶声、风扇、键盘、街道。不适合音乐，音乐也会被去掉。"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Kept before and after what is shown, to adjust the cuts later"
@@ -11387,7 +11399,7 @@ msgstr "共振"
 msgid "Respawn"
 msgstr "重生"
 
-#: crates/rveg-audio/src/effects.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/voice.rs
 msgid "Restoration"
 msgstr "修复"
 
@@ -15694,6 +15706,10 @@ msgstr "变声"
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice clarity"
 msgstr "人声清晰度"
+
+#: crates/rveg-audio/src/voice.rs
+msgid "Voice cleanup"
+msgstr "人声净化"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"

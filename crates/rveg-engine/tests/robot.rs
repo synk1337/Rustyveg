@@ -10,7 +10,7 @@
 //! `RUSTYVEG_ROBOT_MINUTES=480 cargo test --release -p rveg-engine --test robot -- --nocapture`,
 //! and to see one again, `RUSTYVEG_ROBOT_SEED=1234`.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -1580,6 +1580,20 @@ fn wound(v: &mut Value, dice: &mut Dice) -> String {
     said
 }
 
+/// The ways to the values a file is made of: three of each kind (`.media[].name`), wherever they are.
+fn values(v: &Value, at: String, kind: String, seen: &mut HashMap<String, usize>, all: &mut Vec<String>) {
+    match v {
+        Value::Object(list) => list.iter().for_each(|(k, v)| values(v, format!("{at}/{}", k.replace('~', "~0").replace('/', "~1")), format!("{kind}.{k}"), seen, all)),
+        Value::Array(list) => list.iter().enumerate().for_each(|(i, v)| values(v, format!("{at}/{i}"), format!("{kind}[]"), seen, all)),
+        _ => {}
+    }
+    let times = seen.entry(kind).or_default();
+    *times += 1;
+    if *times <= 3 {
+        all.push(at);
+    }
+}
+
 /// Damages project files, opens them, and goes on editing the ones that open.
 fn wounded(seed: u64, steps: usize, until: Option<Instant>, journal: &Journal, files: &[PathBuf], folder: &Path) {
     let mut robot = Robot::new(seed, journal, files, folder);
@@ -1651,6 +1665,59 @@ fn a_robot_edits_at_random_without_breaking_anything() {
 #[test]
 fn damaged_projects_open_repaired_or_say_why_not() {
     bench("damaged", 60, wounded);
+}
+
+/// One after the other, in projects that use a little of everything.
+#[test]
+fn whatever_value_is_damaged_a_project_opens_repaired_or_says_why_not() {
+    let folder = std::env::temp_dir().join(format!("rustyveg-robot-values-{}", std::process::id()));
+    let files = files(&folder);
+    let journal = Arc::default();
+    let first = std::env::var("RUSTYVEG_ROBOT_FIRST").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(1);
+    let mut wrong: BTreeMap<String, String> = BTreeMap::new();
+    let mut seen = HashMap::new();
+    for seed in first..first + 6 {
+        let mut robot = Robot::new(seed, &journal, &files, &folder);
+        robot.take(demo::build());
+        (0..4).for_each(|_| robot.new_media());
+        (0..90).for_each(|_| robot.step());
+        robot.shorten();
+        let whole: Value = serde_json::from_str(&document::to_json(robot.p())).unwrap();
+        let mut all = Vec::new();
+        values(&whole["project"], String::new(), String::new(), &mut seen, &mut all);
+        let found = Mutex::new(Vec::new());
+        let next = AtomicU64::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 12)) {
+                s.spawn(|| {
+                    while let Some(at) = all.get(next.fetch_add(1, Ordering::Relaxed) as usize) {
+                        let news = [json!(0), json!(-1), json!(0.5), json!(1e300), json!(-1e300), json!(i64::MAX), json!(i64::MIN), Value::Null, json!(""), json!("x"), json!([]), json!({}), json!(true), json!(false)];
+                        // And without it.
+                        for new in news.into_iter().map(Some).chain([None]) {
+                            let mut file = whole.clone();
+                            let (parent, key) = at.rsplit_once('/').unwrap_or_default();
+                            match (&new, file["project"].pointer_mut(parent)) {
+                                (None, Some(Value::Object(all))) => drop(all.remove(key)),
+                                (None, Some(Value::Array(all))) => drop(all.remove(key.parse().unwrap())),
+                                _ => *file["project"].pointer_mut(at).unwrap() = new.clone().unwrap_or_default(),
+                            }
+                            // Refused, it says why: seen by the robots.
+                            let Ok(p) = document::from_json(&file.to_string()) else { continue };
+                            let faults = faults(&p);
+                            if !faults.is_empty() {
+                                let kind = at.split('/').map(|k| if k.parse::<usize>().is_ok() { "*" } else { k }).collect::<Vec<_>>().join("/");
+                                found.lock().unwrap().push((format!("{kind} = {}", new.map_or("nothing".into(), |v| v.to_string())), format!("seed {seed}, {at}: {}", faults[0].chars().take(300).collect::<String>())));
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        wrong.extend(found.into_inner().unwrap());
+        let _ = std::fs::remove_dir_all(&robot.folder);
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+    assert!(wrong.is_empty(), "{} kinds of damage\n{}", wrong.len(), wrong.iter().map(|(k, v)| format!("{k}\n    {v}")).collect::<Vec<_>>().join("\n"));
 }
 
 type Session = fn(u64, usize, Option<Instant>, &Journal, &[PathBuf], &Path);

@@ -603,7 +603,9 @@ impl Default for Document {
 }
 
 impl Document {
-    pub fn new(project: Project) -> Document {
+    pub fn new(mut project: Project) -> Document {
+        // Otherwise the first edit would do it, in a step of its own.
+        settle(&mut project);
         let revision = next_revision();
         Document {
             baseline: project.clone(),
@@ -626,21 +628,19 @@ impl Document {
             let is_project = serde_json::from_str::<FileHeader>(&text).map_or(text.is_empty() || text.contains(FORMAT) || text.starts_with('\0'), |h| h.format == FORMAT && h.version <= VERSION);
             text_of(&sibling(path, "bak")).ok().filter(|_| is_project).and_then(|t| read(&t).ok()).ok_or(e)
         };
-        let (project, view, damage) = match read(&text) {
+        let (mut project, view, damage) = match read(&text) {
             Ok((project, view, 0)) => (project, view, None),
             Ok((project, view, n)) => (project, view, Some(Damage::Repaired(n))),
             Err(e) => former(e).map(|(project, view, _)| (project, view, Some(Damage::Former)))?,
         };
+        // The history of previous sessions, if it was saved with this project.
+        let history = fs::read_to_string(history_path(path)).ok().and_then(|t| History::from_file(&t, &project));
+        crate::edit::adopt_sounds(&mut project);
         let mut d = Document::new(project);
         d.path = Some(path.to_path_buf());
         d.damage = damage;
+        d.history = history.unwrap_or_default();
         (d.view, d.saved_view) = (view.clone(), view);
-        // The history of previous sessions, if it was saved with this project.
-        if let Some(h) = fs::read_to_string(history_path(path)).ok().and_then(|t| History::from_file(&t, &d.project)) {
-            d.history = h;
-        }
-        crate::edit::adopt_sounds(&mut d.project);
-        d.baseline = d.project.clone();
         if damage.is_some() {
             // What is on the disk is not this: to be saved.
             d.touch();
@@ -792,6 +792,9 @@ impl Document {
             self.go_to(there);
         }
         let label = step(&mut self.history, &mut self.project)?;
+        // The states of a file repaired, or of a former version, may never have been settled: done later,
+        // it would be a change, and nothing could be redone any more.
+        settle(&mut self.project);
         let before = std::mem::replace(&mut self.baseline, self.project.clone());
         self.follow(&before);
         self.revision = next_revision();
@@ -1014,6 +1017,31 @@ mod tests {
         // A new modification erases the "redo" branch.
         d.edit("Cut", |p| p.video_tracks[0].events[0].length = Time::from_seconds(1.0));
         assert!(d.redo().is_none());
+    }
+
+    #[test]
+    fn everything_can_be_redone_from_a_state_that_was_never_settled() {
+        use crate::{AudioEvent, VideoEvent};
+        let mut p = Project::default();
+        let media = p.add_media("m", crate::MediaSource::AudioGenerator { generator: rveg_core::PluginRef::new("rveg.gen.tone", Default::default()) });
+        p.add_video_track("V");
+        p.add_audio_track("A");
+        let (picture, sound) = (p.new_id(), p.new_id());
+        let ramp = |to: f64| Some(rveg_core::Envelope::ramp(Time::ZERO, 1.0, Time::from_seconds(1.0), to, rveg_core::Curve::Smooth));
+        // The sound does not go at the speed of its picture.
+        p.video_tracks[0].events.push(VideoEvent { group: Some(Id(900)), velocity: ramp(2.0), ..VideoEvent::new(picture, media, Time::ZERO, Time::from_seconds(2.0)) });
+        p.audio_tracks[0].events.push(AudioEvent { group: Some(Id(900)), velocity: ramp(3.0), ..AudioEvent::new(sound, media, Time::ZERO, Time::from_seconds(2.0)) });
+        let mut d = Document::new(p.clone());
+        let last = d.project.clone();
+        assert_ne!(last, p, "the sound at the speed of its picture");
+        assert_eq!(d.undo(), None, "no step of its own");
+        // As a history written by a former version has them.
+        (0..2).for_each(|_| d.history.record("Before", p.clone()));
+        let undone = std::iter::from_fn(|| d.undo()).take(9).count();
+        assert_eq!(undone, 2);
+        assert_eq!(d.project.audio_tracks[0].events[0].velocity, d.project.video_tracks[0].events[0].velocity);
+        assert_eq!(std::iter::from_fn(|| d.redo()).take(9).count(), undone);
+        assert!(d.project == last);
     }
 
     #[test]

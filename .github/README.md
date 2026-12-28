@@ -176,7 +176,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - Recordings with several sound tracks (OBS): the game, the microphone and the chat each get their own.
 - The volume of each clip on its waveform, and its pitch in semitones.
 - 90 built-in sound effects, all made by Rustyveg itself, that snap by the moment they strike.
-- 22 audio effects, among them noise reduction, a de-esser, a compressor and a reverb, and a mixer.
+- **Clean a voice with one click** *(next version)*: the hiss, the fan, the keyboard and the street go away behind it. The AI is
+  included, runs on your computer, and is heard at once.
+- 23 audio effects, among them a de-esser, a compressor and a reverb, and a mixer.
 
 **Compositing**
 - **Cut out a person or an object with one click** *(next version)*: it is followed over the whole clip, and another one
@@ -267,7 +269,7 @@ The order can change with what you report. A crash always comes before a new fea
 #### 0.11 · AI on your own computer
 - [x] An AI engine included in Rustyveg, in a program of its own: if it fails, your edit goes on *(next version)*
 - [x] Cut out a person or an object with one click *(next version)*
-- [ ] Voice cleanup
+- [x] Voice cleanup: hiss, fan and keyboard go away behind a voice *(next version)*
 - [ ] Cleaner slow motion for very fast movements
 - [ ] Voice and music separation, if the license of the models allows it
 

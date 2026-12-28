@@ -42,8 +42,14 @@ pub trait AudioProcessor: Send {
     fn process(&mut self, buf: &mut AudioBuffer, p: &Params, ctx: &AudioContext);
     /// Forgets the history (playback jump, new render).
     fn reset(&mut self);
-    /// Latency introduced, in samples (compensation coming in the mixer).
+    /// How late its answers are, in samples: the mixer gives it the sound that much ahead, so that
+    /// nothing is late.
     fn latency(&self) -> usize {
+        0
+    }
+    /// How many samples it has to hear beforehand to answer at once as if it had always been listening:
+    /// the mixer gives it those before the first one it asks for.
+    fn habit(&self) -> usize {
         0
     }
 }
