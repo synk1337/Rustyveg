@@ -19,6 +19,7 @@ use rveg_audio::AudioSource;
 use rveg_core::i18n::{n_, tr, trc};
 use rveg_core::{PluginInfo, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind as TrackKind};
+use rveg_engine::pace::Pace;
 use rveg_engine::pieces::{self, Piece};
 use rveg_engine::{Id, MediaItem, MediaSource, Part, Project};
 use rveg_video::VideoSource;
@@ -29,7 +30,6 @@ use crate::proxies::Status;
 use crate::sound_library::length_text;
 use crate::source_viewer;
 use crate::thumbs::Thumbs;
-use crate::timeline::snap_to_frame;
 use crate::waves;
 use crate::{icons, theme};
 
@@ -382,7 +382,11 @@ pub fn place(st: &mut State, list: &[Piece], to: Where) {
         Where::End => edit::Ripple::Off,
     };
     let start = match to {
-        Where::Cursor | Where::Insert => snap_to_frame(st.cursor, rate),
+        // On a frame, unless there is no picture.
+        Where::Cursor | Where::Insert => {
+            let sound = list.iter().all(|piece| !pieces::footprint(&st.doc.project, &rt, piece).1.video);
+            st.cursor_at(Pace::placing(&st.doc.project, sound, mode, st.cursor))
+        }
         Where::End => {
             let p = &st.doc.project;
             let video = list.iter().any(|piece| pieces::footprint(p, &rt, piece).1.video);

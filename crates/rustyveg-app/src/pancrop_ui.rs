@@ -804,7 +804,7 @@ impl PanCropEditor {
     /// The clip's keyframes on a timeline of their own ([`crate::keys_view`]): the "Position" lane.
     #[allow(clippy::too_many_arguments)]
     fn timeline(&mut self, ui: &mut egui::Ui, id: Id, e: &VideoEvent, pc: &PanCrop, local: Time, rate: FrameRate, paste: bool, ch: &mut Change) {
-        let of = Timed { owner: owner(id), value: pc, lanes: &position, head: HEAD_W, most: 1, length: e.length, local, rate, clip: true, paste };
+        let of = Timed { owner: owner(id), value: pc, lanes: &position, head: HEAD_W, most: 1, length: e.length, local, rate, free: false, clip: true, paste };
         let mut reset = false;
         let out = self.keys.show(ui, &of, &mut |ui, spot, out| {
             if spot.key.is_some() {

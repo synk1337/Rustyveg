@@ -39,6 +39,7 @@ use rveg_core::i18n::{n_, tr};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, MAX_VELOCITY, MIN_VELOCITY, PluginRef, Time, tr, trn};
 use rveg_audio::outline::CELL;
 use rveg_engine::edit::{self, Kind};
+use rveg_engine::pace::Pace;
 use rveg_engine::pieces;
 use rveg_engine::{sounds, streams};
 use rveg_engine::transitions::{self, Overlap, overlap_of};
@@ -711,9 +712,25 @@ fn frames(d: f64, rate: FrameRate) -> Time {
     frame.scale((d / frame.seconds()).round())
 }
 
-/// A shift, signed, as a timecode.
-fn signed(rate: FrameRate, d: Time) -> String {
-    format!("{}{}", if d < Time::ZERO { "−" } else { "+" }, rate.timecode(Time(d.0.abs())))
+/// A shift, signed, as a timecode; to the millisecond when it is free of the frames.
+fn signed(rate: FrameRate, pace: Pace, d: Time) -> String {
+    format!("{}{}", if d < Time::ZERO { "−" } else { "+" }, paced_text(rate, pace, Time(d.0.abs())))
+}
+
+fn paced_text(rate: FrameRate, pace: Pace, t: Time) -> String {
+    if pace.is_free() { t.to_string() } else { rate.timecode(t) }
+}
+
+/// A time of a sound: as a timecode, or to the millisecond between two frames.
+pub fn sound_time(rate: FrameRate, t: Time) -> String {
+    let on = snap_to_frame(t, rate);
+    if (t - on).0.abs() <= Time::from_millis(1).0 / 10 { rate.timecode(on) } else { t.to_string() }
+}
+
+/// The points of the envelopes of a sound go anywhere, as close as this; those of a picture, from frame
+/// to frame.
+fn env_pace(kind: Kind, rate: FrameRate) -> (Pace, Time) {
+    if kind == Kind::Audio { (Pace::Free, Time::from_millis(1)) } else { (Pace::Frames(Time::ZERO), rate.frame_duration()) }
 }
 
 fn secs(t: Time) -> f64 {
@@ -745,13 +762,15 @@ impl Timeline {
         self.scroll + (x - lane_left) as f64 / self.px_per_sec as f64
     }
 
-    /// Time (snapped to a frame) and tracks where a media dropped at `p` would land: on a video
-    /// track, it (and the first audio track for the sound); on an audio track, it (and the first
-    /// video track for the picture); below the tracks, new tracks.
+    /// Time (on a frame, unless it is a `sound` without a picture) and tracks where a media dropped at
+    /// `p` would land: on a video track, it (and the first audio track for the sound); on an audio
+    /// track, it (and the first video track for the picture); below the tracks, new tracks.
     /// With snapping, its start goes to the nearest snap point.
-    fn spot_at(&self, st: &State, rows: &[Row], lane_left: f32, p: Pos2, snapping: bool) -> DropSpot {
+    fn spot_at(&self, st: &State, rows: &[Row], lane_left: f32, p: Pos2, snapping: bool, sound: bool) -> DropSpot {
         let project = &st.doc.project;
-        let at = self.drag_time(project, st.cursor, self.t_of(lane_left, p.x), snapping, &[]);
+        let t = self.t_of(lane_left, p.x);
+        let pace = Pace::placing(project, sound, st.ripple, Time::from_seconds(t));
+        let at = self.drag_time(project, st.cursor, (pace, Time::ZERO), t, snapping, &[]);
         let (video_track, audio_track) = match self.track_at(rows, p.y) {
             Some((Kind::Video, track)) => (track, 0),
             Some((Kind::Audio, track)) => (0, track),
@@ -761,10 +780,10 @@ impl Timeline {
     }
 
     /// Where files dropped at `p` would land (`None`: off the tracks), according to the
-    /// layout of the tracks at the last frame.
-    pub fn drop_spot(&self, st: &State, p: Pos2, snapping: bool) -> Option<DropSpot> {
+    /// layout of the tracks at the last frame. `sound`: none of them has a picture.
+    pub fn drop_spot(&self, st: &State, p: Pos2, snapping: bool, sound: bool) -> Option<DropSpot> {
         let g = self.geom.as_ref()?;
-        g.lanes.contains(p).then(|| self.spot_at(st, &g.rows, g.lane_left, p, snapping))
+        g.lanes.contains(p).then(|| self.spot_at(st, &g.rows, g.lane_left, p, snapping, sound))
     }
 
     /// What a media dropped at `p` would do to the clip there: fill it if it is an empty place of the
@@ -824,13 +843,13 @@ impl Timeline {
         self.geom.as_ref().is_some_and(|g| p.x >= g.lane_left && p.x <= g.lanes.right() && p.y <= g.lanes.bottom() && p.y >= g.lanes.top() - RULER_H)
     }
 
-    /// Where a sound dropped at `p` strikes (on a snap point, otherwise on a frame; `true`: it
+    /// Where a sound dropped at `p` strikes (on a snap point, otherwise right there; `true`: it
     /// snapped), and the audio track aimed at.
     fn sound_spot(&self, st: &State, rows: &[Row], lane_left: f32, p: Pos2, snapping: bool) -> (Time, bool, Option<usize>) {
         let project = &st.doc.project;
         let t = self.t_of(lane_left, p.x).max(0.0);
         let snapped = if snapping { self.snap(t, &Self::strike_points(project, st.cursor, &[])) } else { None };
-        let at = snapped.map_or_else(|| snap_to_frame(Time::from_seconds(t), project.settings.frame_rate), Time::from_seconds);
+        let at = Pace::Free.land(&project.settings, Time::ZERO, Time::from_seconds(snapped.unwrap_or(t)), snapped.is_some());
         let track = self.track_at(rows, p.y).filter(|t| t.0 == Kind::Audio).map(|t| t.1);
         (at, snapped.is_some(), track)
     }
@@ -870,7 +889,7 @@ impl Timeline {
     /// (still being read: the duration of a still image, paler).
     #[allow(clippy::too_many_arguments)]
     fn paint_ghost(&self, painter: &egui::Painter, st: &State, rows: &[Row], lanes: Rect, rows_bottom: f32, p: Pos2, snapping: bool, items: &[(String, Option<edit::Footprint>)]) {
-        let spot = self.spot_at(st, rows, lanes.left(), p, snapping);
+        let spot = self.spot_at(st, rows, lanes.left(), p, snapping, items.iter().all(|(_, f)| f.as_ref().is_some_and(|f| !f.video)));
         let lane = |kind: Kind, track: usize| self.band_of(rows, kind, track).map(|band| (band, false));
         // Tracks to create: drawn below the others.
         let any_video = items.iter().any(|(_, f)| f.as_ref().is_none_or(|f| f.video));
@@ -1303,7 +1322,7 @@ impl Timeline {
                         let notches = if d.abs() < 1.0 { d.signum() } else { d.round() } as f64;
                         let frame = rate.frame_duration().seconds();
                         if st.trim_edge.is_some() {
-                            let step = if modifiers.alt { frame } else { self.pixel().max(frame) };
+                            let step = if modifiers.alt { frame } else { self.pixel() };
                             st.nudge_edge(step * notches);
                         } else if notches != 0.0 {
                             let step = if modifiers.alt { frame } else { (5.0 * self.pixel()).max(frame) };
@@ -2509,7 +2528,8 @@ impl Timeline {
     }
 
     fn drop_payload(&mut self, st: &mut State, rows: &[Row], lane_left: f32, p: Pos2, snapping: bool, payload: &Payload) {
-        let spot = self.spot_at(st, rows, lane_left, p, snapping && matches!(payload, Payload::Media(_)));
+        let sound = matches!(payload, Payload::Media(list) if list.iter().all(|(_, piece)| !pieces::footprint(&st.doc.project, &st.rt, piece).1.video));
+        let spot = self.spot_at(st, rows, lane_left, p, snapping && matches!(payload, Payload::Media(_)), sound);
         let t = spot.at;
         let row = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height).copied();
         let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
@@ -2798,7 +2818,8 @@ impl Timeline {
                         // Split trim mode: a click splits the event at the mouse, or at the playhead
                         // when it is on it.
                         Some(h) if st.tool == Tool::Normal && h.zone.is_body() && h.zone != Zone::VelLine && !ctrl && !modifiers.shift && event_action(st.mode, Zone::Body, modifiers) == Action::SplitTrim => {
-                            let at = if on_playhead { st.cursor } else { snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), rate) };
+                            let pace = Pace::edge(&st.doc.project, &[h.id], Time::ZERO, edit::Ripple::Off, Time::ZERO);
+                            let at = if on_playhead { st.cursor } else { pace.land(&st.doc.project.settings, Time::ZERO, Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), false) };
                             st.doc.edit(n_("Split"), |pr| {
                                 edit::split(pr, h.id, at);
                             });
@@ -2872,9 +2893,11 @@ impl Timeline {
                         }
                     });
                 }
-                // New point on a track envelope, to the nearest frame, without changing the sound.
+                // New point on a track envelope (to the nearest frame, for a picture), without changing
+                // the sound.
                 Some(Hit { id, kind, zone: Zone::EnvLine(env) }) => {
-                    let t = snap_to_frame(Time::from_seconds(pointer.map_or(0.0, |p| self.t_of(lane_left, p.x)).max(0.0)), rate);
+                    let t = Time::from_seconds(pointer.map_or(0.0, |p| self.t_of(lane_left, p.x)).max(0.0));
+                    let t = env_pace(kind, rate).0.land(&st.doc.project.settings, Time::ZERO, t, false);
                     let t = (t - env_origin(&st.doc.project, env, id)).max(Time::ZERO);
                     st.doc.edit(n_("Envelope point"), |p| {
                         if let Some(e) = track_env_mut(p, kind, id, env) {
@@ -3090,7 +3113,8 @@ impl Timeline {
                             },
                             Action::Shuffle => Drag::Shuffle { ids: st.selection.clone(), anchor: id, t0: t },
                             Action::SplitTrim => {
-                                let at = self.drag_time(&st.doc.project, st.cursor, t, snapping, &edit::with_group(&st.doc.project, id));
+                                let pace = Pace::edge(&st.doc.project, &[id], Time::ZERO, edit::Ripple::Off, Time::ZERO);
+                                let at = self.drag_time(&st.doc.project, st.cursor, (pace, Time::ZERO), t, snapping, &edit::with_group(&st.doc.project, id));
                                 Drag::SplitTrim { id, at }
                             }
                             _ => Drag::Move { ids: st.selection.clone(), anchor: id, t0: t, from: row_under(rows, p.y) },
@@ -3202,20 +3226,22 @@ impl Timeline {
                     let Some((s0, e0, _)) = edit::span(&base, *anchor) else { return };
                     let mut start = secs(s0) + (t_ptr - t0);
                     // A sound effect first by the moment it strikes, which then falls exactly on
-                    // the cut or the beat: its start may be between two frames.
+                    // the cut or the beat.
                     let mut exact = (held || still).then_some(s0);
+                    let mut joined = false;
                     if snapping && exact.is_none() {
                         let pts = Self::snap_points(&base, st.cursor, &moving);
                         let len = secs(e0) - secs(s0);
                         if let Some((at, k)) = strike.filter(|_| moving.iter().all(|id| edit::audio_event(&base, *id).is_some())).and_then(|k| self.snap(start + secs(k), &Self::strike_points(&base, st.cursor, &moving)).map(|at| (Time::from_seconds(at), k))).filter(|(at, k)| at >= k) {
                             exact = Some(at - k);
                         } else if let Some(sn) = self.snap(start, &pts) {
-                            start = sn;
+                            (start, joined) = (sn, true);
                         } else if let Some(sn) = self.snap(start + len, &pts) {
-                            start = sn - len;
+                            (start, joined) = (sn - len, true);
                         }
                     }
-                    let start = exact.unwrap_or_else(|| snap_to_frame(Time::from_seconds(start.max(0.0)), rate));
+                    let pace = Pace::moving(&base, ids, *anchor, if by != 0 { edit::Ripple::Off } else { st.ripple });
+                    let start = exact.unwrap_or_else(|| pace.land(&base.settings, s0, Time::from_seconds(start.max(0.0)), joined));
                     let mut project = base;
                     // When rippling, what follows goes along with the move (not on a track change).
                     edit::move_ripple(&mut project, ids, start - s0, if by != 0 { edit::Ripple::Off } else { st.ripple });
@@ -3225,16 +3251,24 @@ impl Timeline {
                         let name = |n: usize| if kind == Kind::Video { tr!("Video {n}", n = n) } else { tr!("Audio {n}", n = n) };
                         edit::move_tracks(&mut project, ids, kind, by, &name);
                         let moved = edit::span(&project, *anchor).map_or(Time::ZERO, |s| s.0 - s0);
-                        let when = if held { tr!("Same moment: {time}", time = rate.timecode(s0)) } else { tr!("Moved by {time}", time = signed(rate, moved)) };
+                        let when = if held { tr!("Same moment: {time}", time = rate.timecode(s0)) } else { tr!("Moved by {time}", time = signed(rate, pace, moved)) };
                         let what = if made { format!("{}  ·  {when}", tr!("New track")) } else { when };
                         drag_tip(ui, p, what, if held { HANDLE_HOT } else { TEXT });
+                    } else if pace.is_free() && !still {
+                        // No frame to count: how far the sound went.
+                        let moved = edit::span(&project, *anchor).map_or(Time::ZERO, |s| s.0 - s0);
+                        drag_tip(ui, p, tr!("Moved by {time}", time = signed(rate, pace, moved)), TEXT);
                     }
                     st.set_live_project(project);
                 }
                 Drag::Trim { id, left, stretch, ripple } => {
                     let base = st.doc.baseline().clone();
-                    let t = self.edge_time(&base, st.cursor, t_ptr, snapping, &edit::with_group(&base, *id));
+                    let Some((s0, e0, _)) = edit::span(&base, *id) else { return };
                     let mode = ripple.unwrap_or(st.ripple);
+                    let edge = if *left { s0 } else { e0 };
+                    let pace = Pace::edge(&base, &[*id], edge, mode, e0);
+                    let t = self.edge_time(&base, st.cursor, (pace, edge), t_ptr, snapping, &edit::with_group(&base, *id));
+                    let min_len = pace.least(&base.settings);
                     let mut project = base;
                     match (*left, *stretch) {
                         (true, false) => edit::trim_start_ripple(&mut project, *id, t, min_len, mode),
@@ -3249,23 +3283,30 @@ impl Timeline {
                 }
                 Drag::Slip { id, t0 } => {
                     let mut project = st.doc.baseline().clone();
-                    let d = edit::slip(&mut project, &st.rt, *id, frames(t_ptr - t0, rate));
-                    drag_tip(ui, p, tr!("Slip {time}", time = signed(rate, d)), HANDLE_HOT);
+                    let pace = Pace::edge(&project, &[*id], Time::ZERO, edit::Ripple::Off, Time::ZERO);
+                    let by = pace.land(&project.settings, Time::ZERO, Time::from_seconds(t_ptr - t0), false);
+                    let d = edit::slip(&mut project, &st.rt, *id, by);
+                    drag_tip(ui, p, tr!("Slip {time}", time = signed(rate, pace, d)), HANDLE_HOT);
                     st.set_live_project(project);
                 }
                 Drag::SlipTrim { id, left } => {
                     let base = st.doc.baseline().clone();
-                    let t = self.edge_time(&base, st.cursor, t_ptr, snapping, &edit::with_group(&base, *id));
+                    let Some((s0, e0, _)) = edit::span(&base, *id) else { return };
+                    let edge = if *left { s0 } else { e0 };
+                    let pace = Pace::edge(&base, &[*id], edge, edit::Ripple::Off, e0);
+                    let t = self.edge_time(&base, st.cursor, (pace, edge), t_ptr, snapping, &edit::with_group(&base, *id));
+                    let min_len = pace.least(&base.settings);
                     let mut project = base;
                     let d = edit::slip_trim(&mut project, &st.rt, *id, *left, t, min_len);
                     st.follow_edges(&mut project);
-                    drag_tip(ui, p, tr!("Slip trim {time}", time = signed(rate, d)), HANDLE_HOT);
+                    drag_tip(ui, p, tr!("Slip trim {time}", time = signed(rate, pace, d)), HANDLE_HOT);
                     st.set_live_project(project);
                 }
                 Drag::Slide { id, t0 } => {
                     let base = st.doc.baseline().clone();
                     let Some((s0, e0, _)) = edit::span(&base, *id) else { return };
                     let mut start = secs(s0) + (t_ptr - t0);
+                    let mut joined = false;
                     if snapping {
                         // Its start or its end on a snap point; the cuts that move with it are not ones.
                         let mut moving = edit::with_group(&base, *id);
@@ -3273,35 +3314,40 @@ impl Timeline {
                         let pts = Self::snap_points(&base, st.cursor, &moving);
                         let len = secs(e0) - secs(s0);
                         if let Some(sn) = self.snap(start, &pts) {
-                            start = sn;
+                            (start, joined) = (sn, true);
                         } else if let Some(sn) = self.snap(start + len, &pts) {
-                            start = sn - len;
+                            (start, joined) = (sn - len, true);
                         }
                     }
+                    let pace = Pace::edge(&base, &[*id], Time::ZERO, edit::Ripple::Off, e0);
+                    let by = pace.land(&base.settings, s0, Time::from_seconds(start), joined) - s0;
+                    let min_len = pace.least(&base.settings);
                     let mut project = base;
-                    let d = edit::slide(&mut project, &st.rt, *id, frames(start - secs(s0), rate), min_len);
+                    let d = edit::slide(&mut project, &st.rt, *id, by, min_len);
                     st.follow_edges(&mut project);
-                    drag_tip(ui, p, tr!("Slide {time}", time = signed(rate, d)), HANDLE_HOT);
+                    drag_tip(ui, p, tr!("Slide {time}", time = signed(rate, pace, d)), HANDLE_HOT);
                     st.set_live_project(project);
                 }
                 Drag::Roll { id, left, t0 } => {
                     let base = st.doc.baseline().clone();
                     let Some((s0, e0, _)) = edit::span(&base, *id) else { return };
-                    let edge = secs(if *left { s0 } else { e0 });
-                    let mut at = edge + (t_ptr - t0);
-                    if snapping {
-                        let mut moving = edit::with_group(&base, *id);
-                        if let Some(n) = edit::neighbor(&base, *id, *left) {
-                            moving.extend(edit::with_group(&base, n));
-                        }
-                        if let Some(sn) = self.snap(at, &Self::snap_points(&base, st.cursor, &moving)) {
-                            at = sn;
-                        }
+                    let edge = if *left { s0 } else { e0 };
+                    let mut at = secs(edge) + (t_ptr - t0);
+                    let mut joined = false;
+                    let mut moving = edit::with_group(&base, *id);
+                    if let Some(n) = edit::neighbor(&base, *id, *left) {
+                        moving.extend(edit::with_group(&base, n));
                     }
+                    if snapping && let Some(sn) = self.snap(at, &Self::snap_points(&base, st.cursor, &moving)) {
+                        (at, joined) = (sn, true);
+                    }
+                    let pace = Pace::edge(&base, &moving, edge, edit::Ripple::Off, e0);
+                    let by = pace.land(&base.settings, edge, Time::from_seconds(at), joined) - edge;
+                    let min_len = pace.least(&base.settings);
                     let mut project = base;
-                    let d = edit::roll(&mut project, *id, *left, frames(at - edge, rate), min_len);
+                    let d = edit::roll(&mut project, *id, *left, by, min_len);
                     st.follow_edges(&mut project);
-                    drag_tip(ui, p, tr!("Rolling edit {time}", time = signed(rate, d)), HANDLE_HOT);
+                    drag_tip(ui, p, tr!("Rolling edit {time}", time = signed(rate, pace, d)), HANDLE_HOT);
                     st.set_live_project(project);
                 }
                 Drag::TransitionMove { overlap, t0 } => {
@@ -3318,13 +3364,13 @@ impl Timeline {
                     let asked = frames(by, rate);
                     let d = transitions::move_overlap(&mut project, &st.rt, overlap, asked, min_len);
                     st.follow_edges(&mut project);
-                    transition_tip(ui, p, signed(rate, d), (asked - d).0.abs() >= min_len.0);
+                    transition_tip(ui, p, signed(rate, Pace::Frames(Time::ZERO), d), (asked - d).0.abs() >= min_len.0);
                     st.set_live_project(project);
                 }
                 Drag::TransitionLength { all, grabbed, left } => {
                     let mut project = st.doc.baseline().clone();
                     let clips: Vec<Id> = all.iter().flat_map(|o| [o.outgoing, o.incoming]).flat_map(|id| edit::with_group(&project, id)).collect();
-                    let edge = self.edge_time(&project, st.cursor, t_ptr, snapping, &clips);
+                    let edge = self.edge_time(&project, st.cursor, (Pace::Frames(Time::ZERO), Time::ZERO), t_ptr, snapping, &clips);
                     let half = if *left { grabbed.middle(min_len) - edge } else { edge - grabbed.middle(min_len) };
                     let asked = Time((half.0 * 2).max(min_len.0));
                     for o in all {
@@ -3352,23 +3398,25 @@ impl Timeline {
                 Drag::SplitTrim { id, at } => {
                     let base = st.doc.baseline().clone();
                     let Some((s0, e0, _)) = edit::span(&base, *id) else { return };
-                    let to = self.drag_time(&base, st.cursor, t_ptr, snapping, &edit::with_group(&base, *id));
+                    let pace = Pace::edge(&base, &[*id], Time::ZERO, st.ripple, *at);
+                    let to = self.drag_time(&base, st.cursor, (pace, *at), t_ptr, snapping, &edit::with_group(&base, *id));
                     let removed = if to > *at { to.min(e0) - *at } else { *at - to.max(s0) };
+                    let min_len = pace.least(&base.settings);
                     let mut project = base;
                     edit::split_trim(&mut project, *id, *at, to, min_len, st.ripple);
-                    drag_tip(ui, p, tr!("Split trim: removes {length}", length = rate.timecode(removed)), HANDLE_HOT);
+                    drag_tip(ui, p, tr!("Split trim: removes {length}", length = paced_text(rate, pace, removed)), HANDLE_HOT);
                     st.set_live_project(project);
                 }
                 Drag::EnvKeys { t0, y0 } => {
                     let base = st.doc.baseline().clone();
                     let mut project = base.clone();
-                    let frame = rate.frame_duration();
                     let groups = env_groups(&self.env_sel);
+                    let pace = if groups.iter().all(|g| g.0 == Kind::Audio) { Pace::Free } else { Pace::Frames(Time::ZERO) };
                     // One shift for all the points: the largest that every envelope allows.
-                    let mut dt = frames(t_ptr - t0, rate);
+                    let mut dt = pace.land(&base.settings, Time::ZERO, Time::from_seconds(t_ptr - t0), false);
                     for (kind, track, env, indices) in &groups {
                         if let Some(e) = track_env(&base, *kind, *track, *env) {
-                            dt = edit::move_keys(&mut e.clone(), indices, dt, |v| v, frame);
+                            dt = edit::move_keys(&mut e.clone(), indices, dt, |v| v, env_pace(*kind, rate).1);
                         }
                     }
                     for (kind, track, env, indices) in &groups {
@@ -3376,26 +3424,28 @@ impl Timeline {
                         let (top, bottom) = env_band(&row);
                         let (df, near) = ((p.y - y0) / (bottom - top), self.pull.y / (bottom - top));
                         if let Some(e) = track_env_mut(&mut project, *kind, *track, env) {
-                            edit::move_keys(e, indices, dt, |v| env.moved(v, df, near), frame);
+                            edit::move_keys(e, indices, dt, |v| env.moved(v, df, near), env_pace(*kind, rate).1);
                         }
                     }
-                    drag_tip(ui, p, trn!("{n} point: {time}", "{n} points: {time}", self.env_sel.len(), time = signed(rate, dt)), HANDLE_HOT);
+                    drag_tip(ui, p, trn!("{n} point: {time}", "{n} points: {time}", self.env_sel.len(), time = signed(rate, pace, dt)), HANDLE_HOT);
                     st.set_live_project(project);
                 }
                 Drag::Fade { id, fade_in } => {
                     let mut project = st.doc.baseline().clone();
                     let t = Time::from_seconds(t_held);
                     let (id, fade_in) = (*id, *fade_in);
+                    let settings = project.settings.clone();
                     if let Some((start, end, _)) = edit::span(&project, id) {
                         let audio = edit::audio_event(&project, id).is_some();
                         if let Some(fade) = fade_mut(&mut project, id, fade_in) {
                             // A fade pulled from a bare edge takes the default curve, like Vegas.
                             fade.curve = fade.curve_or_default(audio, fade_in);
                             let l = if fade_in { t - start } else { end - t };
+                            let pace = if audio { Pace::Free } else { Pace::Frames(Time::ZERO) };
                             if !still {
-                                fade.length = snap_to_frame(l.max(Time::ZERO).min(end - start), rate);
+                                fade.length = pace.land(&settings, Time::ZERO, l.max(Time::ZERO).min(end - start), false);
                             }
-                            let tip = format!("{} {}", if fade_in { tr!("Fade-in") } else { tr!("Fade-out") }, rate.timecode(fade.length));
+                            let tip = format!("{} {}", if fade_in { tr!("Fade-in") } else { tr!("Fade-out") }, paced_text(rate, pace, fade.length));
                             drag_tip(ui, p, tip, HANDLE_HOT);
                         }
                     }
@@ -3427,7 +3477,9 @@ impl Timeline {
                     let key = edit::velocity(&project, id).and_then(|env| env.keys().get(index)).map(|k| (k.time, k.value));
                     if let (Some(row), Some((start, end, _)), Some((time, value))) = (row, edit::span(&project, id), key) {
                         // On a beat, exactly there: a speed does not need a whole frame.
-                        let at = if still { time } else { snapped.map_or_else(|| snap_to_frame(Time::from_seconds(t_held - secs(start)), rate), |t| Time::from_seconds(t) - start) };
+                        let pace = if itself.is_empty() { Pace::Frames(Time::ZERO) } else { Pace::Free };
+                        let to = Time::from_seconds(snapped.unwrap_or(t_held)) - start;
+                        let at = if still { time } else if snapped.is_some() { to } else { pace.land(&project.settings, Time::ZERO, to, false) };
                         let local = at.max(Time::ZERO).min(end - start);
                         let v = vel_moved(value, down, vel_band(&row), self.pull.y);
                         if let Some(Some(env)) = edit::velocity_mut(&mut project, id)
@@ -3454,10 +3506,10 @@ impl Timeline {
                         if index < keys.len() {
                             // The point stays between its neighbors; the first stays at the start
                             // if it is there.
-                            let frame = rate.frame_duration();
-                            let lo = if index == 0 { Time::ZERO } else { keys[index - 1].time + frame };
-                            let hi = keys.get(index + 1).map(|k| k.time - frame);
-                            let to = self.edge_time(&base, st.cursor, t_ptr, snapping, &[]);
+                            let (pace, least) = env_pace(kind, rate);
+                            let lo = if index == 0 { Time::ZERO } else { keys[index - 1].time + least };
+                            let hi = keys.get(index + 1).map(|k| k.time - least);
+                            let to = self.edge_time(&base, st.cursor, (pace, Time::ZERO), t_ptr, snapping, &[]);
                             let mut t = (to - origin).max(lo).max(Time::ZERO);
                             if let Some(hi) = hi.into_iter().chain(end).min() {
                                 t = t.min(hi.max(lo));
@@ -3467,7 +3519,7 @@ impl Timeline {
                             }
                             let v = env.moved(keys[index].value, down / (bottom - top), self.pull.y / (bottom - top));
                             e.move_key(index, t, v);
-                            drag_tip(ui, p, format!("{} {}  ·  {}", env.name(), env.text(v), rate.timecode(t)), env.color());
+                            drag_tip(ui, p, format!("{} {}  ·  {}", env.name(), env.text(v), paced_text(rate, pace, t)), env.color());
                         }
                     }
                     st.set_live_project(project);
@@ -3637,21 +3689,18 @@ impl Timeline {
     }
 
     /// Where an edge or a point taken with the mouse, now at time `t` (s), goes: as far from it as it
-    /// was, on a snap point or a frame; where it was while the mouse has not left its column.
-    fn edge_time(&self, project: &Project, cursor: Time, t: f64, snapping: bool, exclude: &[Id]) -> Time {
-        if t == self.taken.0 { Time::from_seconds(t + self.apart) } else { self.drag_time(project, cursor, t + self.apart, snapping, exclude) }
+    /// was, on a snap point or at its pace; where it was while the mouse has not left its column.
+    fn edge_time(&self, project: &Project, cursor: Time, pace: (Pace, Time), t: f64, snapping: bool, exclude: &[Id]) -> Time {
+        if t == self.taken.0 { Time::from_seconds(t + self.apart) } else { self.drag_time(project, cursor, pace, t + self.apart, snapping, exclude) }
     }
 
     /// Mouse time `t` (s) for an edge or a cut: on a snap point if snapping (`exclude`: the events
-    /// that move), then on a frame.
-    fn drag_time(&self, project: &Project, cursor: Time, t: f64, snapping: bool, exclude: &[Id]) -> Time {
-        let mut t = t.max(0.0);
-        if snapping {
-            if let Some(sn) = self.snap(t, &Self::snap_points(project, cursor, exclude)) {
-                t = sn;
-            }
-        }
-        snap_to_frame(Time::from_seconds(t), project.settings.frame_rate)
+    /// that move), then on a frame, or right there for a sound: what is moved goes at this pace from
+    /// this place.
+    fn drag_time(&self, project: &Project, cursor: Time, (pace, from): (Pace, Time), t: f64, snapping: bool, exclude: &[Id]) -> Time {
+        let t = t.max(0.0);
+        let snapped = if snapping { self.snap(t, &Self::snap_points(project, cursor, exclude)) } else { None };
+        pace.land(&project.settings, from, Time::from_seconds(snapped.unwrap_or(t)), snapped.is_some())
     }
 
     /// While dragging near an edge of the tracks or beyond, the timeline scrolls, faster the
@@ -4304,9 +4353,11 @@ fn velocity_line_menu(ui: &mut egui::Ui, st: &mut State, (id, t): (Id, Time)) {
     ui.separator();
     if ui.button(theme::entry(tr!("Add point here\tdouble-click"))).clicked() {
         let rate = st.doc.project.settings.frame_rate;
+        let sound = edit::audio_event(&st.doc.project, id).is_some();
         st.doc.edit(n_("Velocity point"), |p| {
             if let (Some((a, b, _)), Some(Some(env))) = (edit::span(p, id), edit::velocity_mut(p, id)) {
-                edit::add_speed_point(env, (snap_to_frame(a + t, rate) - a).max(Time::ZERO).min(b - a));
+                let at = if sound { t } else { snap_to_frame(a + t, rate) - a };
+                edit::add_speed_point(env, at.max(Time::ZERO).min(b - a));
             }
         });
         ui.close();
@@ -5152,7 +5203,7 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
                 }
             }
             ui.separator();
-            let t = (snap_to_frame(c.t, rate) - origin).max(Time::ZERO);
+            let t = (env_pace(c.kind, rate).0.land(&st.doc.project.settings, Time::ZERO, c.t, false) - origin).max(Time::ZERO);
             if ui.button(crate::theme::entry(tr!("Add point here\tdouble-click"))).clicked() {
                 change = Some(Box::new(move |env| edit::add_key_keeping_value(env, t)));
             }
@@ -5533,6 +5584,139 @@ mod tests {
         let by = secs(start(&h) - was) * 200.0;
         assert!(by > 0.0 && (by - 7.0).abs() < 3.5, "dragged by 7 px, it went by {by}");
         h.button(at + vec2(7.0, 0.0), false);
+    }
+
+    /// So close that a frame is 100 px wide, on the last sound effect: its row, where it starts, and
+    /// where the picture that lasts over it starts.
+    fn up_close(from: f64) -> (Hand, Id, Id) {
+        let mut h = Hand::new();
+        h.st.snapping = false;
+        (h.t.px_per_sec, h.t.scroll) = (3000.0, from);
+        h.st.set_cursor(Time::ZERO);
+        h.frame(vec![]);
+        let sound = h.st.doc.project.audio_tracks[1].events.last().unwrap().id;
+        let picture = h.st.doc.project.video_tracks[1].events.last().unwrap().id;
+        (h, sound, picture)
+    }
+
+    /// Pixels at this scale, from the place it had.
+    fn went(h: &Hand, id: Id, was: Time, end: bool) -> f64 {
+        let (s, e, _) = edit::span(&h.st.doc.project, id).unwrap();
+        secs(if end { e } else { s } - was) * 3000.0
+    }
+
+    fn row(h: &Hand, kind: Kind, track: usize) -> Row {
+        *h.t.geom.as_ref().unwrap().rows.iter().find(|r| r.kind == kind && r.track == track).unwrap()
+    }
+
+    #[test]
+    fn a_sound_follows_every_pixel_and_a_picture_goes_from_frame_to_frame() {
+        let (mut h, sound, picture) = up_close(9.99);
+        let left = h.t.geom.as_ref().unwrap().lane_left;
+        let (own, seen) = (row(&h, Kind::Audio, 1), row(&h, Kind::Video, 1));
+        let was = edit::span(&h.st.doc.project, sound).unwrap().0;
+        let at = pos2(h.t.x_of(left, 10.2), own.top + STRIP_H * 0.5);
+        h.press(at);
+        // More than a slow click trembles, then pixel by pixel.
+        for by in [3.0, 1.0, 2.0, 7.0, 33.0, 60.0, 149.0, -3.0, 0.0] {
+            h.to(at + vec2(by, 0.0));
+            assert!((went(&h, sound, was, false) - f64::from(by)).abs() < 0.1, "the sound: {by} px, it went by {}", went(&h, sound, was, false));
+        }
+        h.to(at + vec2(33.0, 0.0));
+        h.button(at + vec2(33.0, 0.0), false);
+        let start = edit::span(&h.st.doc.project, sound).unwrap().0;
+        assert_eq!(Time::from_samples(start.to_samples(48_000), 48_000), start, "on a sample");
+        // The picture, beside: whole frames.
+        let was = edit::span(&h.st.doc.project, picture).unwrap().0;
+        let at = pos2(at.x, seen.top + STRIP_H * 0.5);
+        h.press(at);
+        for (by, frames) in [(1.0, 0.0), (33.0, 0.0), (60.0, 1.0), (149.0, 1.0), (160.0, 2.0)] {
+            h.to(at + vec2(by, 0.0));
+            assert!((went(&h, picture, was, false) - frames * 100.0).abs() < 0.1, "the picture: {by} px, it went by {}", went(&h, picture, was, false));
+        }
+        h.button(at + vec2(160.0, 0.0), false);
+    }
+
+    #[test]
+    fn the_edge_of_a_sound_follows_every_pixel() {
+        let (mut h, sound, _) = up_close(11.2);
+        let left = h.t.geom.as_ref().unwrap().lane_left;
+        let own = row(&h, Kind::Audio, 1);
+        let was = edit::span(&h.st.doc.project, sound).unwrap().1;
+        let at = pos2(h.t.x_of(left, secs(was)) - 2.0, own.top + own.height * 0.6);
+        h.press(at);
+        for by in [-1.0, -2.0, -40.0, -61.0, -7.0] {
+            h.to(at + vec2(by, 0.0));
+            assert!((went(&h, sound, was, true) - f64::from(by)).abs() < 0.1, "{by} px, it went by {}", went(&h, sound, was, true));
+        }
+        h.button(at + vec2(-7.0, 0.0), false);
+        assert!((went(&h, sound, was, true) + 7.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_sound_with_its_picture_goes_from_frame_to_frame() {
+        let (mut h, sound, picture) = up_close(9.99);
+        let group = h.st.doc.project.new_id();
+        edit::video_event_mut(&mut h.st.doc.project, picture).unwrap().group = Some(group);
+        edit::audio_event_mut(&mut h.st.doc.project, sound).unwrap().group = Some(group);
+        h.frame(vec![]);
+        let left = h.t.geom.as_ref().unwrap().lane_left;
+        let (a, b) = (edit::span(&h.st.doc.project, sound).unwrap().0, edit::span(&h.st.doc.project, picture).unwrap().0);
+        let at = pos2(h.t.x_of(left, 10.2), row(&h, Kind::Audio, 1).top + STRIP_H * 0.5);
+        h.press(at);
+        for (by, frames) in [(33.0, 0.0), (60.0, 1.0), (149.0, 1.0)] {
+            h.to(at + vec2(by, 0.0));
+            assert!((went(&h, sound, a, false) - frames * 100.0).abs() < 0.1 && (went(&h, picture, b, false) - frames * 100.0).abs() < 0.1, "{by} px");
+        }
+        h.button(at + vec2(149.0, 0.0), false);
+    }
+
+    #[test]
+    fn the_volume_points_and_the_fades_of_a_sound_follow_every_pixel() {
+        let (mut h, sound, _) = up_close(9.99);
+        let track = &mut h.st.doc.project.audio_tracks[1];
+        track.volume_db = Envelope::from_keys([Keyframe::at(10.1, 0.0, Curve::Linear), Keyframe::at(10.2, -6.0, Curve::Linear), Keyframe::at(10.3, 0.0, Curve::Linear)]);
+        track.show_volume = true;
+        h.frame(vec![]);
+        let left = h.t.geom.as_ref().unwrap().lane_left;
+        let own = row(&h, Kind::Audio, 1);
+        let (top, bottom) = env_band(&own);
+        let at = pos2(h.t.x_of(left, 10.2), env_y(TrackEnv::Volume, -6.0, top, bottom));
+        h.press(at);
+        for by in [1.0, 2.0, 45.0, 130.0, -17.0] {
+            h.to(at + vec2(by, 0.0));
+            let t = h.st.doc.project.audio_tracks[1].volume_db.keys()[1].time;
+            assert!(((secs(t) - 10.2) * 3000.0 - f64::from(by)).abs() < 0.1, "{by} px, the point is at {t}");
+        }
+        // Not past its neighbors.
+        h.to(at + vec2(500.0, 0.0));
+        let keys = h.st.doc.project.audio_tracks[1].volume_db.keys().to_vec();
+        assert_eq!((keys.len(), keys[2].time - keys[1].time), (3, Time::from_millis(1)));
+        h.button(at + vec2(500.0, 0.0), false);
+        h.st.doc.project.audio_tracks[1].show_volume = false;
+        h.frame(vec![]);
+        // The fade-in, by its handle in the corner.
+        let corner = (0..40).flat_map(|x| (0..30).map(move |y| (x as f32, y as f32)));
+        let start = h.t.x_of(left, 10.0);
+        let at = corner.map(|(x, y)| pos2(start + x, own.top + STRIP_H + y)).find(|p| h.t.hit(&h.st.rt, &h.st.doc.project, &h.t.geom.as_ref().unwrap().rows, left, *p).is_some_and(|z| z.zone == Zone::FadeIn)).unwrap();
+        let fade = |h: &Hand| secs(edit::audio_event(&h.st.doc.project, sound).unwrap().fade_in.length) * 3000.0;
+        h.press(at);
+        h.to(at + vec2(40.0, 0.0));
+        let first = fade(&h);
+        for by in [41.0, 43.0, 71.0] {
+            h.to(at + vec2(by, 0.0));
+            assert!((fade(&h) - first - f64::from(by - 40.0)).abs() < 0.1, "{by} px, the fade is {} px", fade(&h));
+        }
+        h.button(at + vec2(71.0, 0.0), false);
+    }
+
+    #[test]
+    fn a_time_of_a_sound_is_shown_to_the_millisecond_between_two_frames() {
+        let rate = FrameRate::FPS_30;
+        assert_eq!(sound_time(rate, rate.time_of_frame(31)), rate.timecode(rate.time_of_frame(31)));
+        assert_eq!(sound_time(rate, Time::from_millis(1_013)), "00:00:01.013");
+        assert_eq!(signed(rate, Pace::Free, Time::from_millis(-13)), "−00:00:00.013");
+        assert_eq!(signed(rate, Pace::Frames(Time::ZERO), rate.time_of_frame(-2)), format!("−{}", rate.timecode(rate.time_of_frame(2))));
     }
 
     /// Over the tracks, the playhead comes before an event's body and the lines over it, not before

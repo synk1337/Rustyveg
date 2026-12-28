@@ -37,6 +37,7 @@ pub mod nested;
 pub mod operator;
 pub mod order;
 pub mod own_moves;
+pub mod pace;
 pub mod pieces;
 pub mod prints;
 pub mod registry;

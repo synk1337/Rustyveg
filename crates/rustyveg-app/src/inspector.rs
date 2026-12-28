@@ -1386,10 +1386,10 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     theme::section(ui, tr!("Settings"));
     grid(ui, "audio_ev", |ui| {
         theme::name(ui, tr!("Start"));
-        ui.label(rate.timecode(e.start));
+        ui.label(crate::timeline::sound_time(rate, e.start));
         ui.end_row();
         theme::name(ui, tr!("Length"));
-        ui.label(rate.timecode(e.length));
+        ui.label(crate::timeline::sound_time(rate, e.length));
         ui.end_row();
         // With points, the volume at the cursor: changing it makes one there.
         theme::name(ui, tr!("Volume"));

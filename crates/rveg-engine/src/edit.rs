@@ -9,7 +9,9 @@ use std::collections::{HashMap, HashSet};
 use rveg_core::i18n::trc;
 use rveg_core::{Curve, Envelope, Keyframe, Lerp, ParamValue, PluginRef, Time, tr};
 
+use crate::beats::on_frame;
 use crate::model::{AudioEvent, Fade, Id, MAX_SEMITONES, MediaSource, Pitch, Project, VideoEvent, VideoTrack};
+use crate::pace::{picture_among, sample, short_of, up};
 use crate::runtime::Runtime;
 use crate::streams::{self, Stream};
 
@@ -332,14 +334,18 @@ pub(crate) fn split_audio(e: &mut AudioEvent, t: Time, id: Id, group: Option<Id>
     right
 }
 
-/// Moves the event (and its group) by `dt`, without going before 0.
+/// Moves the event (and its group) by `dt`, without going before 0: its picture then stops on the
+/// first frame where all of it has room.
 pub fn move_by(p: &mut Project, ids: &[Id], dt: Time) {
     let all = with_groups(p, ids);
+    let rate = p.settings.frame_rate;
+    let picture = p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| all.contains(&e.id)).map(|e| e.start).min();
     let video = p.video_tracks.iter_mut().flat_map(|t| &mut t.events).map(|e| (e.id, &mut e.start));
     let audio = p.audio_tracks.iter_mut().flat_map(|t| &mut t.events).map(|e| (e.id, &mut e.start));
     let starts: Vec<&mut Time> = video.chain(audio).filter(|(id, _)| all.contains(id)).map(|(_, start)| start).collect();
     let earliest = starts.iter().map(|s| **s).min().unwrap_or(Time::ZERO);
-    let dt = dt.max(Time::ZERO - earliest);
+    let room = Time::ZERO - earliest;
+    let dt = if dt < room { picture.map_or(room, |start| short_of(rate, start, room)) } else { dt };
     starts.into_iter().for_each(|s| *s += dt);
     resort(p);
 }
@@ -974,23 +980,38 @@ pub fn roll(p: &mut Project, id: Id, left: bool, dt: Time, min_len: Time) -> Tim
     let Some((s0, e0, _)) = span(p, id) else { return Time::ZERO };
     let nb = neighbor(p, id, left).and_then(|n| span(p, n).map(|(ns, ne, _)| (n, ns, ne)));
     let mut d = dt;
+    let pictures = picture_among(p, &[id]).is_some() || nb.is_some_and(|n| picture_among(p, &[n.0]).is_some());
+    let rate = p.settings.frame_rate;
+    let on_frames = |d: Time, edge: Time| if d != dt && pictures { short_of(rate, edge, d) } else { d };
+    // The other side, when it is a sound that overlaps by a part of a frame: its picture stays on frames.
+    let sound = nb.is_some_and(|(n, ..)| audio_event(p, n).is_some() && picture_among(p, &[n]).is_some());
+    let other = |t: Time| if sound { on_frame(t, rate) } else { t };
     if left {
-        d = d.max(Time::ZERO - s0).min(e0 - s0 - min_len);
+        // A clip already shorter than `min_len` stays as it is, without pushing the cut.
+        d = d.max(Time::ZERO - s0).min((e0 - s0 - min_len).max(Time::ZERO));
         if let Some((_, ns, ne)) = nb {
-            d = d.max(min_len - (ne - ns));
+            d = d.max((min_len - (ne - ns)).min(Time::ZERO));
+        }
+        d = on_frames(d, s0);
+        if d == Time::ZERO {
+            return d;
         }
         trim_start(p, id, s0 + d, min_len);
         if let Some((n, _, ne)) = nb {
-            trim_end(p, n, ne + d, min_len);
+            trim_end(p, n, other(ne + d), min_len);
         }
     } else {
-        d = d.max(min_len - (e0 - s0));
+        d = d.max((min_len - (e0 - s0)).min(Time::ZERO));
         if let Some((_, ns, ne)) = nb {
-            d = d.min(ne - ns - min_len);
+            d = d.min((ne - ns - min_len).max(Time::ZERO));
+        }
+        d = on_frames(d, e0);
+        if d == Time::ZERO {
+            return d;
         }
         trim_end(p, id, e0 + d, min_len);
         if let Some((n, ns, _)) = nb {
-            trim_start(p, n, ns + d, min_len);
+            trim_start(p, n, other(ns + d), min_len);
         }
     }
     d
@@ -1015,14 +1036,17 @@ pub fn slide(p: &mut Project, rt: &Runtime, id: Id, dt: Time, min_len: Time) -> 
         let before = neighbor(p, m, true).filter(|n| !members.contains(n));
         let after = neighbor(p, m, false).filter(|n| !members.contains(n));
         if let Some((ns, ne, _)) = before.and_then(|n| span(p, n)) {
-            d = d.max((min_len - (ne - ns)).seconds());
+            d = d.max((min_len - (ne - ns)).seconds().min(0.0));
         }
         if let Some((ns, ne, _)) = after.and_then(|n| span(p, n)) {
-            d = d.min((ne - ns - min_len).seconds());
+            d = d.min((ne - ns - min_len).seconds().max(0.0));
         }
         plan.push((m, before, after));
     }
+    let stopped = d != dt.seconds();
     let dt = Time::from_seconds(d);
+    let picture = picture_among(p, &[id]).and_then(|v| span(p, v)).filter(|_| stopped);
+    let dt = picture.map_or(dt, |v| short_of(p.settings.frame_rate, v.0, dt));
     for (m, before, after) in plan {
         let Some((s, e, _)) = span(p, m) else { continue };
         let length = e - s;
@@ -1051,7 +1075,7 @@ pub fn slide(p: &mut Project, rt: &Runtime, id: Id, dt: Time, min_len: Time) -> 
 }
 
 /// Where the shuffle tool puts events back on a track: the cut nearest to `t` (inside an event,
-/// its start or its end, whichever is closer); on an empty track, `t` itself.
+/// its start or its end, whichever is closer); on an empty track, `t` itself, or the frame there.
 fn shuffle_point(p: &Project, kind: Kind, track: usize, t: Time) -> Time {
     let spans: Vec<(Time, Time)> = match kind {
         Kind::Video => p.video_tracks[track].events.iter().map(|e| (e.start, e.end())).collect(),
@@ -1060,7 +1084,10 @@ fn shuffle_point(p: &Project, kind: Kind, track: usize, t: Time) -> Time {
     if let Some(&(s, e)) = spans.iter().find(|(s, e)| t >= *s && t < *e) {
         return if t - s < e - t { s } else { e };
     }
-    spans.iter().flat_map(|&(s, e)| [s, e]).min_by_key(|c| (*c - t).0.abs()).unwrap_or(t.max(Time::ZERO))
+    spans.iter().flat_map(|&(s, e)| [s, e]).min_by_key(|c| (*c - t).0.abs()).unwrap_or_else(|| {
+        let set = &p.settings;
+        if kind == Kind::Video { on_frame(t, set.frame_rate) } else { sample(set, t) }.max(Time::ZERO)
+    })
 }
 
 /// Shuffle tool: `ids` (and their groups) leave their place, whose gap closes, then go back in at
@@ -1071,7 +1098,8 @@ pub fn shuffle(p: &mut Project, ids: &[Id], anchor: Id, t: Time) -> Option<Time>
     let mut all: Vec<Id> = ids.iter().flat_map(|id| with_group(p, *id)).collect();
     all.sort();
     all.dedup();
-    let aloc = locate(p, anchor)?;
+    // With a picture, a sound goes in at a cut of the pictures.
+    let aloc = locate(p, picture_among(p, &[anchor]).or_else(|| picture_among(p, ids)).unwrap_or(anchor))?;
     let block_start = all.iter().filter_map(|id| span(p, *id)).map(|s| s.0).min()?;
     let block_end = all.iter().filter_map(|id| span(p, *id)).map(|s| s.1).max()?;
     let tracks = tracks_of(p, &all);
@@ -1102,18 +1130,29 @@ pub fn shuffle(p: &mut Project, ids: &[Id], anchor: Id, t: Time) -> Option<Time>
         .map(|(.., id)| id)
         .collect();
     for id in straddling {
+        // A sound cut with its picture, on a frame.
+        let at = if picture_among(p, &[id]).is_some() && !p.video_tracks.iter().flat_map(|t| &t.events).any(|e| e.start == at || e.end() == at) { up(p.settings.frame_rate, at) } else { at };
         if span(p, id).is_some_and(|(s, e, _)| s < at && e > at) {
             split(p, id, at);
         }
     }
-    shift_events(p, block_end - block_start, |k, ti, s, _| tracks.contains(&(k, ti)) && s >= at);
+    let cut = |t: Time| video.iter().any(|(_, e)| e.start == t || e.end() == t);
+    // When a sound comes first, its pictures still land on frames.
+    let to = match video.iter().map(|(_, e)| e.start - block_start + at).min() {
+        Some(first) if !cut(block_start) => at + up(p.settings.frame_rate, first) - first,
+        _ => at,
+    };
+    let room = block_end - block_start + to - at;
+    let pick = |k: Kind, ti: usize, s: Time, _: Id| tracks.contains(&(k, ti)) && s >= at;
+    let room = if cut(block_start) && cut(block_end) { room } else { paced(p, room, pick) };
+    shift_events(p, room, pick);
     // Put them back.
     for (ti, mut e) in video {
-        e.start = e.start - block_start + at;
+        e.start = e.start - block_start + to;
         p.video_tracks[ti].add(e);
     }
     for (ti, mut e) in audio {
-        e.start = e.start - block_start + at;
+        e.start = e.start - block_start + to;
         p.audio_tracks[ti].add(e);
     }
     Some(at)
@@ -1330,6 +1369,13 @@ fn shift_events(p: &mut Project, dt: Time, mut pick: impl FnMut(Kind, usize, Tim
     resort(p);
 }
 
+/// The shift `dt` of what `pick` selects, asked for by a sound alone: in whole frames if there are
+/// pictures there, never less room than asked for.
+fn paced(p: &Project, dt: Time, mut pick: impl FnMut(Kind, usize, Time, Id) -> bool) -> Time {
+    let pictures = p.video_tracks.iter().enumerate().any(|(ti, t)| t.events.iter().any(|e| pick(Kind::Video, ti, e.start, e.id)));
+    if pictures { up(p.settings.frame_rate, dt) } else { dt }
+}
+
 /// Smallest start among the events that `pick` selects.
 fn earliest(p: &Project, mut pick: impl FnMut(Kind, usize, Time, Id) -> bool) -> Option<Time> {
     let v = p.video_tracks.iter().enumerate().flat_map(|(ti, t)| t.events.iter().map(move |e| (Kind::Video, ti, e.start, e.id)));
@@ -1402,7 +1448,8 @@ fn follow(p: &mut Project, mode: Ripple, group: &[Id], start: Time, end: Time, d
     }
     let tracks = tracks_of(p, group);
     let pick = |k: Kind, t: usize, s: Time, id: Id| !group.contains(&id) && if tracks.contains(&(k, t)) { s > start } else { mode == Ripple::All && s >= end };
-    let dt = earliest(p, pick).map_or(dt, |first| dt.max(Time::ZERO - first));
+    let room = earliest(p, pick).map_or(dt, |first| dt.max(Time::ZERO - first));
+    let dt = if room != dt || picture_among(p, group).is_none() { paced(p, room, pick) } else { dt };
     shift_events(p, dt, pick);
     shift_lanes(p, mode, &tracks, end, dt, true);
 }
@@ -1446,6 +1493,9 @@ fn close_gaps(p: &mut Project, spans: &[(Kind, usize, Time, Time)], tracks: &[(K
         for (a, b) in merged.into_iter().rev() {
             let pick = |k: Kind, t: usize, s: Time, _: Id| in_scope(mode, &scope, k, t) && s >= a;
             let shift = earliest(p, pick).map_or(b - a, |first| (b - a).min(first - a));
+            // Between two edges of pictures, exactly that; otherwise the pictures stay on frames.
+            let seen = |t: Time| spans.iter().any(|s| s.0 == Kind::Video && (s.2 == t || s.3 == t)) || p.video_tracks.iter().flat_map(|v| &v.events).any(|e| e.start == t);
+            let shift = if seen(a) && seen(a + shift) { shift } else { Time::ZERO - paced(p, Time::ZERO - shift, pick) };
             if shift <= Time::ZERO {
                 continue;
             }
@@ -1483,40 +1533,56 @@ pub fn room_after(p: &mut Project, ids: &[Id], at: Time, len: Time, mode: Ripple
     make_room(p, &tracks, ids, &next, at, len, mode);
 }
 
-/// Moves by `len` what starts at `at` or after, and `also`, but not `keep`; cuts the rest there.
+/// Moves by `len` what starts at `at` or after, and `also`, but not `keep`; cuts the rest there. When
+/// `at` or what goes there is between two frames, the pictures and their sounds are cut on the frame
+/// before, and move by whole frames.
 fn make_room(p: &mut Project, tracks: &[(Kind, usize)], keep: &[Id], also: &[Id], at: Time, len: Time, mode: Ripple) {
     if !mode.is_on() {
         return;
     }
+    let rate = p.settings.frame_rate;
+    let edge = |t: Time, of: &dyn Fn(Id) -> bool| p.video_tracks.iter().flat_map(|v| &v.events).any(|e| of(e.id) && (e.start == t || e.end() == t));
+    let whole = edge(at, &|id| keep.contains(&id)) && edge(at + len, &|id| keep.contains(&id));
+    let seen = if whole || edge(at, &|_| true) { at } else { rate.time_of_frame(rate.frame_at(at)) };
     let straddling: Vec<Id> = p
         .video_tracks
         .iter()
         .enumerate()
         .flat_map(|(ti, t)| t.events.iter().map(move |e| (Kind::Video, ti, e.start, e.end(), e.id)))
         .chain(p.audio_tracks.iter().enumerate().flat_map(|(ti, t)| t.events.iter().map(move |e| (Kind::Audio, ti, e.start, e.end(), e.id))))
-        .filter(|(k, t, s, e, id)| in_scope(mode, tracks, *k, *t) && *s < at && *e > at && !keep.contains(id) && !also.contains(id))
+        .filter(|(k, t, s, e, id)| in_scope(mode, tracks, *k, *t) && *s < at && *e > seen && !keep.contains(id) && !also.contains(id))
         .map(|(.., id)| id)
         .collect();
     for id in straddling {
         // A group member may have been cut along with the previous one.
+        let at = if picture_among(p, &[id]).is_some() { seen } else { at };
         if span(p, id).is_some_and(|(s, e, _)| s < at && e > at) {
             split(p, id, at);
         }
     }
-    shift_events(p, len, |k, t, s, id| in_scope(mode, tracks, k, t) && (s >= at || also.contains(&id)) && !keep.contains(&id));
+    let groups: HashSet<Id> = p.video_tracks.iter().flat_map(|t| &t.events).filter_map(|e| e.group).collect();
+    let with_picture: HashSet<Id> = p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.group.is_some_and(|g| groups.contains(&g))).map(|e| e.id).collect();
+    let pick = |k: Kind, t: usize, s: Time, id: Id| {
+        let from = if k == Kind::Video || with_picture.contains(&id) { seen } else { at };
+        in_scope(mode, tracks, k, t) && (s >= from || also.contains(&id)) && !keep.contains(&id)
+    };
+    let len = if whole { len } else { paced(p, len + at - seen, pick) };
+    shift_events(p, len, pick);
     shift_lanes(p, mode, tracks, at, len, false);
 }
 
 /// Trimming the end (or rate change, `stretch`); when rippling, what follows tracks the end.
 pub fn trim_end_ripple(p: &mut Project, id: Id, new_end: Time, min_len: Time, stretch: bool, mode: Ripple) {
     let group = with_group(p, id);
-    let Some((s0, e0, _)) = span(p, id) else { return };
+    // By a sound grouped with a picture, what follows goes with the picture.
+    let held = picture_among(p, &[id]).unwrap_or(id);
+    let Some((s0, e0, _)) = span(p, held) else { return };
     if stretch {
         stretch_end(p, id, new_end, min_len);
     } else {
         trim_end(p, id, new_end, min_len);
     }
-    let Some((_, e1, _)) = span(p, id) else { return };
+    let Some((_, e1, _)) = span(p, held) else { return };
     follow(p, mode, &group, s0, e0, e1 - e0);
 }
 
@@ -1524,12 +1590,14 @@ pub fn trim_end_ripple(p: &mut Project, id: Id, new_end: Time, min_len: Time, st
 /// or later) and what follows shifts by the same amount.
 pub fn trim_start_ripple(p: &mut Project, id: Id, new_start: Time, min_len: Time, mode: Ripple) {
     let group = with_group(p, id);
-    let Some((s0, e0, _)) = span(p, id) else { return };
+    // By a sound grouped with a picture, the picture stays in place.
+    let held = picture_among(p, &[id]).unwrap_or(id);
+    let Some((s0, e0, _)) = span(p, held) else { return };
     trim_start(p, id, new_start, min_len);
     if !mode.is_on() {
         return;
     }
-    let Some((s1, _, _)) = span(p, id) else { return };
+    let Some((s1, _, _)) = span(p, held) else { return };
     if s1 == s0 {
         return;
     }
@@ -1560,6 +1628,7 @@ pub fn cut_away(p: &mut Project, ids: &[Id], t: Time, before: bool, min_len: Tim
         }
     }
     let edge = cut.iter().map(|c| c.3).reduce(|a, b| if nearer(a, b) { a } else { b })?;
+    let mut landed = edge;
     if mode != Ripple::All || cut.len() == 1 {
         for (id, ..) in &cut {
             if before {
@@ -1569,9 +1638,20 @@ pub fn cut_away(p: &mut Project, ids: &[Id], t: Time, before: bool, min_len: Tim
             }
         }
     } else {
+        // The pictures lose whole frames, even if the nearest edge is that of a sound.
+        let cut_ids: Vec<Id> = cut.iter().map(|c| c.0).collect();
+        let nearest = edge;
+        let edge = match picture_among(p, &cut_ids) {
+            Some(_) if before => up(p.settings.frame_rate, edge).min(t),
+            Some(_) => t + short_of(p.settings.frame_rate, t, edge - t),
+            None => edge,
+        };
         let (a, b) = (edge.min(t), edge.max(t));
         for (id, _, _, own) in &cut {
-            if *own != edge {
+            if *own != nearest && a == b {
+                continue;
+            }
+            if *own != nearest {
                 // It goes on beyond the nearest edge: only what the others lose goes.
                 let gone: Vec<Id> = split_all(p, *id, &[a, b]).into_iter().filter(|n| span(p, *n).is_some_and(|(s, ..)| s == a)).collect();
                 delete(p, &gone);
@@ -1584,8 +1664,9 @@ pub fn cut_away(p: &mut Project, ids: &[Id], t: Time, before: bool, min_len: Tim
         let tracks: Vec<(Kind, usize)> = cut.iter().map(|c| (c.1, c.2)).collect();
         let spans: Vec<(Kind, usize, Time, Time)> = tracks.iter().map(|(k, i)| (*k, *i, a, b)).collect();
         close_gaps(p, &spans, &tracks, mode, true);
+        landed = edge;
     }
-    Some(if before && mode.is_on() { edge } else { t })
+    Some(if before && mode.is_on() { landed } else { t })
 }
 
 /// Move; when rippling, what follows the moved events on their tracks (or everywhere)
@@ -1606,7 +1687,8 @@ pub fn move_ripple(p: &mut Project, ids: &[Id], dt: Time, mode: Ripple) {
     }
     let tracks = tracks_of(p, &all.iter().copied().collect::<Vec<_>>());
     let pick = |k: Kind, t: usize, s: Time, id: Id| !all.contains(&id) && in_scope(mode, &tracks, k, t) && s >= s0;
-    let dt = earliest(p, pick).map_or(dt, |first| dt.max(Time::ZERO - first));
+    let room = earliest(p, pick).map_or(dt, |first| dt.max(Time::ZERO - first));
+    let dt = if room != dt || picture_among(p, ids).is_none() { paced(p, room, pick) } else { dt };
     shift_events(p, dt, pick);
     shift_lanes(p, mode, &tracks, s0, dt, false);
 }
@@ -1817,7 +1899,7 @@ pub fn put_transition(p: &mut Project, rt: &Runtime, point: EditPoint, transitio
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::model::*;
     use crate::render_video::{Quality, render_at};
@@ -1829,7 +1911,7 @@ mod tests {
         Time::from_seconds(x)
     }
 
-    fn project() -> (Project, Runtime, Id, Id) {
+    pub fn project() -> (Project, Runtime, Id, Id) {
         let mut p = Project::new(ProjectSettings { width: 64, height: 36, ..Default::default() });
         let clock = p.add_media("clock", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", Default::default()), width: 64, height: 36 });
         let tone = p.add_media("beep", MediaSource::AudioGenerator { generator: PluginRef::new("rveg.gen.tone", values([("length", 8.0.into())])) });

@@ -50,6 +50,11 @@ fn is_clip(target: FxTarget) -> bool {
     matches!(target, FxTarget::Event(_) | FxTarget::AudioEvent(_))
 }
 
+/// Effects of a sound: their keyframes do not need to be on frames.
+fn is_sound(target: FxTarget) -> bool {
+    matches!(target, FxTarget::AudioEvent(_) | FxTarget::AudioTrack(_) | FxTarget::Master)
+}
+
 fn owner(target: FxTarget) -> egui::Id {
     egui::Id::unique(("fx keys", target))
 }
@@ -172,7 +177,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
     let last = rows.iter().flat_map(|r| &r.1).map(|k| k.0).max().unwrap_or(Time::ZERO);
     let length = if is_clip(target) { length } else { length.max(last) };
     let local = (cursor - start).max(Time::ZERO).min(length);
-    let of = Timed { owner: owner(target), value: &chain, lanes: &|c| lanes(&rt.registry, c), head: HEAD_W, most, length, local, rate, clip: is_clip(target), paste: st.keys_clip.holds(false) };
+    let of = Timed { owner: owner(target), value: &chain, lanes: &|c| lanes(&rt.registry, c), head: HEAD_W, most, length, local, rate, free: is_sound(target), clip: is_clip(target), paste: st.keys_clip.holds(false) };
     ui.add_space(4.0);
     let mut out = st.fx_keys.show(ui, &of, &mut |ui, spot, out| {
         if spot.key.is_none() && ui.button(tr!("Stop animating this setting")).on_hover_text(tr!("Its keyframes go away; it keeps the value it has at the cursor")).clicked() {
@@ -220,7 +225,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
         st.live(n_("Keyframes"));
     }
     if let Some(t) = out.cursor {
-        st.set_cursor(crate::timeline::snap_to_frame(start + t, rate));
+        st.set_cursor(if is_sound(target) { start + t } else { crate::timeline::snap_to_frame(start + t, rate) });
     }
     if let Some(picked) = out.copy {
         copy(st, ui.ctx(), target, &picked);

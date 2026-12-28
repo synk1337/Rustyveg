@@ -115,7 +115,8 @@ fn instant(st: &State, kept: &Kept, target: FxTarget, n: usize, place: Place) ->
     if kept.whole && (kept.away || target != kept.from) || n > 1 {
         return None;
     }
-    let cursor = snap_to_frame(st.cursor, st.doc.project.settings.frame_rate);
+    let sound = matches!(target, FxTarget::AudioEvent(_) | FxTarget::AudioTrack(_) | FxTarget::Master);
+    let cursor = if sound { st.cursor } else { snap_to_frame(st.cursor, st.doc.project.settings.frame_rate) };
     match clip(st, target) {
         // Away from the clip, the cursor says nothing.
         Some((start, length)) => (start..=start + length).contains(&cursor).then(|| cursor - start),

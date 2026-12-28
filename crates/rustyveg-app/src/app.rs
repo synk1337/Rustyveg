@@ -10,6 +10,7 @@ use rveg_core::Time;
 use rveg_core::i18n::{self, n_};
 use rveg_core::{tr, trn};
 use rveg_engine::edit::{self, Kind};
+use rveg_engine::pace::{Pace, picture_among};
 use rveg_engine::pieces::{self, Piece};
 use rveg_engine::document::Damage;
 use rveg_engine::{Document, Id, Project, Quality, Runtime, document, exchange};
@@ -467,13 +468,32 @@ impl State {
         self.split_at_cursor(true);
     }
 
+    /// The time of the cursor for these clips, cut or brought there: on a frame if there is a picture
+    /// among them, right there for sounds alone.
+    pub fn cursor_for(&self, ids: &[Id]) -> Time {
+        let p = &self.doc.project;
+        self.cursor_at(if ids.is_empty() || picture_among(p, ids).is_some() { Pace::Frames(Time::ZERO) } else { Pace::Free })
+    }
+
+    pub fn cursor_at(&self, pace: Pace) -> Time {
+        // At rest, a sound is cut where the cursor is; during playback it runs between two samples.
+        pace.land(&self.doc.project.settings, Time::ZERO, self.cursor, !self.playing)
+    }
+
     fn split_at_cursor(&mut self, all: bool) {
-        let t = snap_to_frame(self.cursor, self.doc.project.settings.frame_rate);
-        let under = |p: &Project, id: Id| edit::span(p, id).is_some_and(|(s, e, _)| s < t && t < e);
-        let mut targets: Vec<Id> = self.selection.iter().copied().filter(|id| !all && under(&self.doc.project, *id)).collect();
+        let under = |p: &Project, id: Id, t: Time| edit::span(p, id).is_some_and(|(s, e, _)| s < t && t < e);
+        let p = &self.doc.project;
+        let mut t = self.cursor_for(&self.selection);
+        let mut targets: Vec<Id> = self.selection.iter().copied().filter(|id| !all && under(p, *id, t)).collect();
         if targets.is_empty() {
-            let p = &self.doc.project;
-            targets = p.video_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id)).chain(p.audio_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id))).filter(|id| under(p, *id)).collect();
+            let clips = || p.video_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id)).chain(p.audio_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id)));
+            t = self.cursor_at(Pace::Frames(Time::ZERO));
+            targets = clips().filter(|id| under(p, *id, t)).collect();
+            // Nothing but sounds there.
+            if picture_among(p, &targets).is_none() {
+                t = self.cursor_at(Pace::Free);
+                targets = clips().filter(|id| edit::audio_event(p, *id).is_some() && under(p, *id, t)).collect();
+            }
         }
         if targets.is_empty() {
             self.status = tr!("Nothing to split under the cursor").into();
@@ -483,7 +503,7 @@ impl State {
         self.doc.edit(n_("Split"), |p| {
             for id in &targets {
                 // A group member may have been cut along with the previous one.
-                if under(p, *id) {
+                if under(p, *id, t) {
                     right.extend(edit::split(p, *id, t));
                 }
             }
@@ -2880,7 +2900,7 @@ impl eframe::App for App {
             let keys = ctx.input(|i| i.modifiers);
             let place = at.filter(|_| seen).and_then(|p| self.st.templates.spots.place_at(frame, p)).map(To::Place);
             let place = place.or_else(|| Some(self.timeline.onto(&self.st, at?, keys, seen)?.into()));
-            let spot = at.filter(|_| place.is_none()).and_then(|p| self.timeline.drop_spot(&self.st, p, self.st.snapping != ctx.input(|i| i.modifiers.shift)));
+            let spot = at.filter(|_| place.is_none()).and_then(|p| self.timeline.drop_spot(&self.st, p, self.st.snapping != ctx.input(|i| i.modifiers.shift), !seen));
             self.import_for(dropped, &ctx, spot, place);
         }
         if let Some(paths) = self.st.import.take() {

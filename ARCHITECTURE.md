@@ -1863,6 +1863,24 @@ so that a small correction is a small move. Three things held it back, then let 
 strength of the magnets back. The tests move a simulated mouse by single pixels over the real timeline,
 the Pan/Crop panel and the sliders.
 
+**What moves by frames, and what does not** (module `rveg_engine::pace`). Nothing can be seen between two
+frames, so a picture goes from one to the next; a sound has no such grid, and a frame is long for it (33 ms
+at 30 fps). `Pace` says which rule an edit follows, from the clips it concerns:
+
+- `Frames`: there is a picture among them or in their groups. That picture lands on a frame, and everything
+  that goes with it moves by as much, so that a sound keeps its place against its picture, even if it is
+  between two frames.
+- `Free`: sounds alone. They stop on the place of what they are asked to join (a cut, a marker, a beat, the
+  cursor), exactly; anywhere else on the nearest sample of the project, so that a sound cut in two is
+  heard as if it had not been. The test compares both, sample by sample.
+
+This holds for moving, trimming, slipping, sliding, rolling, splitting, stretching, dropping, pasting and
+the numeric keypad, for fades, and for the points of volume, pan and velocity and the keyframes of the effects of a sound.
+The cursor, the markers and the render region stay on frames. With ripple editing on all the tracks,
+the pictures that follow a sound move too: the sound then goes by whole frames, and `edit` rounds what they
+move by up to a whole frame where the edges of the sounds are between two (a gap that closes, a clip
+put in). Tests run a dozen edits of a sound in the three scopes and check that every picture is still on a frame.
+
 ## 5. Target architecture
 
 | Layer | Proposed choice | Why |

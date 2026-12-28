@@ -7,6 +7,7 @@ use eframe::egui::{self, Key};
 use rveg_core::i18n::{self, n_};
 use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_engine::edit::{self, Kind, Ripple};
+use rveg_engine::pace::{Pace, picture_among};
 use rveg_engine::{AudioEvent, Id, Project, VideoEvent, document, subtitles};
 
 use super::{AUDIO_EXT, App, IMAGE_EXT, Pending, State, VIDEO_EXT, gigabytes, pick_media, set_group};
@@ -80,6 +81,25 @@ impl EventClip {
     /// Where the last of them ends.
     fn end(&self) -> Time {
         self.video.iter().map(|(_, e)| e.end()).chain(self.audio.iter().map(|(_, e)| e.end())).max().unwrap_or(self.origin)
+    }
+
+    /// Where they go when they are asked for at `t`, or a little after so as not to come before: the
+    /// first of the pictures on a frame.
+    fn landing(&self, rate: FrameRate, t: Time) -> Time {
+        let Some(lead) = self.video.iter().map(|(_, e)| e.start - self.origin).min() else { return t };
+        let on = snap_to_frame(t + lead, rate) - lead;
+        if on < Time::ZERO { on + rate.frame_duration() } else { on }
+    }
+
+    /// Where a copy of them follows them: right after the last one, its pictures on frames if it is a
+    /// sound that ends last.
+    fn after(&self, rate: FrameRate) -> Time {
+        let end = self.end();
+        if self.video.is_empty() || self.video.iter().any(|(_, e)| e.end() == end) {
+            return end;
+        }
+        let on = self.landing(rate, end);
+        if on < end { on + rate.frame_duration() } else { on }
     }
 
     /// Is there room for them on their tracks, at `at`?
@@ -632,16 +652,16 @@ impl App {
             }
             Cmd::NudgeFrameLeft | Cmd::NudgeFrameRight | Cmd::NudgeFiveLeft | Cmd::NudgeFiveRight | Cmd::NudgePixelLeft | Cmd::NudgePixelRight => {
                 let dir = if matches!(cmd, Cmd::NudgeFrameRight | Cmd::NudgeFiveRight | Cmd::NudgePixelRight) { 1.0 } else { -1.0 };
-                // A pixel is worth at least one frame: everything stays aligned to frames.
-                let frames = match cmd {
-                    Cmd::NudgePixelLeft | Cmd::NudgePixelRight => (self.timeline.pixel() / frame.seconds()).round().max(1.0),
-                    Cmd::NudgeFiveLeft | Cmd::NudgeFiveRight => 5.0,
-                    _ => 1.0,
+                // For a picture, a pixel is worth at least one frame ([`Pace::step`]).
+                let step = match cmd {
+                    Cmd::NudgePixelLeft | Cmd::NudgePixelRight => self.timeline.pixel(),
+                    Cmd::NudgeFiveLeft | Cmd::NudgeFiveRight => 5.0 * frame.seconds(),
+                    _ => frame.seconds(),
                 };
                 if self.st.trim_edge.is_some() {
-                    self.st.nudge_edge(frame.seconds() * frames * dir);
+                    self.st.nudge_edge(step * dir);
                 } else {
-                    self.move_selection(frame.scale(frames * dir));
+                    self.move_selection(step * dir);
                 }
             }
             Cmd::StretchFrameLeft | Cmd::StretchFrameRight => self.stretch_selection(if cmd == Cmd::StretchFrameRight { 1 } else { -1 }),
@@ -1078,7 +1098,7 @@ impl App {
             self.st.status = tr!("Nothing to copy: select events").into();
             return;
         };
-        let at = clip.end();
+        let at = clip.after(self.st.doc.project.settings.frame_rate);
         let mode = match self.st.ripple {
             _ if clip.fits(&self.st.doc.project, at) => Ripple::Off,
             Ripple::Off => Ripple::Tracks,
@@ -1142,8 +1162,15 @@ impl App {
             return;
         }
         let p = &self.st.doc.project;
-        let rate = p.settings.frame_rate;
-        let at = snap_to_frame(self.st.cursor, rate);
+        let mode = if !insert {
+            Ripple::Off
+        } else if self.st.ripple.is_on() {
+            self.st.ripple
+        } else {
+            Ripple::Tracks
+        };
+        let pace = Pace::placing(p, clip.video.is_empty(), mode, self.st.cursor);
+        let at = clip.landing(p.settings.frame_rate, self.st.cursor_at(pace));
         let clicked = self.st.aimed.filter(|a| a.since_copy).and_then(|a| {
             let track = match a.kind {
                 Kind::Video => p.video_tracks.iter().position(|t| t.id == a.track),
@@ -1153,13 +1180,6 @@ impl App {
         });
         let (dv, da) = clip.shifts(p, at, self.st.selected_track.or(clicked), insert);
         let clip = clip.clone();
-        let mode = if !insert {
-            Ripple::Off
-        } else if self.st.ripple.is_on() {
-            self.st.ripple
-        } else {
-            Ripple::Tracks
-        };
         let mut created = Vec::new();
         self.st.doc.edit(if insert { n_("Paste insert") } else { n_("Paste") }, |p| {
             created = clip.place(p, at, (dv, da));
@@ -1204,15 +1224,14 @@ impl App {
 
     /// Alt+[ / Alt+]: start (or end) of the selected events at the cursor.
     fn trim_to_cursor(&mut self, start: bool) {
-        let rate = self.st.doc.project.settings.frame_rate;
-        let t = snap_to_frame(self.st.cursor, rate);
+        let t = self.st.cursor_for(&self.st.selection);
         let p = &self.st.doc.project;
         let ids: Vec<Id> = self.st.selection.iter().copied().filter(|id| edit::span(p, *id).is_some_and(|(s, e, _)| s < t && t < e)).collect();
         if ids.is_empty() {
             self.st.status = tr!("Place the cursor inside a selected event").into();
             return;
         }
-        let (min, ripple) = (rate.frame_duration(), self.st.ripple);
+        let (min, ripple) = (shortest(p, &ids), self.st.ripple);
         self.st.trim(if start { n_("Trim start to cursor") } else { n_("Trim end to cursor") }, |p| {
             edit::cut_away(p, &ids, t, start, min, ripple);
         });
@@ -1221,21 +1240,21 @@ impl App {
     /// Q / W of Premiere and CapCut: what the clip has before (or after) the cursor goes and the gap
     /// closes, whether ripple editing is on or not. The selection, otherwise [`App::clip_here`].
     fn cut_away(&mut self, before: bool) {
-        let rate = self.st.doc.project.settings.frame_rate;
-        let t = snap_to_frame(self.st.cursor, rate);
-        let inside = |id: &Id| edit::span(&self.st.doc.project, *id).is_some_and(|(s, e, _)| s < t && t < e);
-        let mut ids: Vec<Id> = self.st.selection.iter().copied().filter(inside).collect();
-        if ids.is_empty() {
-            ids.extend(self.clip_here().filter(inside));
+        let inside = |id: &Id, t: Time| edit::span(&self.st.doc.project, *id).is_some_and(|(s, e, _)| s < t && t < e);
+        let mut t = self.st.cursor_for(&self.st.selection);
+        let mut ids: Vec<Id> = self.st.selection.iter().copied().filter(|id| inside(id, t)).collect();
+        if let Some(id) = self.clip_here().filter(|_| ids.is_empty()) {
+            t = self.st.cursor_for(&[id]);
+            ids.extend(Some(id).filter(|id| inside(id, t)));
         }
         if ids.is_empty() {
             self.st.status = tr!("Place the cursor inside a clip").into();
             return;
         }
         let ripple = if self.st.ripple.is_on() { self.st.ripple } else { self.st.ripple_scope };
-        let mut at = None;
+        let (mut at, min) = (None, shortest(&self.st.doc.project, &ids));
         self.st.trim(if before { n_("Remove what is before the cursor") } else { n_("Remove what is after the cursor") }, |p| {
-            at = edit::cut_away(p, &ids, t, before, rate.frame_duration(), ripple);
+            at = edit::cut_away(p, &ids, t, before, min, ripple);
         });
         // The picture of the cursor is now where the clip begins.
         if let Some(at) = at.filter(|_| before) {
@@ -1247,10 +1266,10 @@ impl App {
     /// track; otherwise the picture on top, then the first sound.
     fn clip_here(&self) -> Option<Id> {
         let p = &self.st.doc.project;
-        let t = snap_to_frame(self.st.cursor, p.settings.frame_rate);
+        let (t, heard) = (snap_to_frame(self.st.cursor, p.settings.frame_rate), self.st.cursor);
         // Where two of them overlap, the one that begins last.
         let video = |i: usize| p.video_tracks.get(i)?.events.iter().rev().find(|e| e.start <= t && t < e.end()).map(|e| e.id);
-        let audio = |i: usize| p.audio_tracks.get(i)?.events.iter().rev().find(|e| e.start <= t && t < e.end()).map(|e| e.id);
+        let audio = |i: usize| p.audio_tracks.get(i)?.events.iter().rev().find(|e| e.start <= heard && heard < e.end()).map(|e| e.id);
         let chosen = self.st.selected_track.and_then(|(kind, i)| if kind == Kind::Video { video(i) } else { audio(i) });
         chosen.or_else(|| (0..p.video_tracks.len()).find_map(video)).or_else(|| (0..p.audio_tracks.len()).find_map(audio))
     }
@@ -1310,8 +1329,8 @@ impl App {
             self.st.status = tr!("Select an event to trim it with the keyboard").into();
             return;
         };
-        let (rate, ripple) = (p.settings.frame_rate, self.st.ripple);
-        let (t, min) = (snap_to_frame(self.st.cursor, rate), rate.frame_duration());
+        let ripple = self.st.ripple;
+        let (t, min) = (self.st.cursor_for(&[id]), shortest(p, &[id]));
         self.st.trim(if left { n_("Trim start to cursor") } else { n_("Trim end to cursor") }, |p| {
             if left {
                 edit::trim_start_ripple(p, id, t, min, ripple);
@@ -1387,13 +1406,15 @@ impl App {
         }
     }
 
-    /// Numpad 1 / 3 / 4 / 6 outside trimming: moves the selected events.
-    fn move_selection(&mut self, dt: Time) {
-        if self.st.selection.is_empty() {
+    /// Numpad 1 / 3 / 4 / 6 outside trimming: moves the selected events by `dt` seconds, at their pace.
+    fn move_selection(&mut self, dt: f64) {
+        let (ids, ripple) = (self.st.selection.clone(), self.st.ripple);
+        let Some(first) = ids.first() else {
             self.st.status = tr!("Select the events to move").into();
             return;
-        }
-        let (ids, ripple) = (self.st.selection.clone(), self.st.ripple);
+        };
+        let p = &self.st.doc.project;
+        let dt = Pace::moving(p, &ids, *first, ripple).step(&p.settings, Time::from_seconds(dt));
         self.st.doc.edit(n_("Move"), |p| edit::move_ripple(p, &ids, dt, ripple));
     }
 
@@ -1672,19 +1693,18 @@ impl App {
 
 impl State {
     /// Keyboard trimming: the chosen edge moves forward (or back) by `dt` seconds, by at least one
-    /// frame. The cursor follows it, to see the edge's frame.
+    /// frame; that of a sound alone, by exactly that. The cursor follows it, to see the edge's frame.
     pub fn nudge_edge(&mut self, dt: f64) {
         let Some((id, left)) = self.trim_edge else { return };
-        let rate = self.doc.project.settings.frame_rate;
-        let Some((s, e, _)) = edit::span(&self.doc.project, id) else {
+        let p = &self.doc.project;
+        let Some((s, e, _)) = edit::span(p, id) else {
             self.trim_edge = None;
             return;
         };
-        let frames = (dt / rate.frame_duration().seconds()).round() as i64;
-        let frames = if frames == 0 { dt.signum() as i64 } else { frames };
-        let edge = snap_to_frame(if left { s } else { e }, rate);
-        let t = rate.time_of_frame(rate.frame_at(edge) + frames).max(Time::ZERO);
-        let (min, ripple) = (rate.frame_duration(), self.ripple);
+        let (edge, ripple) = (if left { s } else { e }, self.ripple);
+        let pace = Pace::edge(p, &[id], edge, ripple, e);
+        let t = pace.land(&p.settings, edge, edge + pace.step(&p.settings, Time::from_seconds(dt)), true).max(Time::ZERO);
+        let (min, seen) = (pace.least(&p.settings), picture_among(p, &[id]).is_some());
         self.trim(n_("Keyboard trim"), |p| {
             if left {
                 edit::trim_start_ripple(p, id, t, min, ripple);
@@ -1693,9 +1713,14 @@ impl State {
             }
         });
         if let Some((s, e, _)) = edit::span(&self.doc.project, id) {
-            self.set_cursor(if left { s } else { (e - min).max(s) });
+            self.set_cursor(if left { s } else if seen { (e - min).max(s) } else { e });
         }
     }
+}
+
+/// The shortest these clips get, cut at the cursor.
+fn shortest(p: &Project, ids: &[Id]) -> Time {
+    Pace::edge(p, ids, Time::ZERO, Ripple::Off, Time::ZERO).least(&p.settings)
 }
 
 /// Edges of the events of `id`'s track, in time order: (time, event, start?).
@@ -1911,6 +1936,60 @@ mod tests {
         st.selection.clear();
         st.settle_clip_region();
         assert!(st.region.is_some());
+    }
+
+    /// From the keyboard: a sound alone by what is asked for, a picture by whole frames.
+    #[test]
+    fn a_sound_is_trimmed_and_cut_where_it_is_asked() {
+        let mut st = crate::app::State::new(rveg_engine::Document::new(rveg_engine::demo::build()));
+        let (sound, picture) = (st.doc.project.audio_tracks[1].events[0].id, st.doc.project.video_tracks[1].events[0].id);
+        let end = |st: &State, id: Id| edit::span(&st.doc.project, id).unwrap().1;
+        let was = (end(&st, sound), end(&st, picture));
+        let frame = st.doc.project.settings.frame_rate.frame_duration();
+        for (id, was, step) in [(sound, was.0, Time::from_millis(2)), (picture, was.1, frame)] {
+            st.trim_edge = Some((id, false));
+            st.nudge_edge(-0.002);
+            assert_eq!(was - end(&st, id), step);
+            st.nudge_edge(-frame.seconds());
+            assert_eq!(was - end(&st, id), step + frame, "a frame, wherever it was");
+        }
+        // The cursor between two frames, as on the edge of a sound.
+        let at = Time::from_millis(517);
+        st.selection = vec![sound];
+        st.set_cursor(at);
+        st.split_at_cursor(false);
+        assert_eq!(end(&st, sound), at);
+        // With pictures, everything is cut on the frame.
+        st.doc.undo();
+        st.selection.clear();
+        st.set_cursor(at);
+        st.split_all_tracks();
+        assert_eq!((end(&st, sound), end(&st, picture)), (snap_to_frame(at, FrameRate::FPS_30), snap_to_frame(at, FrameRate::FPS_30)));
+    }
+
+    /// Clips copied keep their gaps, and their first picture lands on a frame.
+    #[test]
+    fn pasted_pictures_land_on_frames() {
+        let mut p = rveg_engine::demo::build();
+        let rate = p.settings.frame_rate;
+        // A sound just before its picture, by a third of a frame.
+        p.audio_tracks[1].events[0].start = Time::from_millis(989);
+        let copied = |video: &[VideoEvent]| EventClip { video: video.iter().map(|e| (1, e.clone())).collect(), audio: vec![(1, p.audio_tracks[1].events[0].clone())], origin: Time::from_millis(989) };
+        let mut picture = p.video_tracks[1].events[0].clone();
+        (picture.start, picture.length) = (Time::from_seconds(1.0), Time::from_seconds(1.0));
+        let both = copied(std::slice::from_ref(&picture));
+        for t in [0.0, 0.001, 1.017, 2.0, 7.49] {
+            let t = Time::from_seconds(t);
+            let first = both.landing(rate, t) + Time::from_millis(11);
+            assert_eq!(snap_to_frame(first, rate), first, "at {t}");
+            assert!((both.landing(rate, t) - t).0.abs() <= rate.frame_duration().0 && both.landing(rate, t) >= Time::ZERO, "at {t}");
+        }
+        // Once more after itself: never over it, and the pictures on frames.
+        let after = both.after(rate);
+        assert!(after >= both.end() && after - both.end() <= rate.frame_duration());
+        assert_eq!(snap_to_frame(after + Time::from_millis(11), rate), after + Time::from_millis(11));
+        let alone = copied(&[]);
+        assert_eq!((alone.landing(rate, Time::from_millis(517)), alone.after(rate)), (Time::from_millis(517), alone.end()));
     }
 
     #[test]

@@ -168,6 +168,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   see on the clip, as smooth on the way down as on the way up. Older projects keep their timing to the frame.
 - **Moves by one pixel**: points, keyframes, clip edges, frames and sliders follow the mouse at
   once, from the exact spot you took them. Prefer a little resistance against moves by accident? One box in the Edit menu.
+- **Sounds go anywhere** *(next version)*: a picture moves from frame to frame, a sound does not have to. Its place, its
+  edges, its cuts, its fades and its points go right where you put them, and a sound grouped with its picture stays in sync with it.
 - Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.

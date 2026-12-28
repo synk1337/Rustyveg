@@ -204,6 +204,8 @@ pub struct Timed<'a, D> {
     pub length: Time,
     pub local: Time,
     pub rate: FrameRate,
+    /// Of a sound: its keyframes go anywhere, not only on frames.
+    pub free: bool,
     /// Over a clip, else over the whole project (a track, an output).
     pub clip: bool,
     /// Keyframes copied can be pasted here.
@@ -511,7 +513,7 @@ impl<D: Clone> KeysView<D> {
         self.px_per_sec = (pps > fit * 1.0001).then_some(pps);
         let x_of = |t: f64| lanes.left() + PAD + ((t - scroll) * pps as f64) as f32;
         let t_of = |x: f32| Time::from_seconds((scroll + ((x - lanes.left() - PAD) / pps) as f64).clamp(0.0, len));
-        let snap = |t: Time| snap_to_frame(t, rate).min(of.length);
+        let snap = |t: Time| if of.free { t } else { snap_to_frame(t, rate) }.min(of.length);
 
         let painter = ui.painter_at(area);
         painter.rect_filled(Rect::from_min_max(area.min, lanes.max), 0.0, BG);
