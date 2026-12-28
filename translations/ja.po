@@ -1029,6 +1029,10 @@ msgstr "プロジェクトと同じ"
 msgid "As in the project ({fps})"
 msgstr "プロジェクトと同じ ({fps})"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "As it was recorded"
+msgstr "録音されたまま"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "As large as its own proportions ask"
 msgstr "映像の縦横比に合った大きさ"
@@ -1308,6 +1312,10 @@ msgstr "小節の頭を 1 拍後ろへ"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Bars, motion blur, flips"
 msgstr "帯、モーションブラー、反転"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Bass"
+msgstr "ベース"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
@@ -2337,7 +2345,7 @@ msgstr "ビデオイベントの「fx」アイコン、またはトラックや�
 msgid "Click to fold or unfold"
 msgstr "クリックで折りたたみ／展開"
 
-#: crates/rustyveg-app/src/align_ui.rs
+#: crates/rustyveg-app/src/align_ui.rs crates/rustyveg-app/src/separate_ui.rs
 msgid "Click to stop"
 msgstr "クリックで停止"
 
@@ -3994,7 +4002,7 @@ msgstr "ドラム音"
 msgid "Drum roll"
 msgstr "ドラムロール"
 
-#: crates/rveg-audio/src/sounds.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/apart.rs
 msgid "Drums"
 msgstr "ドラム"
 
@@ -4654,7 +4662,7 @@ msgstr "スポイト：ホワイトバランス"
 msgid "FFmpeg not found: install it (winget install Gyan.FFmpeg) or set its folder in RUSTYVEG_FFMPEG"
 msgstr "FFmpeg が見つかりません：インストールする（winget install Gyan.FFmpeg）か、RUSTYVEG_FFMPEG にそのフォルダーを設定してください"
 
-#: crates/rveg-media/src/encode.rs
+#: crates/rveg-media/src/encode.rs crates/rveg-media/src/tracks.rs
 msgid "FFmpeg stopped"
 msgstr "FFmpeg が停止しました"
 
@@ -5260,6 +5268,18 @@ msgstr "フォント"
 msgid "For a modest computer: a few more mistakes"
 msgstr "性能が控えめなコンピューター向け：誤りが少し増えます"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a song, with a track for each"
+msgstr "曲向け。それぞれが専用のトラックに入ります"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a song: without the voice, or the voice alone"
+msgstr "曲向け：声なし、または声だけ"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a video: someone speaks over music, shots, steps, explosions. Each goes on its own track"
+msgstr "ビデオ向け：音楽、銃声、足音、爆発音に声が重なっているとき。それぞれが専用のトラックに入ります"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "For all videos"
 msgstr "すべての動画"
@@ -5276,7 +5296,7 @@ msgstr "重い動画のみ"
 msgid "For the selected keyframes, or all of them if none is selected."
 msgstr "選択したキーフレームに適用します。何も選択していなければすべてに適用します。"
 
-#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/separate_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "選択した {n} 個のクリップに"
@@ -6585,6 +6605,10 @@ msgstr "インストールして再起動"
 #: crates/rustyveg-app/src/update.rs
 msgid "Installed version: {version}"
 msgstr "インストール済みのバージョン：{version}"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Instruments"
+msgstr "楽器"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Intense burn"
@@ -8300,7 +8324,7 @@ msgstr "音にトーンを掛け合わせ、金属的・ロボット的な声に
 msgid "Multiply"
 msgstr "乗算"
 
-#: crates/rveg-audio/src/presets.rs crates/rveg-engine/src/starters.rs
+#: crates/rveg-audio/src/presets.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/starters.rs
 msgid "Music"
 msgstr "音楽"
 
@@ -9551,6 +9575,14 @@ msgstr "元の色"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "Original pitch"
 msgstr "元のピッチ"
+
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/separate_ui.rs
+msgid "Original sound"
+msgstr "元の音声"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Other instruments"
+msgstr "その他の楽器"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
@@ -12141,6 +12173,22 @@ msgstr "感度"
 msgid "Sentences"
 msgstr "文ごと"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separate its sound"
+msgstr "音声を分離"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separate the sound"
+msgstr "音声を分離"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Separated from the original sound by the AI engine: with it, it is heard twice"
+msgstr "AI エンジンが元の音声から分離したものです。元の音声と一緒に使うと二重に聞こえます"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separating the sound of “{name}”: {percent}%"
+msgstr "「{name}」の音声を分離中：{percent}%"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Sepia"
 msgstr "セピア"
@@ -12858,7 +12906,7 @@ msgstr "速度を変えたときの音"
 msgid "Sound effect"
 msgstr "効果音"
 
-#: crates/rustyveg-app/src/dock.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/sounds.rs
+#: crates/rustyveg-app/src/dock.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/sounds.rs
 msgid "Sound effects"
 msgstr "効果音"
 
@@ -12869,6 +12917,11 @@ msgstr "効果音ライブラリ"
 #: crates/rveg-engine/src/starters.rs
 msgid "Sound of the clips"
 msgstr "クリップの音声"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Sound of {n} clip separated, each part on its own track"
+msgid_plural "Sound of {n} clips separated, each part on its own track"
+msgstr[0] "{n} 個のクリップの音声を分離しました。それぞれが専用のトラックに入っています"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Sound only"
@@ -13326,6 +13379,10 @@ msgstr "停止します。次回はここから続きをダウンロードしま
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Stopped: nothing was moved"
 msgstr "停止しました：何も移動していません"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Stopped: the sound stays as it is"
+msgstr "停止しました。音声はそのままです"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
@@ -14388,6 +14445,10 @@ msgstr "Discord で許可されるサイズ"
 msgid "The soft light around the source, from a hot core to a wide haze"
 msgstr "光源を包むやわらかな光。熱い中心から広いもやまで"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "The sound could not be separated: {error}"
+msgstr "音声を分離できませんでした：{error}"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
 msgstr "音声は映像の速度に従いません。通常どおり再生され、映像とは同期しなくなります"
@@ -14709,7 +14770,7 @@ msgstr "このクリップ自体が別のクリップの対象に追従してい
 msgid "This copy of Rustyveg came without it."
 msgstr "この Rustyveg には含まれていません。"
 
-#: crates/rustyveg-app/src/cutouts.rs
+#: crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/separate_ui.rs
 msgid "This copy of Rustyveg came without the AI engine"
 msgstr "この Rustyveg には AI エンジンが含まれていません"
 
@@ -15706,9 +15767,13 @@ msgstr "ビビッド"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "肌の色を飽和させない鮮やかな色（自然な彩度）、メリハリのあるコントラスト。"
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-engine/src/apart.rs
 msgid "Voice"
 msgstr "声"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice and instruments"
+msgstr "声と楽器"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice changer"
@@ -15721,6 +15786,14 @@ msgstr "声の明瞭さ"
 #: crates/rveg-audio/src/voice.rs
 msgid "Voice cleanup"
 msgstr "声のクリーンアップ"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice, drums, bass and other instruments"
+msgstr "声、ドラム、ベース、その他の楽器"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice, music and sound effects"
+msgstr "声、音楽、効果音"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
@@ -16495,7 +16568,7 @@ msgstr "ffmpeg：エラー出力がありません"
 msgid "ffmpeg: no output"
 msgstr "ffmpeg：出力がありません"
 
-#: crates/rveg-media/src/probe.rs
+#: crates/rveg-engine/src/apart.rs crates/rveg-media/src/probe.rs
 msgid "file not found"
 msgstr "ファイルが見つかりません"
 
@@ -16755,6 +16828,10 @@ msgstr "共通の音声がないためそのまま：{names}"
 msgid "nothing to encode"
 msgstr "エンコードするものがありません"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "nothing was heard for: {names}"
+msgstr "何も聞こえなかったもの：{names}"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "of the timeline to fill it, or with Alt on any clip to replace it; right-click a clip: “Replace the clip…”"
 msgstr "クリップをドロップすると入り、Alt を押しながらクリップにドロップすると差し替わります。クリップを右クリック：「クリップを差し替える…」"
@@ -16835,6 +16912,10 @@ msgstr "「{name}」と同じ"
 #: crates/rustyveg-app/src/app.rs
 msgid "secondary layers and windows (placed in the preview), windows that follow an object; before / after"
 msgstr "セカンダリレイヤーとウィンドウ（プレビュー上に配置）、対象に追従するウィンドウ。適用前 / 適用後"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "separated"
+msgstr "分離済み"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "several clips selected, right-click: “Stack as takes”"
@@ -16954,6 +17035,10 @@ msgstr "プロキシを書き込めませんでした（{error}）"
 msgid "the render crashed"
 msgstr "レンダリングがクラッシュしました"
 
+#: crates/rveg-engine/src/apart.rs
+msgid "the separated sounds cannot be read: {error} ({file})"
+msgstr "分離した音声を読み込めません：{error}（{file}）"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the smallest files, recent devices"
 msgstr "最小のファイル、新しい機器向け"
@@ -17035,7 +17120,7 @@ msgstr "予期しない応答です"
 msgid "unknown argument: {arg}"
 msgstr "不明な引数：{arg}"
 
-#: crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
+#: crates/rustyveg-app/src/separate_ui.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "不明なエラー"
 
@@ -17112,6 +17197,14 @@ msgstr[0] "ビデオ：{done}/{total} フレーム"
 msgid "video: {frames} frame in {seconds} s ({fps} fps) → {file}"
 msgid_plural "video: {frames} frames in {seconds} s ({fps} fps) → {file}"
 msgstr[0] "ビデオ：{frames} フレームを {seconds} 秒で処理（{fps} fps）→ {file}"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "voice, instruments"
+msgstr "声、楽器"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "voice, music, effects"
+msgstr "声、音楽、効果音"
 
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "waiting"
@@ -17428,6 +17521,11 @@ msgstr[0] "{n} クリップを作品に配置しました"
 msgid "{n} clip played one side of a stereo sound: both are heard, in the middle."
 msgid_plural "{n} clips played one side of a stereo sound: both are heard, in the middle."
 msgstr[0] "{n} クリップはステレオの片側だけを鳴らしていました：両側が中央で聞こえます。"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "{n} clip plays its original sound again"
+msgid_plural "{n} clips play their original sound again"
+msgstr[0] "{n} 個のクリップが元の音声に戻りました"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "{n} clip put back; the timeline stays in the project's media"

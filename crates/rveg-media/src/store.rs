@@ -557,7 +557,7 @@ impl Kept {
                 Some(Aside::Same(k)) => (4, k as u32),
                 Some(Aside::Within(k)) => (5, k as u32),
                 // Known without listening.
-                Some(Aside::Language) => return,
+                Some(Aside::Language | Aside::Part(_)) => return,
             };
             let _ = write_at(&s.0.file, &[kind.to_le_bytes(), number.to_le_bytes()].concat(), ASIDE);
         }

@@ -183,6 +183,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - 90 built-in sound effects, all made by Rustyveg itself, that snap by the moment they strike.
 - **Clean a voice with one click** *(next version)*: the hiss, the fan, the keyboard and the street go away behind it. The AI is
   included, runs on your computer, and is heard at once.
+- **Separate a sound into its parts** *(next version)*: the voice, the music and the sound effects of a video, or the
+  voice and the instruments of a song, each on its own track. The AI is included and runs on your computer: about 10 seconds
+  for a minute of video with an RTX 5070.
 - 23 audio effects, among them a de-esser, a compressor and a reverb, and a mixer.
 
 **Compositing**
@@ -276,7 +279,7 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Cut out a person or an object with one click *(next version)*
 - [x] Voice cleanup: hiss, fan and keyboard go away behind a voice *(next version)*
 - [x] Slow motion made by AI, cleaner when things move fast *(next version)*
-- [ ] Voice and music separation, if the license of the models allows it
+- [x] Separate the voice, the music and the sound effects of a video, or the voice and the instruments of a song *(next version)*
 
 Nothing is sent online: the models run on your computer.
 

@@ -42,6 +42,8 @@ enum Stored {
     /// The scale of each number given (32 bits), then the weights, along their first side (`true`) or
     /// their last one.
     Eighths(bool),
+    /// The same with a scale for each line: all their sides but the last.
+    Rows,
     Same(Kind),
 }
 
@@ -83,29 +85,37 @@ pub(crate) fn halved(t: &Tensor) -> Tensor {
     }
 }
 
-/// Along which side the scales go: a scale for each number the weights give. `None`: they stay.
-fn along(t: &Tensor) -> Option<bool> {
+/// How they are to be rounded: a scale for each number the weights give. `None`: they stay.
+fn along(t: &Tensor) -> Option<Stored> {
     let n = t.shape().iter().product::<usize>();
     match t.shape() {
         // Of a product of tables, the columns; of a convolution, its filters.
-        [_, _] if n >= FEW => Some(false),
-        [filters, ..] if t.shape().len() == 4 && n >= FEW && n / filters >= 64 => Some(true),
+        [_, _] if n >= FEW => Some(Stored::Eighths(false)),
+        // Of what remembers, the lines.
+        [_, _, wide] if n >= FEW && *wide >= 64 => Some(Stored::Rows),
+        [filters, ..] if t.shape().len() == 4 && n >= FEW && n / filters >= 64 => Some(Stored::Eighths(true)),
         _ => None,
     }
 }
 
 /// For each number of a table of weights, which scale it has.
-fn scale_of(shape: &[usize], first: bool) -> (usize, impl Fn(usize) -> usize) {
+fn scale_of(shape: &[usize], stored: Stored) -> (usize, impl Fn(usize) -> usize) {
     let n = shape.iter().product::<usize>();
-    let scales = if first { shape[0] } else { shape[shape.len() - 1] };
-    let each = n / scales.max(1);
-    (scales, move |i| if first { i / each } else { i % scales })
+    let last = shape.last().map_or(1, |n| (*n).max(1));
+    let (scales, by_line) = match stored {
+        Stored::Eighths(true) => (shape[0], true),
+        Stored::Rows => (n / last, true),
+        _ => (last, false),
+    };
+    let each = (n / scales.max(1)).max(1);
+    (scales, move |i| if by_line { i / each } else { i % scales })
 }
 
-fn rounded(t: &Tensor) -> (Stored, Vec<u8>) {
+/// `fine`: not to eight bits.
+fn rounded(t: &Tensor, fine: bool) -> (Stored, Vec<u8>) {
     let Some(v) = t.as_f32() else { return (Stored::Same(t.kind()), t.bytes().to_vec()) };
-    let Some(first) = along(t) else { return (Stored::Halves, halved(t).bytes().to_vec()) };
-    let (scales, of) = scale_of(t.shape(), first);
+    let Some(stored) = along(t).filter(|_| !fine) else { return (Stored::Halves, halved(t).bytes().to_vec()) };
+    let (scales, of) = scale_of(t.shape(), stored);
     let mut most = vec![0f32; scales];
     for (i, v) in v.iter().enumerate() {
         most[of(i)] = most[of(i)].max(v.abs());
@@ -113,7 +123,7 @@ fn rounded(t: &Tensor) -> (Stored, Vec<u8>) {
     let scale: Vec<f32> = most.iter().map(|m| if *m > 0.0 { m / 127.0 } else { 1.0 }).collect();
     let mut out: Vec<u8> = scale.iter().flat_map(|s| s.to_le_bytes()).collect();
     out.extend(v.iter().enumerate().map(|(i, v)| (v / scale[of(i)]).round() as i8 as u8));
-    (Stored::Eighths(first), out)
+    (stored, out)
 }
 
 /// Models in one file, each with its name.
@@ -136,7 +146,7 @@ pub(crate) fn pack_with(models: &[(&str, Graph, Option<Graph>)]) -> Result<Vec<u
         let graph = put(&g.without_weights());
         let halves = halves.as_ref().map(|g| put(&g.without_weights()));
         let weights = g.weights.iter().map(|(name, t)| {
-            let (stored, bytes) = rounded(t);
+            let (stored, bytes) = rounded(t, g.fine.contains(name));
             let (at, len) = put(&bytes);
             Weight { name: name.clone(), shape: t.shape().to_vec(), stored, at, len }
         }).collect();
@@ -201,11 +211,11 @@ fn read(shape: &[usize], stored: Stored, bytes: &[u8], halves: bool) -> Option<T
             let v = halves_of(bytes);
             (v.len() == n).then(|| if halves { Tensor::f16(shape, &v) } else { Tensor::f32(shape, &v.iter().map(|h| whole(*h)).collect::<Vec<_>>()) })
         }
-        Stored::Eighths(first) => {
+        Stored::Eighths(_) | Stored::Rows => {
             if shape.is_empty() || n == 0 {
                 return None;
             }
-            let (scales, of) = scale_of(shape, first);
+            let (scales, of) = scale_of(shape, stored);
             let (scale, v) = bytes.split_at_checked(scales * 4)?;
             let scale: Vec<f32> = scale.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
             let all = v.iter().enumerate().map(|(i, v)| f32::from(*v as i8) * scale[of(i)]);

@@ -35,10 +35,11 @@ pub struct Described {
     pub left: Left,
 }
 
-/// The edit of `p`, the open timeline first. `facts`: what its files say; `base`: the folder the
-/// paths of the project start from; `list`: for an edit decision list, that says much less.
-pub fn describe(p: &Project, facts: &HashMap<Id, Facts>, base: Option<&Path>, list: bool) -> Described {
-    let mut d = Describer { p, known: facts, base, list, registry: Registry::builtin(), out: Described { edit: Edit::default(), facts: Vec::new(), left: Left::default() }, media_at: HashMap::new(), sequence_at: HashMap::new() };
+/// The edit of `p`, the open timeline first. `facts`: what its files say; `of`: the recording each file of
+/// separated sounds comes from; `base`: the folder the paths of the project start from; `list`: for an edit
+/// decision list, that says much less.
+pub fn describe(p: &Project, facts: &HashMap<Id, Facts>, of: &HashMap<Id, Id>, base: Option<&Path>, list: bool) -> Described {
+    let mut d = Describer { p, known: facts, of, base, list, registry: Registry::builtin(), out: Described { edit: Edit::default(), facts: Vec::new(), left: Left::default() }, media_at: HashMap::new(), sequence_at: HashMap::new() };
     let name = p.open_timeline.and_then(|id| p.media_item(id)).map(|m| m.name.clone()).unwrap_or_default();
     d.sequence((p.open_timeline, None), name);
     let left = &mut d.out.left;
@@ -148,6 +149,7 @@ struct Shown<'a> {
 struct Describer<'a> {
     p: &'a Project,
     known: &'a HashMap<Id, Facts>,
+    of: &'a HashMap<Id, Id>,
     base: Option<&'a Path>,
     list: bool,
     registry: Registry,
@@ -575,7 +577,7 @@ impl<'a> Describer<'a> {
         (clip.fade_in, clip.fade_out) = (passage(e.fade_in), passage(e.fade_out));
         clip.into = Some(Passage { length: Time::ZERO, look: None, curve: e.transition_curve });
         let shown = Shown { source, size: None, rate: facts.rate, length: facts.length.map(Time::seconds).filter(|l| *l > 0.0), still: false, run, camera: None, alpha: 1.0 };
-        let group = e.group.map(|g| (g, e.media));
+        let group = e.group.map(|g| (g, self.of.get(&e.media).copied().unwrap_or(e.media)));
         self.cut(&clip, &shown, false, &times, group, false, clips);
     }
 

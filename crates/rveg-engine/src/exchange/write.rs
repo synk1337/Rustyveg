@@ -38,6 +38,9 @@ pub fn is_written(path: &Path) -> bool {
 /// [`settled`]; `base`: the folder its paths start from; `step`: how many of its files were looked
 /// at, of how many.
 pub fn write(p: &Project, base: Option<&Path>, to: &Path, step: &(dyn Fn(usize, usize) + Sync)) -> Result<Written, String> {
+    // What was taken apart of a sound is in a file of its own.
+    let apart = crate::apart::as_files(p);
+    let (p, of) = apart.as_ref().map_or((p, Default::default()), |(p, of)| (p, of.clone()));
     let seen = p.shown_in(p.open_timeline);
     let files: Vec<(Id, PathBuf)> = p
         .media
@@ -51,7 +54,7 @@ pub fn write(p: &Project, base: Option<&Path>, to: &Path, step: &(dyn Fn(usize, 
     let paths: Vec<Option<PathBuf>> = files.iter().map(|f| Some(f.1.clone()).filter(|p| p.is_file())).collect();
     let facts: HashMap<Id, Facts> = files.iter().map(|f| f.0).zip(facts_of(&paths, step)).filter_map(|(id, f)| Some((id, f?))).collect();
     let list = to.extension().is_some_and(|e| e.eq_ignore_ascii_case("edl"));
-    let mut d = describe(p, &facts, base, list);
+    let mut d = describe(p, &facts, &of, base, list);
     let stem = to.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let main = &mut d.edit.sequences[d.edit.main];
     if main.name.is_empty() {
@@ -192,7 +195,7 @@ mod tests {
 
     /// `p` written then read again: what was written, what is read, the project it makes.
     fn trip(p: &Project, facts: &HashMap<Id, Facts>) -> (Described, Edit, Project) {
-        let d = describe(p, facts, None, false);
+        let d = describe(p, facts, &HashMap::new(), None, false);
         let text = write_fcp7::write(&d);
         let back = of_text(&text, "x", None).unwrap_or_else(|e| panic!("{e}\n{text}"));
         let found: Vec<build::Found> = back.media.iter().map(|m| (Some(m.path.clone()), p.media.iter().find(|i| i.name == m.name).and_then(|i| facts.get(&i.id).cloned()))).collect();
@@ -271,7 +274,7 @@ mod tests {
         // Picture 270 at the first instant, 241 at the last one.
         assert_eq!((e.source_seconds(Time::ZERO) * 30.0).round(), 270.0);
         track(&mut p, "V", vec![e]);
-        let text = write_fcp7::write(&describe(&p, &facts, None, false));
+        let text = write_fcp7::write(&describe(&p, &facts, &HashMap::new(), None, false));
         assert!(text.contains("<value>TRUE</value>") && text.contains("<when>329</when>") && text.contains("<value>271</value>"), "{text}");
         let made = trip(&p, &facts).2;
         assert_eq!((made.video_tracks[0].events[0].source_seconds(Time::ZERO) * 30.0).floor(), 270.0);
@@ -368,7 +371,7 @@ mod tests {
         // The camera had not started yet: it stays a timeline.
         let early = VideoEvent { camera: Some(camera), ..clip(&mut p, inside, 7.0, 3.0, 0.0) };
         track(&mut p, "V", vec![whole, shot, early]);
-        let d = describe(&p, &facts, None, false);
+        let d = describe(&p, &facts, &HashMap::new(), None, false);
         let clips = &d.edit.sequences[0].video[0].clips;
         assert!(matches!(clips[0].source, Source::Sequence(1)) && matches!(clips[2].source, Source::Sequence(2)));
         // The film of the camera itself, 5 s in the timeline being 6 s in it.
@@ -435,7 +438,7 @@ mod tests {
         let mut t = AudioTrack::new(p.new_id(), "A");
         t.add(AudioEvent { take_offset: s(1.0), group: Some(group), ..AudioEvent::new(id, a, Time::ZERO, s(2.0)) });
         p.audio_tracks.push(t);
-        let d = describe(&p, &facts, None, true);
+        let d = describe(&p, &facts, &HashMap::new(), None, true);
         let [text] = &write_edl::write(&d, "Mine")[..] else { panic!() };
         let lines: Vec<&str> = text.lines().filter(|l| l.starts_with("00") || l.starts_with("M2")).collect();
         assert_eq!(
@@ -471,7 +474,7 @@ mod tests {
             let one = clip(&mut p, a, start, 2.0, 0.0);
             track(&mut p, "V", vec![one]);
             p.markers = marks.iter().map(|m| Marker { time: s(*m), label: "Here".into() }).collect();
-            let text = &write_edl::write(&describe(&p, &facts, None, true), "Late")[0];
+            let text = &write_edl::write(&describe(&p, &facts, &HashMap::new(), None, true), "Late")[0];
             let made = build::project(of_text(text, "x", None).unwrap(), &[]).project;
             assert!(near(made.video_tracks[0].events[0].start, s(start)), "{text}");
             assert_eq!(made.markers.len(), marks.len());
@@ -524,7 +527,7 @@ mod tests {
         let ramp = Envelope::from_keys([Keyframe::new(s(0.0), 0.0, Curve::Smooth), Keyframe::new(s(4.0), 4.0, Curve::Linear)]);
         let e = VideoEvent { velocity: Some(ramp), ..clip(&mut p, a, 0.0, 4.0, 2.0) };
         track(&mut p, "V", vec![e]);
-        let d = describe(&p, &facts, None, false);
+        let d = describe(&p, &facts, &HashMap::new(), None, false);
         assert!(matches!(d.edit.sequences[0].video[0].clips[0].pace, Pace::Changing(_)));
         let made = trip(&p, &facts).2;
         same_pictures(&p, &made, [(1280, 720), (1920, 1080)], (0..119).map(|k| (f64::from(k) + 0.1) / 30.0));

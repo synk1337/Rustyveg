@@ -2442,6 +2442,9 @@ is asked to. What to run, and in which order, is decided on the editor's side (`
   of slow motion have an engine to themselves (`between::Finder`): someone waits for them, while a cut-out lasts.
 - *It falls*: the work is started again in a new one. It falls twice on the graphics card: the processor does the work.
 - *It no longer answers*: it is ended after three minutes on the same request.
+- *The driver of the card starts again*, because another program crashed it or held it too long: what is read back can then be
+  zeros, while DirectML says that all went well. So the engine asks DirectX about the card after each run
+  (`adapters::Card`), and falls if it was reset. An answer full of zeros is asked once more.
 - *It is stopped*: at once if it can, otherwise the process is ended after two seconds.
 
 **Which libraries.** ONNX Runtime 1.24.4 with DirectML 1.15.4, which works on any DirectX 12 card, NVIDIA, AMD or Intel,
@@ -2452,7 +2455,7 @@ They ship with Rustyveg, in the folder `ai-engine` beside the editor: nothing to
 free of charge but not open source; Microsoft's terms allow it in an application for Windows, and the `README.txt` of the
 folder names the terms of each file. `packaging/ai-engine.ps1` makes that folder: it takes both libraries from the package
 that Microsoft publishes, whose fingerprint it checks, and adds the C++ runtime they need, which Windows does not have by
-itself. It also makes the files of the models (§ 5.13, § 5.14). `package.ps1` calls it; after building from the sources, call it
+itself. It also makes the files of the models (§ 5.13 to § 5.15). `package.ps1` calls it; after building from the sources, call it
 once, or do without the AI tools.
 
 **The preview first.** The graphics card serves the programs in the order of their priority
@@ -2595,6 +2598,46 @@ frames: nothing is replaced in silence.
 
 A project with such a clip is written as version 4 (§ 6): an older Rustyveg says it comes from a newer one.
 
+### 5.15 A sound taken apart
+
+Two networks, for two kinds of sounds (`rveg_ai::apart`), in one file of 14.6 MB with weights on 8 bits:
+
+| | What it gives | License | At once |
+|---|---|---|---|
+| DBS-TIGER-DnR (B. Zhang, K. Li, X. Hu) | The voice, the music and the effects of a video | Apache 2.0 | 6 s |
+| SCNet (W. Tong and others) | The voice, the drums, the bass and the rest of a song | MIT | 11 s |
+
+Demucs was left out: its author keeps the weights for research. So was Mel-Band RoFormer, for its 913 MB. Some of the
+sounds that these two learned from are themselves not free for every use; the weights are published under the licenses above.
+
+As for the others (§ 5.13, § 5.14), `rveg-ai-pack apart` reads the published weights without running anything in their files
+(`weights.rs`), and writes graphs of our own (`dbs.rs`, `scnet.rs`, on `draft.rs`). What goes from a sound to its frequencies and
+back is computed by the editor (`rveg_audio::fourier`), and so are the bands that the first network chooses for each window: the
+graphs always have the same shape.
+
+**The parts add up to the sound.** What the networks leave out is shared between the parts, and the last part is what is left once the others
+are taken away (`rveg_ai::separate`). So an edit does not change when its sound is separated, until one of the parts is.
+
+**Shots are not music.** The first network takes the steady shots of a game for drums. Its music is listened to by the network that
+finds the best moments: where it hears no music, all goes to the effects; and where it hears someone in the effects, to the voice.
+
+How much each part stands out of the rest, in dB, in 12 s mixes of sounds whose parts are known (before → after):
+
+| | Voice | Music | Effects |
+|---|---|---|---|
+| A commentary over music and a game | 2.6 → 14.2 | −9.5 → 4.7 | −4.6 → 7.0 |
+| The same, with a loud game | −6.1 → 8.9 | | |
+| A voice and a game, no music | 2.0 → 14.0 | | −2.0 → 12.0 |
+| A voice and music | 6.0 → 21.3 | −6.0 → 15.0 | |
+
+On an RTX 5070, a minute of video takes 10 s and a minute of a song 5 s; on the processor, 6 s of video take 14 s.
+
+**In the project** (`rveg_engine::apart`), the parts are more sounds of the same recording, after its own: a clip plays them as it
+plays the tracks of OBS (§ 4.7), and `Separate its sound` is one step of the history. They are written once, in one Matroska file with a FLAC track for each,
+beside the recording, or in `Documents\Rustyveg` if nothing can be written there. That what was separated exists is not a step of the history: undoing the choice and making it again
+costs nothing. Of a recording of more than ten minutes, only what the clips play is separated, with 30 s around it; when they need more, or when the file is gone, it is
+done again by itself. A project with such parts is written as version 5 (§ 6).
+
 ## 6. In-house project format
 
 JSON text file (`.rveg` extension; a template, `.rvegt`, is one with the files it needs, § 4.5), versioned (`"version": 1` + migrations), readable
@@ -2602,7 +2645,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), and as version 4 when the AI makes frames of a clip (§ 5.14); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when the AI makes frames of a clip (§ 5.14), and as version 5 when a sound was taken apart (§ 5.15); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older

@@ -20,6 +20,14 @@ pub struct Stream {
     pub name: String,
 }
 
+/// The name of the sound number `stream` of `media`; empty: it only has a number.
+pub fn name_of(p: &Project, rt: &Runtime, media: Id, stream: usize) -> String {
+    match p.media_item(media).and_then(|m| m.part_of(stream)) {
+        Some((_, part)) => part.label().to_owned(),
+        None => rt.sounds(media).get(stream).map_or_else(String::new, |s| s.name.clone()),
+    }
+}
+
 /// The sounds that `media` brings.
 pub fn of_media(rt: &Runtime, media: Id) -> Vec<Stream> {
     let sounds = rt.sounds(media);
@@ -28,10 +36,12 @@ pub fn of_media(rt: &Runtime, media: Id) -> Vec<Stream> {
 
 /// Whether `track` already plays this sound of other recordings: the same name, or the same
 /// number when it has none.
-fn carries(rt: &Runtime, track: &AudioTrack, sound: &Stream) -> bool {
+fn carries(p: &Project, rt: &Runtime, track: &AudioTrack, sound: &Stream) -> bool {
     track.events.iter().any(|e| {
-        let sounds = rt.sounds(e.media);
-        sounds.len() > 1 && sounds.get(e.stream).is_some_and(|s| s.name == sound.name && (!s.name.is_empty() || e.stream == sound.index))
+        let sounds = rt.sounds(e.media).len();
+        let part = p.media_item(e.media).is_some_and(|m| m.part_of(e.stream).is_some());
+        let there = part || (sounds > 1 && e.stream < sounds);
+        there && name_of(p, rt, e.media, e.stream) == sound.name && (!sound.name.is_empty() || e.stream == sound.index)
     })
 }
 
@@ -68,7 +78,7 @@ fn overlap(e: &AudioEvent, (start, end): (Time, Time)) -> Time {
 /// time.
 fn same_sound_track(p: &Project, rt: &Runtime, sound: &Stream, span: (Time, Time), wanted: Option<usize>, taken: &[usize], pushes: bool) -> Option<usize> {
     let room = |e: &AudioEvent| pushes || overlap(e, span) < e.length.min(span.1 - span.0).scale(0.5);
-    let fits = |i: &usize| !taken.contains(i) && p.audio_tracks.get(*i).is_some_and(|t| carries(rt, t, sound) && t.events.iter().all(room));
+    let fits = |i: &usize| !taken.contains(i) && p.audio_tracks.get(*i).is_some_and(|t| carries(p, rt, t, sound) && t.events.iter().all(room));
     wanted.filter(fits).or_else(|| (0..p.audio_tracks.len()).find(fits))
 }
 
@@ -148,13 +158,20 @@ pub fn set_clip_sound(p: &mut Project, rt: &Runtime, id: Id, stream: usize, on: 
             o.group = group;
         }
     }
-    let sound = Stream { index: stream, name: rt.sounds(event.media)[stream].name.clone() };
+    let sound = Stream { index: stream, name: name_of(p, rt, event.media, stream) };
     let mut taken: Vec<usize> = sounds.iter().filter_map(|(_, id)| edit::locate(p, *id)).map(|l| l.track).collect();
+    add_beside(p, rt, &sound, event, &mut taken);
+    true
+}
+
+/// Adds `event`, which plays `sound`, on the track of that sound, or on an empty one below those of `taken`, where
+/// what plays with it is; its own becomes one of them.
+pub(crate) fn add_beside(p: &mut Project, rt: &Runtime, sound: &Stream, event: AudioEvent, taken: &mut Vec<usize>) {
     taken.sort_unstable();
     let span = (event.start, event.end());
-    let track = same_sound_track(p, rt, &sound, span, None, &taken, false).unwrap_or_else(|| other_track(p, span, None, taken.last().copied(), &taken));
-    ready_track(p, track, &sound).add(event);
-    true
+    let track = same_sound_track(p, rt, sound, span, None, taken, false).unwrap_or_else(|| other_track(p, span, None, taken.last().copied(), taken));
+    ready_track(p, track, sound).add(event);
+    taken.push(track);
 }
 
 /// The tracks of what `footprint` places at `at`: see [`tracks_for`].

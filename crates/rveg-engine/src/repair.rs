@@ -192,6 +192,11 @@ impl Project {
                     r.0 += 1;
                 }
             }
+            // A number that is not one of a sound: its parts would be among an endless list.
+            r.keep(&mut m.apart, |a| a.first <= 1000 && a.of < a.first && a.span.is_none_or(|(from, to)| from >= Time::ZERO && to > from));
+            for a in &mut m.apart {
+                r.set(&mut a.gain, |v| if v.is_finite() { v.clamp(0.0, 1000.0) } else { 1.0 });
+            }
             r.keep(&mut m.cutouts, |c| !c.outlines.is_empty());
             for c in &mut m.cutouts {
                 r.set(&mut c.step, |v| v.clamp(1, 1000));

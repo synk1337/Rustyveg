@@ -11,6 +11,7 @@
 //!       ─▶ track FX ─▶ opacity + blend mode ─▶ compositing ─▶ output FX
 //! ```
 
+pub mod apart;
 pub mod archive;
 pub mod attached;
 pub mod attaching;

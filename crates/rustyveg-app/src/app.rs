@@ -153,6 +153,7 @@ pub struct State {
     pub highlights: crate::highlights_ui::Highlights,
     /// Clips and media being put in time by their sound.
     pub aligning: crate::align_ui::Aligning,
+    pub separating: crate::separate_ui::Separating,
     /// The templates, and the places of the montage.
     pub templates: crate::templates_ui::Templates,
     /// Files chosen for the montage, imported by the application on the next frame.
@@ -300,6 +301,7 @@ impl State {
             text: Default::default(),
             highlights: Default::default(),
             aligning: Default::default(),
+            separating: Default::default(),
             templates: Default::default(),
             placing: None,
             ram: None,
@@ -1033,6 +1035,8 @@ impl App {
                     let ids = self.st.selection.clone();
                     crate::align_ui::align(&mut self.st, &ids, None);
                 }
+                // separate:video, song, band or whole: the sound of the selected clips.
+                "separate" => crate::separate_ui::automate(&mut self.st, v),
                 "multicam" => {
                     let media: Vec<_> = p.media.iter().map(|m| m.id).filter(|id| self.st.rt.has_audio(*id)).collect();
                     crate::align_ui::multicam(&mut self.st, &media);
@@ -1475,6 +1479,7 @@ impl App {
         let library = std::mem::take(&mut self.st.library);
         let media = std::mem::take(&mut self.st.media).renewed();
         let ai = std::mem::take(&mut self.st.ai);
+        let separating = std::mem::take(&mut self.st.separating).elsewhere();
         let highlights = std::mem::take(&mut self.st.highlights).elsewhere();
         let templates = std::mem::take(&mut self.st.templates).elsewhere();
         let fx_library = std::mem::take(&mut self.st.fx_library);
@@ -1491,6 +1496,7 @@ impl App {
         self.st = State::open(doc, window);
         self.st.library = library;
         self.st.ai = ai;
+        self.st.separating = separating;
         self.st.highlights = highlights;
         self.st.templates = templates;
         self.st.media = media;
@@ -2957,6 +2963,7 @@ impl eframe::App for App {
                     crate::text_ui::progress(ui, &mut self.st);
                     crate::highlights_ui::progress(ui, &mut self.st);
                     crate::align_ui::progress(ui, &mut self.st);
+                    crate::separate_ui::progress(ui, &mut self.st);
                     let n = self.st.doc.history.len();
                     ui.label(theme::note(trn!("{n} history step", "{n} history steps", n)));
                     ui.separator();
@@ -3073,6 +3080,7 @@ impl eframe::App for App {
         media_ui::poll(&mut self.st, &ctx);
         crate::highlights_ui::poll(&mut self.st, &ctx);
         crate::align_ui::poll(&mut self.st, &ctx);
+        crate::separate_ui::poll(&mut self.st, &ctx);
         crate::templates_ui::poll(&mut self.st, &ctx);
         self.poll_imports(false, idle);
         let (wanted, gb) = (self.updater.prefs().proxies, self.updater.prefs().proxy_gb);
@@ -3260,6 +3268,7 @@ impl Drop for App {
         let unsaved = self.st.doc.is_dirty() && !self.allow_close;
         self.dock.save();
         self.gather.stop();
+        self.st.separating.leave();
         let (autosaves, doc) = (&mut self.autosaves, &self.st.doc);
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| autosaves.end(doc, unsaved)));
     }
@@ -3485,7 +3494,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.crosses.busy() || self.st.cutouts.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.highlights.busy() || self.st.aligning.busy() || crate::templates_ui::busy(&self.st) {
+        if self.st.crosses.busy() || self.st.cutouts.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.highlights.busy() || self.st.aligning.busy() || self.st.separating.busy() || crate::templates_ui::busy(&self.st) {
             c.frames = 0;
             return;
         }

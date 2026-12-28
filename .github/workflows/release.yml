@@ -47,6 +47,13 @@ jobs:
           path: target/between/RIFEv4.25_0919.zip
           key: rife-4.25-e63d481b
 
+      # The same for this one.
+      - name: Weights of the model for songs
+        uses: actions/cache@v4
+        with:
+          path: target/apart/checkpoint.th
+          key: scnet-f8aff3bc
+
       - name: Inno Setup
         run: choco install innosetup -y --no-progress
 

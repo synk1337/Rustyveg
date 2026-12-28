@@ -968,6 +968,9 @@ pub struct MediaItem {
     /// The objects cut out of its picture ([`crate::cutout`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cutouts: Vec<crate::cutout::Cutout>,
+    /// Its sounds taken apart ([`crate::apart`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apart: Vec<crate::apart::Apart>,
     /// It belongs to the montage (a logo, a texture), or gives its place to another one in a
     /// template; `None`: by what it is ([`crate::slots::staying`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -976,7 +979,18 @@ pub struct MediaItem {
 
 impl MediaItem {
     pub fn new(id: Id, name: &str, source: MediaSource) -> MediaItem {
-        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), stays: None }
+        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None }
+    }
+
+    /// The files it is made of: its own, and those of its sounds taken apart.
+    pub fn files(&self) -> impl Iterator<Item = &std::path::PathBuf> {
+        let own = if let MediaSource::File { path } = &self.source { Some(path) } else { None };
+        own.into_iter().chain(self.apart.iter().map(|a| &a.path))
+    }
+
+    pub fn files_mut(&mut self) -> impl Iterator<Item = &mut std::path::PathBuf> {
+        let own = if let MediaSource::File { path } = &mut self.source { Some(path) } else { None };
+        own.into_iter().chain(self.apart.iter_mut().map(|a| &mut a.path))
     }
 
     /// Is it the picture of a place still to be filled?

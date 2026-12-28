@@ -15,6 +15,7 @@ use rveg_core::{Time, tr};
 use rveg_video::pancrop::PanCrop;
 use rveg_video::stabilize::Stabilize;
 
+use crate::apart::NO_SOUND;
 use crate::edit::{self, Kind};
 use crate::model::{AudioEvent, AudioTrack, Id, Own, OwnTrack, Project, Take, Takes, VideoEvent, VideoTrack};
 use crate::pieces::{self, Piece};
@@ -253,8 +254,7 @@ pub fn add(p: &mut Project, rt: &Runtime, id: Id, piece: &Piece, name: &str) -> 
             footprint.video.then_some(Line { media: piece.media, camera: None, stream: 0, from, own: None })
         } else {
             let rank = i - usize::from(picture);
-            // Past the last one: a number that no sound of it has.
-            let stream = footprint.sounds.get(rank).map_or(rt.sounds(piece.media).len(), |s| s.index);
+            let stream = footprint.sounds.get(rank).map_or(NO_SOUND, |s| s.index);
             (!footprint.sounds.is_empty()).then_some(Line { media: piece.media, camera: None, stream, from, own: None })
         };
         match line.or_else(|| same_as_now(p, *m)) {
@@ -487,7 +487,7 @@ pub fn stack(p: &mut Project, rt: &Runtime, ids: &[Id]) -> Option<Id> {
                     };
                     match sounds.get(rank) {
                         Some(m) => of(m, None),
-                        None => sounds.first().and_then(|m| of(m, Some(edit::audio_event(&with, *m).map_or(0, |e| rt.sounds(e.media).len())))),
+                        None => sounds.first().and_then(|m| of(m, Some(NO_SOUND))),
                     }
                 };
                 lines.extend(line.or_else(|| same_as_now(p, *m)));
@@ -712,13 +712,13 @@ mod tests {
         let take = add(&mut b.p, &b.rt, ids[0], &sound, "").unwrap();
         play(&mut b.p, &b.rt, ids[0], take);
         // One sound for two: the second is silent.
-        assert_eq!(now(&b.p, ids[0]), [(a, 0, 10.0), (voice, 0, 1.0), (voice, 1, 1.0)]);
-        assert!(b.rt.sound(voice, 1).is_none());
+        assert_eq!(now(&b.p, ids[0]), [(a, 0, 10.0), (voice, 0, 1.0), (voice, NO_SOUND, 1.0)]);
+        assert!(b.rt.sound(voice, NO_SOUND).is_none());
         assert_eq!(list(&b.p, ids[0])[1].name, "voice.wav");
         // A picture alone: what is heard goes on.
         let photo = add(&mut b.p, &b.rt, ids[0], &Piece::whole(still), "").unwrap();
         play(&mut b.p, &b.rt, ids[0], photo);
-        assert_eq!(now(&b.p, ids[0]), [(still, 0, 0.0), (voice, 0, 1.0), (voice, 1, 1.0)]);
+        assert_eq!(now(&b.p, ids[0]), [(still, 0, 0.0), (voice, 0, 1.0), (voice, NO_SOUND, 1.0)]);
         // Neither one without the other.
         let alone = pieces::place(&mut b.p, &b.rt, &Piece::whole(still), s(20.0), 0, 0)[0];
         assert_eq!(add(&mut b.p, &b.rt, alone, &sound, ""), Err(Refusal::NoPicture));

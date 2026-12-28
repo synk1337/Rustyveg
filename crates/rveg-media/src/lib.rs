@@ -20,6 +20,7 @@ pub mod speech;
 mod store;
 mod texture;
 mod tools;
+pub mod tracks;
 mod video;
 
 use std::path::Path;

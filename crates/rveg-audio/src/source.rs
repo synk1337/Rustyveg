@@ -64,6 +64,39 @@ impl AudioSource for Clip {
     }
 }
 
+/// A sound that starts at the sample `at` of a longer one, which is silent elsewhere; `gain` times louder. `None`:
+/// silent everywhere.
+#[derive(Debug, Clone)]
+pub struct Stretch {
+    pub source: Option<Arc<dyn AudioSource>>,
+    pub sample_rate: u32,
+    pub channels: usize,
+    pub at: i64,
+    pub gain: f32,
+    pub length: Option<Time>,
+}
+
+impl AudioSource for Stretch {
+    fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+    fn channels(&self) -> usize {
+        self.channels
+    }
+    fn duration(&self) -> Option<Time> {
+        self.length.or_else(|| Some(self.source.as_ref()?.duration()? + Time::from_samples(self.at, self.sample_rate)))
+    }
+    fn read(&self, start: i64, out: &mut AudioBuffer) {
+        match &self.source {
+            Some(source) => source.read(start - self.at, out),
+            None => out.clear(),
+        }
+        if self.gain != 1.0 {
+            (0..out.channels()).for_each(|ch| out.channel_mut(ch).iter_mut().for_each(|v| *v *= self.gain));
+        }
+    }
+}
+
 /// Synthesizer note: start and duration in seconds, MIDI number, velocity 0..1.
 #[derive(Debug, Clone, Copy)]
 pub struct Note {

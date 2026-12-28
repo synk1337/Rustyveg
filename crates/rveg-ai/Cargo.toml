@@ -14,6 +14,7 @@ name = "rveg-ai-engine"
 path = "src/main.rs"
 
 [dependencies]
+rveg-audio.workspace = true
 rveg-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true

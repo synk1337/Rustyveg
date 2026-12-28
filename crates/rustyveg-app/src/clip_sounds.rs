@@ -20,6 +20,8 @@ pub fn has_several(rt: &Runtime, media: Id) -> bool {
 pub fn label(rt: &Runtime, media: Id, stream: usize) -> String {
     match rt.sounds(media).get(stream) {
         Some(s) if !s.name.is_empty() => s.name.clone(),
+        // It is the only one, with what was taken apart of it.
+        _ if stream == 0 && rt.own_sounds(media) == 1 => tr!("Original sound").to_owned(),
         _ => tr!("Sound {n}", n = stream + 1),
     }
 }
@@ -31,7 +33,7 @@ pub fn clip_name(p: &Project, rt: &Runtime, e: &AudioEvent) -> String {
     if rt.is_opening(e.media) && rt.sounds(e.media).is_empty() {
         return media.to_owned();
     }
-    if has_several(rt, e.media) || e.stream > 0 { format!("{} · {media}", label(rt, e.media, e.stream)) } else { media.to_owned() }
+    if e.stream > 0 || rt.own_sounds(e.media) > 1 { format!("{} · {media}", label(rt, e.media, e.stream)) } else { media.to_owned() }
 }
 
 /// A sound in a list: its name, and in a few words why it does not come with the others.
@@ -44,6 +46,7 @@ fn entry(rt: &Runtime, media: Id, stream: usize) -> String {
         Some(Aside::Same(k)) => tr!("same as “{name}”", name = label(rt, media, k)),
         Some(Aside::Within(k)) => tr!("already in “{name}”", name = label(rt, media, k)),
         Some(Aside::Language) => tr!("other language").to_owned(),
+        Some(Aside::Part(_)) => tr!("separated").to_owned(),
     };
     format!("{name}  ·  {why}")
 }
@@ -56,14 +59,15 @@ fn tip(rt: &Runtime, media: Id, stream: usize) -> &'static str {
         Some(Aside::Mix) => tr!("It holds all the others: with them, everything is heard twice"),
         Some(Aside::Same(_)) | Some(Aside::Within(_)) => tr!("With the other one, it is heard twice"),
         Some(Aside::Language) => tr!("The same thing in another language"),
+        Some(Aside::Part(_)) => tr!("Separated from the original sound by the AI engine: with it, it is heard twice"),
     }
 }
 
 /// What was just placed, when a recording brought several sounds.
 pub fn note(st: &State, clips: &[Id]) -> Option<String> {
     let p = &st.doc.project;
-    let e = clips.iter().filter_map(|id| edit::audio_event(p, *id)).find(|e| has_several(&st.rt, e.media))?;
-    let aside: Vec<String> = (0..st.rt.sounds(e.media).len()).filter(|i| !st.rt.placed_sounds(e.media).contains(i)).map(|i| label(&st.rt, e.media, i)).collect();
+    let e = clips.iter().filter_map(|id| edit::audio_event(p, *id)).find(|e| st.rt.own_sounds(e.media) > 1)?;
+    let aside: Vec<String> = (0..st.rt.own_sounds(e.media)).filter(|i| !st.rt.placed_sounds(e.media).contains(i)).map(|i| label(&st.rt, e.media, i)).collect();
     let n = st.rt.placed_sounds(e.media).len();
     let placed = trn!("{n} sound of the recording", "{n} sounds of the recording, each on its own track", n);
     Some(if aside.is_empty() { placed } else { format!("{placed}  ·  {}", tr!("left aside: {names} (right-click the clip, “Sounds”)", names = aside.join(", "))) })

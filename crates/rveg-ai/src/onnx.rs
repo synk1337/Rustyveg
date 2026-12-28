@@ -191,6 +191,8 @@ pub(crate) struct Graph {
     /// Its inputs, as they were read, by their names.
     pub inputs: Vec<(String, Vec<u8>)>,
     pub outputs: Vec<String>,
+    /// Weights that are never rounded to eight bits.
+    pub fine: Vec<String>,
 }
 
 /// An operation of a [`Graph`].
@@ -251,7 +253,7 @@ impl Graph {
         if graphs.is_empty() {
             return Err("not a model".to_owned());
         }
-        let mut g = Graph { nodes: Vec::new(), weights: Vec::new(), inputs: Vec::new(), outputs: Vec::new() };
+        let mut g = Graph { nodes: Vec::new(), weights: Vec::new(), inputs: Vec::new(), outputs: Vec::new(), fine: Vec::new() };
         let name = |b: &[u8]| fields(b).find(|f| f.0 == 1).map(|(_, v)| v.text()).unwrap_or_default();
         for (field, v) in graphs.iter().flat_map(|g| fields(g.bytes())) {
             match field {

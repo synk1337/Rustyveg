@@ -4,10 +4,10 @@ use eframe::egui;
 use rveg_audio::voice::VoiceCleanup;
 use rveg_core::i18n::n_;
 use rveg_core::{PluginRef, tr};
-use rveg_engine::{Id, Project, Runtime, edit};
+use rveg_engine::apart::Part;
+use rveg_engine::{AudioEvent, Id, Project, Runtime, edit};
 
 use crate::app::State;
-use crate::clip_sounds::has_several;
 
 fn is_clean(chain: &[PluginRef]) -> bool {
     chain.iter().any(|r| r.plugin == VoiceCleanup::INFO.id && r.enabled)
@@ -26,11 +26,15 @@ fn clean(chain: &mut Vec<PluginRef>, on: bool) {
 }
 
 /// Where the voice is, for a menu opened on `id` with the clips `ids` chosen. From a sound: this one in each
-/// recording, for the game has its own next to the microphone. From a picture: its sound, if it has only one.
+/// recording, for the game has its own next to the microphone. From a picture: its sound, if it was recorded with
+/// only one, or the voice that was taken apart of it.
 fn voices(p: &Project, rt: &Runtime, id: Id, ids: &[Id]) -> Vec<Id> {
-    match edit::audio_event(p, id).map(|e| e.stream) {
-        Some(stream) => ids.iter().copied().filter(|id| edit::audio_event(p, *id).is_some_and(|e| e.stream == stream)).collect(),
-        None => edit::sounds_of(p, ids).into_iter().filter(|id| edit::audio_event(p, *id).is_some_and(|e| !has_several(rt, e.media))).collect(),
+    // A part goes by its name: its number is not the same in every recording.
+    let part = |e: &AudioEvent| p.media_item(e.media).and_then(|m| m.part_of(e.stream)).map(|(_, part)| part);
+    let which = |e: &AudioEvent| part(e).ok_or(e.stream);
+    match edit::audio_event(p, id).map(which) {
+        Some(one) => ids.iter().copied().filter(|id| edit::audio_event(p, *id).is_some_and(|e| which(e) == one)).collect(),
+        None => edit::sounds_of(p, ids).into_iter().filter(|id| edit::audio_event(p, *id).is_some_and(|e| rt.own_sounds(e.media) <= 1 && part(e).is_none_or(|q| q == Part::Voice))).collect(),
     }
 }
 
@@ -70,7 +74,7 @@ mod tests {
     use super::*;
     use rveg_core::Time;
     use rveg_core::params::values;
-    use rveg_engine::{AudioEvent, MediaSource};
+    use rveg_engine::MediaSource;
 
     #[test]
     fn it_keeps_its_setting_when_it_is_turned_off() {

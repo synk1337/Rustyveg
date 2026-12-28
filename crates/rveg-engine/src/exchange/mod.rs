@@ -487,7 +487,7 @@ mod tests {
                 }
                 let known: std::collections::HashMap<_, _> = made.project.media.iter().enumerate().filter(|(k, _)| k % 7 != 6).map(|(k, m)| (m.id, facts(k + round))).collect();
                 let list = round % 2 == 1;
-                let d = describe(&made.project, &known, None, list);
+                let d = describe(&made.project, &known, &Default::default(), None, list);
                 let _ = d.left.lines();
                 let written = if list { write_edl::write(&d, "x") } else { vec![write_fcp7::write(&d)] };
                 let clips = d.edit.sequences[d.edit.main].video.iter().filter(|t| !list || !t.muted).flat_map(|t| &t.clips).filter(|c| c.length.seconds() > 0.1 && !matches!(c.source, Source::Adjustment)).count();

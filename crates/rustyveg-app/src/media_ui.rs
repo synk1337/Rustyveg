@@ -471,9 +471,21 @@ pub fn replace_file(st: &mut State, media: Id, path: &Path) {
     let mut found = 0;
     let (project, base) = (st.doc.project.clone(), st.rt.base_dir.clone());
     let written = |path: PathBuf| rveg_engine::gather::as_written(&project, base.as_deref(), path);
-    let beside = (!missing.is_empty()).then(|| rveg_engine::exchange::files::Beside::of(path, &[]));
+    let rt = st.rt.clone();
+    // What was taken apart of their sounds may have been moved with them.
+    let lost = |a: &rveg_engine::apart::Apart| !rt.resolve(&a.path).is_file();
+    let beside = (!missing.is_empty() || st.doc.project.media.iter().any(|m| m.apart.iter().any(lost))).then(|| rveg_engine::exchange::files::Beside::of(path, &[]));
     st.doc.edit(n_("Replace media file"), |p| {
+        let old = p.media_item(media).and_then(|m| if let MediaSource::File { path } = &m.source { Some(name_of(path).to_lowercase()) } else { None });
+        if old.is_some_and(|old| old != name_of(path).to_lowercase()) {
+            rveg_engine::apart::forget(p, &rt, media);
+        }
         for m in &mut p.media {
+            for a in m.apart.iter_mut().filter(|a| lost(a)) {
+                if let Some(there) = beside.as_ref().and_then(|b| b.find(&a.path, "")) {
+                    a.path = written(there);
+                }
+            }
             let MediaSource::File { path: old } = &mut m.source else { continue };
             let new = if m.id == media {
                 path.to_path_buf()
@@ -610,7 +622,7 @@ impl Entry {
             (_, _, Some((w, h, _))) => format!("{w}×{h}"),
             _ => String::new(),
         };
-        let about = match rt.sounds(m.id).len() {
+        let about = match rt.own_sounds(m.id) {
             n if n > 1 && about.is_empty() => trn!("{n} sound", "{n} sounds", n),
             n if n > 1 => format!("{about} · {}", trn!("{n} sound", "{n} sounds", n)),
             _ => about,

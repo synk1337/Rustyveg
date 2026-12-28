@@ -7,6 +7,8 @@
 #   downloaded once into target\cutout, checked, then made lighter and put in one file;
 # - the model of the slow motion (between.models), from the weights of RIFE 4.25 that its author publishes:
 #   downloaded once into target\between, checked, then made lighter; its graph is written by rveg-ai;
+# - those that take a sound apart (apart.models), from the weights of DBS-TIGER-DnR and SCNet that their authors
+#   publish: the same, in target\apart;
 # - the C++ runtime they need, from Visual Studio or its Build Tools: Windows does not have it.
 #
 # Without them the editor works, but not its AI tools. package.ps1 calls this script.
@@ -50,6 +52,13 @@ Receive-File "$graphs/memory_encoder.onnx" "$cutout\memory_encoder.onnx" "3a97e8
 $between = Join-Path $root "target\between"
 Receive-File "https://drive.usercontent.google.com/download?id=1ZKjcbmt1hypiFprJPIKW0Tt0lr_2i7bg&export=download&confirm=t" "$between\RIFEv4.25_0919.zip" "e63d481b7ae5d4a4e6ad7ac5b410ff78f3bf7be3b51b2e38ca8152747abde5b4" "the weights of RIFE 4.25 (23 MB)"
 
+# DBS-TIGER-DnR (voice, music, sound effects) and SCNet (voice, instruments): only their weights are used. The first
+# address names a version that never changes; the second one is that of its author's page
+# (https://github.com/starrytong/SCNet).
+$apart = Join-Path $root "target\apart"
+Receive-File "https://huggingface.co/JusperLee/DBS-TIGER-DnR/resolve/22da7d4cd3ea63f9365181008bff1c0d2ab6fb2b/model.safetensors" "$apart\model.safetensors" "3d8205743f2a6f5a6704f5d4104d7cf5bf7bf02dab2fd728da31f4c69225cadb" "the weights of DBS-TIGER-DnR (4 MB)"
+Receive-File "https://drive.usercontent.google.com/download?id=1CdEIIqsoRfHn1SJ7rccPfyYioW3BlXcW&export=download&confirm=t" "$apart\checkpoint.th" "f8aff3bc8dd816aad392800d9d69519add719a2fbd22550af6f8cb2138d25ff5" "the weights of SCNet (42 MB)"
+
 $folder = Join-Path $To "ai-engine"
 New-Item -ItemType Directory -Force $folder | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -83,8 +92,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "the models of the cutout tool could not be made" }
     cargo run --quiet --release -p rveg-ai --bin rveg-ai-pack -- between $weights (Join-Path $folder "between.models")
     if ($LASTEXITCODE -ne 0) { throw "the model of the slow motion could not be made" }
+    cargo run --quiet --release -p rveg-ai --bin rveg-ai-pack -- apart "$apart\model.safetensors" "$apart\checkpoint.th" (Join-Path $folder "apart.models")
+    if ($LASTEXITCODE -ne 0) { throw "the models that take a sound apart could not be made" }
 } finally { Pop-Location }
-Copy-Item -Force (Join-Path $PSScriptRoot "RIFE-LICENSE.txt") $folder
+foreach ($f in @("RIFE-LICENSE.txt", "DBS-TIGER-LICENSE.txt", "SCNET-LICENSE.txt")) {
+    Copy-Item -Force (Join-Path $PSScriptRoot $f) $folder
+}
 Copy-Item -Force (Join-Path $root "LICENSE-APACHE") (Join-Path $folder "SAM-2.1-LICENSE.txt")
 
 # The most recent C++ runtime of this computer that may be shipped with a program.
@@ -113,6 +126,12 @@ $about = @(
     "between.models: RIFE 4.25, by hzwer: https://github.com/hzwer/Practical-RIFE",
     "  MIT license, see RIFE-LICENSE.txt. Changed for Rustyveg: its numbers are kept on fewer bits, its graph was",
     "  written anew and says where the points of a picture come from, in place of the picture.",
+    "",
+    "apart.models: two networks, each with its graph written anew for Rustyveg and its numbers on fewer bits.",
+    "  DBS-TIGER-DnR, by Kai Li and others: https://huggingface.co/JusperLee/DBS-TIGER-DnR",
+    "  Apache License 2.0, see DBS-TIGER-LICENSE.txt.",
+    "  SCNet, by starrytong: https://github.com/starrytong/SCNet",
+    "  MIT license, see SCNET-LICENSE.txt.",
     "",
     "Without this folder Rustyveg works, except its AI tools."
 ) -join "`r`n"

@@ -70,6 +70,7 @@ mod reframe;
 mod rhythm;
 mod robot;
 mod scopes;
+mod separate_ui;
 mod shelf;
 mod sound_library;
 mod spots_ui;

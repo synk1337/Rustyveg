@@ -33,8 +33,8 @@ const COVER_WITHIN: u64 = 16 << 20;
 const COVER_PIXELS: usize = 8 << 20;
 
 /// What a template file may bring, by extension: nothing that runs.
-const BRINGS: [&str; 30] = [
-    "mp4", "mov", "mkv", "webm", "avi", "m4v", "mxf", "ts", "mts", "gif", "png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "exr", "hdr", "wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma", "cube",
+const BRINGS: [&str; 31] = [
+    "mp4", "mov", "mkv", "webm", "avi", "m4v", "mxf", "ts", "mts", "gif", "png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "exr", "hdr", "wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma", "mka", "cube",
 ];
 
 /// What a template is, without opening its project.
@@ -106,10 +106,7 @@ impl Cover {
 pub fn brings(p: &Project, rt: &Runtime) -> Vec<(Id, PathBuf)> {
     let places: HashSet<Id> = slots::all(p, rt).iter().filter(|s| !s.stays).map(|s| s.media).collect();
     let (used, inside) = (p.shown_in(p.open_timeline), inside_others(p));
-    p.media.iter().filter(|m| used.contains(&m.id) && (!places.contains(&m.id) || inside.contains(&m.id))).filter_map(|m| match &m.source {
-        MediaSource::File { path } => Some((m.id, rt.resolve(path))),
-        _ => None,
-    }).collect()
+    p.media.iter().filter(|m| used.contains(&m.id) && (!places.contains(&m.id) || inside.contains(&m.id))).flat_map(|m| m.files().map(|path| (m.id, rt.resolve(path)))).collect()
 }
 
 /// The media shown by the timelines inside the one that is open.
@@ -147,6 +144,10 @@ pub fn make(p: &Project, rt: &Runtime, without: &HashSet<Id>) -> Made {
     let mut p = p.clone();
     // Only what plays: a template has nothing to choose from.
     p.each_timeline_mut(takes::forget_all);
+    let unread: Vec<Id> = p.media.iter().filter(|m| m.apart.iter().any(|a| !rt.resolve(&a.path).is_file())).map(|m| m.id).collect();
+    for m in unread {
+        crate::apart::forget(&mut p, rt, m);
+    }
     crate::timelines::keep_shown(&mut p);
     let music = remusic::music(&p, rt);
     // The clips go.
@@ -181,7 +182,7 @@ pub fn make(p: &Project, rt: &Runtime, without: &HashSet<Id>) -> Made {
         }
     };
     for m in &mut p.media {
-        if let MediaSource::File { path } = &mut m.source {
+        for path in m.files_mut() {
             *path = named(rt.resolve(path)).into();
         }
         m.parts.clear();
@@ -317,12 +318,18 @@ pub fn open(path: &Path, media: &Path) -> Result<(About, Project), String> {
         Ok(to)
     };
     // A file that is not in it: nothing of this computer is looked for in its place.
-    let mut missing: Vec<Id> = Vec::new();
+    let (mut missing, mut silent): (Vec<Id>, Vec<Id>) = Default::default();
     for m in &mut p.media {
         if let MediaSource::File { path } = &mut m.source {
             match bring(&path.to_string_lossy())? {
                 Some(file) => *path = file,
                 None => missing.push(m.id),
+            }
+        }
+        for a in &mut m.apart {
+            match bring(&a.path.to_string_lossy())? {
+                Some(file) => a.path = file,
+                None => silent.push(m.id),
             }
         }
     }
@@ -334,6 +341,9 @@ pub fn open(path: &Path, media: &Path) -> Result<(About, Project), String> {
         }
     }
     let rt = Runtime::new(Default::default());
+    for id in silent {
+        crate::apart::forget(&mut p, &rt, id);
+    }
     for id in missing {
         // By its picture an empty place; a sound of its own has nothing to say.
         let clips: Vec<Id> = p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == id).map(|e| e.id).collect();

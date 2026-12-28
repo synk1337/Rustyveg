@@ -58,6 +58,8 @@ pub enum Aside {
     Within(usize),
     /// The same thing in another language.
     Language,
+    /// What was taken apart of another one (its number): that one holds it.
+    Part(usize),
 }
 
 /// Length of an instant listened to (samples), and samples averaged into one: what compression

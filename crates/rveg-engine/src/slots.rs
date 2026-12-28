@@ -315,6 +315,8 @@ pub fn fill(p: &mut Project, rt: &Runtime, clips: &[Id], choice: &Choice) -> Opt
     };
     if old != choice.media {
         done.let_go = let_go(p, rt, clips, old);
+        // What was taken apart was the sound of the other one.
+        crate::apart::put_back(p, rt, clips);
     }
     let sizes = (size(p, rt, old, choice.media), rt.video(choice.media).size());
     let out = (p.settings.width, p.settings.height);
@@ -340,10 +342,12 @@ pub fn fill(p: &mut Project, rt: &Runtime, clips: &[Id], choice: &Choice) -> Opt
     done.silent = !sounds.is_empty() && now.is_empty() && !before.is_empty();
     for id in sounds {
         let Some(e) = edit::audio_event_mut(p, id) else { continue };
-        let rank = before.iter().position(|s| s.index == e.stream);
-        let same_name = rank.and_then(|r| now.iter().find(|s| !s.name.is_empty() && s.name == before[r].name));
-        if let Some(s) = same_name.or_else(|| rank.and_then(|r| now.get(r))).or(now.first()) {
-            e.stream = s.index;
+        if old != choice.media {
+            let rank = before.iter().position(|s| s.index == e.stream);
+            let same_name = rank.and_then(|r| now.iter().find(|s| !s.name.is_empty() && s.name == before[r].name));
+            if let Some(s) = same_name.or_else(|| rank.and_then(|r| now.get(r))).or(now.first()) {
+                e.stream = s.index;
+            }
         }
         e.media = choice.media;
         e.set_offset(moved(e.take_offset));
@@ -495,6 +499,7 @@ pub fn empty(p: &mut Project, rt: &Runtime, clips: &[Id]) -> Option<Id> {
         return Some(old);
     }
     let (w, h) = size(p, rt, old, old);
+    crate::apart::put_back(p, rt, clips);
     let slot = p.new_id();
     let card = card(p, (w, h));
     let (width, _) = size(p, rt, card, card);

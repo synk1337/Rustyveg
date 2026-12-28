@@ -1038,6 +1038,10 @@ msgstr "与项目相同"
 msgid "As in the project ({fps})"
 msgstr "与项目相同（{fps}）"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "As it was recorded"
+msgstr "保持录制时的原样"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "As large as its own proportions ask"
 msgstr "按其自身比例决定大小"
@@ -1317,6 +1321,10 @@ msgstr "小节起点后移 1 拍"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Bars, motion blur, flips"
 msgstr "黑边、动态模糊、翻转"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Bass"
+msgstr "贝斯"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
@@ -2346,7 +2354,7 @@ msgstr "单击视频事件的“fx”图标，或轨道、混音器通道的 FX 
 msgid "Click to fold or unfold"
 msgstr "单击折叠或展开"
 
-#: crates/rustyveg-app/src/align_ui.rs
+#: crates/rustyveg-app/src/align_ui.rs crates/rustyveg-app/src/separate_ui.rs
 msgid "Click to stop"
 msgstr "点击停止"
 
@@ -4003,7 +4011,7 @@ msgstr "鼓声"
 msgid "Drum roll"
 msgstr "滚鼓"
 
-#: crates/rveg-audio/src/sounds.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/apart.rs
 msgid "Drums"
 msgstr "鼓组"
 
@@ -4663,7 +4671,7 @@ msgstr "吸管：白平衡"
 msgid "FFmpeg not found: install it (winget install Gyan.FFmpeg) or set its folder in RUSTYVEG_FFMPEG"
 msgstr "未找到 FFmpeg：请安装（winget install Gyan.FFmpeg），或在 RUSTYVEG_FFMPEG 中设置其文件夹"
 
-#: crates/rveg-media/src/encode.rs
+#: crates/rveg-media/src/encode.rs crates/rveg-media/src/tracks.rs
 msgid "FFmpeg stopped"
 msgstr "FFmpeg 已停止"
 
@@ -5269,6 +5277,18 @@ msgstr "字体"
 msgid "For a modest computer: a few more mistakes"
 msgstr "适合配置一般的电脑：错误稍多"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a song, with a track for each"
+msgstr "用于歌曲，每一部分各占一条轨道"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a song: without the voice, or the voice alone"
+msgstr "用于歌曲：去掉人声，或只留人声"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a video: someone speaks over music, shots, steps, explosions. Each goes on its own track"
+msgstr "用于视频：有人在音乐、枪声、脚步声、爆炸声中说话。每一部分各占一条轨道"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "For all videos"
 msgstr "用于所有视频"
@@ -5285,7 +5305,7 @@ msgstr "用于高负荷视频"
 msgid "For the selected keyframes, or all of them if none is selected."
 msgstr "用于所选关键帧；如果未选择任何关键帧，则用于全部。"
 
-#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/separate_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "对选中的 {n} 个片段"
@@ -6594,6 +6614,10 @@ msgstr "安装并重启"
 #: crates/rustyveg-app/src/update.rs
 msgid "Installed version: {version}"
 msgstr "已安装版本：{version}"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Instruments"
+msgstr "乐器"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Intense burn"
@@ -8309,7 +8333,7 @@ msgstr "将声音与一个音调相乘：金属感、机器人般的嗓音。"
 msgid "Multiply"
 msgstr "正片叠底"
 
-#: crates/rveg-audio/src/presets.rs crates/rveg-engine/src/starters.rs
+#: crates/rveg-audio/src/presets.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/starters.rs
 msgid "Music"
 msgstr "音乐"
 
@@ -9560,6 +9584,14 @@ msgstr "原始颜色"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "Original pitch"
 msgstr "原始音高"
+
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/separate_ui.rs
+msgid "Original sound"
+msgstr "原始声音"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Other instruments"
+msgstr "其他乐器"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
@@ -12150,6 +12182,22 @@ msgstr "灵敏度"
 msgid "Sentences"
 msgstr "句子"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separate its sound"
+msgstr "分离其声音"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separate the sound"
+msgstr "分离声音"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Separated from the original sound by the AI engine: with it, it is heard twice"
+msgstr "由 AI 引擎从原始声音中分离：与原始声音同时使用会听到两遍"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separating the sound of “{name}”: {percent}%"
+msgstr "正在分离“{name}”的声音：{percent}%"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Sepia"
 msgstr "棕褐色"
@@ -12867,7 +12915,7 @@ msgstr "变速时的声音"
 msgid "Sound effect"
 msgstr "音效"
 
-#: crates/rustyveg-app/src/dock.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/sounds.rs
+#: crates/rustyveg-app/src/dock.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/sounds.rs
 msgid "Sound effects"
 msgstr "音效"
 
@@ -12878,6 +12926,11 @@ msgstr "音效库"
 #: crates/rveg-engine/src/starters.rs
 msgid "Sound of the clips"
 msgstr "剪辑声音"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Sound of {n} clip separated, each part on its own track"
+msgid_plural "Sound of {n} clips separated, each part on its own track"
+msgstr[0] "已分离 {n} 个片段的声音，每一部分各占一条轨道"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Sound only"
@@ -13335,6 +13388,10 @@ msgstr "停止。下次从这里继续下载。"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Stopped: nothing was moved"
 msgstr "已停止：没有移动任何内容"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Stopped: the sound stays as it is"
+msgstr "已停止：声音保持不变"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
@@ -14397,6 +14454,10 @@ msgstr "Discord 允许的大小"
 msgid "The soft light around the source, from a hot core to a wide haze"
 msgstr "光源周围的柔光，从炽热核心到宽阔雾气"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "The sound could not be separated: {error}"
+msgstr "无法分离声音：{error}"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
 msgstr "声音不跟随画面的速度：正常播放，不再与画面同步"
@@ -14718,7 +14779,7 @@ msgstr "此剪辑本身随另一剪辑中的对象移动"
 msgid "This copy of Rustyveg came without it."
 msgstr "此 Rustyveg 副本不包含它。"
 
-#: crates/rustyveg-app/src/cutouts.rs
+#: crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/separate_ui.rs
 msgid "This copy of Rustyveg came without the AI engine"
 msgstr "此 Rustyveg 副本不包含 AI 引擎"
 
@@ -15715,9 +15776,13 @@ msgstr "鲜艳"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "鲜艳而不会让肤色过饱和的色彩（自然饱和度），对比度强劲。"
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-engine/src/apart.rs
 msgid "Voice"
 msgstr "人声"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice and instruments"
+msgstr "人声和乐器"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice changer"
@@ -15730,6 +15795,14 @@ msgstr "人声清晰度"
 #: crates/rveg-audio/src/voice.rs
 msgid "Voice cleanup"
 msgstr "人声净化"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice, drums, bass and other instruments"
+msgstr "人声、鼓组、贝斯和其他乐器"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice, music and sound effects"
+msgstr "人声、音乐和音效"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
@@ -16504,7 +16577,7 @@ msgstr "ffmpeg：无错误输出"
 msgid "ffmpeg: no output"
 msgstr "ffmpeg：无输出"
 
-#: crates/rveg-media/src/probe.rs
+#: crates/rveg-engine/src/apart.rs crates/rveg-media/src/probe.rs
 msgid "file not found"
 msgstr "未找到文件"
 
@@ -16764,6 +16837,10 @@ msgstr "没有共同之处，保持原位：{names}"
 msgid "nothing to encode"
 msgstr "没有可编码的内容"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "nothing was heard for: {names}"
+msgstr "没有听到：{names}"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "of the timeline to fill it, or with Alt on any clip to replace it; right-click a clip: “Replace the clip…”"
 msgstr "即可填入，按住 Alt 拖放到任意剪辑上则替换它；右键单击剪辑：“替换剪辑…”"
@@ -16844,6 +16921,10 @@ msgstr "与“{name}”相同"
 #: crates/rustyveg-app/src/app.rs
 msgid "secondary layers and windows (placed in the preview), windows that follow an object; before / after"
 msgstr "二级调色图层和窗口（在预览中放置）、跟随对象的窗口；前 / 后"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "separated"
+msgstr "已分离"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "several clips selected, right-click: “Stack as takes”"
@@ -16963,6 +17044,10 @@ msgstr "无法写入代理（{error}）"
 msgid "the render crashed"
 msgstr "渲染崩溃"
 
+#: crates/rveg-engine/src/apart.rs
+msgid "the separated sounds cannot be read: {error} ({file})"
+msgstr "无法读取分离的声音：{error}（{file}）"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the smallest files, recent devices"
 msgstr "文件最小，适合较新的设备"
@@ -17044,7 +17129,7 @@ msgstr "响应异常"
 msgid "unknown argument: {arg}"
 msgstr "未知参数：{arg}"
 
-#: crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
+#: crates/rustyveg-app/src/separate_ui.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "未知错误"
 
@@ -17121,6 +17206,14 @@ msgstr[0] "视频：{done}/{total} 帧"
 msgid "video: {frames} frame in {seconds} s ({fps} fps) → {file}"
 msgid_plural "video: {frames} frames in {seconds} s ({fps} fps) → {file}"
 msgstr[0] "视频：{frames} 帧，用时 {seconds} 秒（{fps} fps）→ {file}"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "voice, instruments"
+msgstr "人声、乐器"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "voice, music, effects"
+msgstr "人声、音乐、音效"
 
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "waiting"
@@ -17437,6 +17530,11 @@ msgstr[0] "已将 {n} 个剪辑放入作品"
 msgid "{n} clip played one side of a stereo sound: both are heard, in the middle."
 msgid_plural "{n} clips played one side of a stereo sound: both are heard, in the middle."
 msgstr[0] "{n} 个剪辑原来只播放立体声的一侧：现在两侧都能听到，位于中间。"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "{n} clip plays its original sound again"
+msgid_plural "{n} clips play their original sound again"
+msgstr[0] "{n} 个片段重新播放原始声音"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "{n} clip put back; the timeline stays in the project's media"

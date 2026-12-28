@@ -25,7 +25,7 @@ use rveg_video::Coding;
 
 use crate::order::{Lines, Order, What};
 use crate::render_audio::render_audio_to;
-use crate::{MediaSource, Node, Project, Runtime, run};
+use crate::{Node, Project, Runtime, run};
 
 /// Progress shared with the interface (read from another thread).
 #[derive(Debug, Default)]
@@ -126,9 +126,9 @@ pub const CANCELLED: &str = convert::STOPPED;
 pub const IS_A_SOURCE: &str = n_("this file is used in the project, the export would erase it: choose another name");
 
 /// `out` is one of the media of the project.
-fn is_a_source(project: &Project, rt: &Runtime, out: &Path) -> bool {
+pub(crate) fn is_a_source(project: &Project, rt: &Runtime, out: &Path) -> bool {
     let Ok(out) = out.canonicalize() else { return false };
-    let files = project.media.iter().filter_map(|m| if let MediaSource::File { path } = &m.source { Some(rt.resolve(path)) } else { None });
+    let files = project.media.iter().flat_map(|m| m.files()).map(|path| rt.resolve(path));
     files.filter_map(|f| f.canonicalize().ok()).any(|f| f == out)
 }
 

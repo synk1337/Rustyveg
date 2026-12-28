@@ -1028,6 +1028,10 @@ msgstr "프로젝트와 같게"
 msgid "As in the project ({fps})"
 msgstr "프로젝트와 같게 ({fps})"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "As it was recorded"
+msgstr "녹음된 그대로"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "As large as its own proportions ask"
 msgstr "화면 비율에 맞는 크기"
@@ -1307,6 +1311,10 @@ msgstr "마디 시작을 1박 뒤로"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Bars, motion blur, flips"
 msgstr "여백, 모션 블러, 반전"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Bass"
+msgstr "베이스"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
@@ -2336,7 +2344,7 @@ msgstr "비디오 이벤트의 “fx” 아이콘이나 트랙 또는 믹서 채
 msgid "Click to fold or unfold"
 msgstr "클릭하여 접기 또는 펼치기"
 
-#: crates/rustyveg-app/src/align_ui.rs
+#: crates/rustyveg-app/src/align_ui.rs crates/rustyveg-app/src/separate_ui.rs
 msgid "Click to stop"
 msgstr "클릭하면 중지"
 
@@ -3993,7 +4001,7 @@ msgstr "드럼 소리"
 msgid "Drum roll"
 msgstr "드럼 롤"
 
-#: crates/rveg-audio/src/sounds.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/apart.rs
 msgid "Drums"
 msgstr "드럼"
 
@@ -4653,7 +4661,7 @@ msgstr "스포이트: 화이트 밸런스"
 msgid "FFmpeg not found: install it (winget install Gyan.FFmpeg) or set its folder in RUSTYVEG_FFMPEG"
 msgstr "FFmpeg를 찾을 수 없습니다: 설치하거나(winget install Gyan.FFmpeg) RUSTYVEG_FFMPEG에 폴더를 지정하세요"
 
-#: crates/rveg-media/src/encode.rs
+#: crates/rveg-media/src/encode.rs crates/rveg-media/src/tracks.rs
 msgid "FFmpeg stopped"
 msgstr "FFmpeg가 중지되었습니다"
 
@@ -5259,6 +5267,18 @@ msgstr "글꼴"
 msgid "For a modest computer: a few more mistakes"
 msgstr "사양이 낮은 컴퓨터용: 실수가 조금 더 많음"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a song, with a track for each"
+msgstr "노래용, 각각 자기 트랙에 놓입니다"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a song: without the voice, or the voice alone"
+msgstr "노래용: 목소리 없이, 또는 목소리만"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a video: someone speaks over music, shots, steps, explosions. Each goes on its own track"
+msgstr "비디오용: 음악, 총소리, 발소리, 폭발음 위로 누군가 말할 때. 각각 자기 트랙에 놓입니다"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "For all videos"
 msgstr "모든 동영상"
@@ -5275,7 +5295,7 @@ msgstr "무거운 동영상만"
 msgid "For the selected keyframes, or all of them if none is selected."
 msgstr "선택한 키프레임에 적용하며, 선택한 것이 없으면 모두에 적용합니다."
 
-#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/separate_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "선택한 클립 {n}개에"
@@ -6584,6 +6604,10 @@ msgstr "설치 후 다시 시작"
 #: crates/rustyveg-app/src/update.rs
 msgid "Installed version: {version}"
 msgstr "설치된 버전: {version}"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Instruments"
+msgstr "악기"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Intense burn"
@@ -8299,7 +8323,7 @@ msgstr "소리에 톤을 곱해 금속성·로봇 같은 목소리를 만듭니�
 msgid "Multiply"
 msgstr "곱하기"
 
-#: crates/rveg-audio/src/presets.rs crates/rveg-engine/src/starters.rs
+#: crates/rveg-audio/src/presets.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/starters.rs
 msgid "Music"
 msgstr "음악"
 
@@ -9550,6 +9574,14 @@ msgstr "원래 색상"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "Original pitch"
 msgstr "원래 피치"
+
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/separate_ui.rs
+msgid "Original sound"
+msgstr "원본 소리"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Other instruments"
+msgstr "기타 악기"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
@@ -12140,6 +12172,22 @@ msgstr "감도"
 msgid "Sentences"
 msgstr "문장"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separate its sound"
+msgstr "소리 분리하기"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separate the sound"
+msgstr "소리 분리"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Separated from the original sound by the AI engine: with it, it is heard twice"
+msgstr "AI 엔진이 원본 소리에서 분리한 것입니다. 원본과 함께 쓰면 두 번 들립니다"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separating the sound of “{name}”: {percent}%"
+msgstr "“{name}”의 소리 분리 중: {percent}%"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Sepia"
 msgstr "세피아"
@@ -12857,7 +12905,7 @@ msgstr "다른 속도에서의 소리"
 msgid "Sound effect"
 msgstr "효과음"
 
-#: crates/rustyveg-app/src/dock.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/sounds.rs
+#: crates/rustyveg-app/src/dock.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/sounds.rs
 msgid "Sound effects"
 msgstr "효과음"
 
@@ -12868,6 +12916,11 @@ msgstr "효과음 라이브러리"
 #: crates/rveg-engine/src/starters.rs
 msgid "Sound of the clips"
 msgstr "클립 소리"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Sound of {n} clip separated, each part on its own track"
+msgid_plural "Sound of {n} clips separated, each part on its own track"
+msgstr[0] "클립 {n}개의 소리를 분리했습니다. 각 부분은 자기 트랙에 있습니다"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Sound only"
@@ -13325,6 +13378,10 @@ msgstr "중지. 다음에 여기서부터 이어서 받습니다."
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Stopped: nothing was moved"
 msgstr "중지됨: 아무것도 옮기지 않았습니다"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Stopped: the sound stays as it is"
+msgstr "중지됨: 소리는 그대로입니다"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
@@ -14387,6 +14444,10 @@ msgstr "Discord가 허용하는 크기"
 msgid "The soft light around the source, from a hot core to a wide haze"
 msgstr "광원을 감싸는 부드러운 빛, 뜨거운 중심에서 넓은 안개까지"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "The sound could not be separated: {error}"
+msgstr "소리를 분리하지 못했습니다: {error}"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
 msgstr "소리가 화면의 속도를 따르지 않습니다. 보통으로 재생되며 더 이상 화면과 맞지 않습니다"
@@ -14708,7 +14769,7 @@ msgstr "이 클립 자체가 다른 클립의 대상을 따라가고 있습니�
 msgid "This copy of Rustyveg came without it."
 msgstr "이 Rustyveg에는 포함되어 있지 않습니다."
 
-#: crates/rustyveg-app/src/cutouts.rs
+#: crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/separate_ui.rs
 msgid "This copy of Rustyveg came without the AI engine"
 msgstr "이 Rustyveg에는 AI 엔진이 포함되어 있지 않습니다"
 
@@ -15705,9 +15766,13 @@ msgstr "선명한 색"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "피부 톤을 태우지 않는 선명한 색 (생동감), 힘 있는 대비."
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-engine/src/apart.rs
 msgid "Voice"
 msgstr "목소리"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice and instruments"
+msgstr "목소리와 악기"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice changer"
@@ -15720,6 +15785,14 @@ msgstr "목소리 선명도"
 #: crates/rveg-audio/src/voice.rs
 msgid "Voice cleanup"
 msgstr "목소리 정리"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice, drums, bass and other instruments"
+msgstr "목소리, 드럼, 베이스, 기타 악기"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice, music and sound effects"
+msgstr "목소리, 음악, 효과음"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
@@ -16494,7 +16567,7 @@ msgstr "ffmpeg: 오류 출력 없음"
 msgid "ffmpeg: no output"
 msgstr "ffmpeg: 출력 없음"
 
-#: crates/rveg-media/src/probe.rs
+#: crates/rveg-engine/src/apart.rs crates/rveg-media/src/probe.rs
 msgid "file not found"
 msgstr "파일을 찾을 수 없음"
 
@@ -16754,6 +16827,10 @@ msgstr "공통점이 없어 그대로 둠: {names}"
 msgid "nothing to encode"
 msgstr "인코딩할 것이 없습니다"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "nothing was heard for: {names}"
+msgstr "아무것도 들리지 않음: {names}"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "of the timeline to fill it, or with Alt on any clip to replace it; right-click a clip: “Replace the clip…”"
 msgstr "클립을 놓으면 채워지고, Alt를 누른 채 아무 클립에나 놓으면 바뀝니다. 클립 우클릭: “클립 바꾸기…”"
@@ -16834,6 +16911,10 @@ msgstr "“{name}”와 같음"
 #: crates/rustyveg-app/src/app.rs
 msgid "secondary layers and windows (placed in the preview), windows that follow an object; before / after"
 msgstr "2차 보정 레이어와 윈도우 (미리 보기에서 배치), 대상을 따라가는 윈도우, 보정 전 / 후"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "separated"
+msgstr "분리됨"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "several clips selected, right-click: “Stack as takes”"
@@ -16953,6 +17034,10 @@ msgstr "프록시를 쓸 수 없습니다 ({error})"
 msgid "the render crashed"
 msgstr "렌더링이 충돌했습니다"
 
+#: crates/rveg-engine/src/apart.rs
+msgid "the separated sounds cannot be read: {error} ({file})"
+msgstr "분리된 소리를 읽을 수 없습니다: {error} ({file})"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the smallest files, recent devices"
 msgstr "가장 작은 파일, 최신 기기"
@@ -17034,7 +17119,7 @@ msgstr "예상치 못한 응답"
 msgid "unknown argument: {arg}"
 msgstr "알 수 없는 인수: {arg}"
 
-#: crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
+#: crates/rustyveg-app/src/separate_ui.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "알 수 없는 오류"
 
@@ -17111,6 +17196,14 @@ msgstr[0] "비디오: {done}/{total}프레임"
 msgid "video: {frames} frame in {seconds} s ({fps} fps) → {file}"
 msgid_plural "video: {frames} frames in {seconds} s ({fps} fps) → {file}"
 msgstr[0] "비디오: {seconds}초 동안 {frames}프레임 ({fps} fps) → {file}"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "voice, instruments"
+msgstr "목소리, 악기"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "voice, music, effects"
+msgstr "목소리, 음악, 효과음"
 
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "waiting"
@@ -17427,6 +17520,11 @@ msgstr[0] "클립 {n}개를 편집본에 배치함"
 msgid "{n} clip played one side of a stereo sound: both are heard, in the middle."
 msgid_plural "{n} clips played one side of a stereo sound: both are heard, in the middle."
 msgstr[0] "클립 {n}개가 스테레오 소리의 한쪽만 재생하고 있었습니다: 양쪽이 가운데에서 들립니다."
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "{n} clip plays its original sound again"
+msgid_plural "{n} clips play their original sound again"
+msgstr[0] "클립 {n}개가 다시 원본 소리를 재생합니다"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "{n} clip put back; the timeline stays in the project's media"

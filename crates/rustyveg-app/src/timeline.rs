@@ -4403,7 +4403,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
         ui.close();
     }
     crate::clip_sounds::menu(ui, st, id, &targets);
-    if crate::voice_ui::clip_menu(ui, st, id, &targets) {
+    if crate::separate_ui::menu(ui, st, id, &targets) || crate::voice_ui::clip_menu(ui, st, id, &targets) {
         ui.close();
     }
     if let Some(e) = edit::video_event(&st.doc.project, id).cloned() {

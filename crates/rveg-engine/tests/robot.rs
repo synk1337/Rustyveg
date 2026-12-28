@@ -22,6 +22,7 @@ use rveg_audio::AudioBuffer;
 use rveg_core::outline::{Outline, SIDE};
 use rveg_core::window::Object;
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, ParamKind, ParamSpec, ParamValue, ParamValues, PluginInfo, PluginRef, Time};
+use rveg_engine::apart::{self, Apart, Split};
 use rveg_engine::attaching::{self, Host, Thing};
 use rveg_engine::beats::{self, Beats, Every, Lengths};
 use rveg_engine::cameras;
@@ -430,7 +431,7 @@ impl Robot<'_> {
                 self.doc.edit(label, |$p| { let _ = $do; });
             }};
         }
-        match self.dice.below(76) {
+        match self.dice.below(79) {
             0..=4 => {
                 let (media, at) = (self.media(), self.time().max(Time::ZERO));
                 let (nv, na) = (self.p().video_tracks.len() + 1, self.p().audio_tracks.len() + 1);
@@ -616,6 +617,7 @@ impl Robot<'_> {
             62 => self.same_moment(),
             63..=65 => self.cameras(),
             66..=69 => self.takes(),
+            76..=78 => self.taking_apart(),
             70..=72 => self.folders(),
             45 => {
                 self.new_media();
@@ -1161,6 +1163,55 @@ impl Robot<'_> {
         self.rt.sync(&self.doc.project);
     }
 
+    /// A sound of a recording taken apart, played in parts, whole again; its file may be missing, or have too few sounds.
+    fn taking_apart(&mut self) {
+        let id = self.clip();
+        let how = self.dice.below(12);
+        let known = apart::recorded(self.p(), id);
+        let of = if known.is_empty() { self.dice.below(3) } else { self.dice.pick(&known).0 };
+        let split = *self.dice.pick(&Split::ALL);
+        let media = streams::of_clip(self.p(), id).first().and_then(|s| edit::audio_event(self.p(), s.1)).map(|e| e.media);
+        match (how, media) {
+            (0..=7, Some(media)) => {
+                let own = self.rt.own_sounds(media);
+                let missing = split.kind().filter(|k| self.p().media_item(media).is_some_and(|m| m.taken_apart(of, *k).is_none()));
+                if let Some(kind) = missing.filter(|_| of < own) {
+                    let path = if self.dice.once_in(3) { self.folder.join("gone.mka") } else { self.folder.with_file_name("parts.mka") };
+                    let span = self.dice.once_in(2).then(|| (self.time().max(Time::ZERO), self.short())).map(|(a, long)| (a, a + long.max(self.frame())));
+                    let silent = kind.parts().iter().copied().filter(|_| self.dice.once_in(4)).collect();
+                    let new = Apart { of, first: 0, kind, path, span, gain: *self.dice.pick(&[1.0, 1.7]), silent };
+                    self.journal.note(format!("take {of} of {media:?} apart: {new:?}"));
+                    self.doc.note(|p| { let _ = apart::add(p, media, own, new.clone()); });
+                    self.rt.sync(&self.doc.project);
+                }
+                self.journal.note(format!("sound {of} of {id:?} as {split:?}"));
+                let span = edit::span(self.p(), id).map(|s| (s.0, s.1));
+                let rt = &self.rt;
+                let mut changed = false;
+                self.doc.edit("Robot", |p| changed = apart::play(p, rt, id, of, split));
+                let still = edit::span(self.p(), id).map(|s| (s.0, s.1));
+                assert!(still.is_none() || still == span, "its parts have its length");
+                let any = self.p().audio_tracks.iter().flat_map(|t| &t.events).any(|e| e.media == media && self.p().media_item(media).is_some_and(|m| m.recorded(e.stream) == of));
+                assert!(!changed || any, "a sound taken apart is still played");
+                let _ = apart::lacking(self.p(), &self.rt);
+            }
+            (8..=10, _) => {
+                let ids = self.selection();
+                self.journal.note(format!("the original sound of {ids:?}"));
+                let rt = &self.rt;
+                self.doc.edit("Robot", |p| apart::put_back(p, rt, &ids));
+                assert!(ids.iter().all(|id| apart::recorded(self.p(), *id).iter().all(|(of, _)| apart::split_of(self.p(), *id, *of) == Some(Split::Whole))), "every sound is whole again");
+            }
+            (_, Some(media)) => {
+                self.journal.note(format!("forget the parts of {media:?}"));
+                let rt = &self.rt;
+                self.doc.edit("Robot", |p| apart::forget(p, rt, media));
+            }
+            _ => {}
+        }
+        self.rt.sync(&self.doc.project);
+    }
+
     /// Folders of tracks: made, joined, left, moved, muted, taken away.
     fn folders(&mut self) {
         let kind = if self.dice.once_in(2) { edit::Kind::Video } else { edit::Kind::Audio };
@@ -1647,6 +1698,11 @@ fn files(folder: &Path) -> Vec<PathBuf> {
         let ok = rveg_media::command(&tools.ffmpeg).args(["-v", "error", "-y"]).args(args).arg(&path).status().is_ok_and(|s| s.success());
         ok.then_some(path)
     };
+    // The parts of a sound taken apart: a song has one more.
+    let sines = [300, 500, 700, 900].map(|f| format!("sine={f}:d=4"));
+    let mut parts: Vec<&str> = sines.iter().flat_map(|s| ["-f", "lavfi", "-i", s]).collect();
+    parts.extend(["-map", "0", "-map", "1", "-map", "2", "-map", "3", "-c:a", "flac"]);
+    make("parts.mka", &parts);
     [
         make("video.mp4", &["-f", "lavfi", "-i", "testsrc2=s=160x90:r=30:d=4", "-f", "lavfi", "-i", "sine=440:d=4", "-f", "lavfi", "-i", "sine=880:d=3", "-map", "0", "-map", "1", "-map", "2", "-pix_fmt", "yuv420p"]),
         make("photo.png", &["-f", "lavfi", "-i", "testsrc2=s=120x200,format=rgba", "-frames:v", "1"]),

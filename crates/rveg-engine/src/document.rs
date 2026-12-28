@@ -31,15 +31,17 @@ use crate::model::{Id, Project, Resample, VideoEvent};
 use crate::settle;
 
 pub const FORMAT: &str = "rustyveg-project";
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 pub const EXTENSION: &str = "rveg";
 
 /// The version of the file of a project: that of the first Rustyveg that can read it whole. 2: it has
 /// several timelines; 3: a clip shows one of the cameras of a timeline; 4: the AI engine makes the frames a
-/// slowed-down clip lacks.
+/// slowed-down clip lacks; 5: a sound is taken apart.
 fn version_of(p: &Project) -> u32 {
     let any = |is: fn(&VideoEvent) -> bool| p.each_timeline().flat_map(|t| t.video).flat_map(|t| &t.events).any(is);
-    if any(|e| e.resample == Resample::Ai) {
+    if p.media.iter().any(|m| !m.apart.is_empty()) {
+        5
+    } else if any(|e| e.resample == Resample::Ai) {
         4
     } else if p.open_timeline.is_none() && p.timelines.is_empty() {
         1

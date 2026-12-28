@@ -511,14 +511,19 @@ impl Templates {
             return;
         }
         let weight = |path: &Path| std::fs::metadata(path).map(|m| m.len()).ok();
-        let files = template::brings(p, rt).into_iter().filter_map(|(id, path)| {
-            let name = p.media_item(id).map_or_else(String::new, |m| m.name.clone());
-            weight(&path).map(|w| (id, name, w, true))
-        });
+        // What was taken apart of its sounds goes with a media.
+        let mut files: Vec<(Id, String, u64, bool)> = Vec::new();
+        for (id, path) in template::brings(p, rt) {
+            let Some(w) = weight(&path) else { continue };
+            match files.iter_mut().find(|f| f.0 == id) {
+                Some(f) => f.2 += w,
+                None => files.push((id, p.media_item(id).map_or_else(String::new, |m| m.name.clone()), w, true)),
+            }
+        }
         let title = st.doc.path.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned());
         self.saving = Some(Saving {
             name: title.unwrap_or_else(|| tr!("My template").to_owned()),
-            files: files.collect(),
+            files,
             music: remusic::music(p, rt),
             own_clips: true,
             covers: [None, None],

@@ -1662,7 +1662,7 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
         ui.end_row();
     });
     if let Some(e) = error {
-        ui.label(theme::warning(tr!("Offline: {error}", error = e)));
+        ui.label(theme::warning(if rt.is_offline(media) { tr!("Offline: {error}", error = e) } else { e }));
     }
     match &mut m.source {
         MediaSource::File { path } => {
@@ -1672,7 +1672,7 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
                 let still = rt.duration(media).is_none();
                 ui.label(if still { tr!("Image {width}×{height}", width = w, height = h) } else { tr!("Video {width}×{height} at {fps} fps", width = w, height = h, fps = crate::app::fps_label(r)) });
             }
-            if rt.sounds(media).len() == 1 {
+            if rt.own_sounds(media) == 1 {
                 ui.label(theme::note(tr!("With audio")));
             }
             crate::clip_sounds::section(ui, st, media);

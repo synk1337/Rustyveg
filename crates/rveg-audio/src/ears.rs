@@ -11,12 +11,12 @@
 //! It knows a voice from a shot very well, a shout from a loud voice much less: how high and how loud
 //! the voice is ([`Heard::pitch`], [`Heard::voice`]) is measured beside it.
 
-use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use rveg_core::Time;
 
+use crate::fourier::{Fourier, hann};
 use crate::speech::sound;
 use crate::AudioSource;
 
@@ -207,61 +207,6 @@ impl Slower {
         let samples = sound(src, first, (place(len as i64) + half + 1 - first) as usize);
         (0..len as i64).map(|n| self.way.at((at + n) * down, &samples, first)).collect()
     }
-}
-
-/// A fast Fourier transform of a fixed size, its sines computed once.
-struct Fourier {
-    n: usize,
-    order: Vec<u32>,
-    turns: Vec<[f32; 2]>,
-}
-
-impl Fourier {
-    fn new(n: usize) -> Fourier {
-        let bits = n.trailing_zeros();
-        Fourier {
-            n,
-            order: (0..n as u32).map(|i| i.reverse_bits() >> (32 - bits)).collect(),
-            turns: (0..n / 2).map(|k| (-TAU * k as f32 / n as f32).sin_cos()).map(|(s, c)| [c, s]).collect(),
-        }
-    }
-
-    fn run(&self, v: &mut [[f32; 2]]) {
-        for (i, j) in self.order.iter().enumerate() {
-            if i < *j as usize {
-                v.swap(i, *j as usize);
-            }
-        }
-        let mut half = 1;
-        while half < self.n {
-            let step = self.n / (2 * half);
-            for block in v.chunks_exact_mut(2 * half) {
-                let (a, b) = block.split_at_mut(half);
-                for (k, (a, b)) in a.iter_mut().zip(b).enumerate() {
-                    let [c, s] = self.turns[k * step];
-                    let x = [b[0] * c - b[1] * s, b[0] * s + b[1] * c];
-                    *b = [a[0] - x[0], a[1] - x[1]];
-                    *a = [a[0] + x[0], a[1] + x[1]];
-                }
-            }
-            half *= 2;
-        }
-    }
-
-    /// The strengths, up to half the rate, of two real sounds transformed as one.
-    fn strengths(&self, v: &mut [[f32; 2]], one: &mut [f32], other: &mut [f32]) {
-        self.run(v);
-        for k in 0..=self.n / 2 {
-            let (p, q) = (v[k], v[(self.n - k) % self.n]);
-            let len = |x: f32, y: f32| (x * x + y * y).sqrt() / 2.0;
-            one[k] = len(p[0] + q[0], p[1] - q[1]);
-            other[k] = len(p[1] + q[1], q[0] - p[0]);
-        }
-    }
-}
-
-fn hann(n: usize) -> Vec<f32> {
-    (0..n).map(|i| 0.5 - 0.5 * (TAU * i as f32 / n as f32).cos()).collect()
 }
 
 /// The picture of a sound: `rows` instants of [`BANDS`] bands (logarithms), and how loud each is (dB).

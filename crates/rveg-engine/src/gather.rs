@@ -179,6 +179,14 @@ pub fn look(p: &Project, rt: &Runtime) -> Found {
         s.media.push(m.id);
         s.duration = s.duration.max(rt.duration(m.id));
         s.shown.extend(shown.get(&m.id).into_iter().flatten().copied().chain(m.parts.iter().map(|part| (part.start, part.end))));
+        for a in &m.apart {
+            let (path, used) = (rt.resolve(&a.path), used.contains(&m.id));
+            let name = name_of(&path);
+            match add(&mut found, path, Kind::Sound) {
+                Some(n) => found.sources[n].used = used,
+                None => found.missing.push(Missing::Media(name, used)),
+            }
+        }
     }
     let mut luts: Vec<String> = grades(&mut p.clone()).filter_map(|g| g.lut.as_ref().map(|l| l.path.clone())).collect();
     luts.sort();
@@ -405,18 +413,26 @@ fn moved_in(p: &Project, rt: &Runtime, found: &Found, wish: &Wish, places: &Hash
         timelines::remove_media(&mut copy, &gone);
     }
     let of_media: HashMap<Id, &String> = found.sources.iter().flat_map(|s| s.media.iter().filter_map(|m| Some((*m, places.get(s.path.as_path())?)))).collect();
+    // The place in `folder` of the file `there`.
+    let place_of = |there: &Path, folder: &str| {
+        let own = fs::canonicalize(there).ok();
+        // Two ways to write the same file.
+        let place = places.iter().find(|(from, place)| place.starts_with(folder) && (**from == there || own.is_some() && fs::canonicalize(from).ok() == own));
+        place.map(|(_, place)| place.clone())
+    };
     for m in &mut copy.media {
         if let MediaSource::File { path } = &mut m.source {
             *path = of_media.get(&m.id).map_or_else(|| rt.resolve(path), PathBuf::from);
+        }
+        for a in &mut m.apart {
+            let there = rt.resolve(&a.path);
+            a.path = place_of(&there, Kind::Sound.folder()).map_or(there, PathBuf::from);
         }
     }
     for g in grades(&mut copy) {
         if let Some(lut) = &mut g.lut {
             let there = rt.resolve(Path::new(&lut.path));
-            let own = fs::canonicalize(&there).ok();
-            // Two ways to write the same file.
-            let place = places.iter().find(|(from, place)| place.starts_with(Kind::Lut.folder()) && (**from == there || own.is_some() && fs::canonicalize(from).ok() == own));
-            lut.path = place.map_or_else(|| there.to_string_lossy().into_owned(), |(_, place)| place.clone());
+            lut.path = place_of(&there, Kind::Lut.folder()).unwrap_or_else(|| there.to_string_lossy().into_owned());
         }
     }
     copy
@@ -430,10 +446,8 @@ pub(crate) fn rebase(p: &mut Project, from: &Path, to: Option<&Path>) {
         let to = to.and_then(|to| std::path::absolute(to).ok());
         Some(to.and_then(|to| there.strip_prefix(to).ok()).map(Path::to_owned).unwrap_or(there))
     };
-    for m in &mut p.media {
-        if let MediaSource::File { path } = &mut m.source
-            && let Some(new) = moved(path)
-        {
+    for path in p.media.iter_mut().flat_map(|m| m.files_mut()) {
+        if let Some(new) = moved(path) {
             *path = new;
         }
     }

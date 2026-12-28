@@ -72,6 +72,9 @@ mod windows {
     use crate::packed::unpack;
     use crate::wire::{About, Answer, Gave, Given, Port};
 
+    /// See [`Runtime::loses`].
+    const LOSES: &str = "RUSTYVEG_AI_LOSES";
+
     /// Anything of ONNX Runtime: it only gives pointers.
     type Thing = *mut c_void;
 
@@ -205,6 +208,10 @@ mod windows {
         kept: HashMap<u64, Owned>,
         count: u64,
         about: About,
+        /// The card it works on.
+        card: Option<adapters::Card>,
+        /// For the tests: the card is lost during a run if this file is there, which it takes away.
+        loses: Option<PathBuf>,
     }
 
     fn kind_of(element: i32) -> Option<Kind> {
@@ -261,6 +268,7 @@ mod windows {
             call!(api, CREATE_CPU_MEMORY_INFO, 0 => i32, 0 => i32, &mut here => *mut Thing)?;
             let mut there = here;
             let mut about = About { version, ..About::default() };
+            let mut on = None;
             if card {
                 let adapter = adapters::best().ok_or("no graphics card")?;
                 // DirectML asks for this.
@@ -274,6 +282,7 @@ mod windows {
                     api.check(append(options, adapter.index)).map_err(|e| format!("{}: {e}", adapter.name))?;
                 }
                 call!(api, CREATE_MEMORY_INFO, c"DML".as_ptr() => *const c_char, 0 => i32, 0 => i32, 0 => i32, &mut there => *mut Thing)?;
+                on = adapters::Card::open(adapter.index);
                 (about.card, about.memory) = (Some(adapter.name), adapter.memory);
             } else {
                 // Half of it: the editor needs the rest.
@@ -282,7 +291,7 @@ mod windows {
                 // It would hold twice the memory each time it needs more, and never give it back.
                 call!(api, DISABLE_CPU_ARENA, options => Thing)?;
             }
-            Ok(Runtime { api, env, options, run, allocator, here, there, models: Vec::new(), file: None, kept: HashMap::new(), count: 0, about })
+            Ok(Runtime { api, env, options, run, allocator, here, there, models: Vec::new(), file: None, kept: HashMap::new(), count: 0, about, card: on, loses: std::env::var_os(LOSES).map(PathBuf::from) })
         }
 
         pub fn about(&self) -> About {
@@ -363,6 +372,49 @@ mod windows {
             Ok(Answer::Loaded { model, inputs: m.inputs.clone(), outputs: m.outputs.clone() })
         }
 
+        /// Runs a model once: what it gives.
+        fn once(&self, session: Thing, binding: Thing) -> Result<Vec<Owned>, Failure> {
+            let api = self.api;
+            let ran = call!(api, RUN_WITH_BINDING, session => Thing, self.run => Thing, binding => Thing);
+            // It is not always said otherwise.
+            if let Some(why) = self.card.as_ref().and_then(adapters::Card::trouble) {
+                return Err(Failure { why: format!("the graphics card was reset (0x{why:08X})"), lost: true });
+            }
+            ran?;
+            let (mut list, mut n): (*mut Thing, usize) = (null_mut(), 0);
+            call!(api, BOUND_OUTPUTS, binding => Thing, self.allocator => Thing, &mut list => *mut *mut Thing, &mut n => *mut usize)?;
+            // SAFETY: a list of that many values, which become ours; it is copied, then given back.
+            let values = (0..n).map(|i| Owned(api, RELEASE_VALUE, unsafe { *list.add(i) })).collect();
+            call!(api, ALLOCATOR_FREE, self.allocator => Thing, list.cast() => Thing)?;
+            Ok(values)
+        }
+
+        /// The kind and the sides of a value.
+        fn about_value(&self, value: &Owned) -> Result<(Option<Kind>, Vec<usize>), String> {
+            let mut info = Owned(self.api, RELEASE_TENSOR_INFO, null_mut());
+            call!(self.api, TYPE_AND_SHAPE, value.2 => Thing, &mut info.2 => *mut Thing)?;
+            let (kind, sides) = self.shape(info.2)?;
+            Ok((kind, sides.iter().map(|&s| s as usize).collect()))
+        }
+
+        /// The numbers of a value that is in the computer's memory.
+        fn numbers<'a>(&self, value: &'a Owned, kind: Kind, shape: &[usize]) -> Result<&'a [u8], String> {
+            let bytes = kind.bytes() * shape.iter().product::<usize>();
+            if bytes == 0 {
+                return Ok(&[]);
+            }
+            let mut data: Thing = null_mut();
+            call!(self.api, TENSOR_DATA, value.2 => Thing, &mut data => *mut Thing)?;
+            // SAFETY: that many bytes, which stay there until the value is released.
+            Ok(unsafe { std::slice::from_raw_parts(data.cast(), bytes) })
+        }
+
+        /// Whether all the numbers of a value are zeros.
+        fn is_nothing(&self, value: &Owned) -> bool {
+            let numbers = self.about_value(value).and_then(|(kind, shape)| kind.map_or(Ok(&[][..]), |k| self.numbers(value, k, &shape)));
+            numbers.is_ok_and(|n| !n.is_empty() && n.iter().all(|b| *b == 0))
+        }
+
         /// Runs a model, and gives its answer to `answer`, with the numbers that go back.
         pub fn run(&mut self, model: usize, inputs: &[(String, Given)], sent: &mut [Memory], outputs: &[(String, bool)], answer: &mut dyn FnMut(&Answer, &[&[u8]])) -> Result<(), Failure> {
             let api = self.api;
@@ -390,45 +442,32 @@ mod windows {
             for (name, keep) in outputs {
                 call!(api, BIND_OUTPUT_TO, binding.2 => Thing, text(name)?.as_ptr() => *const c_char, if *keep { self.there } else { self.here } => Thing)?;
             }
-            call!(api, RUN_WITH_BINDING, session => Thing, self.run => Thing, binding.2 => Thing)?;
-            let (mut list, mut n): (*mut Thing, usize) = (null_mut(), 0);
-            call!(api, BOUND_OUTPUTS, binding.2 => Thing, self.allocator => Thing, &mut list => *mut *mut Thing, &mut n => *mut usize)?;
-            // SAFETY: a list of that many values, which become ours; it is copied, then given back.
-            let values: Vec<Owned> = (0..n).map(|i| Owned(api, RELEASE_VALUE, unsafe { *list.add(i) })).collect();
-            call!(api, ALLOCATOR_FREE, self.allocator => Thing, list.cast() => Thing)?;
+            if let Some(card) = self.card.as_ref().filter(|_| self.loses.as_ref().is_some_and(|f| std::fs::remove_file(f).is_ok())) {
+                card.lose();
+            }
+            let mut values = self.once(session, binding.2)?;
+            // A card that was reset can answer zeros, and say that all went well: it is asked once more.
+            if self.card.is_some() && outputs.iter().zip(&values).any(|((_, keep), v)| !*keep && self.is_nothing(v)) {
+                values = self.once(session, binding.2)?;
+            }
             let mut back: Vec<&[u8]> = Vec::new();
             let mut gave = Vec::new();
             let mut stay = Vec::new();
-            let mut leave = Vec::new();
-            for (value, (name, keep)) in values.into_iter().zip(outputs) {
-                let mut info = Owned(api, RELEASE_TENSOR_INFO, null_mut());
-                call!(api, TYPE_AND_SHAPE, value.2 => Thing, &mut info.2 => *mut Thing)?;
-                let (kind, sides) = self.shape(info.2)?;
+            for (value, (name, keep)) in values.iter().zip(outputs) {
+                let (kind, shape) = self.about_value(value)?;
                 let kind = kind.ok_or_else(|| format!("{name}: numbers of an unknown kind"))?;
-                let shape: Vec<usize> = sides.iter().map(|&s| s as usize).collect();
                 if *keep {
                     self.count += 1;
                     gave.push(Gave::Kept(self.count, kind, shape));
-                    stay.push((self.count, value));
+                    stay.push(self.count);
                 } else {
-                    let bytes = kind.bytes() * shape.iter().product::<usize>();
-                    if bytes > 0 {
-                        let mut data: Thing = null_mut();
-                        call!(api, TENSOR_DATA, value.2 => Thing, &mut data => *mut Thing)?;
-                        // SAFETY: that many bytes in the computer's memory, where this output was asked
-                        // for, until the value is released, after the answer.
-                        back.push(unsafe { std::slice::from_raw_parts(data.cast(), bytes) });
-                    } else {
-                        back.push(&[]);
-                    }
+                    back.push(self.numbers(value, kind, &shape)?);
                     gave.push(Gave::Sent(kind, shape));
-                    leave.push(value);
                 }
             }
-            self.kept.extend(stay);
             answer(&Answer::Ran(gave), &back);
-            drop(leave);
-            drop(binding);
+            let kept = values.into_iter().zip(outputs).filter(|(_, (_, keep))| *keep).map(|(value, _)| value);
+            self.kept.extend(stay.into_iter().zip(kept));
             Ok(())
         }
 

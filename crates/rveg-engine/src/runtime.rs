@@ -20,6 +20,7 @@ use rveg_media::{FfmpegVideo, Sound};
 use rveg_video::VideoSource;
 use rveg_video::generator::OfflineMedia;
 
+use crate::apart::Apart;
 use crate::cameras::Camera;
 use crate::model::{Id, MediaSource, Project, ProjectSettings, VideoEvent};
 use crate::nested::Nested;
@@ -28,6 +29,7 @@ use crate::registry::Registry;
 #[derive(Clone, Debug, PartialEq)]
 struct Key {
     source: MediaSource,
+    apart: Vec<Apart>,
     sample_rate: u32,
     channels: usize,
     frame_rate: FrameRate,
@@ -39,8 +41,10 @@ struct Entry {
     key: Key,
     video: Option<Arc<dyn VideoSource>>,
     decoder: Option<Arc<FfmpegVideo>>,
-    /// All its sounds, in the order of the file.
+    /// All its sounds, in the order of the file, then those taken apart.
     sounds: Vec<Sound>,
+    /// How many are in the file.
+    own: usize,
     /// Those the project chose to place ([`MediaItem::sounds`](crate::MediaItem)).
     chosen: Option<Vec<usize>>,
     /// Those placed, heard together.
@@ -48,6 +52,8 @@ struct Entry {
     error: Option<String>,
         /// Non-blocking problem (unreadable audio track of a readable video…).
     warning: Option<String>,
+    /// What was taken apart of its sounds and cannot be read: the number of its first part, and why.
+    unread: Vec<(usize, String)>,
     /// Still being opened: what is missing is on its way.
     opening: bool,
     /// Its file when it was opened: size and date.
@@ -60,7 +66,7 @@ struct Entry {
 
 impl Entry {
     fn empty(key: Key) -> Entry {
-        Entry { key, video: None, decoder: None, sounds: Vec::new(), chosen: None, audio: None, error: None, warning: None, opening: false, stamp: None, nested: None, cameras: Vec::new() }
+        Entry { key, video: None, decoder: None, sounds: Vec::new(), own: 0, chosen: None, audio: None, error: None, warning: None, unread: Vec::new(), opening: false, stamp: None, nested: None, cameras: Vec::new() }
     }
 
     /// Until the file of `key` is open. If it is the one there was `before`, for a project whose
@@ -69,7 +75,7 @@ impl Entry {
         let same = before.filter(|e| e.error.is_none() && (&e.key.source, &e.key.base_dir) == (&key.source, &key.base_dir));
         let mut entry = same.unwrap_or_else(|| Entry::empty(key.clone()));
         if (entry.key.sample_rate, entry.key.channels) != (key.sample_rate, key.channels) {
-            (entry.sounds, entry.audio) = (Vec::new(), None);
+            (entry.sounds, entry.audio, entry.own) = (Vec::new(), None, 0);
         }
         Entry { key, opening: true, ..entry }
     }
@@ -121,6 +127,8 @@ pub struct Unopened {
     pub id: Id,
     key: Key,
     settings: ProjectSettings,
+    /// It is open but for what was taken apart of its sounds.
+    before: Option<Box<Entry>>,
 }
 
 /// The picture of a media that could not be opened: as large as the project, and why.
@@ -175,14 +183,16 @@ impl Runtime {
         let before = self.entries.len();
         self.entries.retain(|id, _| project.media.iter().any(|m| m.id == *id));
         changed |= before != self.entries.len();
-        let todo = project.media.iter().map(|item| Unopened { id: item.id, key: self.key(&item.source, s), settings: s.clone() });
+        let todo = project.media.iter().map(|item| Unopened { id: item.id, key: self.key(&item.source, &item.apart, s), settings: s.clone(), before: None });
         let todo = todo.filter(|t| self.entries.get(&t.id).is_none_or(|e| e.key != t.key));
-        let (files, made): (Vec<_>, Vec<_>) = todo.partition(|t| matches!(t.key.source, MediaSource::File { .. }));
+        let (mut files, made): (Vec<_>, Vec<_>) = todo.partition(|t| matches!(t.key.source, MediaSource::File { .. }));
         changed |= !files.is_empty() || !made.is_empty();
-        let made = self.in_parallel(&made, |t| (t.id, self.open(t.key.clone(), s, &mut |_| ())));
+        let made = self.in_parallel(&made, |t| (t.id, self.open(t.key.clone(), s, None, &mut |_| ())));
         self.entries.extend(made);
-        for file in &files {
+        for file in &mut files {
             let before = self.entries.remove(&file.id);
+            let same = |e: &&Entry| !e.opening && e.error.is_none() && Key { apart: file.key.apart.clone(), ..e.key.clone() } == file.key;
+            file.before = before.as_ref().filter(same).cloned().map(Box::new);
             self.entries.insert(file.id, Entry::waiting(file.key.clone(), before));
         }
         for item in &project.media {
@@ -243,6 +253,7 @@ impl Runtime {
         let shown = !nested.is_too_deep();
         e.video = nested.picture().filter(|_| shown);
         e.sounds = nested.sound().filter(|_| shown).into_iter().map(Sound::alone).collect();
+        e.own = e.sounds.len();
         e.cameras = if shown { nested.cameras().iter().map(|c| (c.track, nested.seen_by(Some(c.track)))).collect() } else { Vec::new() };
         e.error = nested.is_too_deep().then(|| tr!("too many timelines inside one another").into());
         e.nested = Some(nested);
@@ -322,7 +333,7 @@ impl Runtime {
     /// Opens a file of the project, away from the interface. `picture` is given the media as soon
     /// as its picture can be shown, before its sounds are ready.
     pub fn open_file(&self, file: &Unopened, picture: &mut dyn FnMut(Ahead)) -> Ahead {
-        Ahead(self.open(file.key.clone(), &file.settings, &mut |entry| picture(Ahead(entry))))
+        Ahead(self.open(file.key.clone(), &file.settings, file.before.as_deref(), &mut |entry| picture(Ahead(entry))))
     }
 
     /// Media `id` that was waited for is there, or its picture. `false`: it is not waited for any
@@ -364,22 +375,30 @@ impl Runtime {
         self.entries.values().filter(|e| e.opening).count()
     }
 
-    fn key(&self, source: &MediaSource, s: &ProjectSettings) -> Key {
+    fn key(&self, source: &MediaSource, apart: &[Apart], s: &ProjectSettings) -> Key {
         // The folder of the project only counts for what is found from it.
-        let relative = matches!(source, MediaSource::File { path } if path.is_relative());
-        Key { source: source.clone(), sample_rate: s.sample_rate, channels: s.channels, frame_rate: s.frame_rate, base_dir: self.base_dir.clone().filter(|_| relative) }
+        let relative = matches!(source, MediaSource::File { path } if path.is_relative()) || apart.iter().any(|a| a.path.is_relative());
+        Key { source: source.clone(), apart: apart.to_vec(), sample_rate: s.sample_rate, channels: s.channels, frame_rate: s.frame_rate, base_dir: self.base_dir.clone().filter(|_| relative) }
     }
 
     /// Opens a media without touching the project, away from the interface: a long recording
     /// takes a few seconds. It is then given to the project's media by [`Runtime::adopt`].
     pub fn open_ahead(&self, source: &MediaSource, settings: &ProjectSettings) -> Ahead {
-        Ahead(self.open(self.key(source, settings), settings, &mut |_| ()))
+        Ahead(self.open(self.key(source, &[], settings), settings, None, &mut |_| ()))
     }
 
     /// Forgets the media that could not be opened: they are tried again at the next
     /// [`Runtime::sync`].
     pub fn forget_offline(&mut self) {
         self.entries.retain(|_, e| e.error.is_none());
+    }
+
+    /// The file of what was taken apart of the sounds of media `id` was written again: it is read again at the next
+    /// [`Runtime::sync`].
+    pub fn forget_apart(&mut self, id: Id) {
+        if let Some(e) = self.entries.get_mut(&id) {
+            e.key.apart.clear();
+        }
     }
 
     /// For the tests: media `id` has this picture.
@@ -393,6 +412,7 @@ impl Runtime {
     #[cfg(test)]
     pub(crate) fn set_sounds(&mut self, id: Id, sounds: Vec<Sound>) {
         let e = self.entries.get_mut(&id).expect("open media");
+        e.own = sounds.len();
         e.sounds = sounds;
         e.choose(e.chosen.clone());
     }
@@ -403,10 +423,15 @@ impl Runtime {
         self.settle_timelines();
     }
 
-    /// `picture`: see [`Runtime::open_file`].
-    fn open(&self, key: Key, s: &ProjectSettings, picture: &mut dyn FnMut(Entry)) -> Entry {
-        let mut entry = Entry::empty(key.clone());
+    /// `picture`: see [`Runtime::open_file`]. `before`: the same one, but for what was taken apart of its sounds.
+    fn open(&self, key: Key, s: &ProjectSettings, before: Option<&Entry>, picture: &mut dyn FnMut(Entry)) -> Entry {
+        let mut entry = match before {
+            Some(before) => Entry { key: key.clone(), ..before.clone() },
+            None => Entry::empty(key.clone()),
+        };
+        entry.sounds.truncate(entry.own);
         match &key.source {
+            _ if before.is_some() => {}
             MediaSource::VideoGenerator { generator, width, height } => match self.registry.video_generator(&generator.plugin) {
                 Some(g) => {
                     let p = Params::new(g.info().params, &generator.params);
@@ -446,6 +471,7 @@ impl Runtime {
                         entry.video = f.video;
                         entry.decoder = f.decoder;
                         entry.sounds = f.sounds;
+                        entry.own = entry.sounds.len();
                         entry.warning = f.warning;
                     }
                     Err(e) => entry.error = Some(format!("{}: {e}", path.display())),
@@ -455,8 +481,23 @@ impl Runtime {
         if let (Some(err), true) = (&entry.error, entry.video.is_none()) {
             entry.video = Some(in_its_place(err, s));
         }
+        self.take_apart(&mut entry, s);
         entry.choose(None);
         entry
+    }
+
+    /// Adds to a media what was taken apart of its sounds, under the numbers the project gave it.
+    fn take_apart(&self, entry: &mut Entry, s: &ProjectSettings) {
+        entry.unread.clear();
+        for a in &entry.key.apart {
+            let (sounds, problem) = crate::apart::open(a, &self.resolve(&a.path), s.sample_rate, s.channels, entry.sounds.get(a.of).and_then(|s| s.audio.duration()));
+            // Another recording took the place of this one: it may have more sounds, or fewer.
+            entry.sounds.truncate(a.first);
+            let nothing = Sound { audio: crate::apart::silence(s.sample_rate), name: String::new(), aside: Some(rveg_audio::Aside::Silent) };
+            entry.sounds.resize_with(a.first, || nothing.clone());
+            entry.sounds.extend(sounds);
+            entry.unread.extend(problem.map(|why| (a.first, why)));
+        }
     }
 
     /// The project is saved in the folder `dir`: its relative paths start there, and the fonts that
@@ -553,7 +594,17 @@ impl Runtime {
 
         /// Problem opening a media (or a warning if it is still usable).
     pub fn error(&self, id: Id) -> Option<&str> {
-        self.entries.get(&id).and_then(|e| e.error.as_deref().or(e.warning.as_deref()))
+        self.entries.get(&id).and_then(|e| e.error.as_deref().or(e.warning.as_deref()).or(e.unread.first().map(|u| u.1.as_str())))
+    }
+
+    /// The file of the parts from the number `first` of the sounds of a media cannot be read.
+    pub fn lacks_apart(&self, id: Id, first: usize) -> bool {
+        self.entries.get(&id).is_some_and(|e| e.unread.iter().any(|u| u.0 == first))
+    }
+
+    /// How many sounds the file of a media has: those taken apart come after.
+    pub fn own_sounds(&self, id: Id) -> usize {
+        self.entries.get(&id).map_or(0, |e| e.own)
     }
 
         /// The media is unusable (missing or unreadable file…).

@@ -1042,6 +1042,10 @@ msgstr "Como o projeto"
 msgid "As in the project ({fps})"
 msgstr "Como o projeto ({fps})"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "As it was recorded"
+msgstr "Como foi gravado"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "As large as its own proportions ask"
 msgstr "Tão grande quanto pedem suas proporções"
@@ -1321,6 +1325,10 @@ msgstr "Compassos 1 batida depois"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Bars, motion blur, flips"
 msgstr "Barras, desfoque de movimento, espelhamento"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Bass"
+msgstr "Baixo"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
@@ -2350,7 +2358,7 @@ msgstr "Clique no ícone “fx” de um evento de vídeo, ou no botão FX de uma
 msgid "Click to fold or unfold"
 msgstr "Clique para recolher ou expandir"
 
-#: crates/rustyveg-app/src/align_ui.rs
+#: crates/rustyveg-app/src/align_ui.rs crates/rustyveg-app/src/separate_ui.rs
 msgid "Click to stop"
 msgstr "Clique para parar"
 
@@ -4016,7 +4024,7 @@ msgstr "Percussão"
 msgid "Drum roll"
 msgstr "Rufar de tambor"
 
-#: crates/rveg-audio/src/sounds.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/apart.rs
 msgid "Drums"
 msgstr "Percussões"
 
@@ -4676,7 +4684,7 @@ msgstr "Conta-gotas: balanço de branco"
 msgid "FFmpeg not found: install it (winget install Gyan.FFmpeg) or set its folder in RUSTYVEG_FFMPEG"
 msgstr "FFmpeg não encontrado: instale-o (winget install Gyan.FFmpeg) ou defina a pasta dele em RUSTYVEG_FFMPEG"
 
-#: crates/rveg-media/src/encode.rs
+#: crates/rveg-media/src/encode.rs crates/rveg-media/src/tracks.rs
 msgid "FFmpeg stopped"
 msgstr "O FFmpeg parou"
 
@@ -5284,6 +5292,18 @@ msgstr "Fontes"
 msgid "For a modest computer: a few more mistakes"
 msgstr "Para um computador modesto: alguns erros a mais"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a song, with a track for each"
+msgstr "Para uma música, com uma trilha para cada um"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a song: without the voice, or the voice alone"
+msgstr "Para uma música: sem a voz, ou só a voz"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "For a video: someone speaks over music, shots, steps, explosions. Each goes on its own track"
+msgstr "Para um vídeo: alguém fala sobre música, tiros, passos, explosões. Cada coisa vai para a sua própria trilha"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "For all videos"
 msgstr "Para todos os vídeos"
@@ -5300,7 +5320,7 @@ msgstr "Para vídeos pesados"
 msgid "For the selected keyframes, or all of them if none is selected."
 msgstr "Para os quadros-chave selecionados, ou todos se nenhum estiver selecionado."
 
-#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/separate_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "Para o {n} clipe selecionado"
@@ -6613,6 +6633,10 @@ msgstr "Instalar e reiniciar"
 #: crates/rustyveg-app/src/update.rs
 msgid "Installed version: {version}"
 msgstr "Versão instalada: {version}"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Instruments"
+msgstr "Instrumentos"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Intense burn"
@@ -8334,7 +8358,7 @@ msgstr "Multiplica o som por um tom: vozes metálicas, robóticas."
 msgid "Multiply"
 msgstr "Multiplicação"
 
-#: crates/rveg-audio/src/presets.rs crates/rveg-engine/src/starters.rs
+#: crates/rveg-audio/src/presets.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/starters.rs
 msgid "Music"
 msgstr "Música"
 
@@ -9597,6 +9621,14 @@ msgstr "Cores originais"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "Original pitch"
 msgstr "Altura original"
+
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/separate_ui.rs
+msgid "Original sound"
+msgstr "Som original"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "Other instruments"
+msgstr "Outros instrumentos"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
@@ -12196,6 +12228,22 @@ msgstr "Sensibilidade"
 msgid "Sentences"
 msgstr "Frases"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separate its sound"
+msgstr "Separar o som dele"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separate the sound"
+msgstr "Separar o som"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Separated from the original sound by the AI engine: with it, it is heard twice"
+msgstr "Separado do som original pelo motor de IA: junto com ele, é ouvido duas vezes"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Separating the sound of “{name}”: {percent}%"
+msgstr "Separando o som de “{name}”: {percent}%"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Sepia"
 msgstr "Sépia"
@@ -12914,7 +12962,7 @@ msgstr "Som em outra velocidade"
 msgid "Sound effect"
 msgstr "Efeito sonoro"
 
-#: crates/rustyveg-app/src/dock.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/sounds.rs
+#: crates/rustyveg-app/src/dock.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/sounds.rs
 msgid "Sound effects"
 msgstr "Efeitos sonoros"
 
@@ -12925,6 +12973,12 @@ msgstr "Biblioteca de efeitos sonoros"
 #: crates/rveg-engine/src/starters.rs
 msgid "Sound of the clips"
 msgstr "Som dos clipes"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Sound of {n} clip separated, each part on its own track"
+msgid_plural "Sound of {n} clips separated, each part on its own track"
+msgstr[0] "Som de {n} clipe separado, cada parte na sua própria trilha"
+msgstr[1] "Som de {n} clipes separado, cada parte na sua própria trilha"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Sound only"
@@ -13383,6 +13437,10 @@ msgstr "Parar. O download continua daí na próxima vez."
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Stopped: nothing was moved"
 msgstr "Parado: nada foi movido"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Stopped: the sound stays as it is"
+msgstr "Interrompido: o som fica como está"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
@@ -14446,6 +14504,10 @@ msgstr "Os tamanhos permitidos pelo Discord"
 msgid "The soft light around the source, from a hot core to a wide haze"
 msgstr "A luz suave em volta da fonte, de um núcleo quente a uma névoa ampla"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "The sound could not be separated: {error}"
+msgstr "Não foi possível separar o som: {error}"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
 msgstr "O som não segue a velocidade da sua imagem: toca normalmente e deixa de estar sincronizado com ela"
@@ -14768,7 +14830,7 @@ msgstr "Este clipe vai ele mesmo com um objeto de outro"
 msgid "This copy of Rustyveg came without it."
 msgstr "Esta cópia do Rustyveg veio sem ele."
 
-#: crates/rustyveg-app/src/cutouts.rs
+#: crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/separate_ui.rs
 msgid "This copy of Rustyveg came without the AI engine"
 msgstr "Esta cópia do Rustyveg veio sem o motor de IA"
 
@@ -15766,9 +15828,13 @@ msgstr "Vívido"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "Cores vivas que não queimam os tons de pele (vibratilidade), contraste marcante."
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-engine/src/apart.rs
 msgid "Voice"
 msgstr "Voz"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice and instruments"
+msgstr "Voz e instrumentos"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice changer"
@@ -15781,6 +15847,14 @@ msgstr "Clareza da voz"
 #: crates/rveg-audio/src/voice.rs
 msgid "Voice cleanup"
 msgstr "Limpeza de voz"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice, drums, bass and other instruments"
+msgstr "Voz, percussões, baixo e outros instrumentos"
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "Voice, music and sound effects"
+msgstr "Voz, música e efeitos sonoros"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
@@ -16556,7 +16630,7 @@ msgstr "ffmpeg: nenhuma saída de erro"
 msgid "ffmpeg: no output"
 msgstr "ffmpeg: nenhuma saída"
 
-#: crates/rveg-media/src/probe.rs
+#: crates/rveg-engine/src/apart.rs crates/rveg-media/src/probe.rs
 msgid "file not found"
 msgstr "arquivo não encontrado"
 
@@ -16816,6 +16890,10 @@ msgstr "nada em comum, deixados no lugar: {names}"
 msgid "nothing to encode"
 msgstr "nada para codificar"
 
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "nothing was heard for: {names}"
+msgstr "nada foi ouvido para: {names}"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "of the timeline to fill it, or with Alt on any clip to replace it; right-click a clip: “Replace the clip…”"
 msgstr "vazio da linha do tempo para preenchê-lo, ou com Alt sobre qualquer clipe para substituí-lo; clique direito em um clipe: “Substituir o clipe…”"
@@ -16897,6 +16975,10 @@ msgstr "igual a “{name}”"
 #: crates/rustyveg-app/src/app.rs
 msgid "secondary layers and windows (placed in the preview), windows that follow an object; before / after"
 msgstr "camadas secundárias e janelas (posicionadas na pré-visualização), janelas que seguem um objeto; antes / depois"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "separated"
+msgstr "separado"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "several clips selected, right-click: “Stack as takes”"
@@ -17018,6 +17100,10 @@ msgstr "não foi possível gravar o proxy ({error})"
 msgid "the render crashed"
 msgstr "a renderização travou"
 
+#: crates/rveg-engine/src/apart.rs
+msgid "the separated sounds cannot be read: {error} ({file})"
+msgstr "não é possível ler os sons separados: {error} ({file})"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the smallest files, recent devices"
 msgstr "os menores arquivos, aparelhos recentes"
@@ -17100,7 +17186,7 @@ msgstr "resposta inesperada"
 msgid "unknown argument: {arg}"
 msgstr "argumento desconhecido: {arg}"
 
-#: crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
+#: crates/rustyveg-app/src/separate_ui.rs crates/rveg-engine/src/apart.rs crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "erro desconhecido"
 
@@ -17179,6 +17265,14 @@ msgid "video: {frames} frame in {seconds} s ({fps} fps) → {file}"
 msgid_plural "video: {frames} frames in {seconds} s ({fps} fps) → {file}"
 msgstr[0] "vídeo: {frames} quadro em {seconds} s ({fps} fps) → {file}"
 msgstr[1] "vídeo: {frames} quadros em {seconds} s ({fps} fps) → {file}"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "voice, instruments"
+msgstr "voz, instrumentos"
+
+#: crates/rveg-engine/src/apart.rs
+msgid "voice, music, effects"
+msgstr "voz, música, efeitos"
 
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "waiting"
@@ -17511,6 +17605,12 @@ msgid "{n} clip played one side of a stereo sound: both are heard, in the middle
 msgid_plural "{n} clips played one side of a stereo sound: both are heard, in the middle."
 msgstr[0] "{n} clipe tocava só um lado de um som estéreo: os dois são ouvidos, no centro."
 msgstr[1] "{n} clipes tocavam só um lado de um som estéreo: os dois são ouvidos, no centro."
+
+#: crates/rustyveg-app/src/separate_ui.rs
+msgid "{n} clip plays its original sound again"
+msgid_plural "{n} clips play their original sound again"
+msgstr[0] "{n} clipe volta a tocar o seu som original"
+msgstr[1] "{n} clipes voltam a tocar o seu som original"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "{n} clip put back; the timeline stays in the project's media"
