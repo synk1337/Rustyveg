@@ -36,7 +36,7 @@ It started with gaming montages, where every cut lands on the beat. The goal is 
 opens in two seconds, never loses your work, and is a pleasure to use for any video.
 
 > [!NOTE]
-> Rustyveg is at version 0.11 and moves fast. It edits real footage today, but it is not
+> Rustyveg is at version 0.12 and moves fast. It edits real footage today, but it is not
 > finished: keep copies of important projects, and [tell us](https://github.com/synk1337/Rustyveg/issues)
 > what goes wrong.
 
@@ -162,20 +162,20 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - **From and to other editors**: open an XML or EDL edit made in VEGAS Pro, Premiere Pro, DaVinci
   Resolve or Final Cut Pro, or export yours to finish it there. Tracks, cuts, speeds and fades come along, and what
   does not is listed.
-- **Finish it in CapCut, or anywhere** *(next version)*: name the other program, and Rustyveg writes what it can open. A
+- **Finish it in CapCut, or anywhere**: name the other program, and Rustyveg writes what it can open. A
   real CapCut project, an XML for Premiere Pro, DaVinci Resolve, Filmora or VEGAS Pro, an FCPXML for Final Cut Pro, an OTIO for Kdenlive
   and Avid, or one finished clip for each cut. The effects it does not have are rendered, so the video looks the same there.
 - While you trim, the preview shows the very frame you are cutting on, and the points of the speed and of the
   Pan/Crop move with the edge.
 - **Ramps that do what they say**: linear, smooth, fast or slow, the speed follows the very line you
   see on the clip, as smooth on the way down as on the way up. Older projects keep their timing to the frame.
-- **Animate by hand, while it plays** *(next version)*: give a setting a keyframe, press play and move its slider. What your
+- **Animate by hand, while it plays**: give a setting a keyframe, press play and move its slider. What your
   hand does is written down, with as few keyframes as it takes. Switches and lists can be animated too.
 - **Moves by one pixel**: points, keyframes, clip edges, frames and sliders follow the mouse at
   once, from the exact spot you took them. Prefer a little resistance against moves by accident? One box in the Edit menu.
-- **Sounds go anywhere** *(next version)*: a picture moves from frame to frame, a sound does not have to. Its place, its
+- **Sounds go anywhere**: a picture moves from frame to frame, a sound does not have to. Its place, its
   edges, its cuts, its fades and its points go right where you put them, and a sound grouped with its picture stays in sync with it.
-- **Markers you can handle** *(next version)*: click a flag to choose it, drag it, double-click it to name it in place, give
+- **Markers you can handle**: click a flag to choose it, drag it, double-click it to name it in place, give
   it a color. Several move together, and a panel lists them all, with a search.
 - Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
@@ -186,17 +186,17 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   included and runs on your computer: nothing to download, nothing sent.
 
 **Titles and sound**
-- **Record your voice right on the timeline** *(next version)*: a countdown on the picture, you speak while you watch your
+- **Record your voice right on the timeline**: a countdown on the picture, you speak while you watch your
   edit, and your voice is where you said it. Say it again, and the clip keeps every take.
-- **Buses** *(next version)*: all the voices, or all the sounds of the game, under one volume and the same effects. They stand
+- **Buses**: all the voices, or all the sounds of the game, under one volume and the same effects. They stand
   beside the master in the mixer.
-- **Music that lowers itself when someone speaks** *(next version)*: one box on the music, and it goes down just before each
+- **Music that lowers itself when someone speaks**: one box on the music, and it goes down just before each
   voice, then comes back. Move, cut or record a voice, and it follows. No points to place, and nothing sent: your computer listens.
-- **Your own audio plug-ins, VST3 and CLAP** *(next version)*: the effects already on your computer are in the list with ours, and open
+- **Your own audio plug-ins, VST3 and CLAP**: the effects already on your computer are in the list with ours, and open
   in their own window, with their real buttons. What you do there is saved in the project, can be animated, and is undone like the rest.
   They follow the beats found in your music. Each library runs in a program of its own: if one crashes, your edit goes on. If one is
   not on this computer, the editor says so when the project opens, and gives it its place back once it is installed.
-- **The right loudness for YouTube, podcasts or the television** *(next version)*: one box, and the whole edit is measured and
+- **The right loudness for YouTube, podcasts or the television**: one box, and the whole edit is measured and
   brought to the level they expect, without distortion. You hear it at once, and a graph shows where it is too quiet.
 - Titles with your own fonts, animated by letter, word or line. SRT and VTT files are read too.
 - Recordings with several sound tracks (OBS): the game, the microphone and the chat each get their own.
@@ -267,7 +267,7 @@ this off in the Help menu.
 ## Roadmap
 
 The goal of 1.0: a complete editor, free and open source, that people choose because it is the best one for them, not because it
-costs nothing. Twelve versions are out. The way there has three parts:
+costs nothing. Thirteen versions are out. The way there has three parts:
 
 1. **Have everything** (0.12 to 0.18): what a complete editor needs and Rustyveg does not have yet.
 2. **Rework everything** (from 0.20): each part is taken again, one at a time, and compared with the best editors on the same
@@ -290,13 +290,13 @@ costs nothing. Twelve versions are out. The way there has three parts:
 | **0.9.1** | Open Flare, several timelines and timelines inside timelines, a preview that zooms |
 | **0.10** | Several cameras, takes, folders of tracks, search, XML and EDL from and to other editors, their shortcuts, projects gathered in one folder |
 | **0.11** | AI on your own computer: cut-outs in one click, clean voices, sounds separated into their parts, sharper slow motion. Speed ramps and mouse moves made exact |
+| **0.12** | Professional sound: voice recording, buses, music that lowers itself, loudness standards, VST3 and CLAP plug-ins. Edits taken to CapCut and other programs, new markers |
 
 ### To come
 
 | Version | Theme | Status |
 |:--:|---|:--:|
-| **0.12** | [Professional sound](#012--professional-sound) | **Next** |
-| **0.13** | [The basics, all of them](#013--the-basics-all-of-them) | Planned |
+| **0.13** | [The basics, all of them](#013--the-basics-all-of-them) | **Next** |
 | **0.14** | [Professional picture](#014--professional-picture) | Planned |
 | **0.15** | [Titles and motion graphics](#015--titles-and-motion-graphics) | Planned |
 | **0.16** | [More AI on your computer](#016--more-ai-on-your-computer) | Planned |
@@ -306,16 +306,6 @@ costs nothing. Twelve versions are out. The way there has three parts:
 | **1.0** | [Trust](#10--trust) | Planned |
 
 The order can change with what you report. A crash always comes before a new feature.
-
-#### 0.12 · Professional sound
-- [x] Voice recording on the timeline *(next version)*
-- [x] Buses: several tracks under one volume and the same effects *(next version)*
-- [x] Music that lowers itself when someone speaks *(next version)*
-- [x] Loudness standards for the web and television *(next version)*
-- [x] VST3 and CLAP plug-ins *(next version)*
-  - [x] Used as effects, each library in a program of its own *(next version)*
-  - [x] Their own windows, and all that they keep saved in the project *(next version)*
-  - [x] Animated to the last switch, with the tempo of the music, and exported without a gap *(next version)*
 
 #### 0.13 · The basics, all of them
 - [ ] Paste only what you choose from a clip, and turn a clip off without deleting it
