@@ -31,7 +31,7 @@ struct Shot {
 
 /// Writes them in `folder`, which is made. `texts`: the texts are in a file of their own, not in the pictures.
 pub(super) fn write(p: &Project, rt: &Runtime, folder: &Path, texts: bool, progress: &Progress, render: &Render) -> Result<Vec<PathBuf>, String> {
-    let mut p = p.clone();
+    let mut p = p.playing().into_owned();
     // Each clip is a part of the whole: it is not brought to a loudness of its own.
     p.loudness = None;
     let mut files = Vec::new();

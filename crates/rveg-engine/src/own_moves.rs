@@ -203,6 +203,11 @@ impl Copied {
         Some(Copied { pan_crop, src: s.src, out: s.out })
     }
 
+    /// Its keyframes `factor` times as far from the start of the clip.
+    pub fn stretched(&self, factor: f64) -> Copied {
+        Copied { pan_crop: self.pan_crop.stretched(factor), ..self.clone() }
+    }
+
     /// Only its keyframes at `times`. `None`: there are none.
     pub fn keys(mut self, times: &[Time]) -> Option<Copied> {
         let kept: Vec<_> = self.pan_crop.frame.keys().iter().filter(|k| times.contains(&k.time)).cloned().collect();

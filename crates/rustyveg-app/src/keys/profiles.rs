@@ -61,8 +61,8 @@ impl Profile {
         match self {
             Profile::Vegas => (VEGAS, &[]),
             Profile::Premiere => (PREMIERE, &[]),
-            Profile::Resolve => (RESOLVE, const { &[k(Key::D), k(Key::D).shift()] }),
-            Profile::CapCut => (CAPCUT, const { &[k(Key::V), k(Key::V).shift(), k(Key::X)] }),
+            Profile::Resolve => (RESOLVE, const { &[k(Key::D).shift()] }),
+            Profile::CapCut => (CAPCUT, const { &[k(Key::V).shift(), k(Key::X)] }),
         }
     }
 
@@ -130,6 +130,8 @@ const PREMIERE: &[(Chord, Cmd)] = &[
     (k(Key::Delete).shift(), RippleDelete),
     (k(Key::Backspace).alt(), RippleDelete),
     (k(Key::Slash).ctrl().shift(), Duplicate),
+    (k(Key::V).ctrl().alt(), PasteSettings),
+    (k(Key::E).shift(), TurnOff),
     (k(Key::D), SelectUnderCursor),
     (k(Key::A), SelectForwardAll),
     (k(Key::D).ctrl(), AddTransition),
@@ -210,6 +212,8 @@ const RESOLVE: &[(Chord, Cmd)] = &[
     (k(Key::Backspace), Delete),
     (k(Key::Delete), RippleDelete),
     (k(Key::Backspace).shift(), RippleDelete),
+    (k(Key::V).alt(), PasteSettings),
+    (k(Key::D), TurnOff),
     (k(Key::V).shift(), SelectUnderCursor),
     (k(Key::Y), SelectForward),
     (k(Key::Y).alt(), SelectForwardAll),
@@ -271,6 +275,7 @@ const CAPCUT: &[(Chord, Cmd)] = &[
     (k(Key::Backspace), Delete),
     (k(Key::D).ctrl().shift(), RippleDelete),
     (k(Key::D).ctrl(), Duplicate),
+    (k(Key::V), TurnOff),
     (k(Key::G).ctrl(), Group),
     (k(Key::G).ctrl().shift(), Ungroup),
     (k(Key::G).alt(), Nest),
@@ -316,6 +321,7 @@ const SPARE: &[(Chord, Cmd)] = &[
     (k(Key::S).alt(), Solo),
     (k(Key::S).alt().shift(), SoloOnly),
     (k(Key::V).alt(), VolumeEnvelope),
+    (k(Key::V).ctrl().alt(), VolumeEnvelope),
     (k(Key::V).alt().shift(), RemoveVolumeEnvelope),
     (k(Key::P).alt(), BalanceEnvelope),
     (k(Key::P).alt().shift(), RemoveBalanceEnvelope),
@@ -513,8 +519,14 @@ mod tests {
         assert_eq!((does(Premiere, k(Key::Q)), does(CapCut, k(Key::W)), does(Vegas, k(Key::Q))), (Some(CutBefore), Some(CutAfter), Some(Loop)));
         assert_eq!((does(Resolve, k(Key::Delete)), does(Resolve, k(Key::Backspace)), does(Premiere, k(Key::Delete))), (Some(RippleDelete), Some(Delete), Some(Delete)));
         assert_eq!((does(Premiere, k(Key::Delete).shift()), does(Vegas, k(Key::Delete).shift())), (Some(RippleDelete), Some(Cut)));
+        // A clip turned off, and only some settings pasted.
+        let off = [k(Key::E).shift(), k(Key::E).shift(), k(Key::D), k(Key::V)];
+        let settings = [k(Key::V).ctrl().alt(), k(Key::V).ctrl().alt(), k(Key::V).alt(), k(Key::V).ctrl().alt()];
+        for (profile, (off, settings)) in Profile::ALL.into_iter().zip(off.into_iter().zip(settings)) {
+            assert_eq!((does(profile, off), does(profile, settings)), (Some(TurnOff), Some(PasteSettings)), "{profile:?}");
+        }
         // Keys these editors use for what Rustyveg does not do: nothing happens.
-        assert_eq!((does(Resolve, k(Key::D)), does(CapCut, k(Key::V)), does(CapCut, k(Key::S))), (None, None, None));
+        assert_eq!((does(Resolve, k(Key::D).shift()), does(CapCut, k(Key::X)), does(CapCut, k(Key::S))), (None, None, None));
         // The numeric keypad moves the clips in all of them.
         assert!(Profile::ALL.iter().all(|p| does(*p, k(Key::Num1).pad()) == Some(NudgeFrameLeft)));
     }

@@ -66,8 +66,8 @@ impl About {
 
 /// Where its last picture ends (its music may go on).
 pub fn montage_end(p: &Project, _: &Runtime) -> Time {
-    let end = p.video_tracks.iter().flat_map(|t| &t.events).map(|e| e.end()).max();
-    end.unwrap_or_else(|| p.duration())
+    let end = p.video_tracks.iter().flat_map(|t| t.on()).map(|e| e.end()).max();
+    end.unwrap_or_else(|| p.ends())
 }
 
 /// Pictures side by side, all of the same size: 8-bit RGB.

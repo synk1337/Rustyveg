@@ -1223,6 +1223,56 @@ pub fn remove_keys<T: rveg_core::Lerp>(env: &mut Envelope<T>, indices: &[usize])
     }
 }
 
+/// The sounds among `ids` that are there without their picture: the others go with it.
+fn sounds_alone(p: &Project, ids: &[Id]) -> Vec<Id> {
+    ids.iter().copied().filter(|id| audio_event(p, *id).is_some_and(|e| linked_picture(p, e).is_none_or(|v| !ids.contains(&v)))).collect()
+}
+
+/// Whether all the clips `ids` are off; a picture speaks for its sounds.
+pub fn are_off(p: &Project, ids: &[Id]) -> bool {
+    let pictures = ids.iter().filter_map(|id| video_event(p, *id)).map(|e| e.off);
+    let sounds = sounds_alone(p, ids);
+    let mut all = pictures.chain(sounds.iter().filter_map(|id| audio_event(p, *id)).map(|e| e.off)).peekable();
+    all.peek().is_some() && all.all(|off| off)
+}
+
+/// Turns the clips `ids` off, or on again: they keep their place and all their settings. The sounds of
+/// a picture go with it, and one that was off already is still off when it comes back.
+pub fn turn(p: &mut Project, ids: &[Id], off: bool) {
+    let alone = sounds_alone(p, ids);
+    // Once each, even the sound of several pictures; `true`: one of them was not so yet.
+    let mut linked: HashMap<Id, bool> = HashMap::new();
+    for id in ids {
+        let Some(e) = video_event_mut(p, *id) else { continue };
+        let changed = std::mem::replace(&mut e.off, off) != off;
+        for sound in linked_sounds(p, *id) {
+            *linked.entry(sound).or_default() |= changed;
+        }
+    }
+    for (id, changed) in linked {
+        let e = audio_event_mut(p, id).expect("a sound of the picture");
+        (e.off, e.stays_off) = match (off, changed) {
+            (true, true) => (true, e.off),
+            (true, false) => (true, e.off && e.stays_off),
+            (false, true) => (e.stays_off, false),
+            (false, false) => continue,
+        };
+    }
+    for id in alone {
+        let e = audio_event(p, id).expect("a sound");
+        let without_picture = linked_picture(p, e).and_then(|v| video_event(p, v)).is_some_and(|v| v.off);
+        let e = audio_event_mut(p, id).expect("a sound");
+        (e.off, e.stays_off) = (off, off && without_picture);
+    }
+}
+
+/// How many clips are off, a picture and its sound being one.
+pub fn how_many_off(p: &Project) -> usize {
+    let pictures: Vec<&VideoEvent> = p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.off).collect();
+    let groups: HashSet<Id> = pictures.iter().filter_map(|e| e.group).collect();
+    pictures.len() + p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.off && e.group.is_none_or(|g| !groups.contains(&g))).count()
+}
+
 pub fn delete(p: &mut Project, ids: &[Id]) {
     let ids: HashSet<Id> = ids.iter().copied().collect();
     for t in &mut p.video_tracks {
@@ -2020,6 +2070,123 @@ pub(crate) mod tests {
             assert!(err < 0.02, "a split must not change the picture ({err})");
         }
         assert!(p.validate().is_ok());
+    }
+
+    /// What the project shows and plays: some of its frames, all their prints, its sound.
+    fn all_of(p: &Project) -> (Vec<rveg_video::Frame>, Vec<u64>, rveg_audio::AudioBuffer, i64) {
+        let rt = Runtime::for_project(p);
+        let q = Quality::preview(0.1);
+        let frames = p.frame_count();
+        (
+            (0..12).map(|k| render_at(p, &rt, p.settings.frame_rate.time_of_frame(k * frames / 12 + 3), q)).collect(),
+            crate::prints::frame_prints(p, &rt, q, 0, 1, frames as usize),
+            crate::render_audio::render_audio(p, &rt, Time::ZERO, p.ends()),
+            frames,
+        )
+    }
+
+    #[test]
+    fn a_sound_that_was_off_before_its_picture_is_still_off_after() {
+        let mut p = Project::new(ProjectSettings::default());
+        let media = p.add_media("Game.mp4", MediaSource::File { path: "Game.mp4".into() });
+        let [picture, game, voice, group] = std::array::from_fn(|_| p.new_id());
+        let second = Time::from_seconds(1.0);
+        p.add_video_track("V").add(VideoEvent { group: Some(group), ..VideoEvent::new(picture, media, Time::ZERO, second) });
+        for (id, stream) in [(game, 0), (voice, 1)] {
+            p.add_audio_track("A").add(AudioEvent { group: Some(group), stream, ..AudioEvent::new(id, media, Time::ZERO, second) });
+        }
+        let off = |p: &Project| (video_event(p, picture).unwrap().off, audio_event(p, game).unwrap().off, audio_event(p, voice).unwrap().off);
+        // A sound chosen alone goes off alone, and says nothing of the clip.
+        turn(&mut p, &[voice], true);
+        assert_eq!((off(&p), are_off(&p, &[voice]), are_off(&p, &[picture, voice])), ((false, false, true), true, false));
+        // The clip off and on again, chosen by its picture or whole: as it was.
+        let was = p.clone();
+        for ids in [vec![picture], vec![picture, game, voice]] {
+            turn(&mut p, &ids, true);
+            assert_eq!((off(&p), are_off(&p, &ids)), ((true, true, true), true));
+            // Twice off is no more than off.
+            turn(&mut p, &ids, true);
+            turn(&mut p, &ids, false);
+            assert!(p == was);
+        }
+        // What is done to a sound meanwhile counts: turned on alone, then off again.
+        turn(&mut p, &[picture], true);
+        turn(&mut p, &[voice], false);
+        assert_eq!(off(&p), (true, true, false));
+        turn(&mut p, &[game], true);
+        turn(&mut p, &[picture], false);
+        assert_eq!(off(&p), (false, true, false));
+    }
+
+    #[test]
+    fn a_clip_that_is_off_is_as_if_it_was_not_there() {
+        let p = crate::demo::build();
+        let was = all_of(&p);
+        let pictures: Vec<Id> = p.video_tracks.iter().flat_map(|t| &t.events).map(|e| e.id).collect();
+        let sounds = p.audio_tracks.iter().flat_map(|t| &t.events).map(|e| e.id);
+        let every: Vec<Id> = pictures.iter().copied().chain(sounds).collect();
+        let changed = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for id in &every {
+                let (p, was, changed) = (&p, &was, &changed);
+                scope.spawn(move || {
+                    let ids = with_group(p, *id);
+                    let (mut off, mut gone) = (p.clone(), p.clone());
+                    turn(&mut off, &ids, true);
+                    delete(&mut gone, &ids);
+                    assert!(are_off(&off, &ids) && !are_off(p, &ids) && how_many_off(&off) == 1);
+                    assert_eq!(off.duration(), p.duration());
+                    let now = all_of(&off);
+                    assert!(now == all_of(&gone), "{id:?}");
+                    assert_eq!(crate::loud::print(&off, &Runtime::for_project(&off)), crate::loud::print(&gone, &Runtime::for_project(&gone)));
+                    changed.fetch_add(usize::from(now != *was), std::sync::atomic::Ordering::Relaxed);
+                    assert_eq!(*off.playing(), gone);
+                    // And back as it was.
+                    turn(&mut off, &ids, false);
+                    assert_eq!(off, *p);
+                });
+            }
+        });
+        assert_eq!(changed.into_inner(), every.len());
+        // Inside another timeline too.
+        let mut q = p.clone();
+        let made = crate::timelines::nest(&mut q, &every, "All").unwrap();
+        let t = q.timelines.iter_mut().find(|t| t.media == made.timeline).unwrap();
+        let first = t.video_tracks[0].events[0].id;
+        t.make_mut().video_tracks[0].events[0].off = true;
+        let mut gone = p.clone();
+        delete(&mut gone, &[first]);
+        let (inside, flat) = (all_of(&q), all_of(&gone));
+        assert!(inside.0 == flat.0 && inside.2 == flat.2);
+        assert!(all_of(&q.playing()).0 == flat.0);
+        // Its clip off, then its clips back where it was: they are off as well.
+        turn(&mut q, &made.clips, true);
+        assert_eq!(q.frame_count(), 0);
+        let rt = Runtime::for_project(&q);
+        let back = crate::timelines::unnest(&mut q, &rt, made.clips[0]);
+        assert!(back.len() == every.len() && are_off(&q, &back));
+    }
+
+    #[test]
+    fn next_to_a_clip_that_is_off_there_is_no_transition() {
+        let (mut p, rt, c) = cut_clock();
+        let frame = p.settings.frame_rate.frame_duration();
+        overlap_cut(&mut p, &rt, &c, s(1.0), frame).unwrap();
+        video_event_mut(&mut p, c.incoming).unwrap().take_offset += s(2.0);
+        let [a, b] = [0, 1].map(|i| p.video_tracks[0].events[i].clone());
+        let middle = b.start + (a.end() - b.start).scale(0.5);
+        let at = |p: &Project| render_at(p, &rt, middle, Quality::FULL);
+        let (crossed, mut alone) = (at(&p), p.clone());
+        delete(&mut alone, &[b.id]);
+        turn(&mut p, &[b.id], true);
+        assert!(at(&p) == at(&alone) && at(&p) != crossed);
+        // What plays ends with the one that is on, the project with the other.
+        assert_eq!((p.ends(), p.duration()), (a.end(), b.end()));
+        // It is written, and only then does it take a new version to read.
+        let text = serde_json::to_string(&p).unwrap();
+        assert!(text.contains("\"off\":true") && serde_json::from_str::<Project>(&text).unwrap() == p);
+        turn(&mut p, &[b.id], false);
+        assert!(!serde_json::to_string(&p).unwrap().contains("\"off\""));
     }
 
     #[test]

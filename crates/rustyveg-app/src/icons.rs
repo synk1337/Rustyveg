@@ -629,6 +629,11 @@ icons! {
         p.line(&[(10.2, 8.6), (6.8, 12.0), (10.2, 15.4)]);
         p.line(&[(13.8, 8.6), (17.2, 12.0), (13.8, 15.4)]);
     }
+    /// Off: the sign of the buttons that turn things on and off.
+    POWER = p => {
+        p.arc((12.0, 13.0), 7.6, -0.14, 0.64);
+        p.line(&[(12.0, 3.6), (12.0, 11.6)]);
+    }
 }
 
 /// Units of the font for one unit of the grid.

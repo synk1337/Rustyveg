@@ -296,10 +296,10 @@ fn export_film(project_path: Option<&Path>, file: &Path, mut order: Order, chose
     let range = if region {
         Some(view.region.ok_or_else(|| tr!("--region: this project has no saved render region"))?)
     } else {
-        (from.is_some() || to.is_some()).then(|| (Time::from_seconds(from.unwrap_or(0.0)), to.map_or(project.duration(), Time::from_seconds)))
+        (from.is_some() || to.is_some()).then(|| (Time::from_seconds(from.unwrap_or(0.0)), to.map_or(project.ends(), Time::from_seconds)))
     };
     let output = s.hdr.filter(|_| order.is_hdr(s)).map_or("SDR Rec.709".to_owned(), |h| h.label());
-    let length = format!("{:.1}", range.map_or(project.duration(), |(a, b)| (b - a).max(Time::ZERO)).seconds());
+    let length = format!("{:.1}", range.map_or(project.ends(), |(a, b)| (b - a).max(Time::ZERO)).seconds());
     let codec = match order.what {
         What::Video(codec) => codec.label(),
         What::Gif => "GIF",
@@ -392,13 +392,13 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
             height = s.height,
             fps = rate.fps(),
             frames = project.frame_count(),
-            length = format!("{:.1}", project.duration().seconds()),
+            length = format!("{:.1}", project.ends().seconds()),
             strength = blur.round()
         )
     );
 
     // Contact sheet: 24 frames spread over the project's duration.
-    let step = project.duration().seconds() / 24.0;
+    let step = project.ends().seconds() / 24.0;
     let times: Vec<f64> = (0..24).map(|i| (i as f64 + 0.5) * step).collect();
     let indices: Vec<i64> = times.iter().map(|t| rate.frame_at(Time::from_seconds(*t))).collect();
     let t0 = Instant::now();
@@ -426,7 +426,7 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
     }
 
     let t0 = Instant::now();
-    let mixed = |p: &Project, rt: &Runtime| render_audio(&loud::as_mixed(p), rt, Time::ZERO, project.duration());
+    let mixed = |p: &Project, rt: &Runtime| render_audio(&loud::as_mixed(p), rt, Time::ZERO, project.ends());
     let mut audio = match rveg_engine::duck::ready(&project, &rt, &|_| true) {
         Some((spoken, voices)) => mixed(&spoken, &voices),
         None => mixed(&project, &rt),

@@ -1105,6 +1105,20 @@ impl Grade {
         g
     }
 
+    /// The envelopes `factor` times as long, around 0.
+    pub fn stretched(&self, factor: f64) -> Grade {
+        let mut g = self.clone();
+        macro_rules! stretch {
+            ($($f:ident),*) => { $( g.$f = self.$f.stretched(factor); )* };
+        }
+        each_envelope!(stretch);
+        if let Some(l) = &mut g.lut {
+            l.intensity = l.intensity.stretched(factor);
+        }
+        g.layers = self.layers.iter().map(|l| l.stretched(factor)).collect();
+        g
+    }
+
     /// Cuts at local time `at` (event split in two).
     pub fn split_at(&self, at: Time) -> (Grade, Grade) {
         let (mut l, mut r) = (self.clone(), self.clone());

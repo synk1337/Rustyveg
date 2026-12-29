@@ -224,6 +224,7 @@ pub struct State {
     pub ducking: crate::duck_ui::Ducking,
     pub loudness: crate::loud_ui::Listening,
     pub own_ramps: crate::ramps::OwnRamps,
+    pub attributes: crate::attributes_ui::Settings,
     pub own_moves: crate::own_moves_ui::OwnMoves,
     /// Keyframes copied.
     pub keys_clip: crate::keys_clip::KeysClip,
@@ -361,6 +362,7 @@ impl State {
             ducking: Default::default(),
             loudness: Default::default(),
             own_ramps: Default::default(),
+            attributes: Default::default(),
             own_moves: Default::default(),
             keys_clip: Default::default(),
             moves: Default::default(),
@@ -556,6 +558,14 @@ impl State {
         if self.pancrop.is_some_and(|id| ids.contains(&id)) {
             self.pancrop = None;
         }
+    }
+
+    /// Turns the clips `ids` off, or back on once they all are; a picture with its sounds.
+    pub fn turn_clips(&mut self, ids: &[Id]) {
+        let p = &self.doc.project;
+        let (n, off) = (rveg_engine::attributes::count(p, ids), !edit::are_off(p, ids));
+        self.doc.edit(if off { n_("Turn off") } else { n_("Turn back on") }, |p| edit::turn(p, ids, off));
+        self.status = if off { trn!("{n} clip turned off: it stays there, neither seen nor heard", "{n} clips turned off: they stay there, neither seen nor heard", n) } else { trn!("{n} clip turned back on", "{n} clips turned back on", n) };
     }
 
     /// Ctrl+L: turns ripple editing on or off (with the last chosen scope).
@@ -1236,6 +1246,11 @@ impl App {
                     crate::moves_ui::move_selection(&mut self.st, &ids, rveg_engine::moves::camera_move(&format!("move.{v}")).map(crate::moves_ui::Move::Ready));
                 }
                 "msave" | "mgive" | "pccopy" | "pcpaste" => crate::own_moves_ui::automate(&mut self.st, k, v),
+                "settings" => crate::attributes_ui::automate(&mut self.st, v),
+                "turn" => {
+                    let ids = self.st.selection.clone();
+                    self.st.turn_clips(&ids);
+                }
                 "bars" => {
                     let Some(id) = self.st.selection.first().copied() else { continue };
                     crate::pancrop_ui::automate(&mut self.st, id);
@@ -1595,6 +1610,7 @@ impl App {
         let flares = std::mem::take(&mut self.st.flares);
         let sounds = std::mem::take(&mut self.st.sounds);
         let (own_ramps, own_moves) = (std::mem::take(&mut self.st.own_ramps), std::mem::take(&mut self.st.own_moves));
+        let attributes = std::mem::take(&mut self.st.attributes);
         let keys_clip = std::mem::take(&mut self.st.keys_clip).elsewhere();
         let audio_library = std::mem::take(&mut self.st.audio_library);
         let (fx_clipboard, audio_fx_clipboard) = (std::mem::take(&mut self.st.fx_clipboard), std::mem::take(&mut self.st.audio_fx_clipboard));
@@ -1614,6 +1630,7 @@ impl App {
         self.st.flares = flares;
         self.st.sounds = sounds;
         (self.st.own_ramps, self.st.own_moves) = (own_ramps, own_moves);
+        self.st.attributes = attributes;
         self.st.keys_clip = keys_clip;
         (self.st.speech, self.st.text) = (speech, text);
         self.st.audio_library = audio_library;
@@ -2258,7 +2275,14 @@ impl App {
                     self.redo();
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Cut"), Cmd::Cut), (tr!("Copy"), Cmd::Copy), (tr!("Paste"), Cmd::Paste), (tr!("Paste insert"), Cmd::PasteInsert), (tr!("Delete"), Cmd::Delete)] {
+                for (text, cmd) in [(tr!("Cut"), Cmd::Cut), (tr!("Copy"), Cmd::Copy), (tr!("Paste"), Cmd::Paste), (tr!("Paste insert"), Cmd::PasteInsert), (tr!("Paste settings…"), Cmd::PasteSettings), (tr!("Delete"), Cmd::Delete)] {
+                    if item(ui, text, cmd) {
+                        run = Some(cmd);
+                    }
+                }
+                ui.separator();
+                let off = edit::are_off(&self.st.doc.project, &self.st.selection);
+                for (text, cmd) in [(if off { tr!("Turn back on") } else { tr!("Turn off") }, Cmd::TurnOff), (tr!("Remove settings…"), Cmd::RemoveSettings)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -3266,6 +3290,7 @@ impl eframe::App for App {
         }
         self.export.show(&ctx, &mut self.st, || (project.clone(), rt.clone()));
         self.captions.show(&ctx, &mut self.st);
+        crate::attributes_ui::show(&mut self.st, &ctx);
         self.vertical.poll(&mut self.st, &ctx);
         self.vertical.show(&ctx, &mut self.st, &self.gpu);
         if self.playback.is_playing() && !self.recorder.is_on() {

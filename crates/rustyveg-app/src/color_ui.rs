@@ -77,7 +77,7 @@ pub fn color_target(st: &State) -> Option<FxTarget> {
         }
     }
     let t = st.cursor;
-    let under: Vec<_> = p.video_tracks.iter().filter(|tr| !tr.muted).filter_map(|tr| tr.events.iter().rev().find(|e| e.start <= t && t < e.end())).collect();
+    let under: Vec<_> = p.video_tracks.iter().filter(|tr| !tr.muted).filter_map(|tr| tr.events.iter().rev().find(|e| !e.off && e.start <= t && t < e.end())).collect();
     let is_title = |e: &&rveg_engine::VideoEvent| matches!(p.media_item(e.media).map(|m| &m.source), Some(MediaSource::VideoGenerator { generator, .. }) if generator.plugin == "rveg.gen.text");
     under.iter().find(|e| !is_title(e)).or(under.first()).map(|e| FxTarget::Event(e.id))
 }

@@ -952,7 +952,7 @@ pub fn main_clip<'a>(p: &'a Project, rt: &Runtime, t: Time) -> Option<&'a VideoE
     let (eyes, wish) = (Eyes::default(), Wish::default());
     let m = Making { rt, eyes: &eyes, wish: &wish, old, new: old, rate: p.settings.frame_rate };
     let solo = p.video_tracks.iter().any(|t| t.solo);
-    let there = || p.video_tracks.iter().filter(|t| t.plays(solo)).flat_map(|t| &t.events).filter(|e| e.start <= t && t < e.end() && filmed(p, e.media));
+    let there = || p.video_tracks.iter().filter(|t| t.plays(solo)).flat_map(|t| t.on()).filter(|e| e.start <= t && t < e.end() && filmed(p, e.media));
     there().find(|e| m.sits(e, rt.shown(e).size()) != Sits::Card).or_else(|| there().next())
 }
 

@@ -155,7 +155,7 @@ pub fn cues_of(p: &Project, tracks: &[usize]) -> Vec<Cue> {
     let mut cues: Vec<Cue> = tracks
         .iter()
         .filter_map(|&i| p.video_tracks.get(i))
-        .flat_map(|t| t.events.iter())
+        .flat_map(|t| t.on())
         .filter_map(|e| Some(Cue { start: e.start, end: e.end(), text: title_text(e)?.trim().to_owned() }))
         .filter(|c| !c.text.is_empty())
         .collect();

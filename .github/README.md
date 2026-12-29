@@ -169,6 +169,10 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   Pan/Crop move with the edge.
 - **Ramps that do what they say**: linear, smooth, fast or slow, the speed follows the very line you
   see on the clip, as smooth on the way down as on the way up. Older projects keep their timing to the frame.
+- **Paste only what you choose** *(next version)*: copy a clip, then give the others its framing, its effects, its
+  colors, its speed or its volume, one of them or several. A window shows what the clip has, and one undo takes it all back.
+- **Turn a clip off** *(next version)*: it stays on the timeline with everything you did to it, but nothing is seen or heard of
+  it, and it is not exported. Turn it back on whenever you like, to compare two ideas for example.
 - **Animate by hand, while it plays**: give a setting a keyframe, press play and move its slider. What your
   hand does is written down, with as few keyframes as it takes. Switches and lists can be animated too.
 - **Moves by one pixel**: points, keyframes, clip edges, frames and sliders follow the mouse at
@@ -308,7 +312,7 @@ costs nothing. Thirteen versions are out. The way there has three parts:
 The order can change with what you report. A crash always comes before a new feature.
 
 #### 0.13 · The basics, all of them
-- [ ] Paste only what you choose from a clip, and turn a clip off without deleting it
+- [x] Paste only what you choose from a clip, and turn a clip off without deleting it *(next version)*
 - [ ] A curve editor with free handles, for every keyframe
 - [ ] The picture alone in full screen, and saved as a photo
 - [ ] Labels, notes and folders that fill themselves in the project media

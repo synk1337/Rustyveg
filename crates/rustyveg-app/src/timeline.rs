@@ -1989,6 +1989,7 @@ impl Timeline {
                             (true, true) => (Color32::from_rgb(118, 80, 168), Color32::from_rgb(158, 116, 214)),
                             (true, false) => (Color32::from_rgb(80, 56, 118), Color32::from_rgb(112, 80, 160)),
                         };
+                        let (body, strip) = if e.off { off_colors(sel) } else { (body, strip) };
                         painter.rect_filled(r, 3.0, body);
                         if adjust {
                             let lanes = Rect::from_min_max(pos2(r.left().max(clip.left()), r.top() + STRIP_H), pos2(r.right().min(clip.right()), r.bottom()));
@@ -2035,6 +2036,9 @@ impl Timeline {
                             }
                             x += thumb_w;
                         }
+                        if e.off {
+                            veil(painter, r);
+                        }
                         painter.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + STRIP_H)), egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, strip);
                         // Color, Pan/Crop and effects icons at the top right; the name stops before them.
                         let edge = open_right.min(clip.right());
@@ -2048,6 +2052,8 @@ impl Timeline {
                         // Of several cameras, the one it shows.
                         let camera = crate::cameras_ui::shown(&st.rt, e);
                         let name = camera.map_or(name, |c| c.1);
+                        let off = e.off.then(|| icons::with(icons::POWER, name));
+                        let name = off.as_deref().unwrap_or(name);
                         if let Some(words) = words.filter(|_| one_line.is_none() && body.width() > 40.0) {
                             let (font, color) = (theme::font(theme::SMALL), theme::faded(theme::BRIGHT, 0.85));
                             let mut job = egui::text::LayoutJob::simple(words.replace('\n', " "), font.clone(), color, body.width());
@@ -2128,6 +2134,7 @@ impl Timeline {
                         let label = if band.is_some() { String::new() } else { format!("{name} · {shape}") };
                         let lit = picked || hot.is_some() || cross_hot(spot, n.id);
                         self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, (&progress, false), &label, lit, drop_target == Some(n.id));
+                        self.paint_asleep(painter, lane_left, (n.start, end), y0, y1, e.off || n.off);
                         if let Some(band) = band {
                             transition_ui::paint_band(painter, band, name, shape, picked, hot);
                             for v in [e, n] {
@@ -2154,6 +2161,7 @@ impl Timeline {
                         } else {
                             (Color32::from_rgb(38, 82, 70), Color32::from_rgb(58, 124, 104), Color32::from_rgb(140, 220, 180))
                         };
+                        let ((body, strip), wave) = if e.off { (off_colors(sel), theme::DIM) } else { ((body, strip), wave) };
                         painter.rect_filled(r, 3.0, body);
                         // Under the line of its speed, the waveform steps back.
                         let speed_line = own_velocity(project, e.id);
@@ -2203,6 +2211,9 @@ impl Timeline {
                                 }
                             }
                         }
+                        if e.off {
+                            veil(painter, r);
+                        }
                         painter.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + STRIP_H)), egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, strip);
                         self.paint_beats(painter, r, lane_left, &rveg_engine::beats::of_event(project, e));
                         // When a sound effect strikes: what snaps when it is moved.
@@ -2216,6 +2227,7 @@ impl Timeline {
                         let edge = open_right.min(clip.right());
                         let name = crate::clip_sounds::clip_name(project, &st.rt, e);
                         let name = &if project.is_timeline(e.media) { icons::with(icons::TIMELINE, &name) } else { name };
+                        let name = &if e.off { icons::with(icons::POWER, name) } else { name.clone() };
                         let fx_icon = event_icons(x0.max(clip.left()), edge, r.top())
                             .filter(|_| self.show_buttons)
                             .and_then(|[_, _, fx]| icons_shown(painter, [fx], [!e.fx.is_empty()], x0.max(clip.left()), name, zone_of(e.id).is_some())[0]);
@@ -2258,6 +2270,7 @@ impl Timeline {
                         let curve = n.transition_curve;
                         let progress = |u: f32| curve.shape_f32(u);
                         self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, (&progress, true), &format!("{} · {}", tr!("Crossfade"), curve.label()), cross_hot(spot, n.id), false);
+                        self.paint_asleep(painter, lane_left, (n.start, end), y0, y1, e.off || n.off);
                     }
                 }
             }
@@ -2446,6 +2459,14 @@ impl Timeline {
                     p.add(egui::Shape::line(points, Stroke::new(1.6, color)));
                 }
             }
+        }
+    }
+
+    /// Over a crossfade that does not play, as one of its clips is off: it comes back with it.
+    fn paint_asleep(&self, painter: &egui::Painter, lane_left: f32, (start, end): (Time, Time), y0: f32, y1: f32, asleep: bool) {
+        if asleep {
+            let r = Rect::from_min_max(pos2(self.x_of(lane_left, secs(start)), y0 + STRIP_H), pos2(self.x_of(lane_left, secs(end)), y1));
+            painter.rect_filled(r, 0.0, theme::faded(theme::BG, 0.6));
         }
     }
 
@@ -4514,6 +4535,17 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
         st.delete_selection();
         ui.close();
     }
+    let clips = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
+    let off = edit::are_off(&st.doc.project, &clips);
+    let turn = egui::Button::new(if off { tr!("Turn back on") } else { tr!("Turn off") }).shortcut_text(keys::key_of(Cmd::TurnOff));
+    if ui.add(turn).on_hover_text(tr!("Off, the clip stays there with all its settings, but everything goes on as if it were not: it is neither seen, nor heard, nor exported")).clicked() {
+        st.turn_clips(&clips);
+        ui.close();
+    }
+    if crate::attributes_ui::menu(ui, st, &clips) {
+        ui.close();
+    }
+    ui.separator();
     if ui.button(tr!("Open its media in the source viewer")).on_hover_text(tr!("To look at all of it, or take another piece of it")).clicked() {
         crate::source_viewer::open_clip(st, id);
         ui.close();
@@ -4522,7 +4554,6 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
         crate::spots_ui::pick_for(st, id);
         ui.close();
     }
-    let clips = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
     if crate::takes_ui::menu(ui, st, id, &clips) || crate::timelines_ui::clip_menu(ui, st, id, &clips) {
         ui.close();
     }
@@ -4736,6 +4767,27 @@ pub fn seconds_shown(e: &VideoEvent, src: &dyn VideoSource, local: Time) -> f64 
         Some(d) if e.loop_media => s.rem_euclid(d),
         Some(d) => s.clamp(0.0, d),
         None => s,
+    }
+}
+
+/// The body and the strip of a clip that is off.
+fn off_colors(selected: bool) -> (Color32, Color32) {
+    if selected { (Color32::from_rgb(62, 65, 74), Color32::from_rgb(112, 117, 131)) } else { (Color32::from_rgb(40, 42, 49), Color32::from_rgb(66, 69, 79)) }
+}
+
+/// Over what a clip that is off shows: it is there, and not used.
+fn veil(painter: &egui::Painter, r: Rect) {
+    let r = Rect::from_min_max(pos2(r.left(), r.top() + STRIP_H), r.max);
+    painter.rect_filled(r, egui::CornerRadius { nw: 0, ne: 0, sw: 3, se: 3 }, theme::faded(theme::BG, 0.68));
+    let seen = r.intersect(painter.clip_rect());
+    if seen.is_positive() {
+        let step = 9.0;
+        let painter = painter.with_clip_rect(seen);
+        let mut x = r.left() + ((seen.left() - r.left()) / step).floor() * step - r.height();
+        while x < seen.right() {
+            painter.line_segment([pos2(x, r.bottom()), pos2(x + r.height(), r.top())], Stroke::new(1.0, Color32::from_white_alpha(20)));
+            x += step;
+        }
     }
 }
 

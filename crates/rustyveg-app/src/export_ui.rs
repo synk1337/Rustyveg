@@ -441,7 +441,7 @@ impl ExportDialog {
     fn settings(&mut self, ui: &mut egui::Ui, st: &State, range: Option<(Time, Time)>, loudness: &mut Option<Loudness>) {
         let s = &st.doc.project.settings;
         let before = self.presets.order;
-        let length = range.map_or(st.doc.project.duration(), |(a, b)| b - a);
+        let length = range.map_or(st.doc.project.ends(), |(a, b)| b - a);
         let is_sound = matches!(before.what, What::Sound(_));
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 14.0;
@@ -601,7 +601,7 @@ impl ExportDialog {
             ui.add_space(6.0);
             ui.add(egui::Label::new(theme::warning(text)).wrap());
         }
-        let length = range.map_or(st.doc.project.duration(), |(a, b)| b - a);
+        let length = range.map_or(st.doc.project.ends(), |(a, b)| b - a);
         let opening = st.rt.opening() > 0;
         let fits = matches!(order.what, What::Sound(_) | What::Gif) || order.limit.is_none_or(|l| convert::can_fit(l, length.seconds()));
         let text = if self.is_running() { tr!("Add to the queue") } else { tr!("Export") };

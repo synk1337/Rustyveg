@@ -207,7 +207,7 @@ fn on_track(p: &Project, l: Line, track: &AudioTrack, depth: usize) -> Spans {
     let bus = buses::of(l.buses, track);
     let volume = |at: Time| track.volume_db.value_at(at) + bus.map_or(0.0, |b| b.volume_db.value_at(at));
     let mut out = Vec::new();
-    for e in &track.events {
+    for e in track.on() {
         let loud = |(a, b): &(Time, Time)| [*a, Time((a.0 + b.0) / 2), *b].iter().any(|t| e.volume_at(*t - e.start) + volume(*t) > HEARD);
         out.extend(in_clip(p, e, depth).into_iter().filter(loud));
     }
@@ -313,7 +313,7 @@ fn print(p: &Project, l: Line, depth: usize, h: &mut Print) {
         }
         h.add(t.bus.map_or(1, |b| b.0));
         h.volume(&t.volume_db);
-        for e in &t.events {
+        for e in t.on() {
             [e.start, e.length, e.take_offset].iter().for_each(|t| h.time(*t));
             h.add(e.media.0 << 8 ^ e.stream as u64);
             h.add(e.playback_rate.to_bits());
@@ -444,7 +444,7 @@ pub(crate) fn hears_others(p: &Project, own: Id, ids: &HashSet<Id>, (from, to): 
     let (l, Some(d)) = (open(p), of(p, own)) else { return false };
     let heard = buses::heard(l.tracks, l.buses);
     let voices = others(l.tracks, l.buses, own).filter(|t| heard(t) && !d.ignored.contains(&t.id));
-    voices.flat_map(|t| &t.events).filter(|e| !ids.contains(&e.id)).any(|e| in_clip(p, e, 0).iter().any(|(a, b)| *a < to && *b > from))
+    voices.flat_map(|t| t.on()).filter(|e| !ids.contains(&e.id)).any(|e| in_clip(p, e, 0).iter().any(|(a, b)| *a < to && *b > from))
 }
 
 /// Settings within their limits, and no track that is not there. Returns how many things changed.
@@ -493,7 +493,7 @@ pub fn missing(p: &Project, rt: &Runtime) -> Vec<Unheard> {
         let ducks: Vec<&Duck> = l.ducks().map(|d| d.1).collect();
         let mut todo: Vec<&AudioTrack> = l.tracks.iter().filter(|t| !is_lowered(t, l.buses) && ducks.iter().any(|d| !d.ignored.contains(&t.id))).collect();
         while let Some(t) = todo.pop() {
-            for e in &t.events {
+            for e in t.on() {
                 match p.media_item(e.media).map(|m| &m.source) {
                     Some(MediaSource::File { .. }) => played.entry((e.media, e.stream)).or_default().push(e.played()),
                     Some(MediaSource::Timeline) if seen.insert(e.media) => todo.extend(line(p, Some(e.media)).into_iter().flat_map(|l| l.tracks.iter().filter(move |t| !is_lowered(t, l.buses)))),

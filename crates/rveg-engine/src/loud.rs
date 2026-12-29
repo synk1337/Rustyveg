@@ -22,7 +22,7 @@ use rveg_core::i18n::n_;
 use serde::{Deserialize, Serialize};
 
 use crate::duck;
-use crate::model::{AudioTrack, Bus, Id, Project, Timeline};
+use crate::model::{AudioEvent, AudioTrack, Bus, Id, Project, Timeline};
 use crate::render_audio::render_audio_to;
 use crate::runtime::Runtime;
 
@@ -191,13 +191,14 @@ impl Print {
     fn line(&mut self, tracks: &[AudioTrack], buses: &[Bus]) -> Vec<Id> {
         for t in tracks {
             let AudioTrack { id, name: _, events, fx, volume_db, pan, muted, solo, show_volume: _, show_pan: _, folder: _, bus, duck } = t;
+            let events: Vec<&AudioEvent> = events.iter().filter(|e| !e.off).collect();
             self.say(&(id, events, fx, volume_db, pan, muted, solo, bus, duck));
         }
         for b in buses {
             let Bus { id, name: _, fx, volume_db, pan, muted, solo, duck } = b;
             self.say(&(id, fx, volume_db, pan, muted, solo, duck));
         }
-        tracks.iter().flat_map(|t| &t.events).map(|e| e.media).collect()
+        tracks.iter().flat_map(|t| t.on()).map(|e| e.media).collect()
     }
 }
 

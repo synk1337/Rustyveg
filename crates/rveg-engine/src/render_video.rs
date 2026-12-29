@@ -275,7 +275,7 @@ pub fn repeats_frames(rt: &Runtime, e: &VideoEvent, needed: f64) -> bool {
     fn within(rt: &Runtime, e: &VideoEvent, needed: f64, outer: f64) -> bool {
         let Some(speed) = e.slowest().map(|s| s * outer) else { return false };
         if let Some(nested) = rt.nested(e.media) {
-            return nested.project().video_tracks.iter().flat_map(|t| &t.events).any(|x| within(nested.rt(), x, needed, speed));
+            return nested.project().video_tracks.iter().flat_map(|t| t.on()).any(|x| within(nested.rt(), x, needed, speed));
         }
         let src = rt.shown(e);
         let fps = src.frame_rate().fps();
@@ -580,10 +580,10 @@ fn instants(project: &Project, rt: &Runtime, t: Time, open: Time, size: (u32, u3
     let transition = |r: Option<&PluginRef>| r.is_some_and(|r| r.enabled && r.plugin != CROSSFADE_ID);
     let solo = project.video_tracks.iter().any(|t| t.solo);
     let mut crossed = 1.0f64;
-    let mut moving = moves(&project.video_output_fx, Space::Frame(None), t, Some(project.duration()));
+    let mut moving = moves(&project.video_output_fx, Space::Frame(None), t, Some(project.ends()));
     for (n, track) in project.video_tracks.iter().enumerate().filter(|(_, tr)| tr.plays(solo)) {
         let mut before = false;
-        for e in track.events.iter().filter(|e| e.start <= t && t < e.end()) {
+        for e in track.on().filter(|e| e.start <= t && t < e.end()) {
             let local = t - e.start;
             let fading = |fade_in: bool| {
                 let (fade, into) = if fade_in { (e.fade_in, local) } else { (e.fade_out, e.end() - t) };
@@ -696,7 +696,7 @@ fn plan_whole(c: &Ctx, t: Time) -> Node {
         out = graded(out, c.grade(g, Space::Frame(None), t, t, ColorSpace::Rec709), c.view(GradeSlot::Output));
     }
     // The output's exit animation ends with the project.
-    c.chain(&project.video_output_fx, Space::Frame(None), out, FxContext { length: Some(project.duration()), ..c.fx(t, c.scale) })
+    c.chain(&project.video_output_fx, Space::Frame(None), out, FxContext { length: Some(project.ends()), ..c.fx(t, c.scale) })
 }
 
 /// What a timeline inside another one shows at its time `t`, in a picture of `size`, for one of the
@@ -780,7 +780,7 @@ pub fn matte_of<'a>(project: &'a Project, track: &VideoTrack) -> Option<(Matte, 
 /// Layer of a track at time `t`: an event, a transition, or nothing.
 fn plan_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Node> {
     let events = &track.events;
-    let active = |e: &&VideoEvent| e.start <= t && t < e.end();
+    let active = |e: &&VideoEvent| !e.off && e.start <= t && t < e.end();
     // The most recent event covering `t`, and possibly an older one still active
     // (if more than two overlap during a drag, only the last two count).
     let i = events.iter().rposition(|e| active(&e))?;
@@ -800,8 +800,8 @@ fn plan_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Node> {
     }
     let mut node = plan_event(c, a, t);
     // The event's own fades don't apply on the side of an overlap.
-    let overlaps_prev = events[..i].iter().any(|e| e.end() > a.start);
-    let overlaps_next = events[i + 1..].iter().any(|n| n.start < a.end());
+    let overlaps_prev = events[..i].iter().any(|e| !e.off && e.end() > a.start);
+    let overlaps_next = events[i + 1..].iter().any(|n| !n.off && n.start < a.end());
     let mut gain = 1.0;
     for (fade_in, free) in [(true, !overlaps_prev), (false, !overlaps_next)] {
         let fade = if fade_in { a.fade_in } else { a.fade_out };

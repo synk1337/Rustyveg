@@ -355,7 +355,7 @@ impl Clips {
     /// The clips of a track together, from the timeline sample `at`.
     fn mix(&mut self, project: &Project, rt: &Runtime, track: &AudioTrack, at: i64, out: &mut AudioBuffer) {
         out.clear();
-        for index in 0..track.events.len() {
+        for index in (0..track.events.len()).filter(|i| !track.events[*i].off) {
             self.mix_event(project, rt, track, index, at, out);
         }
     }
@@ -388,8 +388,8 @@ impl Clips {
 
         // An overlap on the track becomes an automatic crossfade: the incoming sound
         // follows the overlap's curve, the outgoing one its reciprocal (reversed in time).
-        let prev = index.checked_sub(1).map(|i| &track.events[i]).filter(|p| p.end() > event.start);
-        let next = track.events.get(index + 1).filter(|nx| nx.start < event.end());
+        let prev = track.events[..index].iter().rfind(|p| !p.off).filter(|p| p.end() > event.start);
+        let next = track.events[index + 1..].iter().find(|nx| !nx.off).filter(|nx| nx.start < event.end());
         let (fade_in_len, fade_in_curve) = match prev {
             Some(p) => (p.end().min(event.end()) - event.start, event.transition_curve),
             None => (event.fade_in.length, event.fade_in.curve),

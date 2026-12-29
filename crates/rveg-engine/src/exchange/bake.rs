@@ -163,8 +163,12 @@ fn rides(p: &Project, filmed: &HashMap<Id, Vec<&VideoEvent>>, track: &AudioTrack
 /// `p` with new files for all that is `poor` in it. `facts`: what its files say.
 pub(super) fn bake(p: &Project, rt: &Runtime, facts: &HashMap<Id, Facts>, poor: &Poor, how: &Baking) -> Result<Baked, String> {
     let mut out = Baked { project: p.clone(), facts: HashMap::new(), files: Vec::new() };
+    // Those that are off stay as they are.
+    let playing = p.playing();
+    let p = &*playing;
     let mut pictures = pictures(p, rt, &mut out.project, facts, poor, how);
-    let sounds = sounds(&out.project, facts, poor, how);
+    let heard = out.project.playing().into_owned();
+    let sounds = sounds(&heard, facts, poor, how);
     pictures.sort_by_key(|j| j.frames.start);
     let rate = p.settings.frame_rate;
     // A sound is made much faster than as many pictures.
@@ -179,12 +183,11 @@ pub(super) fn bake(p: &Project, rt: &Runtime, facts: &HashMap<Id, Facts>, poor: 
         format!("{number:03} {name}")
     };
     let names: Vec<String> = pictures.iter().map(|j| &j.name).chain(sounds.iter().map(|j| &j.name)).map(|n| named(n)).collect();
-    let heard = &out.project;
     let made = together(names.len(), how.progress, &|i, stop| match pictures.get(i) {
         Some(job) => film(p, rt, job, &names[i], how, stop),
         None => {
             let job = &sounds[i - pictures.len()];
-            let made = record(heard, rt, job, &names[i], how, stop)?;
+            let made = record(&heard, rt, job, &names[i], how, stop)?;
             how.progress.add(weight(job));
             Ok(made)
         }
@@ -279,7 +282,7 @@ fn pictures(p: &Project, rt: &Runtime, out: &mut Project, facts: &HashMap<Id, Fa
     for i in played() {
         let mut own = Vec::new();
         for e in out.video_tracks[i].events.clone() {
-            if made.contains(&e.id) {
+            if e.off || made.contains(&e.id) {
                 continue;
             }
             // Those beneath it have its effects.
@@ -654,7 +657,9 @@ fn played(p: &mut Project, job: &Sound, media: Id, can: &Skills) {
     let Some(clip) = job.clip else {
         let mut e = AudioEvent::new(id, media, job.span.0, job.span.1 - job.span.0);
         e.follows = false;
-        (t.events, t.fx, t.volume_db, t.pan, t.bus, t.duck) = (vec![e], Vec::new(), 0.0.into(), 0.0.into(), None, None);
+        t.events.retain(|e| e.off);
+        t.add(e);
+        (t.fx, t.volume_db, t.pan, t.bus, t.duck) = (Vec::new(), 0.0.into(), 0.0.into(), None, None);
         return;
     };
     let Some(e) = t.events.iter_mut().find(|e| e.id == clip) else { return };

@@ -105,8 +105,8 @@ pub(super) fn heard(s: &Sequence, fits: impl Fn(&Clip) -> bool) -> HashMap<*cons
     s.video.iter().filter(|t| !t.muted).flat_map(|t| &t.clips).for_each(|v| starts.entry(step(v.start)).or_default().push(v));
     let sounds = s.audio.iter().filter(|t| !t.muted && t.pan == 0.0).flat_map(|t| &t.clips);
     // The first sound of their media, or that of a timeline.
-    for c in sounds.filter(|c| c.channels.is_none_or(|c| c.0 == 0) && !c.off && fits(c)) {
-        let same = |v: &&Clip| v.source == c.source && v.camera.is_none() && near(v.start, c.start) && near(v.length, c.length) && near(v.take, c.take) && v.pace == c.pace && v.into.is_some() == c.into.is_some();
+    for c in sounds.filter(|c| c.channels.is_none_or(|c| c.0 == 0) && fits(c)) {
+        let same = |v: &&Clip| v.source == c.source && v.off == c.off && v.camera.is_none() && near(v.start, c.start) && near(v.length, c.length) && near(v.take, c.take) && v.pace == c.pace && v.into.is_some() == c.into.is_some();
         let at = step(c.start);
         let mut seen = (at - 1..=at + 1).filter_map(|k| starts.get(&k)).flatten().copied().filter(same);
         if let Some(v) = seen.find(|v| !out.contains_key(&std::ptr::from_ref(*v))) {

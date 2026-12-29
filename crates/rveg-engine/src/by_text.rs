@@ -95,7 +95,7 @@ fn hesitates(word: &str, language: &str) -> bool {
 pub fn read(p: &Project, track: &AudioTrack) -> Vec<Piece> {
     let mut out: Vec<Piece> = Vec::new();
     let mut known: Vec<(Time, Time)> = Vec::new();
-    for e in &track.events {
+    for e in track.on() {
         let Some(m) = p.media_item(e.media) else { continue };
         let backwards = e.velocity.as_ref().is_some_and(|v| v.keys().iter().any(|k| k.value <= 0.0));
         for t in m.transcripts.iter().filter(|t| t.stream == e.stream) {

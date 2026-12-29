@@ -156,6 +156,7 @@ impl App {
             crate::masks::keys(&mut self.st, ctx);
             crate::crosses::keys(&mut self.st, ctx);
             crate::cutouts::keys(&mut self.st, ctx);
+            crate::attributes_ui::keys(&mut self.st, ctx);
         }
         // Ctrl+X / C / V (and Shift+Delete, Ctrl+Insert, Shift+Insert) arrive as separate
         // events.
@@ -535,6 +536,16 @@ impl App {
             }
             Cmd::Paste => self.paste(false),
             Cmd::PasteInsert => self.paste(true),
+            Cmd::PasteSettings => crate::attributes_ui::choose(&mut self.st),
+            Cmd::RemoveSettings => crate::attributes_ui::choose_removed(&mut self.st),
+            Cmd::TurnOff => {
+                let ids = if self.st.selection.is_empty() { self.clip_here().into_iter().collect() } else { self.st.selection.clone() };
+                if ids.is_empty() {
+                    self.st.status = tr!("No clip under the cursor").into();
+                } else {
+                    self.st.turn_clips(&ids);
+                }
+            }
             Cmd::Undo => self.undo(),
             Cmd::Redo => self.redo(),
             Cmd::Delete if !self.st.markers.chosen.is_empty() => crate::markers_ui::remove(&mut self.st),
@@ -1133,6 +1144,8 @@ impl App {
         };
         let n = clip.video.len() + clip.audio.len();
         self.clipboard = Some(clip);
+        let ids = self.st.selection.clone();
+        crate::attributes_ui::Settings::copy(&mut self.st, &ids);
         // Without another click, the paste goes to the same tracks.
         if let Some(aimed) = &mut self.st.aimed {
             aimed.since_copy = false;
@@ -1278,11 +1291,15 @@ impl App {
     fn clip_here(&self) -> Option<Id> {
         let p = &self.st.doc.project;
         let (t, heard) = (snap_to_frame(self.st.cursor, p.settings.frame_rate), self.st.cursor);
-        // Where two of them overlap, the one that begins last.
-        let video = |i: usize| p.video_tracks.get(i)?.events.iter().rev().find(|e| e.start <= t && t < e.end()).map(|e| e.id);
-        let audio = |i: usize| p.audio_tracks.get(i)?.events.iter().rev().find(|e| e.start <= heard && heard < e.end()).map(|e| e.id);
-        let chosen = self.st.selected_track.and_then(|(kind, i)| if kind == Kind::Video { video(i) } else { audio(i) });
-        chosen.or_else(|| (0..p.video_tracks.len()).find_map(video)).or_else(|| (0..p.audio_tracks.len()).find_map(audio))
+        // Where two of them overlap, the one that begins last. Those that are off only where there is
+        // nothing else: they are not what is seen.
+        let find = |off: bool| {
+            let video = |i: usize| p.video_tracks.get(i)?.events.iter().rev().find(|e| e.off == off && e.start <= t && t < e.end()).map(|e| e.id);
+            let audio = |i: usize| p.audio_tracks.get(i)?.events.iter().rev().find(|e| e.off == off && e.start <= heard && heard < e.end()).map(|e| e.id);
+            let chosen = self.st.selected_track.and_then(|(kind, i)| if kind == Kind::Video { video(i) } else { audio(i) });
+            chosen.or_else(|| (0..p.video_tracks.len()).find_map(video)).or_else(|| (0..p.audio_tracks.len()).find_map(audio))
+        };
+        find(false).or_else(|| find(true))
     }
 
     /// The events that end after `from`, on a track or on all of them.

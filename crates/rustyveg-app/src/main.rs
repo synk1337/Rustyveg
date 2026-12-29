@@ -9,6 +9,7 @@
 
 mod ai_ui;
 mod align_ui;
+mod attributes_ui;
 mod app;
 mod audio_library;
 mod autosave;

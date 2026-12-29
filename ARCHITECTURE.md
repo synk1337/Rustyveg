@@ -801,6 +801,22 @@ Timing and workflow, beyond what the rivals do in one place:
   header of that track is slightly lit. Clips copied from several tracks keep their distances from it;
   the sound that goes with a picture stays on its own track, or takes the next free one. Without a
   click since the copy, they go back to the tracks they come from.
+- **Only some of what a clip has is pasted** (`rveg_engine::attributes`, `attributes_ui`): Ctrl+C also keeps
+  the settings of the clip (the first one, if there are several), and *Paste settings* gives those that are
+  checked to the clips selected: Pan/Crop, effects, color grade, opacity and blend mode, style of the text,
+  speed, fades, volume, audio effects, pitch. For this, a clip is a picture with its own sounds; in a
+  recording with several sounds, each goes on the same one of the other clip. No clip moves nor changes
+  length, a title keeps its words and its place, a frame shows the same place on a picture of another size,
+  and what belongs to one picture only (stabilization, what it is attached to, its transitions) is never
+  given. Effects take the place of those there or come after them; keyframes keep their times or spread over
+  the clip. *Remove settings* opens the same window to take them away. What is not checked is remembered.
+- **A clip can be turned off** (`off` of an event, `edit::turn`): it stays on the timeline, veiled, and
+  everything goes on as if it were not there: the picture, the sound, the transitions with its neighbors, the
+  automatic lowering, the loudness, the length of the export, the subtitles, the edits sent to other
+  programs. Each of these asks the project what is on (`VideoTrack::on`, `AudioTrack::on`, `Project::ends`,
+  `Project::playing`), so that nothing has to be removed to be ignored. A picture takes its sounds with it, and
+  one that was off already is still off when the picture comes back (`stays_off`); a sound chosen alone is turned
+  off alone.
 - **A different transition on each cut** (the dice of the library, the menu of several transitions):
   drawn from the favorites, from a family or from the whole library, on the transitions picked, the
   cuts of the selected clips, or every cut. Each one comes once before any comes back, never twice

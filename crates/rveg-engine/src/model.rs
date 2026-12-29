@@ -7,6 +7,7 @@
 //! overlapping events form a transition (crossfade by default): this "auto-overlap" is what makes
 //! editing so fast.
 
+use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -269,7 +270,10 @@ pub struct VideoEvent {
     pub camera: Option<Id>,
     pub start: Time,
     pub length: Time,
-        /// Linked events (video + audio of the same file): moved and cut together.
+    /// It keeps its place, and is not seen: the picture is what it would be without it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub off: bool,
+    /// Linked events (video + audio of the same file): moved and cut together.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<Id>,
         /// Position in the media at the start of the event.
@@ -442,6 +446,7 @@ impl VideoEvent {
             camera: None,
             start,
             length,
+            off: false,
             group: None,
             take_offset: Time::ZERO,
             playback_rate: 1.0,
@@ -648,6 +653,11 @@ impl VideoTrack {
         !self.muted && (self.solo || !any_solo)
     }
 
+    /// The clips that are not off.
+    pub fn on(&self) -> impl DoubleEndedIterator<Item = &VideoEvent> {
+        self.events.iter().filter(|e| !e.off)
+    }
+
         /// Adds an event, keeping chronological order.
     pub fn add(&mut self, event: VideoEvent) -> &mut Self {
         let i = self.events.partition_point(|e| e.start <= event.start);
@@ -669,6 +679,12 @@ pub struct AudioEvent {
     pub stream: usize,
     pub start: Time,
     pub length: Time,
+    /// It keeps its place, and is not heard: the sound is what it would be without it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub off: bool,
+    /// It was off before its picture was: it still is once the picture is turned back on.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub stays_off: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<Id>,
     #[serde(default, skip_serializing_if = "is_zero_time")]
@@ -781,7 +797,7 @@ impl AudioEvent {
     }
 
     pub fn new(id: Id, media: Id, start: Time, length: Time) -> AudioEvent {
-        AudioEvent { id, media, stream: 0, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, semitones: 0.0, natural: false, gain_db: 0.0, volume: None, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new(), takes: None }
+        AudioEvent { id, media, stream: 0, start, length, off: false, stays_off: false, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, semitones: 0.0, natural: false, gain_db: 0.0, volume: None, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new(), takes: None }
     }
 
     pub fn with_fx(mut self, fx: PluginRef) -> Self {
@@ -939,6 +955,11 @@ impl Bus {
 impl AudioTrack {
     pub fn new(id: Id, name: &str) -> AudioTrack {
         AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, folder: None, bus: None, duck: None }
+    }
+
+    /// The clips that are not off.
+    pub fn on(&self) -> impl DoubleEndedIterator<Item = &AudioEvent> {
+        self.events.iter().filter(|e| !e.off)
     }
 
     pub fn add(&mut self, event: AudioEvent) -> &mut Self {
@@ -1251,17 +1272,43 @@ impl Project {
         self.audio_tracks.last_mut().expect("track added")
     }
 
-        /// End of the last event.
+    /// Where what plays ends: the last clip that is not off.
+    pub fn ends(&self) -> Time {
+        let v = self.video_tracks.iter().flat_map(|t| t.on()).map(|e| e.end());
+        let a = self.audio_tracks.iter().flat_map(|t| t.on()).map(|e| e.end());
+        v.chain(a).max().unwrap_or(Time::ZERO)
+    }
+
+    /// The project as it plays: without the clips that are off.
+    pub fn playing(&self) -> Cow<'_, Project> {
+        let all = || self.each_timeline();
+        if !all().flat_map(|t| t.video).flat_map(|t| &t.events).any(|e| e.off) && !all().flat_map(|t| t.audio).flat_map(|t| &t.events).any(|e| e.off) {
+            return Cow::Borrowed(self);
+        }
+        let mut p = self.clone();
+        p.video_tracks.iter_mut().for_each(|t| t.events.retain(|e| !e.off));
+        p.audio_tracks.iter_mut().for_each(|t| t.events.retain(|e| !e.off));
+        for t in &mut p.timelines {
+            if t.video_tracks.iter().any(|t| t.events.iter().any(|e| e.off)) || t.audio_tracks.iter().any(|t| t.events.iter().any(|e| e.off)) {
+                let t = t.make_mut();
+                t.video_tracks.iter_mut().for_each(|t| t.events.retain(|e| !e.off));
+                t.audio_tracks.iter_mut().for_each(|t| t.events.retain(|e| !e.off));
+            }
+        }
+        Cow::Owned(p)
+    }
+
+        /// End of the last event, on or off.
     pub fn duration(&self) -> Time {
         let v = self.video_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.end()));
         let a = self.audio_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.end()));
         v.chain(a).max().unwrap_or(Time::ZERO)
     }
 
-        /// Number of frames to render to cover the whole project.
+        /// Number of frames to render to cover all that plays.
     pub fn frame_count(&self) -> i64 {
         let rate = self.settings.frame_rate;
-        let end = self.duration();
+        let end = self.ends();
         let n = rate.frame_at(end);
         if rate.time_of_frame(n) < end { n + 1 } else { n }
     }

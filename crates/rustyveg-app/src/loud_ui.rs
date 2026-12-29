@@ -122,7 +122,7 @@ fn answer(p: &Project, rt: &Runtime, heard: &[(u64, Arc<Heard>)], whole: bool, g
     let heard = match heard.iter().find(|h| h.0 == print) {
         Some(h) => h.1.clone(),
         None if !whole && asked.is_for(print) => return None,
-        None => Arc::new(loud::listen(p, rt, Time::ZERO, p.duration(), go)?),
+        None => Arc::new(loud::listen(p, rt, Time::ZERO, p.ends(), go)?),
     };
     let fitted = heard.fit(asked.target, asked.ceiling);
     let curve = match &fitted {

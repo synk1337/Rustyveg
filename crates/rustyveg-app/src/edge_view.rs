@@ -123,7 +123,7 @@ pub fn alone(p: &Project, rt: &Runtime, id: Id, at: Time) -> Project {
     let solo = p.video_tracks.iter().any(|t| t.solo);
     for (track, before) in out.video_tracks[..loc.track].iter_mut().zip(&p.video_tracks) {
         let over = before.blend == BlendMode::SourceAlpha && steady(&before.opacity).value_at(at) >= 1.0 && before.matte.is_none() && !rveg_engine::is_matte(p, before.id);
-        track.events.retain(|e| !(over && e.start <= at && at < e.end() && hides(p, rt, e, at)));
+        track.events.retain(|e| !(over && !e.off && e.start <= at && at < e.end() && hides(p, rt, e, at)));
     }
     let track = &mut out.video_tracks[loc.track];
     // The others of its track: they overlap it, or are elsewhere.
@@ -132,6 +132,7 @@ pub fn alone(p: &Project, rt: &Runtime, id: Id, at: Time) -> Project {
     track.solo = solo;
     track.opacity = steady(&track.opacity);
     if let Some(e) = track.events.first_mut() {
+        e.off = false;
         (e.fade_in, e.fade_out) = (Fade::default(), Fade::default());
         e.opacity = steady(&e.opacity);
         // The loop stays: it does not hide the clip.

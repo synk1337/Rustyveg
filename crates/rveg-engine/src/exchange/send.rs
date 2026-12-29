@@ -1,5 +1,6 @@
 //! An edit for a program: what its file cannot say is rendered, then the file is written.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
@@ -14,6 +15,7 @@ use super::program::{Form, Program, Skills};
 use super::write::{self, Written, settled};
 use super::{Media, Source, clips, write_capcut, write_fcp7, write_fcpx, write_otio};
 use crate::document::write_atomic;
+use crate::edit;
 use crate::export::{Progress, Render};
 use crate::model::{Id, MediaSource, Project};
 use crate::plugins;
@@ -87,6 +89,9 @@ fn make(p: &Project, rt: &Runtime, to: &Sending, folder: &Path, progress: &Progr
         let files = clips::write(&p, rt, &to.to, to.texts, progress, render)?;
         return Ok(Written { rendered: files.len(), folder: Some(to.to.clone()), files, left: Default::default(), plugins: plugins::told_since(&p, started) });
     }
+    // A list has no word for the clips that are off.
+    let off = if to.form == Form::Edl { edit::how_many_off(&p) } else { 0 };
+    let p = if off > 0 { Cow::Owned(p.playing().into_owned()) } else { p };
     let base = to.base.as_deref();
     let can = Skills { texts: to.form.skills().texts && to.texts, ..to.form.skills() };
     let mut known = Known::default();
@@ -114,6 +119,7 @@ fn make(p: &Project, rt: &Runtime, to: &Sending, folder: &Path, progress: &Progr
     let blurred = p.settings.motion_blur.is_some_and(|b| b.is_on());
     d.left.blur = blurred && to.form != Form::Edl;
     d.left.bare &= !to.render;
+    d.left.off = off;
     let stem = to.to.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let main = &mut d.edit.sequences[d.edit.main];
     if main.name.is_empty() {
@@ -384,6 +390,54 @@ mod tests {
         // The same names again: over what was made before, not beside.
         let again = sent(&p, &rt, Program::Premiere, Form::Fcp7, dir.0.join("premiere.xml"), (true, true));
         assert_eq!(again.folder, Some(dir.0.join(tr!("{name} media", name = "premiere"))));
+    }
+
+    #[test]
+    fn what_is_off_is_off_in_the_other_program() {
+        let dir = Folder::new("off");
+        let Some(mut p) = edit(&dir) else { return eprintln!("FFmpeg missing: test skipped") };
+        // The first film and its sound, the photo, the title, what is inverted; the end of the music.
+        let films = &p.video_tracks[2].events;
+        let ids = [edit::with_group(&p, films[0].id), vec![films[4].id, p.video_tracks[1].events[0].id, p.video_tracks[0].events[0].id, p.audio_tracks[1].events[1].id]].concat();
+        edit::turn(&mut p, &ids, true);
+        let rt = Runtime::for_project(&p);
+        let frames: Vec<i64> = (0..p.frame_count()).step_by(6).collect();
+        let was = played(&p, &frames);
+        let of = |p: &Project| {
+            let place = |start: Time| (start.seconds() * 30.0).round() as i64;
+            let mut all: Vec<(bool, i64, bool)> = p.video_tracks.iter().flat_map(|t| &t.events).map(|e| (true, place(e.start), e.off)).chain(p.audio_tracks.iter().flat_map(|t| &t.events).map(|e| (false, place(e.start), e.off))).collect();
+            all.sort();
+            all.into_iter().filter(|e| e.2).collect::<Vec<_>>()
+        };
+        let check = |program: Program, form: Form, name: &str, kept: usize| {
+            let written = sent(&p, &rt, program, form, dir.0.join(name), (true, true));
+            assert_eq!((written.left.lost(), written.left.off), (0, 0), "{form:?}: {:?}", written.left.lines());
+            let mut back = open(&written.files[0], &[], &|_, _| {}).unwrap();
+            // An OTIO file has no frame: that of its first picture is taken, which is upright here.
+            (back.project.settings.width, back.project.settings.height) = (p.settings.width, p.settings.height);
+            let there = of(&back.project);
+            assert!(there.len() == kept && there.iter().all(|e| of(&p).contains(e)), "{form:?}: {there:?} for {:?}", of(&p));
+            let now = played(&back.project, &frames);
+            for (i, (a, b)) in frames.iter().zip(was.0.iter().zip(&now.0)) {
+                assert!(apart(a, b) < 2.0, "{form:?}, frame {i}: {:.2}", apart(a, b));
+            }
+            for (k, d) in unlike(&was.1, &now.1).into_iter().enumerate() {
+                // The shape of a fade is not always the same.
+                assert!(d < if k == 7 { 0.05 } else { 0.02 }, "{form:?}, {} s: {d:.3}", k as f32 / 2.0);
+            }
+        };
+        std::thread::scope(|s| {
+            s.spawn(|| check(Program::CapCut, Form::CapCut, "cut", 6));
+            s.spawn(|| check(Program::FinalCut, Form::Fcpx, "final.fcpxml", 6));
+            s.spawn(|| check(Program::Premiere, Form::Fcp7, "premiere.xml", 6));
+            // Its titles are pictures.
+            s.spawn(|| check(Program::Kdenlive, Form::Otio, "kden.otio", 5));
+        });
+        // A list has no word for it, and finished clips are what is seen.
+        let list = sent(&p, &rt, Program::Other, Form::Edl, dir.0.join("list.edl"), (false, true));
+        assert_eq!(list.left.off, 5);
+        let clips = sent(&p, &rt, Program::Other, Form::Clips, dir.0.join("out"), (true, true));
+        assert!(!clips.files.iter().any(|f| f.extension().is_some_and(|e| e == "srt")), "{:?}", clips.files);
     }
 
     #[test]

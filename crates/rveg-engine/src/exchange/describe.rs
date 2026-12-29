@@ -236,10 +236,17 @@ impl<'a> Describer<'a> {
                     count(&mut d.out.left.effects, tr!("Track matte"));
                 }
             });
-            let (mut clips, mut titles) = (Vec::new(), Vec::new());
+            // Those that are off are apart: nothing meets them.
+            let (mut here, mut aside) = ([Vec::new(), Vec::new()], [Vec::new(), Vec::new()]);
             for e in &t.events {
+                if e.off {
+                    let [clips, titles] = &mut aside;
+                    self.unseen(|d| d.picture(e, t, l.size, clips, titles));
+                    continue;
+                }
+                let [clips, titles] = &mut here;
                 let from = clips.len();
-                let mut lost = self.loses(|d| d.picture(e, t, l.size, &mut clips, &mut titles));
+                let mut lost = self.loses(|d| d.picture(e, t, l.size, clips, titles));
                 let asked = clips[from..].iter().map(|c| self.asks(c, false)).max().flatten();
                 let words = !self.can.texts && e.fx.iter().any(|r| r.enabled && r.plugin == TITLE);
                 lost |= own || whole || words && !self.list;
@@ -247,8 +254,7 @@ impl<'a> Describer<'a> {
                     self.out.poor.picture(e.id, need);
                 }
             }
-            let mut layers = lay(clips, s.frame_rate);
-            layers.extend(lay(titles, s.frame_rate));
+            let mut layers: Vec<Vec<Clip>> = here.into_iter().zip(aside).flat_map(|(on, off)| with_off(lay(on, s.frame_rate), off, s.frame_rate)).collect();
             layers.retain(|l| !l.is_empty());
             // The first one is over the others.
             video.extend(layers.into_iter().rev().map(|clips| Track { name: t.name.clone(), muted: hidden, clips, ..Track::default() }));
@@ -262,24 +268,28 @@ impl<'a> Describer<'a> {
                 self.effects(&t.fx, true);
                 let through = buses::of(l.buses, t);
                 let aside = [Some(&t.pan), through.map(|b| &b.pan)].into_iter().flatten().any(|p| !p.is_constant() || p.value_at(Time::ZERO) != 0.0);
-                let mut clips = Vec::new();
+                let (mut clips, mut off) = (Vec::new(), Vec::new());
                 for e in &t.events {
+                    if e.off {
+                        self.unseen(|d| d.sound(e, t, l, &mut off));
+                        continue;
+                    }
                     let from = clips.len();
                     let lost = self.loses(|d| d.sound(e, t, l, &mut clips));
                     if heard(t) && (lost || aside && !self.can.pans || clips[from..].iter().any(|c| self.asks(c, true).is_some())) {
                         self.out.poor.sounds.insert(e.id);
                     }
                 }
-                if heard(t) && !t.events.is_empty() && [Some(&t.fx), through.map(|b| &b.fx)].into_iter().flatten().flatten().any(|r| r.enabled) {
+                if heard(t) && t.on().next().is_some() && [Some(&t.fx), through.map(|b| &b.fx)].into_iter().flatten().flatten().any(|r| r.enabled) {
                     self.out.poor.tracks.insert(t.id);
                 }
                 let pan = t.pan.value_at(Time::ZERO).clamp(-1.0, 1.0);
                 self.out.left.pans += usize::from(aside && !clips.is_empty());
-                let layers = lay(clips, s.frame_rate);
+                let layers = with_off(lay(clips, s.frame_rate), off, s.frame_rate);
                 audio.extend(layers.into_iter().filter(|l| !l.is_empty()).map(|clips| Track { name: t.name.clone(), muted: !heard(t), pan, clips, ..Track::default() }));
             }
         }
-        let passages = video.iter().flat_map(|t| &t.clips).filter(|c| !matches!(c.source, Source::Titles(_))).flat_map(|c| [(&c.fade_in, true), (&c.fade_out, true), (&c.into, false)]);
+        let passages = video.iter().flat_map(|t| &t.clips).filter(|c| !c.off && !matches!(c.source, Source::Titles(_))).flat_map(|c| [(&c.fade_in, true), (&c.fade_out, true), (&c.into, false)]);
         let lost = self.loses(|d| {
             for look in passages.filter_map(|(p, edge)| p.as_ref()?.look.as_ref().filter(|look| !(d.can.passage)(look, edge))) {
                 let name = d.name_of(&look.plugin);
@@ -317,6 +327,14 @@ impl<'a> Describer<'a> {
         f(self);
         let deeper = std::mem::replace(&mut self.lost_inside, inside);
         deeper || self.out.left.lost() != before
+    }
+
+    /// Does `what` for a clip that is off: what it loses does not count, but for its file.
+    fn unseen(&mut self, what: impl FnOnce(&mut Self)) {
+        let (left, inside) = (self.out.left.clone(), self.lost_inside);
+        what(self);
+        let missing = self.out.left.missing;
+        (self.out.left, self.lost_inside) = (Left { missing, ..left }, inside);
     }
 
     /// What `c` would need: what these files can say depends on how it goes through its media.
@@ -454,7 +472,7 @@ impl<'a> Describer<'a> {
         let (from, to) = (Time::from_seconds(span.0), Time::from_seconds(span.1));
         let track = l.video.iter().find(|t| t.id == camera)?;
         let near = Time::from_millis(1);
-        let mut there = track.events.iter().filter(|e| e.start + near < to && e.end() > from + near);
+        let mut there = track.on().filter(|e| e.start + near < to && e.end() > from + near);
         let e = there.next().filter(|_| there.next().is_none())?;
         let run = Run::of_picture(e);
         let file = matches!(self.p.media_item(e.media)?.source, MediaSource::File { .. });
@@ -722,7 +740,7 @@ impl<'a> Describer<'a> {
         let (from, to) = (Time::from_seconds(span.0), Time::from_seconds(span.1));
         let near = Time::from_millis(1);
         let heard = buses::heard(l.audio, l.buses);
-        let mut there = l.audio.iter().filter(|t| heard(t)).flat_map(|t| t.events.iter().map(move |e| (e, t))).filter(|(e, _)| e.start + near < to && e.end() > from + near);
+        let mut there = l.audio.iter().filter(|t| heard(t)).flat_map(|t| t.on().map(move |e| (e, t))).filter(|(e, _)| e.start + near < to && e.end() > from + near);
         let (e, track) = there.next().filter(|_| there.next().is_none())?;
         let file = matches!(self.p.media_item(e.media)?.source, MediaSource::File { .. });
         let whole = e.start + e.fade_in.length <= from + near && e.end() - e.fade_out.length + near >= to;
@@ -864,6 +882,23 @@ fn lay(mut clips: Vec<Clip>, rate: FrameRate) -> Vec<Vec<Clip>> {
             layers[n].push(c);
             continue 'clips;
         }
+    }
+    layers
+}
+
+/// These layers with the clips `off`, that are off: each on the first one where its place is free, or over
+/// them all.
+fn with_off(mut layers: Vec<Vec<Clip>>, off: Vec<Clip>, rate: FrameRate) -> Vec<Vec<Clip>> {
+    let near = rate.frame_duration().scale(0.5);
+    for c in off {
+        let c = Clip { off: true, into: None, ..c };
+        let free = |l: &Vec<Clip>| l.iter().all(|o| o.end() <= c.start + near || o.start + near >= c.end());
+        let at = layers.iter().position(free).unwrap_or(layers.len());
+        if at == layers.len() {
+            layers.push(Vec::new());
+        }
+        let place = layers[at].partition_point(|o| o.start <= c.start);
+        layers[at].insert(place, c);
     }
     layers
 }

@@ -410,7 +410,7 @@ impl Vertical {
         if !self.open {
             return;
         }
-        let end = st.doc.project.duration();
+        let end = st.doc.project.ends();
         if let Some((since, from)) = self.playing {
             self.at = from + Time::from_seconds(ctx.input(|i| i.time) - since);
             if self.at >= end {

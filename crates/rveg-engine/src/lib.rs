@@ -14,6 +14,7 @@
 pub mod apart;
 pub mod archive;
 pub mod attached;
+pub mod attributes;
 pub mod attaching;
 pub mod beats;
 pub mod between;

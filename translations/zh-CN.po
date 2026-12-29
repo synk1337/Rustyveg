@@ -471,7 +471,7 @@ msgstr "大于零更宽，小于零更高"
 msgid "Action"
 msgstr "动作"
 
-#: crates/rveg-core/src/window.rs crates/rveg-video/src/flare.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rveg-core/src/window.rs crates/rveg-video/src/flare.rs
 msgid "Add"
 msgstr "相加"
 
@@ -755,6 +755,10 @@ msgstr "更改片段的媒体或长度之后"
 #: crates/rustyveg-app/src/plugins_ui.rs
 msgid "After installing one. Those that failed are tried again"
 msgstr "安装新插件之后使用。失败过的插件也会重试"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "After the effects the clips have"
+msgstr "接在片段已有的效果之后"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "After the last clip of the track"
@@ -1090,6 +1094,10 @@ msgstr "箭头"
 msgid "Artistic"
 msgstr "艺术"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "As far from the start of the clip as in the one they come from"
+msgstr "与来源片段中一样，距离片段开头同样远"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "As in the project"
 msgstr "与项目相同"
@@ -1197,6 +1205,10 @@ msgstr "音频总线"
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio bus · {name}"
 msgstr "音频总线 · {name}"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Audio effects"
+msgstr "音频效果"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Audio event"
@@ -2018,7 +2030,7 @@ msgstr "可替换"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "无法匹配：片段的图像为空或透明。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "取消"
 
@@ -2218,6 +2230,10 @@ msgstr "通道混合器"
 msgid "Character"
 msgstr "音色特性"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Check at least one thing"
+msgstr "请至少勾选一项"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Check at startup"
 msgstr "启动时检查"
@@ -2310,7 +2326,7 @@ msgstr "请先选择存放位置。"
 msgid "Choose where the first one is: the others are looked for in the same folder"
 msgstr "选择第一个文件的位置：其余文件会在同一文件夹中查找"
 
-#: crates/rustyveg-app/src/spots_ui.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/spots_ui.rs
 msgid "Choose…"
 msgstr "选择…"
 
@@ -2702,6 +2718,10 @@ msgstr "闭合踩镲"
 msgid "Closer and closer"
 msgstr "越来越近"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Closer together or further apart, to last as long as each clip"
+msgstr "缩紧或拉开间距，与每个片段一样长"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Closing doors"
 msgstr "关门"
@@ -2785,6 +2805,10 @@ msgstr "彩色网点"
 #: crates/rveg-video/src/flare.rs
 msgid "Color fringes"
 msgstr "彩色镶边"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Color grade"
+msgstr "调色"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Color grade copied"
@@ -3037,6 +3061,10 @@ msgstr "复制这些特效及其设置，以便粘贴到其他片段、轨道或
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Copy"
 msgstr "复制"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Copy a clip first (Ctrl+C): then its Pan/Crop, its effects, its colors, its speed or its volume can be pasted here, alone or together"
+msgstr "请先复制一个片段 (Ctrl+C)：然后可以把它的平移/裁剪、效果、颜色、速度或音量粘贴到这里，单独或一起都行"
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Copy all the keyframes"
@@ -4420,7 +4448,7 @@ msgstr "特效中心"
 msgid "Effect point"
 msgstr "效果点"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Effects"
 msgstr "特效"
 
@@ -4732,6 +4760,10 @@ msgstr "每个转场都在离时间线光标最近的剪切点的两个片段上
 msgid "Every word lights up when you say it"
 msgstr "说到哪里字幕就亮到哪里"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Everything"
+msgstr "全部"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Everything but the chosen color"
 msgstr "所选颜色以外的全部"
@@ -4956,11 +4988,11 @@ msgstr "淡化或转场曲线：在其内部右键单击（线性、快速、慢
 msgid "Fade out"
 msgstr "淡出"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Fade-in"
 msgstr "淡入"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Fade-out"
 msgstr "淡出"
 
@@ -4980,13 +5012,17 @@ msgstr "褪色胶片"
 msgid "Faded summer"
 msgstr "褪色夏日"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Fades"
 msgstr "淡化"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Fades gently, then speeds up (default for audio)"
 msgstr "先缓慢淡化，然后加速（音频默认）"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Fades of the sound"
+msgstr "声音的淡化"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Fades: pull the top corner of an event, then drag the yellow bar; right-click it: its curve"
@@ -5714,6 +5750,14 @@ msgstr "从上到下；高图会完整掠过"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "From where it is at the cursor, up to the places where it was put by hand"
 msgstr "从光标处的位置，直到手动放置过的位置"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "From “{name}”"
+msgstr "来自“{name}”"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "From “{name}”, the first of the clips copied"
+msgstr "来自“{name}”，所复制片段中的第一个"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -6848,6 +6892,10 @@ msgstr "共 {size}"
 msgid "In its own group (below)"
 msgstr "放入单独的组（下方）"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "In place of the effects the clips have"
+msgstr "替换片段已有的效果"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "In place of the last ones"
 msgstr "替换上次的字幕"
@@ -7440,7 +7488,7 @@ msgstr "关键帧 {time} — 拖动可移动，单击可跳转，右键单击显
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
 msgstr "关键帧 {time} — 拖动可移动，右键单击可设置曲线"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Keyframes"
 msgstr "关键帧"
 
@@ -9178,6 +9226,10 @@ msgstr "没有剪辑可以放入"
 msgid "No clip from the cursor on"
 msgstr "光标之后没有片段"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "No clip selected"
+msgstr "未选择片段"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "No clip shows this object: there is nothing to follow"
 msgstr "没有剪辑显示此对象：无可跟踪"
@@ -9514,6 +9566,10 @@ msgstr "没有可复制的内容：请选择事件"
 msgid "Nothing to hear at the cursor: “{name}” on the demo tune"
 msgstr "光标处没有声音：用演示音乐试听“{name}”"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Nothing to paste: copy a clip first (Ctrl+C)"
+msgstr "没有可粘贴的内容：请先复制一个片段 (Ctrl+C)"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Nothing to paste: copy events first (Ctrl+C)"
 msgstr "没有可粘贴的内容：请先复制事件（Ctrl+C）"
@@ -9654,6 +9710,10 @@ msgstr "关"
 #: crates/rveg-video/src/flare.rs
 msgid "Off the axis"
 msgstr "偏离轴线"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Off, the clip stays there with all its settings, but everything goes on as if it were not: it is neither seen, nor heard, nor exported"
+msgstr "关闭后，片段带着所有设置留在原处，但一切都当它不存在：看不到、听不到，也不会导出"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Off-screen"
@@ -9975,6 +10035,10 @@ msgstr "仅在我要求时"
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
 msgstr "不透明度"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Opacity and blend mode"
+msgstr "不透明度和混合模式"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Opacity envelope"
@@ -10354,7 +10418,7 @@ msgstr "视频音频的声像已显示（轨道 {tracks}）  ·  拖动橙色线
 msgid "Pan right"
 msgstr "右移"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "平移/裁剪"
 
@@ -10456,10 +10520,22 @@ msgstr "粘贴插入"
 msgid "Paste keyframes"
 msgstr "粘贴关键帧"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/color_ui.rs
 msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
 msgstr[0] "粘贴到 {n} 个片段"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Paste only what you choose of the clip copied: Pan/Crop, effects, colors, speed, volume…"
+msgstr "只粘贴所复制片段中你选择的内容：平移/裁剪、效果、颜色、速度、音量…"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Paste settings"
+msgstr "粘贴设置"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Paste settings…"
+msgstr "粘贴设置…"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Paste the Pan/Crop"
@@ -10585,7 +10661,7 @@ msgstr "照片一张接一张柔和地动起来"
 msgid "Pick from the preview"
 msgstr "从预览中拾取"
 
-#: crates/rveg-video/src/flare.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rveg-video/src/flare.rs
 msgid "Picture"
 msgstr "图片"
 
@@ -10621,7 +10697,7 @@ msgstr "粉蓝双色调"
 msgid "Pinwheel"
 msgstr "风车"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/exchange/describe.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/exchange/describe.rs
 msgid "Pitch"
 msgstr "音高"
 
@@ -11758,6 +11834,11 @@ msgstr "从画廊中移除"
 msgid "Remove from this list"
 msgstr "从此列表中移除"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Remove from {n} clip"
+msgid_plural "Remove from {n} clips"
+msgstr[0] "从 {n} 个片段中移除"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Remove haze"
 msgstr "去除雾霾"
@@ -11789,6 +11870,14 @@ msgstr "移除限定器"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Remove region\tdouble-click"
 msgstr "移除区域\t双击"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Remove settings"
+msgstr "移除设置"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs
+msgid "Remove settings…"
+msgstr "移除设置…"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Remove stabilization"
@@ -11893,6 +11982,10 @@ msgstr "移除光标之前的内容"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Remove what is before the cursor in the clip, and close the gap"
 msgstr "移除片段中光标之前的内容并填补空隙"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Remove what you choose from the selected clips: Pan/Crop, effects, colors, speed, volume…"
+msgstr "从所选片段中移除你选择的内容：平移/裁剪、效果、颜色、速度、音量…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Remove white"
@@ -12031,6 +12124,10 @@ msgstr "重复"
 #: crates/rveg-audio/src/presets.rs
 msgid "Repeats the sound after a delay: an echo."
 msgstr "延迟后重复声音：回声。"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Replace"
+msgstr "替换"
 
 #: crates/rustyveg-app/src/plugins_ui.rs
 msgid "Replace a plug-in"
@@ -12467,6 +12564,10 @@ msgstr "同一时刻：{time}"
 msgid "Same pitch"
 msgstr "音高不变"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Same times"
+msgstr "相同时间"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Sample"
 msgstr "示例"
@@ -12724,6 +12825,10 @@ msgstr "请选择一条音频轨道或带音频的视频，以移除其声像"
 msgid "Select an event to trim it with the keyboard"
 msgstr "请选择一个事件，以便用键盘修剪"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Select clips first"
+msgstr "请先选择片段"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Select clips of several recordings, with their sound, to align them"
 msgstr "请选择来自多个录像且带有声音的剪辑来对齐"
@@ -12755,6 +12860,10 @@ msgstr "选择对应画面"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select none"
 msgstr "取消全选"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Select on the timeline the clips to change: this window stays open meanwhile"
+msgstr "请在时间线上选择要更改的片段：此窗口会一直开着"
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Select several clips to make them the takes of one"
@@ -12895,6 +13004,16 @@ msgstr "串行"
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Settings"
 msgstr "设置"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Settings of “{name}” pasted on {n} clip"
+msgid_plural "Settings of “{name}” pasted on {n} clips"
+msgstr[0] "已将“{name}”的设置粘贴到 {n} 个片段"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Settings removed from {n} clip"
+msgid_plural "Settings removed from {n} clips"
+msgstr[0] "已从 {n} 个片段中移除设置"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Settings you save here serve in every project."
@@ -13601,7 +13720,7 @@ msgstr "有人在笑"
 msgid "Someone shouts or gets excited; cheers and applause"
 msgstr "有人喊叫或激动；欢呼和掌声"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/search_ui.rs crates/rveg-engine/src/exchange/clips.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/search_ui.rs crates/rveg-engine/src/exchange/clips.rs
 msgid "Sound"
 msgstr "声音"
 
@@ -13726,7 +13845,7 @@ msgstr "语音"
 msgid "Speech bubble"
 msgstr "对话气泡"
 
-#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Speed"
 msgstr "速度"
 
@@ -14187,6 +14306,10 @@ msgstr "最强时刻对准剪切点"
 msgid "Style"
 msgstr "风格"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Style of the text"
+msgstr "文字样式"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Styles"
 msgstr "风格"
@@ -14599,6 +14722,10 @@ msgstr "片段"
 msgid "The clip becomes a clip like any other. The media of the other takes stay in the project"
 msgstr "片段恢复为普通片段。其他版本的媒体仍保留在项目中"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "The clip copied has nothing there"
+msgstr "所复制的片段没有这一项"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The clip goes back to its shaky camera, and the analysis is forgotten"
 msgstr "片段恢复为抖动的画面，分析结果将被丢弃"
@@ -14727,6 +14854,10 @@ msgstr "光晕采用画面中光的颜色"
 msgid "The flares to choose from"
 msgstr "可供选择的光晕"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "The font, the size, the colors and the animation. Each title keeps its words and its place"
+msgstr "字体、大小、颜色和动画。每个标题保留自己的文字和位置"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "The fonts of the titles, so that they look the same on another computer. A font may have a license: give it only to those who can have it."
 msgstr "标题的字体，让它们在另一台电脑上看起来一样。字体可能有许可限制：只提供给有权使用的人。"
@@ -14738,6 +14869,10 @@ msgstr "取景框也会缩放：主体靠近或远离时大小保持不变"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The frame and its keyframes, the flips and the bars"
 msgstr "取景框及其关键帧、翻转和黑边"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "The frame and its keyframes, the flips and the bars. On a picture of another size, it shows the same place"
+msgstr "画面取景及其关键帧、翻转和边条。在其他尺寸的画面上显示同一处"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
@@ -15298,6 +15433,10 @@ msgstr "随之放置的录制声音"
 msgid "The speed curve of this clip becomes a ramp, kept for every project"
 msgstr "此剪辑的速度曲线将成为一个渐变，可用于所有项目"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "The speed curve, the playback rate and the resampling. The clips keep their length on the timeline"
+msgstr "速度曲线、播放速率和重新采样。片段在时间线上的长度不变"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
 msgstr "调整速度，使片段经过与之前相同的素材部分：位置和剪切点保持不变，也不会缺少画面。否则速度与渐变完全一致。"
@@ -15406,6 +15545,10 @@ msgstr "无法打开人声：它在 {path}"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "The voice sings higher or lower and stays that of the same person, neither a mouse nor a giant. Drums and consonants keep their sound."
 msgstr "人声升高或降低后仍是同一个人的声音，既不像老鼠也不像巨人。鼓声和辅音保持原样。"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "The volume and its points. In a recording with several sounds, each one goes on the same sound of the other clip"
+msgstr "音量及其控制点。在有多路声音的录像中，每一路对应另一个片段的同一路声音"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -15543,9 +15686,17 @@ msgstr "热成像相机"
 msgid "These clips are already in time with each other"
 msgstr "这些剪辑已经彼此同步"
 
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "These clips are as new: there is nothing to remove"
+msgstr "这些片段和新的一样：没有可移除的内容"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "These clips are no longer there"
 msgstr "这些剪辑已不存在"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "These clips become as new for what is checked. The rest stays"
+msgstr "勾选的内容会恢复如新，其余保持不变"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "These clips cannot be laid on the beat: too many overlap"
@@ -15554,6 +15705,10 @@ msgstr "无法按节拍排列这些片段：重叠过多"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "These clips have no sound in common: nothing was moved"
 msgstr "这些剪辑没有共同的声音：没有移动任何内容"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "These clips have no use for these settings"
+msgstr "这些设置对这些片段没有用处"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
@@ -15634,6 +15789,10 @@ msgstr "此片段每秒有 {n} 帧。速度低于 {value}% 时，对项目来说
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "This clip is a sound: its takes need one"
 msgstr "此片段是声音：它的版本也需要有声音"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip is off"
+msgstr "此片段已关闭"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
@@ -16245,6 +16404,10 @@ msgstr "湍流"
 msgid "Turbulent displace"
 msgstr "湍流置换"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Turn back on"
+msgstr "重新打开"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Turn into an Open Flare"
 msgstr "转换为 Open Flare"
@@ -16257,6 +16420,10 @@ msgstr "转换为关键帧"
 msgid "Turn into volume points"
 msgstr "转换为音量点"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs
+msgid "Turn off"
+msgstr "关闭"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Turn off to see the clip without its grade"
 msgstr "关闭可查看未调色的片段"
@@ -16268,6 +16435,10 @@ msgstr "将画面顺时针旋转 90°"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Turn the picture 90° counterclockwise"
 msgstr "将画面逆时针旋转 90°"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Turn the selected clips off, or back on: they stay in place, neither seen nor heard"
+msgstr "关闭所选片段，或重新打开：它们留在原处，看不到也听不到"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Turn tracking into keyframes"
@@ -16733,7 +16904,7 @@ msgstr "人声、音乐和音效"
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr "人声会自动放在你说出它的位置。有些无线麦克风和变声程序会有延迟却不告知：如果你的声音总是偏晚，请在此填写偏晚多少"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "音量"
 
@@ -17117,6 +17288,10 @@ msgstr "视频的用途：各有各的电平要求"
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Whole"
 msgstr "完整"
+
+#: crates/rustyveg-app/src/attributes_ui.rs
+msgid "Whole clip"
+msgstr "整个片段"
 
 #: crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/transform.rs
 msgid "Whole picture"
@@ -18619,15 +18794,25 @@ msgid "{n} clip shows another timeline: it is left out."
 msgid_plural "{n} clips show another timeline: they are left out."
 msgstr[0] "{n} 个剪辑显示另一条时间线：未包含。"
 
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} clip that is off is left out."
+msgid_plural "{n} clips that are off are left out."
+msgstr[0] "已关闭的 {n} 个片段不包含在内。"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{n} clip turned back on"
+msgid_plural "{n} clips turned back on"
+msgstr[0] "已重新打开 {n} 个片段"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{n} clip turned off: it stays there, neither seen nor heard"
+msgid_plural "{n} clips turned off: they stay there, neither seen nor heard"
+msgstr[0] "已关闭 {n} 个片段：它们留在原处，看不到也听不到"
+
 #: crates/rustyveg-cli/src/main.rs
 msgid "{n} clip was rendered in {folder}"
 msgid_plural "{n} clips were rendered in {folder}"
 msgstr[0] "已将 {n} 个片段渲染到 {folder}"
-
-#: crates/rveg-engine/src/exchange/report.rs
-msgid "{n} clip was turned off: it is on a muted track."
-msgid_plural "{n} clips were turned off: they are on muted tracks."
-msgstr[0] "{n} 个剪辑原来已关闭：它们在静音的轨道上。"
 
 #: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "{n} clip · {length}"
@@ -18762,7 +18947,7 @@ msgid "{n} history step"
 msgid_plural "{n} history steps"
 msgstr[0] "{n} 步历史记录"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
 msgstr[0] "{n} 个关键帧"
@@ -18911,7 +19096,7 @@ msgid "{n} part removed"
 msgid_plural "{n} parts removed"
 msgstr[0] "已移除 {n} 个选段"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "{n} point"
 msgid_plural "{n} points"
 msgstr[0] "{n} 个点"
@@ -18931,7 +19116,7 @@ msgid "{n} recording"
 msgid_plural "All the recordings ({n})"
 msgstr[0] "所有录像（{n}）"
 
-#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
 msgid "{n} s"
 msgstr "{n} 秒"
 

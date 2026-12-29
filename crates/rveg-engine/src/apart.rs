@@ -285,8 +285,8 @@ pub fn play(p: &mut Project, rt: &Runtime, id: Id, of: usize, split: Split) -> b
 fn fades(p: &Project, id: Id) -> (Fade, Fade) {
     let Some((track, at)) = edit::locate(p, id).map(|l| (&p.audio_tracks[l.track], l.index)) else { return Default::default() };
     let e = &track.events[at];
-    let before = at.checked_sub(1).map(|i| &track.events[i]).filter(|b| b.end() > e.start);
-    let after = track.events.get(at + 1).filter(|a| a.start < e.end());
+    let before = track.events[..at].iter().rfind(|b| !b.off).filter(|b| b.end() > e.start);
+    let after = track.events[at + 1..].iter().find(|a| !a.off).filter(|a| a.start < e.end());
     (
         before.map_or(e.fade_in, |b| Fade { length: b.end().min(e.end()) - e.start, curve: e.transition_curve }),
         after.map_or(e.fade_out, |a| Fade { length: e.end() - a.start, curve: a.transition_curve.reciprocal() }),

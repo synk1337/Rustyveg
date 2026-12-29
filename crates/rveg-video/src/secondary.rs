@@ -199,6 +199,15 @@ impl Layer {
         l
     }
 
+    /// The envelopes `factor` times as long, around 0.
+    pub fn stretched(&self, factor: f64) -> Layer {
+        let mut l = self.clone();
+        l.opacity = self.opacity.stretched(factor);
+        l.correction = self.correction.stretched(factor);
+        l.windows = self.windows.iter().map(|w| w.stretched(factor)).collect();
+        l
+    }
+
     /// Cuts at local time `at`.
     pub fn split_at(&self, at: Time) -> (Layer, Layer) {
         let (mut a, mut b) = (self.clone(), self.clone());

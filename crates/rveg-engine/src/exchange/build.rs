@@ -199,30 +199,32 @@ impl Builder<'_> {
                 self.groups.entry(link).or_insert((id, 0)).1 += 1;
             }
         }
-        // Those that are off are on a track of their own, that is muted: they stay out of the way of
-        // the others. The track is said to be off when all of them are.
+        // Those that are off are where they were, among the others. One that has another in its place is on
+        // a track of its own, above.
         let parted = |t: &Track| {
             let (off, on): (Vec<Clip>, Vec<Clip>) = t.clips.iter().cloned().partition(|c| c.off);
-            let alone = off.is_empty() || on.is_empty();
-            let parts = [(in_turn(off), true), (in_turn(on), false)];
-            parts.into_iter().filter(|(clips, _)| !clips.is_empty()).map(move |(clips, off)| (clips, off, alone)).collect::<Vec<_>>()
+            let mut here = in_turn(on);
+            let holds = |a: &Clip, b: &Clip| a.start <= b.start && b.end() <= a.end();
+            let (over, among): (Vec<Clip>, Vec<Clip>) = in_turn(off).into_iter().partition(|c| here.iter().any(|o| holds(o, c) || holds(c, o)));
+            here.extend(among);
+            here.sort_by_key(|c| c.start);
+            [(over, true), (here, false)].into_iter().filter(|(clips, _)| !clips.is_empty()).collect::<Vec<_>>()
         };
-        let called = |name: &str, usual: String, off: bool, alone: bool| {
+        let called = |name: &str, usual: String, over: bool| {
             let name = if name.is_empty() { usual } else { name.to_owned() };
-            if off && !alone { tr!("{track} (off)", track = name) } else { name }
+            if over { tr!("{track} (off)", track = name) } else { name }
         };
         let mut video = Vec::new();
         for (n, (t, id)) in s.video.iter().zip(&self.cameras[sequence]).enumerate() {
             let parts = parted(t);
             // A camera with nothing on it is a camera still.
             if parts.is_empty() {
-                video.push(VideoTrack::new(*id, &called(&t.name, tr!("Video {n}", n = n + 1), false, true)));
+                video.push(VideoTrack::new(*id, &called(&t.name, tr!("Video {n}", n = n + 1), false)));
             }
-            for (clips, off, alone) in parts {
-                self.report.off += if off { clips.len() } else { 0 };
-                let own = if off && !alone { self.p.new_id() } else { *id };
-                let mut track = VideoTrack::new(own, &called(&t.name, tr!("Video {n}", n = n + 1), off, alone));
-                (track.muted, track.opacity) = (t.muted || off, t.level.map_or(1.0, |l| l.clamp(0.0, 1.0)).into());
+            for (clips, over) in parts {
+                let own = if over { self.p.new_id() } else { *id };
+                let mut track = VideoTrack::new(own, &called(&t.name, tr!("Video {n}", n = n + 1), over));
+                (track.muted, track.opacity) = (t.muted, t.level.map_or(1.0, |l| l.clamp(0.0, 1.0)).into());
                 track.events = clips.iter().map(|c| self.picture(c)).collect();
                 video.push(track);
             }
@@ -233,8 +235,7 @@ impl Builder<'_> {
             if pan.is_none() {
                 count(&mut self.report.effects, tr!("Pan"));
             }
-            for (clips, off, alone) in parted(t) {
-                self.report.off += if off { clips.len() } else { 0 };
+            for (clips, over) in parted(t) {
                 // The other channels of its clips, each on a track of its own.
                 let mut beside: Vec<Vec<AudioEvent>> = Vec::new();
                 for c in &clips {
@@ -246,8 +247,8 @@ impl Builder<'_> {
                     }
                 }
                 for events in beside {
-                    let mut track = AudioTrack::new(self.p.new_id(), &called(&t.name, tr!("Audio {n}", n = n + 1), off, alone));
-                    track.muted = t.muted || off;
+                    let mut track = AudioTrack::new(self.p.new_id(), &called(&t.name, tr!("Audio {n}", n = n + 1), over));
+                    track.muted = t.muted;
                     track.volume_db = t.level.unwrap_or(0.0).clamp(SILENCE, LOUDEST).into();
                     track.pan = (t.pan + pan.unwrap_or(0.0)).clamp(-1.0, 1.0).into();
                     track.events = events;
@@ -324,7 +325,7 @@ impl Builder<'_> {
             _ => (Some(self.out), true),
         };
         let mut e = VideoEvent::new(self.p.new_id(), media, c.start, c.length);
-        e.loop_media = c.looped;
+        (e.off, e.loop_media) = (c.off, c.looped);
         e.group = self.group(c);
         if let (Some(k), Source::Sequence(i)) = (c.camera, &c.source) {
             e.camera = self.cameras[*i].get(k).copied();
@@ -408,7 +409,7 @@ impl Builder<'_> {
         let (gain_db, volume, fades) = volume(&c.gain, c.length);
         let make = |stream: usize| {
             let mut e = AudioEvent::new(self.p.new_id(), media, c.start, c.length);
-            (e.stream, e.group) = (stream, self.group(c));
+            (e.stream, e.off, e.group) = (stream, c.off, self.group(c));
             let (rate, velocity, backward) = pace(&c.pace);
             (e.playback_rate, e.velocity, e.take_offset) = (rate, velocity, back(take, backward));
             (e.gain_db, e.volume) = (gain_db, volume.clone());
@@ -782,15 +783,15 @@ mod tests {
         let sound = Clip { link: Some(1), channels: Some((0, 1)), ..clip(4.0, 5.0) };
         let o = made(edit(vec![first, over, off, words], vec![sound]));
         let p = &o.project;
-        // The one that is off is out of the way, on a track that is muted.
-        assert_eq!(p.video_tracks.iter().map(|t| (t.muted, t.events.len())).collect::<Vec<_>>(), [(true, 1), (false, 3)]);
+        // The one that is off, in the place of another one, is on a track of its own.
+        assert_eq!(p.video_tracks.iter().map(|t| (t.muted, t.events.iter().map(|e| e.off).collect())).collect::<Vec<_>>(), [(false, vec![true]), (false, vec![false; 3])]);
         let [a, b, t] = &p.video_tracks[1].events[..] else { panic!() };
         assert_eq!((a.take_offset, a.end(), b.start, b.fade_in.length), (s(2.0), s(5.0), s(4.0), Time::ZERO));
         // A group of one is none.
         assert!(a.group.is_none() && b.group.is_some() && b.group == p.audio_tracks[0].events[0].group);
         assert_eq!((t.fx[0].plugin.as_str(), t.fx[0].params.get("text")), (TITLE, Some(&ParamValue::Text("Hi".to_owned()))));
         // One side of a stereo sound: in the middle.
-        assert_eq!((p.audio_tracks[0].events[0].fx[0].plugin.as_str(), o.report.sides, o.report.off), ("rveg.stereo", 1, 1));
+        assert_eq!((p.audio_tracks[0].events[0].fx[0].plugin.as_str(), o.report.sides), ("rveg.stereo", 1));
         assert_eq!(p.media[0].source, MediaSource::File { path: PathBuf::from("E:/there.mp4") });
     }
 

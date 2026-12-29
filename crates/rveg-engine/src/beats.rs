@@ -145,7 +145,7 @@ pub fn of_event(p: &Project, e: &AudioEvent) -> Vec<Beat> {
 /// The beats of all the audio events between two instants, in order. Those of the events in
 /// `except` are left out.
 pub fn between(p: &Project, from: Time, to: Time, except: &[Id]) -> Vec<Beat> {
-    let events = p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.start <= to && e.end() >= from && !except.contains(&e.id));
+    let events = p.audio_tracks.iter().flat_map(|t| t.on()).filter(|e| e.start <= to && e.end() >= from && !except.contains(&e.id));
     let mut all: Vec<Beat> = events.flat_map(|e| of_event(p, e)).filter(|b| b.time >= from && b.time <= to).collect();
     all.sort_by_key(|b| (b.time, b.place));
     // The same music twice (a clip cut in two, a copy on another track): one beat.
@@ -163,7 +163,7 @@ pub fn pulse(p: &Project, t: Time) -> Pulse {
         () if e.end() <= t => (1, t - e.end()),
         () => (0, Time::ZERO),
     };
-    let events = p.audio_tracks.iter().flat_map(|t| &t.events).filter_map(|e| Some((e, of(e)?)));
+    let events = p.audio_tracks.iter().flat_map(|t| t.on()).filter_map(|e| Some((e, of(e)?)));
     let Some((e, beats)) = events.min_by_key(|(e, _)| far(e)) else { return Pulse::plain(t) };
     let local = (t - e.start).clamp(Time::ZERO, e.length);
     let bar = f64::from(beats.bar.max(1));

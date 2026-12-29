@@ -13,8 +13,6 @@ pub struct Report {
     pub generators: BTreeMap<String, usize>,
     /// Files that are nowhere to be found.
     pub missing: usize,
-    /// Clips turned off, on muted tracks.
-    pub off: usize,
     /// Titles whose words could not be read.
     pub wordless: usize,
     /// Titles whose words are there, not their look.
@@ -66,7 +64,6 @@ impl Report {
         say(self.wordless, &|n| trn!("{n} title is only marked: its words are not written in this file.", "{n} titles are only marked: their words are not written in this file.", n));
         say(self.fitted, &|n| trn!("{n} clip larger than the picture is shown whole: this file does not say whether it was.", "{n} clips larger than the picture are shown whole: this file does not say whether they were.", n));
         say(self.sides, &|n| trn!("{n} clip played one side of a stereo sound: both are heard, in the middle.", "{n} clips played one side of a stereo sound: both are heard, in the middle.", n));
-        say(self.off, &|n| trn!("{n} clip was turned off: it is on a muted track.", "{n} clips were turned off: they are on muted tracks.", n));
         if let Some(fps) = self.guessed_rate {
             out.push(tr!("This file does not say how many frames per second it counts in: {fps} were assumed.", fps = rveg_core::i18n::decimal(fps, if fps.fract() == 0.0 { 0 } else { 2 })));
         }
@@ -108,6 +105,8 @@ pub struct Left {
     pub bare: bool,
     /// The blur of what moves is that of the whole project: only the rendered clips have it.
     pub blur: bool,
+    /// Clips that are off, where that cannot be said.
+    pub off: usize,
     /// Tracks that are turned off.
     pub muted: usize,
     /// Markers, where they cannot be said.
@@ -143,6 +142,7 @@ impl Left {
         say(self.pans, &|n| trn!("{n} audio track is not in the middle: check it, few programs read it.", "{n} audio tracks are not in the middle: check them, few programs read it.", n));
         say(self.loud, &|n| trn!("{n} clip is louder than +12 dB: it stays at +12.", "{n} clips are louder than +12 dB: they stay at +12.", n));
         say(usize::from(self.loudness), &|_| tr!("The loudness is not in this file: bring the sound to its level in the other program.").to_owned());
+        say(self.off, &|n| trn!("{n} clip that is off is left out.", "{n} clips that are off are left out.", n));
         say(self.muted, &|n| trn!("{n} muted track is left out.", "{n} muted tracks are left out.", n));
         say(self.markers, &|n| trn!("{n} marker stays here: this file has none.", "{n} markers stay here: this file has none.", n));
         say(usize::from(self.blur), &|_| tr!("The motion blur of the project is only on the clips that were rendered: turn it on in the other program for those that move.").to_owned());
@@ -162,12 +162,11 @@ mod tests {
         (0..3).for_each(|_| count(&mut r.effects, "Lumetri Color"));
         count(&mut r.effects, "Blur");
         count(&mut r.effects, " ");
-        r.off = 1;
         r.guessed_rate = Some(29.97);
         let lines = r.lines();
-        assert_eq!(lines.len(), 3);
+        assert_eq!(lines.len(), 2);
         assert!(lines[0].ends_with("Lumetri Color (3), ?, Blur"), "{}", lines[0]);
-        assert!(lines[2].contains("29.97") || lines[2].contains("29,97"), "{}", lines[2]);
+        assert!(lines[1].contains("29.97") || lines[1].contains("29,97"), "{}", lines[1]);
         (0..40).for_each(|n| count(&mut r.transitions, &format!("T{n}")));
         assert!(r.lines()[1].ends_with("…"));
     }

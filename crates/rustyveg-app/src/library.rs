@@ -692,7 +692,7 @@ fn transition_at(st: &State) -> Option<(rveg_engine::Id, Slot)> {
     let loc = edit::locate(p, id).filter(|l| l.kind == edit::Kind::Video)?;
     let events = &p.video_tracks[loc.track].events;
     let t = st.cursor;
-    let inside = |e: &VideoEvent| e.start <= t && t < e.end();
+    let inside = |e: &VideoEvent| !e.off && e.start <= t && t < e.end();
     let e = &events[loc.index];
     if !inside(e) {
         return None;

@@ -108,7 +108,7 @@ impl Printer<'_> {
         let project = self.project;
         for (n, track) in project.video_tracks.iter().enumerate() {
             for e in track.events.iter().filter(|e| e.media == media) {
-                let place = self.of(&(n, e.id, e.camera, e.start, e.length, &e.stabilize, &e.attach));
+                let place = self.of(&(n, e.id, e.camera, (e.start, e.length, e.off), &e.stabilize, &e.attach));
                 print = mix(mix(mix(print, place), self.frame(e.pan_crop.as_ref())), self.of(&(e.take_offset, e.playback_rate, &e.velocity, e.loop_media, e.resample)));
                 if let Some(next) = e.attach.as_ref().filter(|_| depth < 3) {
                     print = mix(print, self.attached(next, depth + 1));
@@ -146,7 +146,7 @@ impl Printer<'_> {
         let quality = hash(&format!("{:?}", Quality { copies: Copies::Never, ..self.q }));
         let fx = self.chain(video_output_fx, None);
         // The effects of the output know where the project ends.
-        let end = if fx == 0 { 0 } else { self.project.duration().0 as u64 };
+        let end = if fx == 0 { 0 } else { self.project.ends().0 as u64 };
         [quality, self.grade(video_output_grade.as_ref(), None), fx, end, rveg_video::font::edition()].into_iter().fold(settings, mix)
     }
 
@@ -170,6 +170,8 @@ impl Printer<'_> {
             camera,
             start,
             length,
+            // Those that are off are never asked for.
+            off: _,
             group: _,
             take_offset,
             playback_rate,
@@ -239,10 +241,10 @@ pub fn frame_prints(project: &Project, rt: &Runtime, q: Quality, first: i64, ste
             let start = times.partition_point(|t| *t + open < e.start);
             start..times.partition_point(|t| *t < e.end()).max(start)
         };
-        let events = || track.events.iter().enumerate().filter(|(_, e)| e.start <= to + open && from < e.end());
+        let events: Vec<&VideoEvent> = track.on().collect();
         here.clear();
         here.resize(count, 0);
-        for (_, e) in events() {
+        for e in events.iter().filter(|e| e.start <= to + open && from < e.end()) {
             here[span(e)].iter_mut().for_each(|n| *n = n.saturating_add(1));
         }
         if here.iter().all(|n| *n == 0) {
@@ -261,7 +263,7 @@ pub fn frame_prints(project: &Project, rt: &Runtime, q: Quality, first: i64, ste
         }
         // Where the clips before the one looked at end, at the latest.
         let mut before = Time(i64::MIN);
-        for (i, e) in track.events.iter().enumerate() {
+        for (i, e) in events.iter().enumerate() {
             let (overlaps_prev, end) = (before > e.start, e.end());
             before = before.max(end);
             if !(e.start <= to + open && from < end) {
@@ -291,7 +293,7 @@ pub fn frame_prints(project: &Project, rt: &Runtime, q: Quality, first: i64, ste
                     prints[k] = mix(prints[k], print);
                 }
             }
-            if !e.fade_out.is_none() && track.events.get(i + 1).is_none_or(|n| n.start >= end) {
+            if !e.fade_out.is_none() && events.get(i + 1).is_none_or(|n| n.start >= end) {
                 let print = mix(p.of(&(e.fade_out, end)), p.transition(e.fade_out_transition.as_ref()));
                 for k in span.rev().take_while(|k| end - (times[*k] + open) < e.fade_out.length) {
                     prints[k] = mix(prints[k], print);

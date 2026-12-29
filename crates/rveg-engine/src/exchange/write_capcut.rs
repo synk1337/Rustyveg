@@ -636,7 +636,7 @@ impl<'a> Writer<'a> {
             refs.extend(self.fades(cut, sound));
         }
         let mut s = self.segment(&material, refs, target, Some(way.source), at);
-        (s["speed"], s["volume"]) = (json!(way.speed), json!(volume));
+        (s["speed"], s["volume"], s["visible"]) = (json!(way.speed), json!(volume), json!(!c.off));
         for name in ["enable_adjust", "enable_lut"] {
             s[name] = json!(true);
         }
@@ -748,7 +748,7 @@ impl<'a> Writer<'a> {
         }
         let mut s = self.segment(&material, refs, target, Some(way.source), at);
         let begin = self.rate.time_of_frame(cut.start) - c.start;
-        s["speed"] = json!(way.speed);
+        (s["speed"], s["visible"]) = (json!(way.speed), json!(!c.off));
         s["volume"] = json!(f64::from(c.gain.first().map_or(1.0, |g| g.1)));
         if c.gain.len() > 1 {
             let last = self.rate.time_of_frame(cut.end - cut.start);
@@ -785,6 +785,7 @@ impl<'a> Writer<'a> {
         );
         let animation = self.material("material_animations", json!({ "animations": [], "multi_language_current": "none", "type": "sticker_animation" }));
         let mut s = self.segment(&material, vec![animation], target, None, at);
+        s["visible"] = json!(!cut.clip.off);
         // It goes by its own time.
         let frame = self.size;
         let aside = (f64::from(t.place.0) / 100.0 * frame.0, (f64::from(t.place.1) / 100.0 + f64::from(t.size) * lines.drop) * frame.1);

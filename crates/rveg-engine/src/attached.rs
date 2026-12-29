@@ -87,7 +87,7 @@ impl<'a> Scene<'a> {
     }
 
     /// The clip that shows `media` at time `t` for something in `space`: its own clip if it does;
-    /// otherwise the first one beneath it, then above it; if none does, the nearest in time.
+    /// otherwise the first one beneath it, then above it; if none does, the nearest in time, off or not.
     pub fn shown_by(&self, media: Id, space: Space, t: Time) -> Option<&'a VideoEvent> {
         let own = space.event();
         let itself = if let Space::Whole(e) = space { Some(e.id) } else { None };
@@ -104,7 +104,7 @@ impl<'a> Scene<'a> {
         .min(tracks.len());
         let order = || tracks[from..].iter().chain(tracks[..from].iter().rev());
         let there = |e: &&VideoEvent| e.media == media && itself != Some(e.id);
-        order().find_map(|tr| tr.events.iter().rev().filter(there).find(|e| e.start <= t && t < e.end())).or_else(|| {
+        order().find_map(|tr| tr.on().rev().filter(there).find(|e| e.start <= t && t < e.end())).or_else(|| {
             let far = |e: &VideoEvent| if t < e.start { (e.start - t).0 } else { (t - e.end()).0 };
             order().flat_map(|tr| tr.events.iter().filter(there)).min_by_key(|e| far(e))
         })

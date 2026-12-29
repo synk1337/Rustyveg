@@ -33,7 +33,7 @@ pub struct Camera {
 pub(crate) fn of(p: &Project, rt: &Runtime) -> Vec<Camera> {
     let moves = |e: &&VideoEvent| !p.is_adjustment(e.media) && !rt.is_still(e.media);
     let camera = |t: &VideoTrack| {
-        let first = t.events.iter().find(moves).filter(|_| !t.muted && !is_matte(p, t.id))?;
+        let first = t.on().find(moves).filter(|_| !t.muted && !is_matte(p, t.id))?;
         let named = |m: &crate::model::MediaItem| match (&m.source, m.name.rsplit_once('.')) {
             (MediaSource::File { .. }, Some((stem, _))) => stem.to_owned(),
             _ => m.name.clone(),
@@ -54,13 +54,13 @@ pub(crate) fn shows(cameras: &[Camera], chosen: Id, t: &VideoTrack) -> bool {
 pub fn films(rt: &Runtime, media: Id, track: Id, frame: i64) -> bool {
     let Some(p) = rt.nested(media).map(|n| n.project()) else { return false };
     let t = p.settings.frame_rate.time_of_frame(frame);
-    p.video_tracks.iter().filter(|x| x.id == track).flat_map(|x| &x.events).any(|e| e.start <= t && t < e.end())
+    p.video_tracks.iter().filter(|x| x.id == track).flat_map(|x| x.on()).any(|e| e.start <= t && t < e.end())
 }
 
 /// The first of the cameras `among` that films when the timeline `media` starts, otherwise the first.
 pub fn opening(p: &Project, media: Id, among: &[Id]) -> Option<Id> {
     let there = p.timeline(media)?;
-    let at_once = |id: &&Id| there.video.iter().any(|t| t.id == **id && t.events.iter().any(|e| e.start <= p.settings.frame_rate.frame_duration()));
+    let at_once = |id: &&Id| there.video.iter().any(|t| t.id == **id && t.on().any(|e| e.start <= p.settings.frame_rate.frame_duration()));
     among.iter().find(at_once).or(among.first()).copied()
 }
 
@@ -70,7 +70,7 @@ pub fn clip_at<'a>(p: &'a Project, rt: &Runtime, t: Time, first: &HashSet<Id>) -
     let solo = p.video_tracks.iter().any(|t| t.solo);
     let there = || {
         let tracks = p.video_tracks.iter().filter(|x| x.plays(solo));
-        tracks.filter_map(|x| x.events.iter().rev().find(|e| e.start <= t && t < e.end() && rt.cameras(e.media).len() > 1))
+        tracks.filter_map(|x| x.on().rev().find(|e| e.start <= t && t < e.end() && rt.cameras(e.media).len() > 1))
     };
     there().find(|e| first.contains(&e.id)).or_else(|| there().next())
 }

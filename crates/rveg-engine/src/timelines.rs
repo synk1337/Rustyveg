@@ -668,12 +668,12 @@ pub fn unnest_check(p: &Project, id: Id) -> Option<Result<(), Kept>> {
         let (media, plain) = match (edit::video_event(p, id), edit::audio_event(p, id)) {
             (Some(e), _) => {
                 // As it was made, but for its place in it and its transition with the one before.
-                let new = VideoEvent { camera: e.camera, group: e.group, take_offset: e.take_offset, loop_media: e.loop_media, resample: e.resample, transition: e.transition.clone(), transition_curve: e.transition_curve, transition_keys: e.transition_keys.clone(), ..VideoEvent::new(e.id, e.media, e.start, e.length) };
+                let new = VideoEvent { camera: e.camera, off: e.off, group: e.group, take_offset: e.take_offset, loop_media: e.loop_media, resample: e.resample, transition: e.transition.clone(), transition_curve: e.transition_curve, transition_keys: e.transition_keys.clone(), ..VideoEvent::new(e.id, e.media, e.start, e.length) };
                 // Cut from another one, the time of its only opacity is not 0 any more.
                 (e.media, is(&e.opacity, 1.0) && VideoEvent { opacity: e.opacity.clone(), ..new } == *e)
             }
             (_, Some(e)) => {
-                let new = AudioEvent { group: e.group, take_offset: e.take_offset, transition_curve: e.transition_curve, ..AudioEvent::new(e.id, e.media, e.start, e.length) };
+                let new = AudioEvent { off: e.off, group: e.group, take_offset: e.take_offset, transition_curve: e.transition_curve, ..AudioEvent::new(e.id, e.media, e.start, e.length) };
                 (e.media, AudioEvent { fade_in: e.fade_in, fade_out: e.fade_out, follows: e.follows, ..new } == *e && e.fade_in.is_none() && e.fade_out.is_none())
             }
             _ => continue,
@@ -732,7 +732,7 @@ pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
                 let (a, b, id) = (from.max(e.start), to.min(e.end()), e.id);
                 edit::part_of_video(&mut e, a, b, id)
             }).collect();
-            events.iter_mut().for_each(|e| e.start += shift);
+            events.iter_mut().for_each(|e| (e.start, e.off) = (e.start + shift, e.off || clip.off));
             out.extend(events.iter().map(|e| e.id));
             if i == lowest && t.fx.is_empty() && is(&t.opacity, 1.0) && t.blend == BlendMode::SourceAlpha && t.grade.is_none() && t.matte.is_none() && !t.muted {
                 if let Some(first) = events.first_mut().filter(|e| e.start == clip.start && clip.transition.is_some()) {
@@ -784,7 +784,7 @@ pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
                 let (a, b, id) = (from.max(e.start), to.min(e.end()), e.id);
                 edit::part_of_audio(&mut e, a, b, id)
             }).collect();
-            events.iter_mut().for_each(|e| e.start += shift);
+            events.iter_mut().for_each(|e| (e.start, e.off) = (e.start + shift, e.off || clip.off));
             out.extend(events.iter().map(|e| e.id));
             if i == 0 && plain_audio(&t, false) && t.bus == bus {
                 p.audio_tracks[at.track].events.extend(events);

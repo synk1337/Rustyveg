@@ -66,7 +66,7 @@ pub struct Changed {
 /// known rather than another.
 pub fn music(p: &Project, rt: &Runtime) -> Option<Id> {
     let mut lasts: HashMap<Id, Time> = HashMap::new();
-    for e in p.audio_tracks.iter().flat_map(|t| &t.events) {
+    for e in p.audio_tracks.iter().flat_map(|t| t.on()) {
         let made = p.media_item(e.media).is_some_and(|m| matches!(m.source, MediaSource::VideoGenerator { .. }));
         if !made && edit::linked_picture(p, e).is_none() && !sounds::is_effect(p, rt, e.media) {
             *lasts.entry(e.media).or_default() += e.length;
@@ -79,7 +79,7 @@ pub fn music(p: &Project, rt: &Runtime) -> Option<Id> {
 /// Where the montage plays its music from: the instant of the media under the start of its first
 /// clip.
 pub fn starts(p: &Project, music: Id) -> Option<Time> {
-    p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == music).min_by_key(|e| e.start).map(|e| e.take_offset)
+    p.audio_tracks.iter().flat_map(|t| t.on()).filter(|e| e.media == music).min_by_key(|e| e.start).map(|e| e.take_offset)
 }
 
 /// Beats and their numbers, the first of a bar, the usual gap.
@@ -153,7 +153,8 @@ fn lay_out(old: &(Vec<(f64, i64)>, i64, f64), new: &Beats, song: Option<f64>, st
     (Map { knots, slope }, -shift)
 }
 
-fn effects_last(all: &mut [PluginRef], k: f64) {
+/// The keyframes of these effects, and of their masks, `k` times as far from the start of their clip.
+pub(crate) fn effects_last(all: &mut [PluginRef], k: f64) {
     for fx in all {
         for v in fx.params.values_mut() {
             if let ParamValue::Float(curve) = v {
@@ -213,7 +214,7 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
                 f.length = f.length.scale(k);
             }
             effects_last(&mut e.fx, k);
-            e.grade.iter_mut().flat_map(|g| &mut g.layers).flat_map(|l| &mut l.windows).for_each(|w| *w = w.stretched(k));
+            e.grade = e.grade.as_ref().map(|g| g.stretched(k));
             e.take_offset = kept(e.id, e.take_offset, far);
         }
         t.opacity = t.opacity.retimed(|t| map.at(t));

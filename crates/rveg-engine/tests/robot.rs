@@ -25,6 +25,7 @@ use rveg_core::window::Object;
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, ParamKind, ParamSpec, ParamValue, ParamValues, PluginInfo, PluginRef, Time};
 use rveg_engine::apart::{self, Apart, Split};
 use rveg_engine::attaching::{self, Host, Thing};
+use rveg_engine::attributes::{self, Attributes, How, Part};
 use rveg_engine::beats::{self, Beats, Every, Lengths};
 use rveg_engine::buses;
 use rveg_engine::cameras;
@@ -116,6 +117,7 @@ struct Robot<'a> {
     files: &'a [PathBuf],
     folder: PathBuf,
     copied: Option<Copied>,
+    settings: Option<Attributes>,
     own: Option<OwnMove>,
     curve: Option<SpeedCurve>,
     sound: AudioRenderer,
@@ -136,7 +138,7 @@ impl Robot<'_> {
         let mut dice = Dice(seed);
         let project = if dice.once_in(3) { demo::build() } else { Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() }) };
         let rt = Runtime::for_project(&project);
-        let mut robot = Robot { dice, doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), watched: None };
+        let mut robot = Robot { dice, doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, settings: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), watched: None };
         let _ = std::fs::create_dir_all(&robot.folder);
         for _ in 0..4 {
             robot.new_media();
@@ -445,7 +447,7 @@ impl Robot<'_> {
                 self.doc.edit(label, |$p| { let _ = $do; });
             }};
         }
-        match self.dice.below(79) {
+        match self.dice.below(84) {
             0..=4 => {
                 let (media, at) = (self.media(), self.time().max(Time::ZERO));
                 let (nv, na) = (self.p().video_tracks.len() + 1, self.p().audio_tracks.len() + 1);
@@ -637,6 +639,18 @@ impl Robot<'_> {
             66..=69 => self.takes(),
             76..=78 => self.taking_apart(),
             70..=72 => self.folders(),
+            79 | 80 => {
+                let (ids, off) = (self.selection(), self.dice.once_in(2));
+                act!("turn", |p, _rt| edit::turn(p, &ids, off), ids, off);
+                // Off and on again, or on and off again: nothing else changed.
+                let mut again = self.p().clone();
+                edit::turn(&mut again, &ids, true);
+                let off = again.clone();
+                edit::turn(&mut again, &ids, false);
+                edit::turn(&mut again, &ids, true);
+                assert!(again == off, "turned off, on and off again");
+            }
+            81..=83 => self.some_settings(),
             45 => {
                 self.new_media();
                 self.journal.note("new media".into());
@@ -745,6 +759,31 @@ impl Robot<'_> {
                 }
             },
         });
+    }
+
+    /// Some of what a clip has, copied, pasted on others or taken away.
+    fn some_settings(&mut self) {
+        let (ids, from) = (self.selection(), self.clip());
+        let parts: Vec<Part> = Part::ALL.into_iter().filter(|_| self.dice.once_in(2)).collect();
+        let how = How { after: self.dice.once_in(2), stretched: self.dice.once_in(2) };
+        let which = self.dice.below(4);
+        self.journal.note(format!("settings which={which} from={from:?} ids={ids:?} parts={parts:?} how={how:?}"));
+        if which == 0 {
+            let present = attributes::present(self.p(), &ids);
+            self.doc.edit("Robot", |p| _ = attributes::clear(p, &ids, &parts));
+            // What was removed is no longer there, the rest still is.
+            let left = attributes::present(self.p(), &ids);
+            assert!(left.iter().all(|x| present.contains(x) && !parts.contains(x)), "{present:?} without {parts:?}: {left:?}");
+            return;
+        }
+        if which == 1 || self.settings.is_none() {
+            self.settings = Attributes::of(self.p(), &self.rt, from);
+        }
+        let Some(settings) = &self.settings else { return };
+        let places = |p: &Project| ids.iter().map(|id| edit::span(p, *id)).collect::<Vec<_>>();
+        let (rt, before) = (&self.rt, places(&self.doc.project));
+        self.doc.edit("Robot", |p| _ = settings.give(p, rt, &ids, &parts, how));
+        assert_eq!(places(&self.doc.project), before, "a clip moved");
     }
 
     fn transitions(&mut self) {

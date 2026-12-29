@@ -1044,6 +1044,20 @@ fn rate_editor(ui: &mut egui::Ui, playback_rate: &mut f64) -> bool {
     .inner
 }
 
+/// Why a clip that is off shows nothing of what is set here.
+fn off_note(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) {
+    if !edit::are_off(&st.doc.project, &[id]) {
+        return;
+    }
+    ui.horizontal(|ui| {
+        ui.label(theme::warning(tr!("This clip is off")));
+        if ui.button(icons::with(icons::POWER, tr!("Turn back on"))).clicked() {
+            st.turn_clips(&[id]);
+        }
+    });
+    ui.add_space(4.0);
+}
+
 fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Changed {
     let rt = st.rt.clone();
     let rate = st.doc.project.settings.frame_rate;
@@ -1065,6 +1079,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let adjusts = edit::video_event(&st.doc.project, id).is_some_and(|e| st.doc.project.is_adjustment(e.media));
     let filmed = edit::video_event(&st.doc.project, id).filter(|_| !adjusts).map(|e| rt.shown(e)).filter(|v| !v.is_still() && !v.is_continuous()).map(|v| v.frame_rate());
     theme::title(ui, icons::FILM, &media_name, tr!("Video event"));
+    off_note(ui, st, id);
     crate::takes_ui::section(ui, st, id);
     let e = edit::video_event_mut(&mut st.doc.project, id)?;
     let local = (cursor - e.start).max(Time::ZERO).min(e.length);
@@ -1482,6 +1497,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         _ => false,
     };
     theme::title(ui, icons::SPEAKER, &media_name, tr!("Audio event"));
+    off_note(ui, st, id);
     crate::takes_ui::section(ui, st, id);
     let e = edit::audio_event_mut(&mut st.doc.project, id)?;
     theme::section(ui, tr!("Settings"));
