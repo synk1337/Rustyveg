@@ -17,6 +17,7 @@ use std::sync::{Arc, OnceLock, Condvar, Mutex, MutexGuard};
 use std::thread::{Scope, Thread};
 use std::time::{Duration, Instant};
 
+use rveg_audio::fx::unless;
 use rveg_audio::loud::{Fitted as Leveled, Leveler, Meter};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, Time, tr, trn};
@@ -102,9 +103,13 @@ impl Progress {
         self.begun.get_or_init(Instant::now);
     }
 
+    pub(crate) fn is_cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+
     /// An error once it is canceled.
     pub(crate) fn go_on(&self) -> Result<(), String> {
-        if self.cancel.load(Ordering::Relaxed) { Err(tr(CANCELLED).to_owned()) } else { Ok(()) }
+        if self.is_cancelled() { Err(tr(CANCELLED).to_owned()) } else { Ok(()) }
     }
 
     /// For what follows the frames.
@@ -402,13 +407,15 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     // Brought to its loudness once it is known whole; nobody hears a GIF.
     let level = own.loudness.as_ref().filter(|l| l.on && order.what != What::Gif);
     let mut meter = level.map(|_| Meter::new(s.sample_rate, s.channels));
-    let sound = Mix::record(s.sample_rate, s.channels, |write| {
-        render_audio_to(&loud::as_mixed(&spoken), &voices, from, to, |block| {
-            cancelled()?;
-            if let Some(m) = &mut meter {
-                m.push(block);
-            }
-            write(block)
+    let sound = unless(&|| progress.is_cancelled(), || {
+        Mix::record(s.sample_rate, s.channels, |write| {
+            render_audio_to(&loud::as_mixed(&spoken), &voices, from, to, |block| {
+                cancelled()?;
+                if let Some(m) = &mut meter {
+                    m.push(block);
+                }
+                write(block)
+            })
         })
     })?;
     if let (Some(l), Some(meter)) = (level, meter) {

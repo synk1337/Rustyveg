@@ -7,12 +7,13 @@
 //! - a missing value takes the default, an out-of-range or corrupted value is clamped into the
 //!   bounds: a damaged file cannot block rendering (blur radius of 10⁹, NaN…).
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::window::Window;
-use crate::{Attach, Chunk, Envelope, Time};
+use crate::{Attach, Chunk, Curve, Envelope, Keyframe, Time};
 
 /// Kind and bounds of a parameter.
 #[derive(Clone, Debug, PartialEq)]
@@ -85,6 +86,70 @@ impl ParamSpec {
             ParamKind::Picture => ParamValue::Text(String::new()),
         }
     }
+
+    /// How many values it has, if there is nothing between two of them: on or off, one of a list. Animated, it is an
+    /// envelope like a number: of the places of these values, each held until the next keyframe ([`held`]).
+    pub fn steps(&self) -> Option<u32> {
+        match &self.kind {
+            ParamKind::Toggle { .. } => Some(2),
+            ParamKind::Choice { options, .. } => Some(options.len() as u32),
+            _ => None,
+        }
+    }
+
+    /// The place at instant `t` of what `v` says, among its [`steps`](ParamSpec::steps).
+    pub fn step(&self, v: Option<&ParamValue>, t: Time) -> u32 {
+        let most = self.steps().unwrap_or(1).max(1) - 1;
+        match (v, &self.kind) {
+            (Some(ParamValue::Float(env)), _) => env.held_at(t).round().clamp(0.0, most as f32) as u32,
+            (Some(ParamValue::Toggle(on)), ParamKind::Toggle { .. }) => (*on).into(),
+            (Some(ParamValue::Choice(k)), ParamKind::Choice { .. }) if *k <= most => *k,
+            (_, ParamKind::Toggle { default }) => (*default).into(),
+            (_, ParamKind::Choice { default, .. }) => *default,
+            _ => 0,
+        }
+    }
+
+    /// The value at this place, that does not move.
+    pub fn of_step(&self, k: u32) -> ParamValue {
+        if matches!(self.kind, ParamKind::Toggle { .. }) { ParamValue::Toggle(k > 0) } else { ParamValue::Choice(k) }
+    }
+
+    /// What `v` says as an envelope of places, to change it like a number; [`ParamSpec::of_steps`] brings it back.
+    pub fn stepped(&self, v: Option<&ParamValue>) -> Envelope<f32> {
+        match v {
+            Some(ParamValue::Float(env)) if env.is_animated() => env.clone(),
+            v => Envelope::from_keys([Keyframe::new(Time::ZERO, self.step(v, Time::ZERO) as f32, Curve::Hold)]),
+        }
+    }
+
+    /// The value of an envelope of places: held from one keyframe to the next, or a plain one if there are none.
+    pub fn of_steps(&self, mut env: Envelope<f32>) -> ParamValue {
+        if !env.is_animated() {
+            return self.of_step(self.step(Some(&ParamValue::Float(env)), Time::ZERO));
+        }
+        let most = (self.steps().unwrap_or(1).max(1) - 1) as f32;
+        env.each_value(|v| *v = v.round().clamp(0.0, most));
+        (0..env.keys().len()).for_each(|i| env.set_curve(i, Curve::Hold));
+        ParamValue::Float(env)
+    }
+}
+
+/// `values` as they are at instant `t` for an effect that asks what is on and what is chosen without saying when: those
+/// that are animated ([`ParamSpec::steps`]) have the value they hold then. The numbers are left as they are.
+pub fn held<'v>(specs: &[ParamSpec], values: &'v ParamValues, t: Time) -> Cow<'v, ParamValues> {
+    let mut out = Cow::Borrowed(values);
+    for s in specs.iter().filter(|s| s.steps().is_some()) {
+        if let Some(v @ ParamValue::Float(_)) = values.get(s.id) {
+            out.to_mut().insert(s.id.to_owned(), s.of_step(s.step(Some(v), t)));
+        }
+    }
+    out
+}
+
+/// Whether one of these settings that have nothing between two values is animated.
+pub fn any_steps(specs: &[ParamSpec], values: &ParamValues) -> bool {
+    specs.iter().any(|s| s.steps().is_some() && matches!(values.get(s.id), Some(ParamValue::Float(_))))
 }
 
 /// Value stored in a project.
@@ -213,7 +278,8 @@ impl<'a> Params<'a> {
     pub fn toggle(&self, id: &str) -> bool {
         match (self.values.get(id), &self.spec(id).kind) {
             (Some(ParamValue::Toggle(v)), _) => *v,
-            (_, ParamKind::Toggle { default }) => *default,
+            // Animated: what it begins by. What renders does not get there ([`held`]).
+            (v, ParamKind::Toggle { .. }) => self.spec(id).step(v, Time::ZERO) > 0,
             _ => panic!("“{id}” is not a checkbox"),
         }
     }
@@ -228,10 +294,7 @@ impl<'a> Params<'a> {
 
     pub fn choice(&self, id: &str) -> u32 {
         match &self.spec(id).kind {
-            ParamKind::Choice { options, default } => match self.values.get(id) {
-                Some(ParamValue::Choice(c)) if (*c as usize) < options.len() => *c,
-                _ => *default,
-            },
+            ParamKind::Choice { .. } => self.spec(id).step(self.values.get(id), Time::ZERO),
             _ => panic!("“{id}” is not a choice list"),
         }
     }
@@ -331,7 +394,7 @@ mod tests {
             ("radius", 1e9.into()),
             ("tint", [2.0, -1.0, 0.5, f32::NAN].into()),
             ("mode", ParamValue::Choice(99)),
-            ("invert", 3.0.into()), // wrong type → default
+            ("invert", ParamValue::Choice(1)), // wrong type → default
         ]);
         let p = Params::new(SPECS, &v);
         assert_eq!(p.float("radius", Time::ZERO), 100.0);
@@ -340,6 +403,35 @@ mod tests {
         assert!(!p.toggle("invert"));
         let nan = values([("radius", f32::NAN.into())]);
         assert_eq!(Params::new(SPECS, &nan).float("radius", Time::ZERO), 6.0);
+        // As it is written when it is animated: off is 0, on is 1, there is nothing more.
+        assert!(Params::new(SPECS, &values([("invert", 3.0.into())])).toggle("invert"));
+    }
+
+    #[test]
+    fn what_is_on_or_chosen_is_held_from_one_keyframe_to_the_next() {
+        let s = Time::from_seconds;
+        let of = |id: &str| SPECS.iter().find(|p| p.id == id).unwrap();
+        let (mode, invert) = (of("mode"), of("invert"));
+        assert_eq!((mode.steps(), invert.steps(), of("radius").steps()), (Some(3), Some(2), None));
+        // As an envelope and back: nothing moved, nothing changes.
+        for (spec, v) in [(mode, ParamValue::Choice(2)), (invert, ParamValue::Toggle(true))] {
+            assert_eq!(spec.of_steps(spec.stepped(Some(&v))), v);
+        }
+        // Whatever the curves and the numbers were.
+        let env = Envelope::from_keys([Keyframe::at(1.0, 0.2, Curve::Smooth), Keyframe::at(2.0, 7.0, Curve::Linear), Keyframe::at(3.0, 1.4, Curve::Fast)]);
+        let v = values([("mode", mode.of_steps(env)), ("invert", ParamValue::Float(Envelope::from_keys([Keyframe::at(0.0, 0.0, Curve::Hold), Keyframe::at(2.5, 1.0, Curve::Hold)]))), ("radius", 4.0.into())]);
+        assert!(any_steps(SPECS, &v));
+        let at = |t: f64| {
+            let now = held(SPECS, &v, s(t));
+            assert!(matches!(now, Cow::Owned(_)) && !any_steps(SPECS, &now) && now.get("radius") == v.get("radius"));
+            let p = Params::new(SPECS, &now);
+            (p.choice("mode"), p.toggle("invert"))
+        };
+        assert_eq!([0.0, 1.5, 1.999, 2.0, 2.499, 2.5, 3.0, 99.0].map(at), [(0, false), (0, false), (0, false), (2, false), (2, false), (2, true), (1, true), (1, true)]);
+        // Nothing to do, nothing is copied; asked without an instant, how it begins.
+        let still = values([("mode", ParamValue::Choice(2))]);
+        assert!(matches!(held(SPECS, &still, s(1.0)), Cow::Borrowed(_)));
+        assert_eq!(Params::new(SPECS, &v).choice("mode"), 0);
     }
 
     #[test]

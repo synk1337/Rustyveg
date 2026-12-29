@@ -24,6 +24,7 @@ use crate::color_ui::Pick;
 use crate::compositing_ui::{BlendTarget, blend_menu};
 use crate::dock::Tab;
 use crate::theme::{self, grid};
+use crate::hand::Grip;
 use crate::icons;
 
 type Changed = Option<&'static str>;
@@ -116,8 +117,9 @@ enum Says<'a> {
 fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f32, f32, f32), says: Says, t: Time, rate: Option<FrameRate>) -> bool {
     let mut changed = false;
     let unit = if let Says::Unit(unit) = says { unit } else { "" };
-    let mut v = env.value_at(t);
     ui.horizontal(|ui| {
+        let id = ui.next_auto_id();
+        let mut v = crate::hand::value(ui, id).filter(|_| rate.is_some()).unwrap_or_else(|| env.value_at(t));
         // Rounded when it is moved only: a value read between two keyframes is not a change.
         let decimals = (3 - (max - min).max(1e-3).log10().floor() as i32).clamp(1, 4) as usize;
         let by_times = min > 0.0 && (unit == "Hz" || unit == "s" && max / min >= 1000.0);
@@ -131,9 +133,14 @@ fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f3
             }
             if step > 0.0 && step.fract() == 0.0 { s.fixed_decimals(0) } else { s }
         });
-        if slider.changed() {
-            set_at(env, t, rate.map_or(Time::ZERO, half_frame), v);
-            changed = true;
+        let at = |v: f32| if by_times { (v / min).max(f32::MIN_POSITIVE).ln() / (max / min).ln() } else { (v - min) / (max - min).max(f32::MIN_POSITIVE) };
+        match rate {
+            Some(rate) => changed |= crate::hand::set(ui, env, slider.changed().then_some(v), Grip { id, t, near: half_frame(rate), held: slider.dragged(), at: &at }),
+            None if slider.changed() => {
+                set_at(env, t, Time::ZERO, v);
+                changed = true;
+            }
+            None => {}
         }
         // Some write more than there is room for.
         if let Says::Plugin(id, setting) = says
@@ -141,25 +148,72 @@ fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f3
         {
             slider.on_hover_text(text);
         }
-        let Some(rate) = rate else { return };
-        let has_key = env.keys().iter().any(|k| (k.time - t).0.abs() <= half_frame(rate).0);
-        let n = env.keys().len();
-        ui.spacing_mut().item_spacing.x = 2.0;
-        if theme::key(ui, env.is_animated() && has_key, tr!("Add a keyframe at the cursor (animate this setting)")).clicked() {
-            edit::animate(env, t);
-            changed = true;
-        }
-        if env.is_animated() && theme::tool(ui, icons::CLOSE, trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)).clicked() {
-            *env = Envelope::constant(v);
-            changed = true;
+        if let Some(rate) = rate {
+            changed |= key_buttons(ui, env, v, t, rate);
         }
     });
     changed
 }
 
+/// The buttons that add a keyframe at `t` to a setting whose value there is `v`, and that take away all it has.
+fn key_buttons(ui: &mut egui::Ui, env: &mut Envelope<f32>, v: f32, t: Time, rate: FrameRate) -> bool {
+    let has_key = env.keys().iter().any(|k| (k.time - t).0.abs() <= half_frame(rate).0);
+    let n = env.keys().len();
+    let mut changed = false;
+    ui.spacing_mut().item_spacing.x = 2.0;
+    if theme::key(ui, env.is_animated() && has_key, tr!("Add a keyframe at the cursor (animate this setting)")).clicked() {
+        edit::animate(env, t);
+        changed = true;
+    }
+    if env.is_animated() && theme::tool(ui, icons::CLOSE, trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)).clicked() {
+        *env = Envelope::constant(v);
+        changed = true;
+    }
+    changed
+}
+
+/// What has a few values and nothing between them (on or off, one of a list), as `show` lets it be changed, with its
+/// keyframe button if it can be animated: each value then holds until the next keyframe.
+fn step_value(ui: &mut egui::Ui, spec: &rveg_core::ParamSpec, value: &mut ParamValue, t: Time, rate: Option<FrameRate>, show: impl FnOnce(&mut egui::Ui, &mut u32) -> bool) -> bool {
+    ui.horizontal(|ui| {
+        let (mut env, mut k) = (spec.stepped(Some(value)), spec.step(Some(value), t));
+        let mut changed = show(ui, &mut k);
+        if changed {
+            set_at(&mut env, t, rate.map_or(Time::ZERO, half_frame), k as f32);
+        }
+        if let Some(rate) = rate {
+            changed |= key_buttons(ui, &mut env, k as f32, t, rate);
+        }
+        if changed {
+            *value = spec.of_steps(env);
+        }
+        changed
+    })
+    .inner
+}
+
+/// What can be animated among some settings, at the frame rate of the project.
+#[derive(Copy, Clone)]
+enum Moves {
+    Nothing,
+    Numbers(FrameRate),
+    /// What is on or off, and what is chosen in a list, too: the settings of an effect.
+    All(FrameRate),
+}
+
+impl Moves {
+    fn numbers(self) -> Option<FrameRate> {
+        if let Moves::Numbers(rate) | Moves::All(rate) = self { Some(rate) } else { None }
+    }
+
+    fn steps(self) -> Option<FrameRate> {
+        if let Moves::All(rate) = self { Some(rate) } else { None }
+    }
+}
+
 /// Generated settings of a plug-in.
 fn params_ui(ui: &mut egui::Ui, info: &PluginInfo, values: &mut ParamValues, t: Time, rate: FrameRate) -> bool {
-    params_ui_with(ui, info, &[], values, t, Some(rate), None)
+    params_ui_with(ui, info, &[], values, t, Moves::Numbers(rate), None)
 }
 
 /// The eyedropper of a chain's color settings: what is being picked, and the chain's effect
@@ -172,13 +226,13 @@ struct Eyedropper<'a> {
 
 /// [`params_ui`], then the settings `extra` that every plug-in of its kind has (the mix of a video
 /// effect). `rate`: `None` for settings that cannot be animated.
-fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: Option<FrameRate>, dropper: Option<Eyedropper>) -> bool {
-    sections_ui(ui, (info.id, info.params), rveg_video::fx::sections(info.id), extra, values, t, rate, dropper)
+fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, moves: Moves, dropper: Option<Eyedropper>) -> bool {
+    sections_ui(ui, (info.id, info.params), rveg_video::fx::sections(info.id), extra, values, t, moves, dropper)
 }
 
 /// The settings of an element of an Open Flare.
 pub(crate) fn element_ui(ui: &mut egui::Ui, e: &mut rveg_video::flare::Element, t: Time, rate: FrameRate) -> bool {
-    sections_ui(ui, (flare::ELEMENT, e.kind.specs()), flare::ELEMENT_SECTIONS, &[], &mut e.values, t, Some(rate), None)
+    sections_ui(ui, (flare::ELEMENT, e.kind.specs()), flare::ELEMENT_SECTIONS, &[], &mut e.values, t, Moves::Numbers(rate), None)
 }
 
 /// The settings of effect `index` of the video chain `target`, and what its points go with.
@@ -187,7 +241,7 @@ pub(crate) fn effect_ui(ui: &mut egui::Ui, st: &mut State, target: FxTarget, ind
     let Some(fx) = crate::fx_library::chain_of_mut(&mut st.doc.project, target).and_then(|c| c.get_mut(index)) else { return false };
     let Some(info) = st.rt.registry.info(&fx.plugin) else { return false };
     let dropper = Eyedropper { pick: &mut st.pick, target, index };
-    let mut changed = params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Some(rate), Some(dropper));
+    let mut changed = params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Moves::All(rate), Some(dropper));
     if let Some(host) = crate::crosses::host(target) {
         changed |= crate::crosses::points_ui(ui, &mut st.crosses, host, index, info, fx);
     }
@@ -196,7 +250,7 @@ pub(crate) fn effect_ui(ui: &mut egui::Ui, st: &mut State, target: FxTarget, ind
 
 /// The settings `specs` of what `id` names, by section.
 #[allow(clippy::too_many_arguments)]
-fn sections_ui(ui: &mut egui::Ui, (id, specs): (&'static str, &'static [rveg_core::ParamSpec]), sections: &'static [(&'static str, &'static str)], extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: Option<FrameRate>, mut dropper: Option<Eyedropper>) -> bool {
+fn sections_ui(ui: &mut egui::Ui, (id, specs): (&'static str, &'static [rveg_core::ParamSpec]), sections: &'static [(&'static str, &'static str)], extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, moves: Moves, mut dropper: Option<Eyedropper>) -> bool {
     // The settings, then those of each section, then those every plug-in has.
     let starts: Vec<usize> = sections.iter().filter_map(|(first, _)| specs.iter().position(|s| s.id == *first)).collect();
     let mut parts: Vec<(Option<&'static str>, Vec<&rveg_core::ParamSpec>)> = vec![(None, specs[..starts.iter().copied().min().unwrap_or(specs.len())].iter().collect())];
@@ -216,13 +270,13 @@ fn sections_ui(ui: &mut egui::Ui, (id, specs): (&'static str, &'static [rveg_cor
         if specs.is_empty() || heading.is_some_and(|h| !theme::subfold(ui, (id, h), i18n::tr(h), used)) {
             continue;
         }
-        changed |= specs_ui(ui, (id, k), &specs, values, t, rate, &mut dropper);
+        changed |= specs_ui(ui, (id, k), &specs, values, t, moves, &mut dropper);
     }
     changed
 }
 
 /// The rows of a few settings of the plug-in `id`.
-fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: Option<FrameRate>, dropper: &mut Option<Eyedropper>) -> bool {
+fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::ParamSpec], values: &mut ParamValues, t: Time, moves: Moves, dropper: &mut Option<Eyedropper>) -> bool {
     let mut changed = false;
     grid(ui, &format!("{}/{}", id.0, id.1), |ui| {
         for spec in specs {
@@ -236,17 +290,24 @@ fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::P
             let ok = stored.is_some_and(|v| matches!(
                 (&spec.kind, v),
                 (ParamKind::Float { .. }, ParamValue::Float(_))
-                    | (ParamKind::Toggle { .. }, ParamValue::Toggle(_))
+                    | (ParamKind::Toggle { .. }, ParamValue::Toggle(_) | ParamValue::Float(_))
                     | (ParamKind::Color { .. }, ParamValue::Color(_))
-                    | (ParamKind::Choice { .. }, ParamValue::Choice(_))
+                    | (ParamKind::Choice { .. }, ParamValue::Choice(_) | ParamValue::Float(_))
                     | (ParamKind::Text { .. } | ParamKind::Font { .. } | ParamKind::Picture, ParamValue::Text(_))
             ));
             let mut value = if ok { stored.cloned().unwrap_or_else(|| spec.default_value()) } else { spec.default_value() };
             let before = changed;
             changed = false;
             match (&spec.kind, &mut value) {
-                (ParamKind::Float { min, max, step, .. }, ParamValue::Float(env)) => changed |= float_value(ui, env, (*min, *max, *step), if rveg_plugins::is_plugin(id.0) { Says::Plugin(id.0, spec.id) } else { Says::Unit(spec.unit) }, t, rate),
-                (ParamKind::Toggle { .. }, ParamValue::Toggle(b)) => changed |= ui.checkbox(b, "").changed(),
+                (ParamKind::Float { min, max, step, .. }, ParamValue::Float(env)) => changed |= float_value(ui, env, (*min, *max, *step), if rveg_plugins::is_plugin(id.0) { Says::Plugin(id.0, spec.id) } else { Says::Unit(spec.unit) }, t, moves.numbers()),
+                (ParamKind::Toggle { .. }, value) => {
+                    changed |= step_value(ui, spec, value, t, moves.steps(), |ui, k| {
+                        let mut on = *k > 0;
+                        let changed = ui.checkbox(&mut on, "").changed();
+                        *k = on.into();
+                        changed
+                    });
+                }
                 (ParamKind::Color { .. }, ParamValue::Color(c)) => {
                     ui.horizontal(|ui| {
                         changed |= ui.color_edit_button_rgba_unmultiplied(c).changed();
@@ -259,12 +320,16 @@ fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::P
                         }
                     });
                 }
-                (ParamKind::Choice { options, .. }, ParamValue::Choice(i)) => {
-                    let current = word_of(id.0, options.get(*i as usize).copied().unwrap_or("?"));
-                    theme::combo((id.0, spec.id)).selected_text(current).show_ui(ui, |ui| {
-                        for (k, o) in options.iter().enumerate() {
-                            changed |= ui.selectable_value(i, k as u32, word_of(id.0, o)).changed();
-                        }
+                (ParamKind::Choice { options, .. }, value) => {
+                    changed |= step_value(ui, spec, value, t, moves.steps(), |ui, i| {
+                        let mut changed = false;
+                        let current = word_of(id.0, options.get(*i as usize).copied().unwrap_or("?"));
+                        theme::combo((id.0, spec.id)).selected_text(current).show_ui(ui, |ui| {
+                            for (k, o) in options.iter().enumerate() {
+                                changed |= ui.selectable_value(i, k as u32, word_of(id.0, o)).changed();
+                            }
+                        });
+                        changed
                     });
                 }
                 (ParamKind::Text { .. }, ParamValue::Text(s)) => changed |= ui.add(egui::TextEdit::multiline(s).desired_rows(2).desired_width(f32::INFINITY)).changed(),
@@ -357,8 +422,10 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
     let mut action: Option<(usize, i32)> = None; // (index, -1 up / +1 down / 0 delete)
     for (i, fx) in chain.iter_mut().enumerate() {
         let Some(info) = registry.info(&fx.plugin) else {
-            if crate::plugins_ui::absent(ui, fx) {
-                action = Some((i, 0));
+            match crate::plugins_ui::absent(ui, fx) {
+                crate::plugins_ui::Do::Nothing => {}
+                crate::plugins_ui::Do::Remove => action = Some((i, 0)),
+                crate::plugins_ui::Do::Replace(by) => tools.windows.swap = Some((fx.plugin.clone(), rveg_engine::plugins::called(fx).to_owned(), by)),
             }
             continue;
         };
@@ -424,7 +491,7 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                 let info = registry.info(&fx.plugin).unwrap_or(info);
                 if video {
                     let dropper = Eyedropper { pick: &mut *tools.pick, target: tools.target, index: i };
-                    changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Some(rate), Some(dropper));
+                    changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Moves::All(rate), Some(dropper));
                     if let Some(host) = crate::crosses::host(tools.target) {
                         changed |= crate::crosses::points_ui(ui, tools.crosses, host, i, info, fx);
                     }
@@ -433,9 +500,9 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                     }
                 } else if rveg_plugins::is_plugin(info.id) {
                     crate::plugins_ui::window_button(ui, tools.windows, tools.target, i, info.id);
-                    changed |= crate::plugins_ui::settings(ui, info, fx, t, rate, |ui, part, specs, values, t, rate| specs_ui(ui, (info.id, part), specs, values, t, Some(rate), &mut None));
+                    changed |= crate::plugins_ui::settings(ui, info, fx, t, rate, |ui, part, specs, values, t, rate| specs_ui(ui, (info.id, part), specs, values, t, Moves::All(rate), &mut None));
                 } else if !info.params.is_empty() {
-                    changed |= params_ui(ui, info, &mut fx.params, t, rate);
+                    changed |= params_ui_with(ui, info, &[], &mut fx.params, t, Moves::All(rate), None);
                 }
                 ui.add_space(4.0);
             }
@@ -1427,12 +1494,18 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         ui.end_row();
         // With points, the volume at the cursor: changing it makes one there.
         theme::name(ui, tr!("Volume"));
-        let mut db = e.volume_at(local);
-        if crate::grip::slider(ui, &mut db, -60.0..=crate::timeline::LOUDEST_CLIP, |s| s.suffix(" dB")).changed() {
-            match &mut e.volume {
-                Some(v) => set_at(v, local, half_frame(rate), db),
-                None => e.gain_db = db,
+        let id = ui.next_auto_id();
+        let mut db = crate::hand::value(ui, id).unwrap_or_else(|| e.volume_at(local));
+        let slider = crate::grip::slider(ui, &mut db, -60.0..=crate::timeline::LOUDEST_CLIP, |s| s.suffix(" dB"));
+        let moved = slider.changed().then_some(db);
+        let done = match &mut e.volume {
+            Some(v) => crate::hand::set(ui, v, moved, Grip { id, t: local, near: half_frame(rate), held: slider.dragged(), at: &crate::hand::along(-60.0, crate::timeline::LOUDEST_CLIP) }),
+            None => {
+                e.gain_db = db;
+                moved.is_some()
             }
+        };
+        if done {
             changed = Some(n_("Clip volume"));
         }
         ui.end_row();
@@ -1556,7 +1629,7 @@ fn sound_settings(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> 
     let info = st.rt.registry.info(&generator.plugin)?;
     let mut values = generator.params.clone();
     // Made once and for all: nothing to animate.
-    let mut changed = params_ui_with(ui, info, &[], &mut values, Time::ZERO, None, None);
+    let mut changed = params_ui_with(ui, info, &[], &mut values, Time::ZERO, Moves::Nothing, None);
     if info.params.iter().any(|s| s.id == "seed") && ui.button(icons::with(icons::DICE, tr!("Another variation"))).on_hover_text(tr!("The same sound, a little different: so that one heard several times does not sound copied")).clicked() {
         values = crate::sound_library::other_variation(&values);
         changed = true;

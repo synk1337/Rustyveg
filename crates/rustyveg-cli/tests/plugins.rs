@@ -164,7 +164,7 @@ fn the_command_line_finds_them_and_says_what_is_missing() {
     let (file, out) = (folder.join("project.rveg"), folder.join("out"));
     document::save(&p, &file).unwrap();
     let said = command_line(&folder, &file, &out);
-    assert!(said.contains("“Big Hall”") && !said.contains("Toy"), "{said}");
+    assert!(said.contains("Big Hall") && !said.contains("Toy"), "{said}");
     let wav = std::fs::read_dir(&out).unwrap().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "wav")).expect("the sound");
     let sound = rveg_audio::wav::decode_wav(&std::fs::read(wav).unwrap()).unwrap();
     assert_eq!(sound.sample_rate, p.settings.sample_rate);
@@ -173,7 +173,7 @@ fn the_command_line_finds_them_and_says_what_is_missing() {
     p.audio_tracks[0].fx = vec![toy("clap:toy.falls", &[])];
     document::save(&p, &file).unwrap();
     let said = command_line(&folder, &file, &out);
-    assert!(said.contains("“Toy That Falls”"), "{said}");
+    assert!(said.contains("Toy That Falls"), "{said}");
 }
 
 /// What only the window of a plug-in changes: here half as loud. In the file, then heard.

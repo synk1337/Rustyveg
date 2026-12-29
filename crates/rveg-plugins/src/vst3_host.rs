@@ -1,7 +1,7 @@
 //! A host of VST 3 plug-ins ([`crate::vst3`]).
 
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::path::Path;
 use std::rc::Rc;
@@ -9,8 +9,11 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use rveg_audio::fx::Pulse;
+
 use crate::clap::text_in;
 use crate::com::{Com, Held};
+use crate::fx::STEP;
 use crate::hands::Hands;
 use crate::serve::{self, Player, State, without_tiny_numbers};
 use crate::toy::Toy;
@@ -274,6 +277,9 @@ impl Plugin {
             moves: changes(),
             told: changes(),
             notes: no_notes(),
+            stepped: self.open_infos().filter(|i| i.steps > 0).map(|i| i.id).collect(),
+            last: HashMap::new(),
+            points: Vec::new(),
         }
     }
 }
@@ -351,8 +357,11 @@ impl serve::Plugin for Plugin {
         let mut setup = Setup { mode: if sound.live { REALTIME } else { OFFLINE }, sample_size: SAMPLE_32, max_block: MOST as i32, rate: sound.rate.into() };
         // SAFETY: on the first thread, not active.
         unsafe {
-            if call!(self.processor, setup, &mut setup) < 0 {
-                return Err("it does not take this sound".into());
+            // Twice: some only take at the next time whether they have their time.
+            for _ in 0..2 {
+                if call!(self.processor, setup, &mut setup) < 0 {
+                    return Err("it does not take this sound".into());
+                }
             }
             for (direction, (sizes, main)) in [(INPUT, &ins), (OUTPUT, &outs)] {
                 for i in 0..sizes.len() {
@@ -368,7 +377,8 @@ impl serve::Plugin for Plugin {
             // at all, but some fall then). Started again, it begins by them rather than going from its own to
             // these at the first moment.
             set_moves(&player.moves, values.iter().map(|&(setting, value)| (setting, 0, value)));
-            player.process(0, 256)?;
+            player.last.extend(values.iter().copied());
+            player.process(0, Pulse::default(), 256)?;
             player.pause();
             self.show_values(values);
             self.deactivate();
@@ -570,6 +580,29 @@ struct Vst3Player {
     moves: Held<Changes, Moves>,
     told: Held<Changes, Moves>,
     notes: Held<EventList, ()>,
+    /// Those with nothing between two of their values.
+    stepped: HashSet<u32>,
+    /// The last value that each setting was given.
+    last: HashMap<u32, f64>,
+    points: Vec<(u32, i32, f64)>,
+}
+
+/// The changes of the samples `at` to `at + n` of a block, as VST 3 reads them: a setting goes straight from one
+/// point to the next, and from what it was at the start of the block to its first one. What stays the same for a
+/// while, and then moves, needs a point where it begins to.
+fn steps(changes: &[Change], at: usize, n: usize, stepped: &HashSet<u32>, last: &mut HashMap<u32, f64>, to: &mut Vec<(u32, i32, f64)>) {
+    let mut before: HashMap<u32, i32> = HashMap::new();
+    for c in changes.iter().filter(|c| (at..at + n).contains(&(c.at as usize))) {
+        let here = (c.at as usize - at) as i32;
+        // What moves is told every so many samples, what jumps at its very sample.
+        let from = (here - if stepped.contains(&c.setting) { 1 } else { STEP as i32 }).max(0);
+        let was = last.insert(c.setting, c.value);
+        if let Some(was) = was.filter(|_| from < here && before.get(&c.setting).is_none_or(|b| *b < from)) {
+            to.push((c.setting, from, was));
+        }
+        before.insert(c.setting, here);
+        to.push((c.setting, here, c.value));
+    }
 }
 
 // SAFETY: its pointers are to its own rooms and to the plug-in, which outlives it ([`crate::serve`]) and
@@ -578,7 +611,7 @@ unsafe impl Send for Vst3Player {}
 
 impl Vst3Player {
     /// The rooms and the moves are ready: `n` samples go through, from the sample `start` of the timeline.
-    fn process(&mut self, start: i64, n: usize) -> Result<(), String> {
+    fn process(&mut self, start: i64, pulse: Pulse, n: usize) -> Result<(), String> {
         if !std::mem::replace(&mut self.started, true) {
             // SAFETY: the plug-in active. Many do not answer: it is not one that can fail.
             unsafe { (self.set_processing)(self.processor, 1) };
@@ -591,17 +624,16 @@ impl Vst3Player {
             }
         }
         set_moves(&self.told, std::iter::empty());
-        const TEMPO: f64 = 120.0;
-        let music = start as f64 / self.setup.rate * TEMPO / 60.0;
+        let bar = f64::from(pulse.bar);
         let mut context = Context {
             state: PLAYING | MUSIC_TIME_VALID | TEMPO_VALID | BAR_VALID | SIGNATURE_VALID | CONTINUOUS_VALID,
             rate: self.setup.rate,
             samples: start,
             continuous: start,
-            music,
-            bar: (music / 4.0).floor() * 4.0,
-            tempo: TEMPO,
-            signature_num: 4,
+            music: pulse.beat,
+            bar: (pulse.beat / bar).floor() * bar,
+            tempo: pulse.tempo,
+            signature_num: pulse.bar as i32,
             signature_denom: 4,
             ..Context::default()
         };
@@ -638,11 +670,17 @@ impl Player for Vst3Player {
         self.ins.silence();
         self.outs.silence();
         give(&block.sound, at, n, self.only, &mut self.ins);
-        let here = changes.iter().filter(|c| (at..at + n).contains(&(c.at as usize)));
         // What its window gave comes first: nothing else moves these.
-        let asides = self.hands.asides().into_iter().map(|(setting, value)| (setting, 0, value));
-        set_moves(&self.moves, asides.chain(here.map(|c| (c.setting, (c.at as usize - at) as i32, c.value))));
-        self.process(block.start + at as i64, n)?;
+        let mut points = std::mem::take(&mut self.points);
+        points.clear();
+        for (setting, value) in self.hands.asides() {
+            points.push((setting, 0, value));
+            self.last.insert(setting, value);
+        }
+        steps(changes, at, n, &self.stepped, &mut self.last, &mut points);
+        set_moves(&self.moves, points.iter().copied());
+        self.points = points;
+        self.process(block.start + at as i64, block.pulse.after(at as f64 / self.setup.rate), n)?;
         take(&mut self.outs, at, n, self.only, &mut block.sound);
         Ok(())
     }
@@ -655,8 +693,10 @@ impl Player for Vst3Player {
         self.ins.silence();
         self.outs.silence();
         // The half with the sound only takes values with a block: some silence, that nobody hears.
-        set_moves(&self.moves, asides.into_iter().chain(changes.iter().map(|c| (c.setting, c.value))).map(|(setting, value)| (setting, 0, value)));
-        self.process(0, 256)
+        let all: Vec<(u32, f64)> = asides.into_iter().chain(changes.iter().map(|c| (c.setting, c.value))).collect();
+        self.last.extend(all.iter().copied());
+        set_moves(&self.moves, all.into_iter().map(|(setting, value)| (setting, 0, value)));
+        self.process(0, Pulse::default(), 256)
     }
 
     fn forget(&mut self) -> bool {
@@ -673,5 +713,36 @@ impl Player for Vst3Player {
 
     fn late(&self) -> u32 {
         self.state.late.load(Ordering::Acquire)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_stays_the_same_and_then_moves_begins_to_where_it_does() {
+        let change = |at, setting, value| Change { at, setting, value };
+        let (stepped, mut last, mut points) = (HashSet::from([2]), HashMap::from([(1, 0.5), (2, 0.0)]), Vec::new());
+        let changes = [change(256, 1, 0.6), change(300, 2, 1.0), change(320, 1, 0.7), change(3000, 1, 0.1), change(3000, 2, 0.0), change(4096, 1, 0.2)];
+        let mut given = |at, n| {
+            points.clear();
+            steps(&changes, at, n, &stepped, &mut last, &mut points);
+            points.clone()
+        };
+        // The number goes from where it was a step earlier, the switch jumps from one sample to the next.
+        let first = [(1, 192, 0.5), (1, 256, 0.6), (2, 299, 0.0), (2, 300, 1.0), (1, 320, 0.7), (1, 2936, 0.7), (1, 3000, 0.1), (2, 2999, 1.0), (2, 3000, 0.0)];
+        assert_eq!(given(0, 4096), first);
+        // At the first sample of the next part, it is there already.
+        assert_eq!(given(4096, 4096), [(1, 0, 0.2)]);
+        assert_eq!(given(8192, 4096), []);
+        // Nothing is said of what was never given.
+        points.clear();
+        steps(&[change(10, 9, 1.0)], 0, 64, &stepped, &mut last, &mut points);
+        assert_eq!(points, [(9, 10, 1.0)]);
+        // Nearer than a step to the start: from there.
+        points.clear();
+        steps(&[change(10, 9, 0.0)], 0, 64, &stepped, &mut last, &mut points);
+        assert_eq!(points, [(9, 0, 1.0), (9, 10, 0.0)]);
     }
 }

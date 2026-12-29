@@ -2,6 +2,10 @@
 //! opens, in the background, and stand among the audio effects. View → Audio plug-ins says how many there
 //! are, which ones do not work here, and where else to look.
 //!
+//! A project may use some that are not on this computer. It is said when it opens, once the search is over: they are
+//! looked for again each time the editor is come back to, and one that is here in its other format can take the place
+//! of the one that is not.
+//!
 //! Their settings are shown as those of the other effects, with the words of the plug-in itself. Some have
 //! hundreds: by part when the plug-in has parts, with a search.
 
@@ -12,8 +16,9 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use rveg_core::i18n::n_;
 use rveg_core::{FrameRate, ParamSpec, PluginInfo, PluginRef, Time, tr, trn};
-use rveg_engine::plugins::{called, fresh, used};
+use rveg_engine::plugins::{called, fresh, missing, replace, twin, used};
 use rveg_plugins::{Found, Format, Known, Progress};
 
 use crate::app::{FxTarget, State};
@@ -37,7 +42,19 @@ pub struct Plugins {
     seen: Option<Instant>,
     /// What happened until then was told.
     told: Option<Instant>,
+    /// Those of the project that are not here: what they are in it, and their names.
+    gone: Vec<(String, String)>,
+    /// The project was just opened: it will be said, once the search is over.
+    news: bool,
+    /// The window that says it.
+    window: bool,
+    /// Someone was in front of the editor, and when they were last looked for because it was come back to.
+    front: bool,
+    back: Option<Instant>,
 }
+
+/// Coming and going from one window to another is no reason to look for them each time.
+const BACK: Duration = Duration::from_secs(3);
 
 struct Search {
     progress: Arc<Progress>,
@@ -98,6 +115,16 @@ impl Plugins {
         self.search.is_some()
     }
 
+    /// Another project is open.
+    pub fn arrived(&mut self) {
+        (self.gone, self.news, self.window, self.seen) = (Vec::new(), true, false, None);
+    }
+
+    /// The window about those that are not here is open: the keyboard is its own.
+    pub fn asking(&self) -> bool {
+        self.window
+    }
+
     /// Those that do not work here: the name, why, and where.
     fn failed(&self) -> Vec<(String, &str, &PathBuf)> {
         let name = |path: &PathBuf| path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
@@ -135,6 +162,31 @@ impl Plugins {
             }
             ui.label(theme::strong(self.verdict()));
         });
+        if !self.gone.is_empty() {
+            let text = trn!("The project misses {n} plug-in…", "The project misses {n} plug-ins…", self.gone.len());
+            if ui.button(theme::warning(text)).on_hover_text(self.gone.iter().map(|g| g.1.as_str()).collect::<Vec<_>>().join("\n")).clicked() {
+                self.window = true;
+                ui.close();
+            }
+        }
+        let look = self.where_to_look(ui);
+        let failed = self.failed();
+        if !failed.is_empty() {
+            ui.separator();
+            egui::ScrollArea::vertical().id_salt("failed plug-ins").max_height(150.0).show(ui, |ui| {
+                for (name, why, path) in failed {
+                    ui.add(egui::Label::new(theme::note(tr!("{name}: {error}", name = name, error = why)).color(theme::WARN)).wrap()).on_hover_text(path.display().to_string());
+                }
+            });
+        }
+        if look {
+            self.keep();
+            self.look(&ctx, true);
+        }
+    }
+
+    /// The buttons that look for them, and the folders that were added. Returns whether to look.
+    fn where_to_look(&mut self, ui: &mut egui::Ui) -> bool {
         let mut look = false;
         ui.add_enabled_ui(self.search.is_none(), |ui| {
             theme::flow(ui, |ui| {
@@ -159,19 +211,92 @@ impl Plugins {
             self.known.folders.remove(i);
             look = true;
         }
-        let failed = self.failed();
-        if !failed.is_empty() {
-            ui.separator();
-            egui::ScrollArea::vertical().id_salt("failed plug-ins").max_height(150.0).show(ui, |ui| {
-                for (name, why, path) in failed {
-                    ui.add(egui::Label::new(theme::note(tr!("{name}: {error}", name = name, error = why)).color(theme::WARN)).wrap()).on_hover_text(path.display().to_string());
-                }
+        look
+    }
+}
+
+/// Those of the project that are not here.
+fn gone(st: &State) -> Vec<(String, String)> {
+    missing(used(&st.doc.project)).into_iter().map(|fx| (fx.plugin.clone(), called(fx).to_owned())).collect()
+}
+
+/// The kind of a plug-in of a project, here or not.
+fn kind_of(plugin: &str) -> &'static str {
+    if plugin.starts_with(Format::Clap.prefix()) { tr!("CLAP plug-in") } else { tr!("VST3 plug-in") }
+}
+
+/// Asks for the one of this computer that can take the place of `fx`, that is not here, if there is one.
+fn twin_button(ui: &mut egui::Ui, fx: &PluginRef) -> Option<&'static Found> {
+    let twin = twin(fx)?;
+    let text = if fx.plugin.starts_with(twin.format.prefix()) { tr!("Use the one that is here").to_owned() } else { tr!("Use its {format} version", format = twin.format.name()) };
+    let tip = tr!("This plug-in is on this computer as {format}. It takes the place of the missing one everywhere in the project, with the settings that both have", format = twin.format.name());
+    ui.button(icons::with(icons::REFRESH, text)).on_hover_text(tip).clicked().then_some(twin)
+}
+
+/// `by` takes the place of the plug-in `id`, called `name`, that is not here.
+fn take_place(st: &mut State, id: &str, name: &str, by: &'static Found) {
+    let mut count = (0, 0);
+    st.doc.edit(n_("Replace a plug-in"), |p| count = replace(p, id, by));
+    st.status = tr!("“{name}” replaced by its {format} version: {kept} of its {all} settings were kept, listen to it", name = name, format = by.format.name(), kept = count.0, all = count.1);
+    st.plugins.gone = gone(st);
+}
+
+/// Says which plug-ins of the project are not on this computer, and what can be done about it.
+pub fn window(st: &mut State, ctx: &egui::Context) {
+    if !st.plugins.window {
+        return;
+    }
+    let absent: Vec<PluginRef> = missing(used(&st.doc.project)).into_iter().cloned().collect();
+    if absent.is_empty() {
+        st.plugins.window = false;
+        return;
+    }
+    let (mut close, mut look, mut chosen) = (false, false, None);
+    let modal = egui::Modal::new(egui::Id::unique("missing plug-ins")).show(ctx, |ui| {
+        ui.set_width(430.0);
+        theme::title(ui, icons::PLUG, tr!("Plug-ins that are not on this computer"), "");
+        ui.add(egui::Label::new(trn!("The project uses {n} audio plug-in that was not found. The sound goes through it unchanged.", "The project uses {n} audio plug-ins that were not found. The sound goes through them unchanged.", absent.len())).wrap());
+        ui.add_space(6.0);
+        egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+            for fx in &absent {
+                ui.horizontal(|ui| {
+                    ui.set_min_height(26.0);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if let Some(by) = twin_button(ui, fx) {
+                            chosen = Some((fx.plugin.clone(), called(fx).to_owned(), by));
+                        }
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.label(theme::strong(called(fx)));
+                            theme::line(ui, theme::note(kind_of(&fx.plugin)));
+                        });
+                    });
+                });
+            }
+        });
+        ui.add_space(6.0);
+        ui.add(egui::Label::new(theme::note(tr!("Their settings stay in the project. Once a plug-in is installed, it takes its place again as soon as you come back to the editor."))).wrap());
+        ui.add_space(4.0);
+        if let Some(s) = &st.plugins.search {
+            let (done, all) = (s.progress.done.load(Ordering::Relaxed), s.progress.all.load(Ordering::Relaxed));
+            ui.horizontal(|ui| {
+                ui.set_min_height(26.0);
+                ui.spinner();
+                ui.label(theme::note(tr!("Looking for them… {done}/{all}", done = done, all = all)));
             });
+        } else {
+            look = st.plugins.where_to_look(ui);
         }
-        if look {
-            self.keep();
-            self.look(&ctx, true);
-        }
+        theme::buttons(ui, |ui| close = theme::main_button(ui, true, tr!("Go on without them")).clicked());
+    });
+    if let Some((id, name, by)) = chosen {
+        take_place(st, &id, &name, by);
+    }
+    if look {
+        st.plugins.keep();
+        st.plugins.look(ctx, true);
+    }
+    if close || modal.should_close() || ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+        st.plugins.window = false;
     }
 }
 
@@ -194,8 +319,17 @@ pub fn poll(st: &mut State, ctx: &egui::Context) {
             if asked {
                 st.status = p.verdict();
             }
+            let back: Vec<String> = p.gone.iter().filter(|(id, _)| rveg_plugins::found(id).is_some()).map(|(_, name)| name.clone()).collect();
+            if !back.is_empty() {
+                st.status = trn!("{names} is on this computer now: the project has it back", "{names} are on this computer now: the project has them back", back.len(), names = back.join(", "));
+            }
+            st.plugins.gone = gone(st);
         }
     }
+    if let Some((id, name, by)) = st.windows.swap.take() {
+        take_place(st, &id, &name, by);
+    }
+    let p = &mut st.plugins;
     let told = *p.told.get_or_insert_with(Instant::now);
     if let Some(e) = rveg_plugins::given_up_since(told).last() {
         p.told = Some(Instant::now());
@@ -205,6 +339,21 @@ pub fn poll(st: &mut State, ctx: &egui::Context) {
         p.seen = Some(Instant::now());
         rveg_plugins::get_ready(used(&st.doc.project).iter().map(|fx| fx.plugin.as_str()));
         rveg_plugins::tidy();
+        st.plugins.gone = gone(st);
+    }
+    let front = ctx.input(|i| i.viewport().focused.unwrap_or(true));
+    let p = &mut st.plugins;
+    let back = front && !std::mem::replace(&mut p.front, front);
+    if p.search.is_some() {
+        return;
+    }
+    if std::mem::take(&mut p.news) {
+        p.window = !p.gone.is_empty();
+    }
+    // Something may have been installed meanwhile. The checks have what they were given.
+    if back && !p.gone.is_empty() && !checked() && p.back.is_none_or(|t| t.elapsed() > BACK) {
+        p.back = Some(Instant::now());
+        p.look(ctx, false);
     }
 }
 
@@ -265,20 +414,32 @@ pub fn add_menu(ui: &mut egui::Ui) -> Option<PluginRef> {
     chosen
 }
 
-/// In a chain, an effect that is not there. Returns whether it is to be removed.
-pub fn absent(ui: &mut egui::Ui, fx: &PluginRef) -> bool {
-    ui.horizontal(|ui| {
+/// What to do of an effect that is not there.
+pub enum Do {
+    Nothing,
+    Remove,
+    /// This one takes its place, everywhere.
+    Replace(&'static Found),
+}
+
+/// In a chain, an effect that is not there.
+pub fn absent(ui: &mut egui::Ui, fx: &PluginRef) -> Do {
+    let away = ui.horizontal(|ui| {
         let away = theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked();
         if rveg_plugins::is_plugin(&fx.plugin) {
-            let kind = if fx.plugin.starts_with(Format::Clap.prefix()) { tr!("CLAP plug-in") } else { tr!("VST3 plug-in") };
             ui.add(egui::Label::new(theme::warning(tr!("“{name}” is not on this computer", name = called(fx)))).wrap())
-                .on_hover_text(format!("{kind}\n{}", tr!("The sound goes through it unchanged. Its settings stay in the project: once it is installed, View → Audio plug-ins → Search again")));
+                .on_hover_text(format!("{}\n{}", kind_of(&fx.plugin), tr!("The sound goes through it unchanged. Its settings stay in the project: once it is installed, it takes its place again")));
         } else {
             ui.label(theme::warning(tr!("{plugin} (unknown, ignored)", plugin = fx.plugin)));
         }
         away
     })
-    .inner
+    .inner;
+    match twin_button(ui, fx) {
+        _ if away => Do::Remove,
+        Some(by) => Do::Replace(by),
+        None => Do::Nothing,
+    }
 }
 
 /// A value as its plug-in writes it, or its beginning: the rest of the row must stay in the panel.
@@ -382,8 +543,82 @@ pub fn settings(ui: &mut egui::Ui, info: &'static PluginInfo, fx: &mut PluginRef
     changed
 }
 
+/// Plug-ins for the tests, that all of them share: there is one list of them for the whole program.
+#[cfg(test)]
+pub mod made_up {
+    use rveg_plugins::Known;
+    use serde_json::json;
+
+    pub const WARM: &str = "clap:test.warm";
+    pub const HALL: &str = "Hall for the test";
+
+    /// Those that are always there, and `more`.
+    pub fn known(more: Option<&str>) -> Known {
+        let setting = |id: u32, name: &str, choices: &[&str], max: f32| json!({ "id": id, "name": name, "group": "", "unit": "", "min": 0.0, "max": max, "default": max / 2.0, "steps": choices.len().saturating_sub(1), "choices": choices });
+        let library = |key: &str, name: &str, window: bool, settings: &[serde_json::Value]| {
+            let card = json!({ "key": key, "name": name, "vendor": "", "version": "", "kinds": [], "settings": settings, "window": window });
+            json!({ "path": format!("nowhere/{key}.clap"), "stamp": [0, 0], "cards": [card], "troubles": [] })
+        };
+        let room = [setting(1, "Room", &[], 10.0)];
+        let mut all = vec![
+            library("test.warm", "Warm", true, &[setting(1, "Heat", &[], 1.0), setting(2, "Glow", &[], 1.0), setting(3, "Fan", &["Off", "On"], 1.0)]),
+            library("test.hall", HALL, false, &room),
+        ];
+        all.extend(more.map(|key| library(key, key, false, &room)));
+        serde_json::from_value(json!({ "version": 0, "folders": [], "libraries": all })).unwrap()
+    }
+
+    pub fn are_here() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| rveg_plugins::publish(&known(None)));
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use rveg_core::{ParamValues, PluginRef};
+    use rveg_engine::{Document, Project};
+
+    use super::made_up::{self, HALL};
+    use super::*;
+
+    #[test]
+    fn a_project_says_what_it_misses_and_another_format_takes_its_place() {
+        made_up::are_here();
+        let (ctx, mut st) = (egui::Context::default(), State::open(Document::new(Project::default()), None));
+        let frame = |st: &mut State| {
+            poll(st, &ctx);
+            let _ = ctx.run_ui(egui::RawInput::default(), |ui| window(st, ui.ctx()));
+        };
+        st.plugins.arrived();
+        frame(&mut st);
+        assert!(!st.plugins.asking(), "it misses nothing");
+        let absent = |id: &str, name: &str| PluginRef { name: name.into(), ..PluginRef::new(id, ParamValues::from([("1".to_owned(), 0.3.into())])) };
+        st.doc.project.master_fx = vec![absent("vst3:0f", HALL), absent("clap:not there", "Not there")];
+        st.plugins.arrived();
+        frame(&mut st);
+        assert!(st.plugins.asking() && st.plugins.gone.len() == 2);
+        let before = st.doc.project.clone();
+        // Asked for in the Effects panel, or in this window: it is one step, that can be undone.
+        st.windows.swap = Some(("vst3:0f".into(), HALL.into(), twin(&before.master_fx[0]).unwrap()));
+        frame(&mut st);
+        let new = &st.doc.project.master_fx[0];
+        assert_eq!((new.plugin.as_str(), new.params["1"].clone()), ("clap:test.hall", 3.0.into()));
+        assert!(st.status.contains("1 of its 1"), "{}", st.status);
+        assert!(st.plugins.asking() && st.plugins.gone.len() == 1);
+        st.doc.undo();
+        assert_eq!(st.doc.project, before);
+        // Installed meanwhile: it is said, and the window goes.
+        st.doc.project.master_fx.remove(0);
+        let (tx, found) = channel();
+        tx.send(made_up::known(Some("not there"))).unwrap();
+        st.plugins.search = Some(Search { progress: Default::default(), found, asked: false });
+        st.plugins.gone = gone(&st);
+        frame(&mut st);
+        assert!(st.status.contains("Not there is on this computer now"), "{}", st.status);
+        assert!(st.plugins.gone.is_empty() && !st.plugins.asking());
+    }
+
     #[test]
     fn a_long_value_leaves_room_for_the_rest() {
         for (text, short) in [("0.00 octaves", "0.00 octaves"), ("2.8 kHz, F7, -19 ct.", "2.8 kHz"), ("Very very long name", "Very very l…"), ("(a, b, c, d, e, f)", "(a, b, c, d…")] {

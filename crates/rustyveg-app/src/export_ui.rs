@@ -12,7 +12,7 @@ use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_engine::export::{Device, Report, VideoCodec, cards};
 use rveg_engine::loud::Loudness;
 use rveg_engine::order::{Framing, GIF_RATES, Lines, Order, Shape, SoundCodec, What};
-use rveg_engine::{Project, ProjectSettings, Runtime};
+use rveg_engine::{Project, ProjectSettings, Runtime, plugins};
 use rveg_media::convert;
 
 use crate::app::{State, fps_label};
@@ -597,6 +597,10 @@ impl ExportDialog {
             return false;
         }
         let (order, first) = (self.presets.order, self.presets.first());
+        if let Some(text) = plugins::warning(&st.doc.project).filter(|_| order.what != What::Gif) {
+            ui.add_space(6.0);
+            ui.add(egui::Label::new(theme::warning(text)).wrap());
+        }
         let length = range.map_or(st.doc.project.duration(), |(a, b)| b - a);
         let opening = st.rt.opening() > 0;
         let fits = matches!(order.what, What::Sound(_) | What::Gif) || order.limit.is_none_or(|l| convert::can_fit(l, length.seconds()));

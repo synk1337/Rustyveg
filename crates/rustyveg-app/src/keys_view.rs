@@ -15,7 +15,7 @@
 
 use eframe::egui::{self, Align2, Color32, PointerButton, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use rveg_core::window::{Window, WindowKind};
-use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, Time, tr, trn};
+use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, ParamSpec, ParamValue, Time, tr, trn};
 use rveg_video::PanCrop;
 
 use crate::timeline::{BG, CURSOR, DIM, HEADER_BG, LANE_A, TEXT, ruler_steps, snap_to_frame};
@@ -43,6 +43,8 @@ pub trait Keys {
         Vec::new()
     }
     fn set_glide(&mut self, _times: &[Time], _glide: f32) {}
+    /// For what has a few values and nothing between them ([`Steps`]): the one of these keys.
+    fn choose(&mut self, _times: &[Time], _step: u32) {}
 }
 
 /// So that a lane can borrow what it shows.
@@ -74,6 +76,10 @@ impl<K: Keys + ?Sized> Keys for &mut K {
     fn set_glide(&mut self, times: &[Time], glide: f32) {
         (**self).set_glide(times, glide);
     }
+
+    fn choose(&mut self, times: &[Time], step: u32) {
+        (**self).choose(times, step);
+    }
 }
 
 impl<T: Lerp> Keys for Envelope<T> {
@@ -101,6 +107,45 @@ impl<T: Lerp> Keys for Envelope<T> {
     fn remove(&mut self, times: &[Time], local: Time) {
         let kept: Vec<_> = Envelope::keys(self).iter().filter(|k| !times.contains(&k.time)).cloned().collect();
         *self = if kept.is_empty() { Envelope::constant(self.value_at(local)) } else { Envelope::from_keys(kept).animated() };
+    }
+}
+
+/// What is on or off, or chosen in a list: each value is held until the next key.
+pub struct StepKeys<'a>(pub &'static ParamSpec, pub &'a mut ParamValue);
+
+impl StepKeys<'_> {
+    fn change(&mut self, f: impl FnOnce(&mut Envelope<f32>)) {
+        let mut env = self.0.stepped(Some(self.1));
+        f(&mut env);
+        *self.1 = self.0.of_steps(env);
+    }
+}
+
+impl Keys for StepKeys<'_> {
+    fn keys(&self) -> Vec<(Time, Curve)> {
+        Keys::keys(&self.0.stepped(Some(self.1)))
+    }
+
+    fn add(&mut self, t: Time) {
+        self.change(|env| env.add(t));
+    }
+
+    fn set_curve(&mut self, _times: &[Time], _curve: Curve) {}
+
+    fn shift(&mut self, times: &[Time], by: Time) {
+        self.change(|env| env.shift(times, by));
+    }
+
+    fn remove(&mut self, times: &[Time], local: Time) {
+        self.change(|env| Keys::remove(env, times, local));
+    }
+
+    fn choose(&mut self, times: &[Time], step: u32) {
+        self.change(|env| {
+            for t in times.iter().filter(|t| Envelope::keys(env).iter().any(|k| k.time == **t)).copied().collect::<Vec<_>>() {
+                env.insert(Keyframe::new(t, step as f32, Curve::Hold));
+            }
+        });
     }
 }
 
@@ -178,6 +223,15 @@ impl Keys for WindowKeys<'_> {
     }
 }
 
+/// The values of what has nothing between two of them.
+#[derive(Clone, Debug, Default)]
+pub struct Steps {
+    /// In the order of their places. None: a number, or what has no values to draw.
+    pub names: Vec<String>,
+    /// The first one says that it is off.
+    pub off: bool,
+}
+
 /// One animated thing.
 pub struct Lane<'a> {
     pub id: egui::Id,
@@ -186,6 +240,8 @@ pub struct Lane<'a> {
     pub group: String,
     /// Its value, to draw; `None`: only its keys and their curves.
     pub level: Option<Envelope<f32>>,
+    /// What this value stands for, when it is a place among a few.
+    pub steps: Steps,
     pub keys: Box<dyn Keys + 'a>,
 }
 
@@ -321,6 +377,7 @@ struct Row {
     name: String,
     group: String,
     level: Option<Envelope<f32>>,
+    steps: Steps,
     keys: Vec<(Time, Curve)>,
     glides: Vec<(Time, f32)>,
 }
@@ -436,7 +493,7 @@ impl<D: Clone> KeysView<D> {
         let rows: Vec<Row> = {
             let mut value = of.value.clone();
             let lanes = (of.lanes)(&mut value);
-            lanes.into_iter().map(|l| Row { id: l.id, keys: l.keys.keys(), glides: l.keys.glides(), name: l.name, group: l.group, level: l.level }).collect()
+            lanes.into_iter().map(|l| Row { id: l.id, keys: l.keys.keys(), glides: l.keys.glides(), name: l.name, group: l.group, level: l.level, steps: l.steps }).collect()
         };
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), Self::height(rows.len(), of.most)), Sense::hover());
         let ruler = Rect::from_min_max(pos2(area.left() + of.head, area.top()), pos2(area.right(), area.top() + RULER_H));
@@ -556,7 +613,7 @@ impl<D: Clone> KeysView<D> {
             .iter()
             .enumerate()
             .map(|(i, r)| {
-                let env = r.level.as_ref()?;
+                let env = r.level.as_ref().filter(|_| r.steps.names.is_empty())?;
                 let (lo, hi) = Envelope::keys(env).iter().fold((f32::MAX, f32::MIN), |(lo, hi), k| (lo.min(k.value), hi.max(k.value)));
                 let lane = lane_of(i);
                 let level = move |t: Time| if hi - lo < 1e-6 { lane.center().y } else { egui::lerp(lane.bottom() - 9.0..=lane.top() + 9.0, ((env.value_at(t) - lo) / (hi - lo)).clamp(0.0, 1.0)) };
@@ -594,6 +651,31 @@ impl<D: Clone> KeysView<D> {
                 xs.sort_by(f32::total_cmp);
                 let curve = xs.into_iter().map(|x| pos2(x, level(Time::from_seconds(scroll + ((x - lanes.left() - PAD) / pps) as f64)))).collect();
                 lp.add(egui::Shape::line(curve, Stroke::new(1.5, theme::faded(theme::ACCENT, 0.75))));
+            } else if let Some(env) = row.level.as_ref().filter(|_| !row.steps.names.is_empty()) {
+                // A block for each value, with its name.
+                let xs = keys.iter().map(|k| x_of(k.0.seconds()).clamp(start, end));
+                let begins: Vec<f32> = std::iter::once(start).chain(xs).chain([end]).collect();
+                for (n, w) in begins.windows(2).enumerate().filter(|(_, w)| w[1] - w[0] > 0.5 && w[1] > lanes.left() && w[0] < lanes.right()) {
+                    // Before the first key, what it will be.
+                    let v = Envelope::keys(env)[n.saturating_sub(1).min(keys.len() - 1)].value.round().max(0.0) as usize;
+                    let block = Rect::from_min_max(pos2(w[0], lane.top() + 8.0), pos2(w[1], lane.bottom() - 8.0));
+                    let on = !(row.steps.off && v == 0);
+                    if on {
+                        lp.rect_filled(block, 0.0, theme::faded(theme::ACCENT, 0.28));
+                    } else {
+                        lp.hline(block.x_range(), y, Stroke::new(1.0, line.gamma_multiply(0.6)));
+                    }
+                    let Some(name) = row.steps.names.get(v) else { continue };
+                    // Beside its key, in sight.
+                    let from = block.left().max(lanes.left()) + 10.0;
+                    let label = theme::cut(&lp, name, theme::font(theme::TINY), if on { TEXT } else { DIM }, (block.right().min(lanes.right()) - from - 8.0).max(0.0));
+                    if block.right() - from > 22.0 {
+                        if !on {
+                            lp.rect_filled(Rect::from_min_size(pos2(from - 3.0, y - 6.0), vec2(label.size().x + 6.0, 12.0)), 0.0, LANE_A);
+                        }
+                        lp.galley(pos2(from, y - label.size().y / 2.0), label, TEXT);
+                    }
+                }
             } else {
                 // What is held before the first key and after the last.
                 let ends = [keys.first().map(|a| (start, x_of(a.0.seconds()))), keys.last().map(|b| (x_of(b.0.seconds()), end))];
@@ -833,13 +915,24 @@ impl<D: Clone> KeysView<D> {
                     }
                 }
                 ui.separator();
-                // The curve toward the next key, for each one selected.
-                let curves: Vec<Curve> = rows.iter().flat_map(|r| r.keys.iter().filter(|k| picked.contains(&(r.id, k.0))).map(|k| k.1)).collect();
-                for c in Curve::ALL {
+                // The curve toward the next key, for each one selected; what is on or chosen has none, but values.
+                let curves: Vec<Curve> = rows.iter().filter(|r| r.steps.names.is_empty()).flat_map(|r| r.keys.iter().filter(|k| picked.contains(&(r.id, k.0))).map(|k| k.1)).collect();
+                for c in Curve::ALL.into_iter().filter(|_| !curves.is_empty()) {
                     if ui.selectable_label(curves.iter().all(|k| *k == c), c.label()).clicked() {
                         out.value = Some(of.with(of.value, |lane| lane.keys.set_curve(&on(&picked, lane.id), c)));
                         ui.close();
                     }
+                }
+                if let (Some(row), true) = (rows.iter().find(|r| r.id == spot.lane && !r.steps.names.is_empty()), picked.iter().all(|k| k.0 == spot.lane)) {
+                    let held: Vec<f32> = row.level.iter().flat_map(|env| picked.iter().map(|k| env.held_at(k.1))).collect();
+                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                        for (k, name) in row.steps.names.iter().enumerate() {
+                            if ui.selectable_label(held.iter().all(|v| *v == k as f32), name).clicked() {
+                                out.value = Some(of.with(of.value, |lane| lane.keys.choose(&on(&picked, lane.id), k as u32)));
+                                ui.close();
+                            }
+                        }
+                    });
                 }
                 ui.separator();
                 let glide = rows.iter().flat_map(|r| r.glides.iter().filter(|k| picked.contains(&(r.id, k.0))).map(|k| k.1)).reduce(f32::max);

@@ -920,7 +920,7 @@ mod tests {
             for ch in 0..buf.channels() {
                 block.channel_mut(ch).copy_from_slice(&buf.channel(ch)[pos..pos + len]);
             }
-            proc.process(&mut block, &params, &AudioContext { sample_rate: SR, time: Time::from_samples(pos as i64, SR) });
+            proc.process(&mut block, &params, &AudioContext::new(SR, Time::from_samples(pos as i64, SR)));
             for ch in 0..buf.channels() {
                 buf.channel_mut(ch)[pos..pos + len].copy_from_slice(block.channel(ch));
             }

@@ -11,6 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
+use rveg_audio::fx::unless;
 use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, Param, ParamValue, PluginRef, Time, tr};
 use rveg_media::convert::{SoundCodec, write_picture, write_sound};
@@ -629,10 +630,12 @@ fn record(p: &Project, rt: &Runtime, job: &Sound, name: &str, how: &Baking, stop
     let project = heard_alone(p, job, how.can);
     let s = &project.settings;
     let (from, to) = job.span;
-    let mix = Mix::record(s.sample_rate, s.channels, |write| {
-        render_audio_to(&project, rt, from, to, |block| {
-            stop.go_on()?;
-            write(block)
+    let mix = unless(&|| stop.asked(), || {
+        Mix::record(s.sample_rate, s.channels, |write| {
+            render_audio_to(&project, rt, from, to, |block| {
+                stop.go_on()?;
+                write(block)
+            })
         })
     })?;
     let out = how.folder.join(format!("{name}.wav"));

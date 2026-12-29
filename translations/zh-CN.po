@@ -6000,6 +6000,10 @@ msgstr "继续"
 msgid "Go on editing"
 msgstr "继续剪辑"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Go on without them"
+msgstr "不使用它们，继续"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Go to"
 msgstr "转到"
@@ -9643,6 +9647,10 @@ msgid "Of {n} long video, only what is shown was copied, with {s} s before and a
 msgid_plural "Of {n} long videos, only what is shown was copied, with {s} s before and after."
 msgstr[0] "{n} 个长视频只复制了显示的部分，前后各保留 {s} 秒。"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Off"
+msgstr "关"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Off the axis"
 msgstr "偏离轴线"
@@ -9722,6 +9730,10 @@ msgstr "老照片"
 #: crates/rveg-audio/src/presets.rs
 msgid "Old radio"
 msgstr "老式收音机"
+
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "On"
+msgstr "开"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "On another detail of the same object: the size and the rotation are then those of the line between the two, much steadier than those of a single detail"
@@ -10788,6 +10800,10 @@ msgstr "啵"
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/plugins_ui.rs
 msgid "Plug-ins"
 msgstr "插件"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Plug-ins that are not on this computer"
+msgstr "这台电脑上没有的插件"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Plug-ins · {name}"
@@ -12015,6 +12031,10 @@ msgstr "重复"
 #: crates/rveg-audio/src/presets.rs
 msgid "Repeats the sound after a delay: an echo."
 msgstr "延迟后重复声音：回声。"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Replace a plug-in"
+msgstr "替换插件"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Replace media file"
@@ -15116,6 +15136,16 @@ msgstr "项目仍在复制到它的文件夹：关闭 Rustyveg 将放弃复制�
 msgid "The project is {length} shorter"
 msgstr "项目缩短了 {length}"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The project misses {n} plug-in…"
+msgid_plural "The project misses {n} plug-ins…"
+msgstr[0] "项目缺少 {n} 个插件…"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The project uses {n} audio plug-in that was not found. The sound goes through it unchanged."
+msgid_plural "The project uses {n} audio plug-ins that were not found. The sound goes through them unchanged."
+msgstr[0] "项目使用了 {n} 个未找到的音频插件。声音原样通过。"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
 msgstr "项目预览（Esc，或单击时间线）"
@@ -15245,8 +15275,8 @@ msgid "The sound does not take the speed of its picture: it plays normally, no l
 msgstr "声音不跟随画面的速度：正常播放，不再与画面同步"
 
 #: crates/rustyveg-app/src/plugins_ui.rs
-msgid "The sound goes through it unchanged. Its settings stay in the project: once it is installed, View → Audio plug-ins → Search again"
-msgstr "声音原样通过。它的设置保留在项目中：安装之后，点击 视图 → 音频插件 → 重新查找"
+msgid "The sound goes through it unchanged. Its settings stay in the project: once it is installed, it takes its place again"
+msgstr "声音原样通过。它的设置保留在项目中：安装后，它会回到原来的位置"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
@@ -15461,6 +15491,10 @@ msgstr "光晕寻找光源的区域：拖动可放大或缩小"
 msgid "Their places stay, to be filled with others"
 msgstr "位置保留，可放入其他剪辑"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Their settings stay in the project. Once a plug-in is installed, it takes its place again as soon as you come back to the editor."
+msgstr "它们的设置保留在项目中。安装插件后，一回到编辑器，它就会回到原来的位置。"
+
 #: crates/rustyveg-app/src/send_ui.rs
 msgid "Their words and their times, in a file that most programs import: they can still be changed"
 msgstr "文字及其时间放在大多数软件都能导入的文件中：仍可修改"
@@ -15644,6 +15678,15 @@ msgstr "此对象已不在项目中"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "This picture could not be read: {error}"
 msgstr "无法读取此图片：{error}"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "This plug-in is not copied, it has to be installed on the other computer: {names}"
+msgid_plural "These plug-ins are not copied, they have to be installed on the other computer: {names}"
+msgstr[0] "以下插件不会被复制，需要在另一台电脑上安装：{names}"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "This plug-in is on this computer as {format}. It takes the place of the missing one everywhere in the project, with the settings that both have"
+msgstr "这台电脑上有这个插件的 {format} 版本。它会在整个项目中取代缺少的插件，并沿用两者共有的设置"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "This sound cannot be played: {error}"
@@ -16393,6 +16436,14 @@ msgstr "向上"
 #: crates/rustyveg-app/src/app.rs
 msgid "Use a template"
 msgstr "使用模板"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Use its {format} version"
+msgstr "使用它的 {format} 版本"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Use the one that is here"
+msgstr "使用这里已有的"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Use this template"
@@ -18397,6 +18448,16 @@ msgstr "{maker} 显卡"
 msgid "{m} min {s} s"
 msgstr "{m} 分 {s} 秒"
 
+#: crates/rveg-engine/src/plugins.rs
+msgid "{names} is not on this computer: the sound will be made without it"
+msgid_plural "{names} are not on this computer: the sound will be made without them"
+msgstr[0] "{names} 不在这台电脑上：生成的声音将不包含它"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "{names} is on this computer now: the project has it back"
+msgid_plural "{names} are on this computer now: the project has them back"
+msgstr[0] "{names} 现在已在这台电脑上：项目可以重新使用它"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{name} (bypassed)"
 msgstr "{name}（已旁通）"
@@ -19385,6 +19446,10 @@ msgstr "“{name}”已录制到“{track}”"
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "“{name}” recorded: the clip has {n} takes, choose one in its menu"
 msgstr "“{name}”已录制：该片段有 {n} 个版本，可在其菜单中选择"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "“{name}” replaced by its {format} version: {kept} of its {all} settings were kept, listen to it"
+msgstr "“{name}”已替换为它的 {format} 版本：保留了 {all} 项设置中的 {kept} 项，请听一下效果"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” saved among your flares"

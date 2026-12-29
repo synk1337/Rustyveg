@@ -4,6 +4,7 @@
 #[cfg(windows)]
 pub mod hand;
 
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Once;
 
@@ -15,10 +16,15 @@ pub const RATE: u32 = 48_000;
 
 /// The program of the plug-ins, and a folder with the two made up libraries and one that is not one.
 pub fn begin() -> PathBuf {
+    begin_with(vec![(rveg_plugins::TOY.into(), "1".into())])
+}
+
+/// The same, its program told other things.
+pub fn begin_with(vars: Vec<(OsString, OsString)>) -> PathBuf {
     let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(env!("CARGO_CRATE_NAME"));
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
-        rveg_plugins::set_place(Place { program: env!("CARGO_BIN_EXE_rveg-plugin-host").into(), vars: vec![(rveg_plugins::TOY.into(), "1".into())] });
+        rveg_plugins::set_place(Place { program: env!("CARGO_BIN_EXE_rveg-plugin-host").into(), vars });
         let inside = folder.join("some maker/toy.vst3/Contents/x86_64-win");
         std::fs::create_dir_all(&inside).unwrap();
         for file in [folder.join("toy.clap"), inside.join("toy.vst3"), folder.join("broken.clap")] {
@@ -75,7 +81,7 @@ pub fn noise(channels: usize, frames: usize) -> AudioBuffer {
 pub fn through(f: &Found, values: &ParamValues, sound: &AudioBuffer, block: usize) -> AudioBuffer {
     let (mut fx, p) = (processor(f, sound.channels()), Params::new(f.info.params, values));
     let mut out = AudioBuffer::new(sound.channels(), sound.frames());
-    let ctx = |at: i64| AudioContext { sample_rate: RATE, time: Time::from_samples(at, RATE) };
+    let ctx = |at: i64| AudioContext::new(RATE, Time::from_samples(at, RATE));
     fx.prepare(&p, &ctx(0));
     let late = fx.latency();
     let mut from = 0;

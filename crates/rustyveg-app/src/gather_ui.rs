@@ -426,6 +426,10 @@ fn lines_of(done: &Gathered, around: f64) -> Vec<String> {
     for (name, why) in done.left.iter().take(NAMED) {
         lines.push(tr!("“{name}” could not be copied: {error}", name = name, error = why));
     }
+    if !done.plugins.is_empty() {
+        let plugins: Vec<&str> = done.plugins.iter().map(String::as_str).collect();
+        lines.push(trn!("This plug-in is not copied, it has to be installed on the other computer: {names}", "These plug-ins are not copied, they have to be installed on the other computer: {names}", plugins.len(), names = names(&plugins)));
+    }
     if done.left.len() > NAMED {
         lines.push(trn!("{n} other file could not be copied.", "{n} other files could not be copied.", done.left.len() - NAMED));
     }

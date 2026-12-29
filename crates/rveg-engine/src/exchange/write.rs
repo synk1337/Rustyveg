@@ -25,6 +25,8 @@ pub struct Written {
     /// How many new files were made for it, and the folder they are in.
     pub rendered: usize,
     pub folder: Option<PathBuf>,
+    /// What is to be said of the plug-ins of others in what was rendered ([`crate::plugins`]).
+    pub plugins: Vec<String>,
 }
 
 /// The lists of an edit, one for each of its tracks of pictures: the first one is `to`.

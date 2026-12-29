@@ -273,6 +273,13 @@ impl Send {
                 self.how(ui, form);
                 self.whereto(ui, form);
             });
+            if let Stage::Choosing(project, _) = &self.stage
+                && (form == Form::Clips || form.renders() && self.kept.render)
+                && let Some(text) = rveg_engine::plugins::warning(project)
+            {
+                ui.add_space(6.0);
+                ui.add(egui::Label::new(theme::warning(text)).wrap());
+            }
             let ready = form.extension().is_some() || !self.name.trim().is_empty() && self.home(form).is_some();
             theme::buttons(ui, |ui| {
                 let text = if form.extension().is_some() { tr!("Export…") } else { tr!("Export") };
@@ -461,6 +468,12 @@ fn arrived(ui: &mut egui::Ui, to: &Sending, written: &Written) {
         }));
     }
     let mut lines = written.left.lines();
+    // They are said elsewhere after something else.
+    let sentence = |said: &String| {
+        let mut letters = said.chars();
+        letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+    };
+    lines.extend(written.plugins.iter().map(sentence));
     if to.form == Form::Edl && written.files.len() > 1 {
         let names: Vec<String> = written.files[1..].iter().map(|f| name(f)).collect();
         lines.insert(0, tr!("One EDL holds one video track and two audio tracks: the other tracks are in {names}.", names = names.join(", ")));

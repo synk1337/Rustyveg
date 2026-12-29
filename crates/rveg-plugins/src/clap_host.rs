@@ -9,6 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
+use rveg_audio::fx::Pulse;
+
 use crate::clap::*;
 use crate::hands::Hands;
 use crate::serve::{self, Player, State, lock, without_tiny_numbers};
@@ -434,6 +436,12 @@ impl serve::Plugin for Plugin {
             if let Some(flush) = self.params.as_ref().and_then(|p| p.flush) {
                 flush(self.at.0, &in_events(&events), &out_events(&self.asked.hands));
             }
+            // An export is worth more work than what is heard as it goes. Those that do the same always have
+            // nothing to say here.
+            let render: *const PluginRender = self.extension(RENDER);
+            if let Some(set) = render.as_ref().and_then(|r| r.set) {
+                set(self.at.0, if sound.live { RENDER_REALTIME } else { RENDER_OFFLINE });
+            }
         }
         self.activate()?;
         let buffers = |side: &Side| side.sizes.iter().map(|_| Buffer { data32: std::ptr::null_mut(), data64: std::ptr::null_mut(), channels: 0, latency: 0, constant_mask: 0 }).collect();
@@ -758,23 +766,22 @@ impl Player for ClapPlayer {
         }
         let start = block.start + at as i64;
         let seconds = start as f64 / self.rate;
-        const TEMPO: f64 = 120.0;
-        let beats = seconds * TEMPO / 60.0;
-        let bar = (beats / 4.0).floor();
+        let Pulse { tempo, beat, bar: long } = block.pulse.after(at as f64 / self.rate);
+        let bar = (beat / f64::from(long)).floor();
         let transport = Transport {
             header: EventHeader { size: size_of::<Transport>() as u32, time: 0, space: 0, kind: EVENT_TRANSPORT, flags: 0 },
             flags: HAS_TEMPO | HAS_BEATS | HAS_SECONDS | HAS_TIME_SIGNATURE | IS_PLAYING,
-            beats: (beats * ONE) as i64,
+            beats: (beat * ONE) as i64,
             seconds: (seconds * ONE) as i64,
-            tempo: TEMPO,
+            tempo,
             tempo_inc: 0.0,
             loop_start_beats: 0,
             loop_end_beats: 0,
             loop_start_seconds: 0,
             loop_end_seconds: 0,
-            bar_start: (bar * 4.0 * ONE) as i64,
+            bar_start: (bar * f64::from(long) * ONE) as i64,
             bar_number: bar as i32,
-            signature_num: 4,
+            signature_num: long as u16,
             signature_denom: 4,
         };
         let (events, said) = (in_events(&self.events), out_events(&self.asked.hands));

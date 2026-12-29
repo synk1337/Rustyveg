@@ -25,9 +25,45 @@ pub struct AudioContext {
     pub sample_rate: u32,
     /// Instant of the first sample of the block (time local to the chain's owner).
     pub time: Time,
+    /// Where the music is at that sample.
+    pub pulse: Pulse,
+}
+
+/// Where the music is at an instant.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct Pulse {
+    /// Beats per minute.
+    pub tempo: f64,
+    /// How many beats since the start of the first bar.
+    pub beat: f64,
+    /// Beats in a bar.
+    pub bar: u32,
+}
+
+impl Pulse {
+    /// When no music says it: 120 beats per minute, from the very start.
+    pub fn plain(t: Time) -> Pulse {
+        Pulse { tempo: 120.0, beat: 0.0, bar: 4 }.after(t.seconds())
+    }
+
+    /// The same music so many seconds later.
+    pub fn after(self, seconds: f64) -> Pulse {
+        Pulse { beat: self.beat + seconds * self.tempo / 60.0, ..self }
+    }
+}
+
+impl Default for Pulse {
+    fn default() -> Pulse {
+        Pulse::plain(Time::ZERO)
+    }
 }
 
 impl AudioContext {
+    /// Where no music is known.
+    pub fn new(sample_rate: u32, time: Time) -> AudioContext {
+        AudioContext { sample_rate, time, pulse: Pulse::plain(time) }
+    }
+
     /// Instant just after the last sample of a block of `frames` samples.
     pub fn end(&self, frames: usize) -> Time {
         self.time + Time::from_samples(frames as i64, self.sample_rate)
@@ -36,6 +72,29 @@ impl AudioContext {
 
 thread_local! {
     static LISTENED_TO: Cell<bool> = const { Cell::new(false) };
+    static STOP: Cell<Option<*const dyn Fn() -> bool>> = const { Cell::new(None) };
+}
+
+/// Makes a sound on this thread as long as `stop` does not say that nobody wants it any more: an effect made
+/// elsewhere, that keeps it waiting, asks ([`given_up`]).
+pub fn unless<R>(stop: &dyn Fn() -> bool, make: impl FnOnce() -> R) -> R {
+    struct Before(Option<*const dyn Fn() -> bool>);
+    impl Drop for Before {
+        fn drop(&mut self) {
+            STOP.set(self.0);
+        }
+    }
+    // SAFETY: only its lifetime is forgotten: it is taken away before the end of this function, even if `make`
+    // panics, and no other thread sees it.
+    let stop: *const dyn Fn() -> bool = unsafe { std::mem::transmute::<*const (dyn Fn() -> bool + '_), *const (dyn Fn() -> bool + 'static)>(stop) };
+    let _before = Before(STOP.replace(Some(stop)));
+    make()
+}
+
+/// Nobody wants the sound that this thread makes any more.
+pub fn given_up() -> bool {
+    // SAFETY: there only during [`unless`], which holds it.
+    STOP.get().is_some_and(|stop| unsafe { (*stop)() })
 }
 
 /// The sound that this thread makes is heard as it goes: an effect made elsewhere is no longer waited for
@@ -602,7 +661,7 @@ mod tests {
             for (dst, src) in block.channels_mut().into_iter().zip(buf.channels_mut()) {
                 dst.copy_from_slice(&src[start..start + n]);
             }
-            proc.process(&mut block, &p, &AudioContext { sample_rate: SR, time: Time::from_samples(start as i64, SR) });
+            proc.process(&mut block, &p, &AudioContext::new(SR, Time::from_samples(start as i64, SR)));
             out.write_at(start, &block);
             start += n;
         }

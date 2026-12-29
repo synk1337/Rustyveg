@@ -18,6 +18,7 @@ use rveg_video::color::{self, ColorSpace, CurveKind, Grade, LutRef, LutStage, Re
 
 use crate::keys::{self, Cmd};
 use crate::app::{FxTarget, State};
+use crate::hand::Grip;
 use crate::inspector::{half_frame, set_at};
 use crate::layers_ui;
 use crate::{icons, theme};
@@ -102,10 +103,12 @@ pub(crate) fn grade_of(p: &Project, target: FxTarget) -> Option<&Grade> {
 
 /// Instant of the grade, or of the effects, at the cursor (local for a clip).
 pub(crate) fn local_time(st: &State, target: FxTarget) -> Time {
+    // Between two pictures while the project plays: what is done then belongs to the one that is shown.
+    let cursor = if st.playing && !target.is_sound() { crate::timeline::snap_to_frame(st.cursor, st.doc.project.settings.frame_rate) } else { st.cursor };
     match target {
-        FxTarget::Event(id) => edit::video_event(&st.doc.project, id).map_or(Time::ZERO, |e| (st.cursor - e.start).max(Time::ZERO).min(e.length)),
+        FxTarget::Event(id) => edit::video_event(&st.doc.project, id).map_or(Time::ZERO, |e| (cursor - e.start).max(Time::ZERO).min(e.length)),
         FxTarget::AudioEvent(id) => edit::audio_event(&st.doc.project, id).map_or(Time::ZERO, |e| (st.cursor - e.start).max(Time::ZERO).min(e.length)),
-        _ => st.cursor,
+        _ => cursor,
     }
 }
 
@@ -168,16 +171,17 @@ pub(crate) fn slider(ui: &mut egui::Ui, v: &mut f32, range: RangeInclusive<f32>,
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn float_row(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<f32>, range: RangeInclusive<f32>, neutral: f32, t: Time, rate: FrameRate, digits: usize) -> bool {
     let mut changed = false;
-    let mut v = env.value_at(t);
     theme::row(ui, label, &format!("{tip}\n{}", tr!("Double-click: neutral value")), |ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
+        let id = ui.next_auto_id();
+        let mut v = crate::hand::value(ui, id).unwrap_or_else(|| env.value_at(t));
+        let at = crate::hand::along(*range.start(), *range.end());
         let resp = slider(ui, &mut v, range, digits);
         if resp.double_clicked() {
             set_at(env, t, half_frame(rate), neutral);
             changed = true;
-        } else if resp.changed() {
-            set_at(env, t, half_frame(rate), v);
-            changed = true;
+        } else {
+            changed |= crate::hand::set(ui, env, resp.changed().then_some(v), Grip { id, t, near: half_frame(rate), held: resp.dragged(), at: &at });
         }
         changed |= key_buttons(ui, env, t, rate);
     });

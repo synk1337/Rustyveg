@@ -6,6 +6,7 @@
 
 use std::collections::HashSet;
 
+use rveg_audio::fx::Pulse;
 use rveg_core::{Envelope, FrameRate, Lerp, Time, tr};
 use serde::{Deserialize, Serialize};
 
@@ -72,6 +73,20 @@ impl Beats {
         (from..=to).map(|k| (first + k as f64 * period, place(k))).collect()
     }
 
+    /// Which beat it is at an instant of the media (seconds), from the first one that starts a bar, and how fast they go
+    /// there.
+    fn phase(&self, t: f64) -> (f64, f64) {
+        let (last, down) = (self.free.len().saturating_sub(1), f64::from(self.downbeat));
+        let k = self.free.partition_point(|b| b.seconds() <= t);
+        if (1..=last).contains(&k) {
+            let (a, b) = (self.free[k - 1].seconds(), self.free[k].seconds());
+            let long = (b - a).max(60.0 / MAX_BPM);
+            return ((k - 1) as f64 + ((t - a) / long).min(1.0) - down, 60.0 / long);
+        }
+        let (n, from) = if k == 0 { (0, self.free.first().unwrap_or(&self.first)) } else { (last, &self.free[last]) };
+        (n as f64 + (t - from.seconds()) / self.period() - down, 60.0 / self.period())
+    }
+
     /// Twice the tempo: a beat between each two.
     pub fn double(&mut self) {
         self.bpm = (self.bpm * 2.0).min(MAX_BPM);
@@ -136,6 +151,30 @@ pub fn between(p: &Project, from: Time, to: Time, except: &[Id]) -> Vec<Beat> {
     // The same music twice (a clip cut in two, a copy on another track): one beat.
     all.dedup_by(|b, a| (b.time - a.time).seconds() < 0.005);
     all
+}
+
+/// Where the music is at an instant of the timeline, for the effects that follow it: that of the sound that plays
+/// there, or else goes on as the last one did, or already goes as the next one will.
+pub fn pulse(p: &Project, t: Time) -> Pulse {
+    let known: Vec<(Id, &Beats)> = p.media.iter().filter_map(|m| Some((m.id, m.beats.as_ref()?))).collect();
+    let of = |e: &AudioEvent| known.iter().find(|(id, _)| *id == e.media).map(|k| k.1);
+    let far = |e: &AudioEvent| match () {
+        () if e.start > t => (2, e.start - t),
+        () if e.end() <= t => (1, t - e.end()),
+        () => (0, Time::ZERO),
+    };
+    let events = p.audio_tracks.iter().flat_map(|t| &t.events).filter_map(|e| Some((e, of(e)?)));
+    let Some((e, beats)) = events.min_by_key(|(e, _)| far(e)) else { return Pulse::plain(t) };
+    let local = (t - e.start).clamp(Time::ZERO, e.length);
+    let bar = f64::from(beats.bar.max(1));
+    let (beat, tempo) = beats.phase(e.source_time(local).seconds());
+    let speed = e.playback_rate * e.velocity.as_ref().map_or(1.0, |v| v.value_at(local));
+    let tempo = (tempo * speed.abs()).clamp(MIN_BPM, MAX_BPM);
+    // Whole bars more, always the same for this sound: no beat is before the first one.
+    let (first, before) = (beats.phase(e.source_time(Time::ZERO).seconds()).0, e.start.seconds() * beats.bpm * e.playback_rate / 60.0);
+    let more = ((before - first) / bar - 1e-6).ceil().max(0.0) * bar;
+    let beat = beat + more + (t - e.start - local).seconds() * tempo / 60.0;
+    Pulse { tempo, beat: if beat < 0.0 { beat.rem_euclid(bar) } else { beat }, bar: beats.bar.max(1) }
 }
 
 /// Which beats an edit falls on.
@@ -404,6 +443,50 @@ mod tests {
         p.add_audio_track("A").add(e);
         p.add_video_track("V");
         (p, id)
+    }
+
+    #[test]
+    fn the_plug_ins_of_others_are_told_the_beats_that_are_heard() {
+        let (mut p, id) = project();
+        let close = |a: f64, b: f64| (a - b).abs() < 1e-6;
+        // On each beat that is heard, a whole number, and the first of a bar where one starts.
+        let right = |p: &Project, tempo: f64| {
+            let all = of_event(p, &p.audio_tracks[0].events[0]);
+            assert!(all.len() > 10);
+            let mut last = f64::NEG_INFINITY;
+            for b in all {
+                let is = pulse(p, b.time);
+                let off = is.beat - is.beat.round();
+                assert!(off.abs() < 1e-5 && (is.beat.round() as i64).rem_euclid(4) == i64::from(b.place), "{b:?} {is:?}");
+                assert!(close(is.tempo, tempo) && is.beat > last && is.beat > -1e-5, "{is:?}");
+                last = is.beat;
+            }
+        };
+        right(&p, 120.0);
+        // Before it and after it, it goes on.
+        let at = |p: &Project, t: f64| pulse(p, s(t));
+        assert!(close(at(&p, 2.0).beat - at(&p, 0.0).beat, 4.0) && at(&p, 0.0).beat >= 0.0);
+        assert!(close(at(&p, 25.0).beat - at(&p, 21.0).beat, 8.0));
+        // Cut in two, nothing is seen.
+        let whole = [3.0, 9.9, 10.1, 30.0].map(|t| at(&p, t));
+        edit::split(&mut p, id, s(10.0));
+        assert_eq!(p.audio_tracks[0].events.len(), 2);
+        assert!([3.0, 9.9, 10.1, 30.0].map(|t| at(&p, t)).iter().zip(whole).all(|(a, b)| close(a.beat, b.beat) && a.tempo == b.tempo));
+        // Half as fast: so are they.
+        let (mut slow, _) = project();
+        slow.audio_tracks[0].events[0].playback_rate = 0.5;
+        right(&slow, 60.0);
+        slow.audio_tracks[0].events[0].velocity = Some(Envelope::constant(1.5));
+        right(&slow, 90.0);
+        // Played by hand, each beat has its own length.
+        let (mut free, _) = project();
+        free.media[0].beats.as_mut().unwrap().free = (0..60).map(|k| s(0.3 + k as f64 * 0.5 + f64::from(k % 2) * 0.1)).collect();
+        for (b, tempo) in of_event(&free, &free.audio_tracks[0].events[0]).iter().zip([100.0, 150.0].into_iter().cycle()) {
+            assert!((pulse(&free, b.time + s(0.01)).tempo - tempo).abs() < 0.01, "{b:?} {:?}", pulse(&free, b.time + s(0.01)));
+        }
+        // No music that is known.
+        p.media[0].beats = None;
+        assert_eq!(at(&p, 3.0), Pulse { tempo: 120.0, beat: 6.0, bar: 4 });
     }
 
     fn clip(p: &mut Project, start: f64, length: f64) -> Id {

@@ -43,7 +43,7 @@ fn someone_who_listens_never_waits_for_one_that_hangs() {
     rveg_audio::fx::listen();
     let (mut fx, values) = (processor(f, 2), ParamValues::new());
     let (p, sound) = (Params::new(f.info.params, &values), noise(2, 512));
-    let ctx = AudioContext { sample_rate: RATE, time: Time::ZERO };
+    let ctx = AudioContext::new(RATE, Time::ZERO);
     let (mut longest, start) = (Duration::ZERO, Instant::now());
     // It hangs after 2000 samples; five seconds later its program is ended.
     while start.elapsed() < Duration::from_secs(6) {

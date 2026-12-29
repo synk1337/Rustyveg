@@ -22,7 +22,8 @@ use crate::app::{FxTarget, Payload, State};
 use crate::audio_library::{self, Target};
 use crate::buses_ui;
 use crate::dock::Tab;
-use crate::inspector::{half_frame, set_at};
+use crate::hand::{self, Grip};
+use crate::inspector::half_frame;
 use crate::timeline::tracks::{Naming, name_field};
 use crate::{icons, theme};
 
@@ -383,6 +384,8 @@ impl Mixer {
             }
             Strip::Master => (tr!("Master").to_owned(), theme::MARK, p.master_volume_db.value_at(cursor), None, false, false, !p.master_fx.is_empty()),
         };
+        // Held while the project plays: where the hand has them.
+        let (volume, pan) = (hand::value(ui, uid.with("fader")).unwrap_or(volume), pan.map(|pan| hand::value(ui, uid.with("pan")).unwrap_or(pan)));
 
         // ---- Header: name (click: chosen; double-click: another name) ----
         let head = Rect::from_min_size(r.min, vec2(r.width(), 20.0));
@@ -532,8 +535,8 @@ impl Mixer {
                 let fine = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.2 } else { 1.0 };
                 new_pan = Some((pan + crate::grip::by(&resp).x / (bar.width() / 2.0) * fine).clamp(-1.0, 1.0));
             }
-            if let (Some(v), Some(e)) = (new_pan, which.pan(&mut st.doc.project)) {
-                set_at(e, cursor, half_frame(rate), v);
+            let grip = Grip { id: uid.with("pan"), t: cursor, near: half_frame(rate), held: resp.dragged(), at: &hand::along(-1.0, 1.0) };
+            if which.pan(&mut st.doc.project).is_some_and(|e| hand::set(ui, e, new_pan, grip)) {
                 st.live(n_("Pan"));
             }
             if low {
@@ -636,8 +639,8 @@ impl Mixer {
             let fine = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.2 } else { 1.0 };
             new_volume = Some(db_of(pos_of(volume) - crate::grip::by(&fresp).y / zone.height() * fine).clamp(FLOOR_DB, TOP_DB));
         }
-        if let (Some(v), Some(e)) = (new_volume, which.volume(&mut st.doc.project)) {
-            set_at(e, cursor, half_frame(rate), v);
+        let grip = Grip { id: uid.with("fader"), t: cursor, near: half_frame(rate), held: fresp.dragged(), at: &pos_of };
+        if which.volume(&mut st.doc.project).is_some_and(|e| hand::set(ui, e, new_volume, grip)) {
             st.live(if which == Strip::Master { n_("Master volume") } else { n_("Volume") });
         }
 

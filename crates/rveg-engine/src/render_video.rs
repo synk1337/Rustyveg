@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use rveg_core::params::held;
 use rveg_core::{ParamValues, Params, PluginInfo, PluginRef, Time};
 use rveg_core::window::{MaskOp, Motion};
 use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
@@ -499,10 +500,8 @@ impl<'a> Ctx<'a> {
     /// points are where what they are attached to brings them.
     fn settings(&self, info: &PluginInfo, r: &PluginRef, space: Space, t: Time, local: Time) -> (ParamValues, f32) {
         let mix = rveg_video::fx::mix_at(&r.params, local);
-        match self.scene().params(info, r, space, t, local) {
-            Some((params, shows)) => (params, mix * shows),
-            None => (r.params.clone(), mix),
-        }
+        let (params, shows) = self.scene().params(info, r, space, t, local).map_or((None, 1.0), |(params, shows)| (Some(params), shows));
+        (held(info.params, params.as_ref().unwrap_or(&r.params), local).into_owned(), mix * shows)
     }
 
     fn mask(&self, r: &PluginRef, space: Space, t: Time, local: Time) -> Option<MaskOp> {
@@ -573,7 +572,7 @@ fn instants(project: &Project, rt: &Runtime, t: Time, open: Time, size: (u32, u3
                 let time = time + since;
                 let scene = Scene { shutter: Some(Shutter { since, gap: open }), ..Scene::new(project, rt) };
                 let placed = scene.params(fx.info(), r, space, t + since, time).map(|p| p.0);
-                fx.kernel(&Params::new(fx.info().params, placed.as_ref().unwrap_or(&r.params)), &FxContext { time, scale: 1.0, frame_rate: project.settings.frame_rate, length }, size.0, size.1)
+                fx.kernel(&Params::new(fx.info().params, &held(fx.info().params, placed.as_ref().unwrap_or(&r.params), time)), &FxContext { time, scale: 1.0, frame_rate: project.settings.frame_rate, length }, size.0, size.1)
             };
             kernel(Time::ZERO) != kernel(open.scale(0.5))
         })
@@ -2186,6 +2185,28 @@ mod tests {
         assert!((render_at(&p, &rt, s(0.5), Quality::FULL).get(4, 4).r - 0.75).abs() < 1e-4);
         p.video_tracks[0].events[0].fx[0].enabled = false;
         assert!((render_at(&p, &rt, s(0.5), Quality::FULL).get(4, 4).r - 0.25).abs() < 1e-4);
+    }
+
+    #[test]
+    fn what_an_effect_has_chosen_changes_at_its_keyframes() {
+        let mut p = Project::new(settings());
+        let grey = solid(&mut p, [0.25, 0.25, 0.25, 1.0]);
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        let modes = Envelope::from_keys([(0.0, 0.0), (0.4, 1.0)].map(|(t, v)| rveg_core::Keyframe::at(t, v, rveg_core::Curve::Hold)));
+        track.add(VideoEvent::new(eid, grey, s(1.0), s(1.0)).with_fx(PluginRef::new("rveg.luma_key", values([("remove", rveg_core::ParamValue::Float(modes.clone())), ("amount", 0.5.into()), ("softness", 0.0.into())]))));
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let seen = |p: &Project, t: f64| render_at(p, &rt, s(t), Quality::FULL).get(4, 4).r;
+        let now = [1.0, 1.36, 1.44, 1.9].map(|t| seen(&p, t));
+        // As with each of the two all along.
+        let mut of = |k: u32| {
+            p.video_tracks[0].events[0].fx[0].params.insert("remove".into(), rveg_core::ParamValue::Choice(k));
+            seen(&p, 1.5)
+        };
+        let (first, second) = (of(0), of(1));
+        assert!((first - second).abs() > 0.2, "{first} {second}");
+        assert_eq!(now, [first, first, second, second]);
     }
 
     #[test]

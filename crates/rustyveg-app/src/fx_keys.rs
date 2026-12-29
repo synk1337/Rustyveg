@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use eframe::egui;
 use rveg_core::i18n::{self, n_};
 use rveg_core::window::Window;
-use rveg_core::{ParamSpec, ParamValue, PluginRef, Time, tr};
+use rveg_core::{ParamKind, ParamSpec, ParamValue, PluginRef, Time, tr};
 use rveg_engine::plugins::{name_of, word_of};
 use rveg_engine::{Project, Registry, edit};
 use rveg_video::flare;
@@ -15,7 +15,7 @@ use rveg_video::fx::MIX;
 
 use crate::app::{FxTarget, State};
 use crate::keys_clip::{self, Place, Setting};
-use crate::keys_view::{KeysView, Lane, Picked, Press, Timed, WindowKeys, without};
+use crate::keys_view::{Keys, KeysView, Lane, Picked, Press, StepKeys, Steps, Timed, WindowKeys, without};
 use crate::{icons, theme};
 
 type Chain = Vec<PluginRef>;
@@ -98,6 +98,15 @@ fn all_keys(registry: &Registry, chain: &mut Chain) -> Picked {
     lanes(registry, chain).iter().flat_map(|l| l.keys.keys().into_iter().map(|k| (l.id, k.0))).collect()
 }
 
+/// What the values of a setting are called in the panel, if there is nothing between two of them.
+fn steps(id: &str, spec: &ParamSpec) -> Steps {
+    match &spec.kind {
+        ParamKind::Toggle { .. } => Steps { names: vec![tr!("Off").to_owned(), tr!("On").to_owned()], off: true },
+        ParamKind::Choice { options, .. } => Steps { names: options.iter().map(|o| word_of(id, o).to_owned()).collect(), off: false },
+        _ => Steps::default(),
+    }
+}
+
 /// The animated settings of the chain, in the order the panel shows them.
 fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
     let mut found = Vec::new();
@@ -123,15 +132,23 @@ fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
             .collect();
         let mut settings: Vec<(usize, Lane)> = Vec::new();
         for (name, value) in &mut fx.params {
-            let ParamValue::Float(env) = value else { continue };
+            let ParamValue::Float(env) = &*value else { continue };
             if !env.is_animated() {
                 continue;
             }
+            let level = Some(env.clone());
             if let Some((at, label)) = of_element.get(name) {
-                settings.push((*at, Lane { id: id(name), name: label.clone(), group: group.clone(), level: Some(env.clone()), keys: Box::new(env) }));
+                let ParamValue::Float(env) = value else { continue };
+                settings.push((*at, Lane { id: id(name), name: label.clone(), group: group.clone(), level, steps: Steps::default(), keys: Box::new(env) }));
             } else if let Some(at) = place(name) {
                 let spec = info.params.get(at).unwrap_or(&MIX);
-                settings.push((at, Lane { id: id(name), name: word_of(info.id, spec.label).to_owned(), group: group.clone(), level: Some(env.clone()), keys: Box::new(env) }));
+                let steps = steps(info.id, spec);
+                let keys: Box<dyn Keys> = match value {
+                    value if spec.steps().is_some() => Box::new(StepKeys(spec, value)),
+                    ParamValue::Float(env) => Box::new(env),
+                    _ => continue,
+                };
+                settings.push((at, Lane { id: id(name), name: word_of(info.id, spec.label).to_owned(), group: group.clone(), level, steps, keys }));
             }
         }
         settings.sort_by_key(|s| s.0);
@@ -140,7 +157,7 @@ fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
         for (k, w) in fx.mask.iter_mut().enumerate().filter(|(_, w)| moves(w)) {
             let shape = crate::masks::shape_name(w);
             let name = if several { format!("{shape} {}", k + 1) } else { shape.to_owned() };
-            found.push(Lane { id: id(&format!("mask {k}")), name, group: group.clone(), level: None, keys: Box::new(WindowKeys(w)) });
+            found.push(Lane { id: id(&format!("mask {k}")), name, group: group.clone(), level: None, steps: Steps::default(), keys: Box::new(WindowKeys(w)) });
         }
     }
     found
@@ -318,6 +335,28 @@ mod tests {
         let shown: Vec<(String, String, usize)> = lanes(&registry, &mut chain).iter().map(|l| (l.group.clone(), l.name.clone(), l.keys.keys().len())).collect();
         let (one, two) = (format!("{} 1", blur.name), format!("{} 2", blur.name));
         assert_eq!(shown, [(one.clone(), numbers[1].label.to_owned(), 2), (one, "Mix".to_owned(), 2), (two.clone(), numbers[0].label.to_owned(), 1), (two, "Ellipse".to_owned(), 2)]);
+        // What is on or off has a lane too, with the name of its values, once it is animated.
+        let stereo = registry.info("rveg.stereo").unwrap();
+        let mut sound = vec![PluginRef::with_defaults(stereo)];
+        assert!(lanes(&registry, &mut sound).is_empty());
+        let spec = stereo.params.iter().find(|p| p.id == "swap").unwrap();
+        let mut env = spec.stepped(sound[0].params.get("swap"));
+        edit::animate(&mut env, s(1.0));
+        sound[0].params.insert("swap".into(), spec.of_steps(env));
+        {
+            let mut found = lanes(&registry, &mut sound);
+            assert_eq!((found.len(), found[0].steps.names.len(), found[0].steps.off, found[0].keys.keys().len()), (1, 2, true, 2));
+            found[0].keys.choose(&[s(1.0)], 1);
+            found[0].keys.shift(&[s(1.0)], s(0.5));
+            found[0].keys.set_curve(&[s(1.5)], Curve::Smooth);
+            found[0].keys.add(s(3.0));
+        }
+        let ParamValue::Float(env) = &sound[0].params["swap"] else { panic!("animated") };
+        let keys: Vec<_> = env.keys().iter().map(|k| (k.time.seconds(), k.value, k.curve)).collect();
+        assert_eq!(keys, [(0.0, 0.0, Curve::Hold), (1.5, 1.0, Curve::Hold), (3.0, 1.0, Curve::Hold)]);
+        let lane = lanes(&registry, &mut sound)[0].id;
+        let still = without(&sound, &|c| lanes(&registry, c), &[(lane, s(0.0)), (lane, s(1.5)), (lane, s(3.0))], s(2.0));
+        assert_eq!(still[0].params["swap"], ParamValue::Toggle(true), "a plain value again");
         // Every keyframe of a lane taken away: a fixed value, its lane gone.
         let mix = lanes(&registry, &mut chain)[1].id;
         let still = without(&chain, &|c| lanes(&registry, c), &[(mix, s(0.0)), (mix, s(2.0))], s(2.0));

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use common::{RATE, apart, begin, both, noise, processor, set, through};
 use rveg_audio::{AudioBuffer, AudioContext};
-use rveg_core::{Curve, Envelope, ParamKind, ParamValue, ParamValues, Params, Time, params};
+use rveg_core::{Curve, Envelope, Keyframe, ParamKind, ParamValue, ParamValues, Params, Time, params};
 use rveg_plugins::{Known, Place, Progress};
 
 #[test]
@@ -110,12 +110,28 @@ fn a_setting_moves_during_the_block() {
 }
 
 #[test]
+fn what_is_on_or_chosen_changes_at_the_very_sample_of_its_keyframes() {
+    begin();
+    let at = |n: i64| Time::from_samples(n, RATE);
+    let steps = |keys: &[(i64, f32)]| ParamValue::Float(Envelope::from_keys(keys.iter().map(|(n, v)| Keyframe::new(at(*n), *v, Curve::Hold))).animated());
+    for f in both("Toy Gain") {
+        let id = |name: &str| set(f, name, 0.0).0;
+        let values = ParamValues::from([(id("Muted"), steps(&[(0, 0.0), (1001, 1.0), (1700, 0.0)])), (id("Shape"), steps(&[(0, 0.0), (2500, 1.0), (3000, 2.0), (3100, 0.0)]))]);
+        let out = through(f, &values, &AudioBuffer::from_channels(vec![vec![0.5; 4000]; 2]), 512);
+        for (i, x) in out.channel(0).iter().enumerate() {
+            let wanted = match i { 1001..1700 | 3000..3100 => 0.0, 2500..3000 => -0.5, _ => 0.5 };
+            assert_eq!(*x, wanted, "{} at {i}", f.info.id);
+        }
+    }
+}
+
+#[test]
 fn settings_changed_while_it_plays_are_followed() {
     begin();
     for f in both("Toy Gain") {
         let mut fx = processor(f, 2);
         let mut hear = |values: &ParamValues| {
-            let ctx = AudioContext { sample_rate: RATE, time: Time::ZERO };
+            let ctx = AudioContext::new(RATE, Time::ZERO);
             let (p, mut b) = (Params::new(f.info.params, values), AudioBuffer::from_channels(vec![vec![0.5; 512]; 2]));
             fx.prepare(&p, &ctx);
             fx.process(&mut b, &p, &ctx);
@@ -168,7 +184,7 @@ fn real_plug_ins() {
         let mut fx = processor(f, 2);
         let values = ParamValues::new();
         let p = Params::new(f.info.params, &values);
-        let ctx = AudioContext { sample_rate: RATE, time: Time::ZERO };
+        let ctx = AudioContext::new(RATE, Time::ZERO);
         fx.prepare(&p, &ctx);
         let (mut b, blocks) = (noise(2, 512), Instant::now());
         for _ in 0..500 {
@@ -184,6 +200,37 @@ fn real_plug_ins() {
             }
             println!("      {}: {:?}, {:?}", p.label, rveg_plugins::text(f.info.id, p.id, default), p.kind);
         });
+    }
+    println!("{:?}", rveg_plugins::troubles_since(start));
+}
+
+/// The same ones with every setting moving at once: twice, they give the same sound.
+#[test]
+#[ignore = "needs real plug-ins"]
+fn real_plug_ins_move() {
+    rveg_plugins::set_place(Place { program: env!("CARGO_BIN_EXE_rveg-plugin-host").into(), vars: Vec::new() });
+    let folder = PathBuf::from(std::env::var_os("RUSTYVEG_PLUGINS").expect("RUSTYVEG_PLUGINS"));
+    let start = Instant::now();
+    rveg_plugins::publish(&rveg_plugins::search(&[folder], &Known::default(), false, &Progress::default()));
+    let at = |s: f64| Time::from_seconds(s);
+    for f in rveg_plugins::all() {
+        let mut moving = ParamValues::new();
+        for s in f.info.params {
+            let (a, b, curve) = match (&s.kind, s.steps()) {
+                (ParamKind::Float { min, max, default, .. }, _) => (*default, default + (max - min) * if *default > (min + max) / 2.0 { -0.25 } else { 0.25 }, Curve::Linear),
+                (_, Some(n)) => (0.0, (n - 1) as f32, Curve::Hold),
+                _ => continue,
+            };
+            moving.insert(s.id.into(), ParamValue::Float(Envelope::from_keys([(0.0, a), (0.4, b), (0.7, a)].map(|(t, v)| Keyframe::new(at(t), v, curve))).animated()));
+        }
+        let sound = noise(2, 48_000);
+        let still = through(f, &ParamValues::new(), &sound, 512);
+        let one = Instant::now();
+        let moved = through(f, &moving, &sound, 512);
+        let took = one.elapsed();
+        let (again, others) = (through(f, &moving, &sound, 512), through(f, &moving, &sound, 480));
+        let finite = (0..2).all(|ch| moved.channel(ch).iter().all(|x| x.is_finite()));
+        println!("{:<40} {:<24} {:>3} moving: {:.3} from the still one, {:.6} from itself, {:.6} by other blocks, finite {finite}, {took:.0?}", f.info.id.chars().take(40).collect::<String>(), f.info.name, moving.len(), apart(&moved, &still, 1.0), apart(&moved, &again, 1.0), apart(&moved, &others, 1.0));
     }
     println!("{:?}", rveg_plugins::troubles_since(start));
 }

@@ -292,6 +292,13 @@ impl Robot<'_> {
                 continue;
             }
             let v = match &s.kind {
+                // Off then on, one choice after another.
+                ParamKind::Toggle { .. } | ParamKind::Choice { .. } if self.dice.once_in(4) => {
+                    let n = s.steps().unwrap_or(1) as usize;
+                    let mut places = self.envelope(Time::from_seconds(3.0), |d| d.below(n) as f32).animated();
+                    (0..places.keys().len()).for_each(|k| places.set_curve(k, Curve::Hold));
+                    s.of_steps(places)
+                }
                 ParamKind::Float { min, max, .. } => {
                     let (min, max) = (f64::from(*min), f64::from(*max));
                     let one = move |d: &mut Dice| match d.below(4) {
@@ -1542,7 +1549,9 @@ impl Robot<'_> {
             return;
         }
         // Nothing is rendered without FFmpeg, which not every machine that runs the tests has.
-        let short = rveg_media::tools().is_some() && long * p.settings.frame_rate.fps() < 3e3 && long * f64::from(p.settings.width * p.settings.height) < 1.2e5;
+        // A tiny picture takes its time all the same, and each clip may be a film of its own.
+        let pixels = (p.settings.width * p.settings.height).max(10_000);
+        let short = rveg_media::tools().is_some() && long * p.settings.frame_rate.fps() < 1e3 && long * f64::from(pixels) < 1.2e5;
         let forms = [(Form::Fcp7, "sent.xml"), (Form::Edl, "sent.edl"), (Form::Fcpx, "sent.fcpxml"), (Form::Otio, "sent.otio"), (Form::CapCut, "sent"), (Form::Clips, "clips")];
         let (form, name) = forms[self.eye.below(if short { 6 } else { 5 })];
         let program = Program::ALL[self.eye.below(Program::ALL.len())];

@@ -6036,6 +6036,10 @@ msgstr "Kontynuuj"
 msgid "Go on editing"
 msgstr "Montuj dalej"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Go on without them"
+msgstr "Kontynuuj bez nich"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Go to"
 msgstr "Przejdź do"
@@ -9705,6 +9709,10 @@ msgstr[0] "Z {n} długiego filmu skopiowano tylko to, co widać, z {s} s przed i
 msgstr[1] "Z {n} długich filmów skopiowano tylko to, co widać, z {s} s przed i po."
 msgstr[2] "Z {n} długich filmów skopiowano tylko to, co widać, z {s} s przed i po."
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Off"
+msgstr "Wyłączone"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Off the axis"
 msgstr "Poza osią"
@@ -9784,6 +9792,10 @@ msgstr "Stare zdjęcie"
 #: crates/rveg-audio/src/presets.rs
 msgid "Old radio"
 msgstr "Stare radio"
+
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "On"
+msgstr "Włączone"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "On another detail of the same object: the size and the rotation are then those of the line between the two, much steadier than those of a single detail"
@@ -10870,6 +10882,10 @@ msgstr "Plop"
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/plugins_ui.rs
 msgid "Plug-ins"
 msgstr "Wtyczki"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Plug-ins that are not on this computer"
+msgstr "Wtyczki, których nie ma na tym komputerze"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Plug-ins · {name}"
@@ -12107,6 +12123,10 @@ msgstr "Powtarzanie"
 #: crates/rveg-audio/src/presets.rs
 msgid "Repeats the sound after a delay: an echo."
 msgstr "Powtarza dźwięk po opóźnieniu: echo."
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Replace a plug-in"
+msgstr "Zastąp wtyczkę"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Replace media file"
@@ -15220,6 +15240,20 @@ msgstr "Projekt jest jeszcze kopiowany do swojego folderu: zamknięcie Rustyveg 
 msgid "The project is {length} shorter"
 msgstr "Projekt jest krótszy o {length}"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The project misses {n} plug-in…"
+msgid_plural "The project misses {n} plug-ins…"
+msgstr[0] "W projekcie brakuje {n} wtyczki…"
+msgstr[1] "W projekcie brakuje {n} wtyczek…"
+msgstr[2] "W projekcie brakuje {n} wtyczek…"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The project uses {n} audio plug-in that was not found. The sound goes through it unchanged."
+msgid_plural "The project uses {n} audio plug-ins that were not found. The sound goes through them unchanged."
+msgstr[0] "Projekt używa {n} wtyczki audio, której nie znaleziono. Dźwięk przechodzi przez nią bez zmian."
+msgstr[1] "Projekt używa {n} wtyczek audio, których nie znaleziono. Dźwięk przechodzi przez nie bez zmian."
+msgstr[2] "Projekt używa {n} wtyczek audio, których nie znaleziono. Dźwięk przechodzi przez nie bez zmian."
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
 msgstr "Podgląd projektu (Esc lub kliknięcie osi czasu)"
@@ -15349,8 +15383,8 @@ msgid "The sound does not take the speed of its picture: it plays normally, no l
 msgstr "Dźwięk nie przejmuje prędkości swojego obrazu: gra normalnie i nie jest już z nim zsynchronizowany"
 
 #: crates/rustyveg-app/src/plugins_ui.rs
-msgid "The sound goes through it unchanged. Its settings stay in the project: once it is installed, View → Audio plug-ins → Search again"
-msgstr "Dźwięk przechodzi przez nią bez zmian. Jej ustawienia zostają w projekcie: po zainstalowaniu Widok → Wtyczki audio → Szukaj ponownie"
+msgid "The sound goes through it unchanged. Its settings stay in the project: once it is installed, it takes its place again"
+msgstr "Dźwięk przechodzi przez nią bez zmian. Jej ustawienia zostają w projekcie: po zainstalowaniu wróci na swoje miejsce"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
@@ -15567,6 +15601,10 @@ msgstr "Strefa, w której flara szuka swojego światła: przeciągnij, aby ją p
 msgid "Their places stay, to be filled with others"
 msgstr "Ich miejsca zostają, by wypełnić je innymi"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Their settings stay in the project. Once a plug-in is installed, it takes its place again as soon as you come back to the editor."
+msgstr "Ich ustawienia zostają w projekcie. Po zainstalowaniu wtyczka wraca na swoje miejsce, gdy tylko wrócisz do edytora."
+
 #: crates/rustyveg-app/src/send_ui.rs
 msgid "Their words and their times, in a file that most programs import: they can still be changed"
 msgstr "Ich słowa i czasy w pliku, który importuje większość programów: nadal można je zmieniać"
@@ -15750,6 +15788,17 @@ msgstr "Tego obiektu nie ma już w projekcie"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "This picture could not be read: {error}"
 msgstr "Nie udało się odczytać tego obrazu: {error}"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "This plug-in is not copied, it has to be installed on the other computer: {names}"
+msgid_plural "These plug-ins are not copied, they have to be installed on the other computer: {names}"
+msgstr[0] "Ta wtyczka nie jest kopiowana, trzeba ją zainstalować na drugim komputerze: {names}"
+msgstr[1] "Te wtyczki nie są kopiowane, trzeba je zainstalować na drugim komputerze: {names}"
+msgstr[2] "Te wtyczki nie są kopiowane, trzeba je zainstalować na drugim komputerze: {names}"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "This plug-in is on this computer as {format}. It takes the place of the missing one everywhere in the project, with the settings that both have"
+msgstr "Ta wtyczka jest na tym komputerze jako {format}. Zajmuje miejsce brakującej w całym projekcie, z ustawieniami, które obie mają"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "This sound cannot be played: {error}"
@@ -16501,6 +16550,14 @@ msgstr "W górę"
 #: crates/rustyveg-app/src/app.rs
 msgid "Use a template"
 msgstr "Użyj szablonu"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Use its {format} version"
+msgstr "Użyj jej wersji {format}"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Use the one that is here"
+msgstr "Użyj tej, która jest tutaj"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Use this template"
@@ -18531,6 +18588,20 @@ msgstr "karta graficzna {maker}"
 msgid "{m} min {s} s"
 msgstr "{m} min {s} s"
 
+#: crates/rveg-engine/src/plugins.rs
+msgid "{names} is not on this computer: the sound will be made without it"
+msgid_plural "{names} are not on this computer: the sound will be made without them"
+msgstr[0] "Na tym komputerze nie ma wtyczki {names}: dźwięk powstanie bez niej"
+msgstr[1] "Na tym komputerze nie ma wtyczek {names}: dźwięk powstanie bez nich"
+msgstr[2] "Na tym komputerze nie ma wtyczek {names}: dźwięk powstanie bez nich"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "{names} is on this computer now: the project has it back"
+msgid_plural "{names} are on this computer now: the project has them back"
+msgstr[0] "Wtyczka {names} jest już na tym komputerze: projekt ją odzyskał"
+msgstr[1] "Wtyczki {names} są już na tym komputerze: projekt je odzyskał"
+msgstr[2] "Wtyczki {names} są już na tym komputerze: projekt je odzyskał"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{name} (bypassed)"
 msgstr "{name} (pominięty)"
@@ -19737,6 +19808,10 @@ msgstr "„{name}” nagrano na „{track}”"
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "“{name}” recorded: the clip has {n} takes, choose one in its menu"
 msgstr "„{name}” nagrano: klip ma ujęcia ({n}), wybierz jedno w jego menu"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "“{name}” replaced by its {format} version: {kept} of its {all} settings were kept, listen to it"
+msgstr "Wtyczka „{name}” zastąpiona wersją {format}: zachowano {kept} z {all} ustawień, posłuchaj efektu"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” saved among your flares"

@@ -36,7 +36,7 @@ use crate::close_view::{CloseView, Stage};
 use crate::crosses::Request;
 use crate::{grip, icons, theme};
 use crate::keys_clip::{self, Place};
-use crate::keys_view::{Keys, KeysView, Lane, Press, Timed};
+use crate::keys_view::{Keys, KeysView, Lane, Press, Steps, Timed};
 use crate::path_ui::{self, Way};
 use crate::timeline::snap_to_frame;
 
@@ -854,7 +854,7 @@ fn position_id() -> egui::Id {
 
 /// The only lane of the keyframes: the frame.
 fn position(pc: &mut PanCrop) -> Vec<Lane<'_>> {
-    vec![Lane { id: position_id(), name: tr!("Position").to_owned(), group: String::new(), level: None, keys: Box::new(pc) }]
+    vec![Lane { id: position_id(), name: tr!("Position").to_owned(), group: String::new(), level: None, steps: Steps::default(), keys: Box::new(pc) }]
 }
 
 /// The options of the picture, whatever the frame does: its bars, its flips, how the frame moves.

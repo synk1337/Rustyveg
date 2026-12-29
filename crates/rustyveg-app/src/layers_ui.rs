@@ -12,6 +12,7 @@ use rveg_video::secondary::{Layer, MaskStyle, MaskView, Qualifier, Window, Windo
 
 use crate::app::{FxTarget, State};
 use crate::color_ui::{Pick, color_target, float_row, grade_of, key_buttons, slider};
+use crate::hand::Grip;
 use crate::inspector::{half_frame, set_at};
 use crate::masks::{Drawing, Goal, Tool, shape_name, shape_tiles};
 use crate::window_overlay::Seen;
@@ -121,11 +122,12 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
                 if theme::tool_if(ui, i > 0, icons::ARROW_UP, false, tr!("Move up (applied earlier)")).clicked() {
                     action = Some((i, -1));
                 }
-                let mut v = l.opacity.value_at(t);
+                let id = ui.next_auto_id();
+                let mut v = crate::hand::value(ui, id).unwrap_or_else(|| l.opacity.value_at(t));
                 ui.spacing_mut().slider_width = 46.0;
                 let r = crate::grip::slider(ui, &mut v, 0.0..=1.0, |s| s.show_value(false)).on_hover_text(tr!("Opacity: {value}%", value = format!("{:.0}", v * 100.0)));
-                if r.changed() {
-                    set_at(&mut l.opacity, t, half_frame(rate), v);
+                let grip = Grip { id, t, near: half_frame(rate), held: r.dragged(), at: &crate::hand::along(0.0, 1.0) };
+                if crate::hand::set(ui, &mut l.opacity, r.changed().then_some(v), grip) {
                     changed = Some(n_("Layer opacity"));
                 }
             });

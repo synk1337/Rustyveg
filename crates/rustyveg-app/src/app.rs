@@ -908,6 +908,7 @@ impl App {
         crate::crash::step("project ready");
         let mut st = State::open(doc, Some(cc.egui_ctx.clone()));
         st.plugins.start(&cc.egui_ctx);
+        st.plugins.arrived();
         st.status = status;
         let snapshot = Arc::new(st.doc.project.clone());
         let playback = Playback::new(snapshot.clone(), st.rt.clone());
@@ -1604,6 +1605,7 @@ impl App {
         self.st = State::open(doc, window);
         self.st.library = library;
         (self.st.ai, self.st.plugins) = (ai, plugins);
+        self.st.plugins.arrived();
         self.st.separating = separating;
         self.st.highlights = highlights;
         self.st.templates = templates;
@@ -3033,7 +3035,7 @@ impl eframe::App for App {
         if let Some(choice) = self.keys.listen(&ctx, &self.updater.prefs().keys.clone().unwrap_or_default()) {
             self.updater.set_keys(choice);
         }
-        let asking = self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
+        let asking = self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.st.plugins.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
         if !asking {
             crate::highlights_ui::keys(&ctx, &mut self.st);
             if self.viewer.keys(&ctx, &mut self.st) {
@@ -3143,6 +3145,7 @@ impl eframe::App for App {
             ctx.request_repaint();
         }
         self.st.playing = self.playback.is_playing();
+        crate::hand::playing(&ctx, self.st.playing);
         // The timeline takes over from the source viewer: a click there, playback, an eyedropper.
         let clicked = ctx.input(|i| i.pointer.primary_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|p| self.timeline.on_lanes(p) && ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background));
         if self.st.source.shown && (clicked || self.st.playing || self.st.play || self.st.pick.is_some()) {
@@ -3415,6 +3418,10 @@ impl eframe::App for App {
         if self.pending.is_none() {
             self.exchange.windows(&ctx);
             self.send.windows(&ctx);
+            // One window at a time.
+            if !(self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.autosaves.asking() || self.match_offer.is_some() || self.leaving.is_some()) {
+                crate::plugins_ui::window(&mut self.st, &ctx);
+            }
             if let Some(copy) = self.gather.windows(&ctx, &self.st) {
                 self.request(Pending::Open(Some(copy)), &ctx);
             }

@@ -46,7 +46,7 @@ pub use client::{Place, set_place, tidy};
 pub use fx::{Event, Found, Moved, forgive, given_up_since, text, trouble, troubles_since, value};
 pub use scan::{Known, Library, Progress, find, format_of, search, usual_folders};
 pub use serve::serve_if_asked;
-pub use toy::{PATIENT, RESTLESS, TOY};
+pub use toy::{ONCE, PATIENT, RESTLESS, TELLS, TOY};
 pub use window::UNSEEN;
 pub use wire::{Card, Format, Key, Setting};
 

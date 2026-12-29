@@ -4,6 +4,7 @@
 use std::io::{self, Read, Write};
 
 use rveg_audio::AudioBuffer;
+use rveg_audio::fx::Pulse;
 use rveg_core::Chunk;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -209,6 +210,8 @@ pub struct Block {
     pub late: u32,
     /// Its first sample, in the timeline.
     pub start: i64,
+    /// Where the music is at that sample.
+    pub pulse: Pulse,
     pub changes: Vec<Change>,
     pub sound: AudioBuffer,
 }
@@ -239,6 +242,9 @@ pub fn play(to: &mut impl Write, room: &mut Vec<u8>, b: &Block) -> io::Result<()
     let sizes = [b.voice, b.number, flags, b.late, b.changes.len() as u32, b.sound.channels() as u32, b.sound.frames() as u32];
     sizes.iter().for_each(|n| room.extend(n.to_le_bytes()));
     room.extend(b.start.to_le_bytes());
+    room.extend(b.pulse.tempo.to_le_bytes());
+    room.extend(b.pulse.beat.to_le_bytes());
+    room.extend(b.pulse.bar.to_le_bytes());
     for c in &b.changes {
         room.extend(c.at.to_le_bytes());
         room.extend(c.setting.to_le_bytes());
@@ -306,16 +312,21 @@ impl Rest<'_> {
         self.take().map(i64::from_le_bytes)
     }
 
+    fn number(&mut self) -> Option<f64> {
+        self.take().map(f64::from_le_bytes)
+    }
+
     fn block(&mut self) -> Option<Block> {
         let (voice, number, flags, late) = (self.int()?, self.int()?, self.int()?, self.int()?);
         let (count, channels, frames) = (self.int()? as usize, self.int()? as usize, self.int()? as usize);
         let start = self.long()?;
+        let pulse = Pulse { tempo: self.number()?, beat: self.number()?, bar: self.int()? };
         // What it announces is what it has: nothing is set aside for more.
         let samples = channels.checked_mul(frames)?;
         (count.checked_mul(16)?.checked_add(samples.checked_mul(4)?)? == self.0.len()).then_some(())?;
         let mut changes = Vec::with_capacity(count);
         for _ in 0..count {
-            changes.push(Change { at: self.int()?, setting: self.int()?, value: f64::from_le_bytes(self.take()?) });
+            changes.push(Change { at: self.int()?, setting: self.int()?, value: self.number()? });
         }
         let mut sound = AudioBuffer::new(channels, frames);
         if frames > 0 {
@@ -323,7 +334,7 @@ impl Rest<'_> {
                 sound.channel_mut(ch).iter_mut().zip(bytes.chunks_exact(4)).for_each(|(x, b)| *x = f32::from_le_bytes([b[0], b[1], b[2], b[3]]));
             }
         }
-        Some(Block { voice, number, anew: flags & ANEW != 0, failed: flags & FAILED != 0, late, start, changes, sound })
+        Some(Block { voice, number, anew: flags & ANEW != 0, failed: flags & FAILED != 0, late, start, pulse, changes, sound })
     }
 }
 
@@ -336,7 +347,7 @@ mod tests {
         let (mut pipe, mut room) = (Vec::new(), Vec::new());
         let sound = AudioBuffer::from_channels(vec![vec![0.5, -0.25, 1e-9], vec![1.0, f32::MAX, 0.0]]);
         let changes = vec![Change { at: 2, setting: u32::MAX, value: 0.1 }, Change { at: 0, setting: 3, value: -60.0 }];
-        let block = Block { voice: 7, number: 41, anew: true, failed: false, late: 512, start: -12, changes, sound };
+        let block = Block { voice: 7, number: 41, anew: true, failed: false, late: 512, start: -12, pulse: Pulse { tempo: 128.5, beat: 7.25, bar: 3 }, changes, sound };
         say(&mut pipe, &mut room, 9, &Ask::Describe { key: "é".into() }).unwrap();
         play(&mut pipe, &mut room, &block).unwrap();
         play(&mut pipe, &mut room, &Block::default()).unwrap();

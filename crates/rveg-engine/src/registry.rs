@@ -2,7 +2,7 @@
 //! to implementations. The audio plug-ins of others (CLAP, VST 3) are not in it: they are found where all of
 //! them are ([`rveg_plugins`]), which may change while the editor is open.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use rveg_audio::{AudioFx, AudioGenerator};
 use rveg_core::PluginInfo;
@@ -27,6 +27,12 @@ impl Registry {
             audio_fx: rveg_audio::fx::builtin(),
             audio_generators: rveg_audio::source::builtin(),
         }
+    }
+
+    /// The same, once for all: to read what a project says without rendering it.
+    pub fn known() -> &'static Registry {
+        static KNOWN: OnceLock<Registry> = OnceLock::new();
+        KNOWN.get_or_init(Registry::builtin)
     }
 
     pub fn video_fx(&self, id: &str) -> Option<&Arc<dyn VideoFx>> {

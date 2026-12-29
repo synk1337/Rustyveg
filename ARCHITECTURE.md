@@ -100,6 +100,12 @@ Foundational choices that matter for what comes next:
 - **Stateless video FX**: a prerequisite for parallel rendering and random access.
 - **Two-part audio FX** (saved description / DSP processor), like CLAP and VST3: the plug-ins of
   others are effects like ours (§ 5.18).
+- **Everything can be animated, switches and lists too.** What is on or off, or chosen in a list, is kept as places (0, 1, 2…) that hold until
+  the next keyframe (`params::of_steps`): there is nothing halfway between two choices. The timeline of the keyframes shows them as named
+  stretches. The projects that use it are written as version 9.
+- **A gesture made while the project plays is recorded** (`hand`, in the interface). On an animated setting, the values under the hand
+  are written over what was there, from where it was taken to where it is let go, then thinned out: a point stays only if leaving it out would move the
+  line by more than the eye can see on the slider. The former curve takes over again right after. The whole gesture is one step of the history.
 - **Floating-point frames with premultiplied alpha**: correct fades and transparent edges.
 
 ## 4. The priorities
@@ -2848,7 +2854,27 @@ project refused.
 (`Document::note`), and a change that is not a setting is a step of its own. An animated setting takes a keyframe at the cursor. A
 window follows its effect when the chain is reordered, and closes when the effect goes. Space, undo, redo and save are passed on to the editor.
 
-What is left: the last touches of their animation and of their export, and projects whose plug-ins are not there.
+**Moving settings.** A plug-in that takes changes inside a block gets a number every 64 samples, and a switch or a choice at the very sample
+of its keyframe. VST3 draws a line between two points, while a setting that begins to move has only one: a point is added just before, or the
+plug-in would start moving from its last value, however long ago that was (`vst3_host::steps`).
+
+**The music they hear** (`rveg_audio::fx::Pulse`, `rveg_engine::beats::pulse`). A plug-in is told the tempo, the beat and the bar found in the
+music of the project at that instant, following a tempo that changes, and 120 while no beat was found. It is also told whether it has its time: many
+have a finer way for exports.
+
+**An export with no gap.** A plug-in that falls in the middle of an export is started again and hears once more the eight seconds before
+(`fx::PAST`): its echo and its reverb are there again, and the file is what it would have been. Waiting for one that hangs stops as soon as
+the export is cancelled (`rveg_audio::fx::unless`).
+
+**Those that are not on this computer** (`plugins_ui`, `rveg_engine::plugins`). Once the search is over, a window says which ones a project
+misses. The sound goes through them unchanged, their settings stay in the project, and exports, exports to another program and gathered
+projects say so beforehand. The editor looks again when it comes back to the front: a plug-in just installed takes its place with nothing to do. If the same one is
+there in the other format, it can take the place of the missing one everywhere, with the settings that go by the same name
+(`replace`); VST3 counts everything from 0 to 1, so they are brought to its scale, keyframes included. What it kept beside its settings is left out: the two
+formats do not write it the same way.
+
+One thing is not exact: a setting that changes how late a plug-in is (the size of its window), animated. The plug-in then asks to be started again
+whenever it can, so two exports may differ by a few milliseconds there.
 
 VST is a trademark of Steinberg Media Technologies GmbH.
 
@@ -2859,7 +2885,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), and as version 9 when a plug-in keeps more than its settings (§ 5.18); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), and as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated; otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older

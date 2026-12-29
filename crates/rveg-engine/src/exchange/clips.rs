@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use rveg_audio::fx::unless;
 use rveg_core::i18n::{tr, trc};
 use rveg_core::{Time, tr};
 use rveg_media::convert::{SoundCodec, write_sound};
@@ -57,10 +58,12 @@ pub(super) fn write(p: &Project, rt: &Runtime, folder: &Path, texts: bool, progr
     let own = only(&p, |id| with.contains(&id));
     let s = &p.settings;
     let record = |project: &Project, from: Time, to: Time| {
-        Mix::record(s.sample_rate, s.channels, |write| {
-            render_audio_to(project, rt, from, to, |block| {
-                progress.go_on()?;
-                write(block)
+        unless(&|| progress.is_cancelled(), || {
+            Mix::record(s.sample_rate, s.channels, |write| {
+                render_audio_to(project, rt, from, to, |block| {
+                    progress.go_on()?;
+                    write(block)
+                })
             })
         })
     };

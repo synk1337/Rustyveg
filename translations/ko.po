@@ -5990,6 +5990,10 @@ msgstr "계속하기"
 msgid "Go on editing"
 msgstr "계속 편집하기"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Go on without them"
+msgstr "없이 계속하기"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Go to"
 msgstr "이동"
@@ -9633,6 +9637,10 @@ msgid "Of {n} long video, only what is shown was copied, with {s} s before and a
 msgid_plural "Of {n} long videos, only what is shown was copied, with {s} s before and after."
 msgstr[0] "긴 동영상 {n}개는 보이는 부분만 앞뒤 {s}초와 함께 복사했습니다."
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Off"
+msgstr "꺼짐"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Off the axis"
 msgstr "축에서 벗어남"
@@ -9712,6 +9720,10 @@ msgstr "오래된 사진"
 #: crates/rveg-audio/src/presets.rs
 msgid "Old radio"
 msgstr "옛날 라디오"
+
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "On"
+msgstr "켜짐"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "On another detail of the same object: the size and the rotation are then those of the line between the two, much steadier than those of a single detail"
@@ -10778,6 +10790,10 @@ msgstr "퐁"
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/plugins_ui.rs
 msgid "Plug-ins"
 msgstr "플러그인"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Plug-ins that are not on this computer"
+msgstr "이 컴퓨터에 없는 플러그인"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Plug-ins · {name}"
@@ -12005,6 +12021,10 @@ msgstr "반복"
 #: crates/rveg-audio/src/presets.rs
 msgid "Repeats the sound after a delay: an echo."
 msgstr "지연 후 소리를 반복합니다: 메아리."
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Replace a plug-in"
+msgstr "플러그인 바꾸기"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Replace media file"
@@ -15106,6 +15126,16 @@ msgstr "프로젝트를 아직 폴더에 복사하는 중입니다: Rustyveg을 
 msgid "The project is {length} shorter"
 msgstr "프로젝트가 {length} 짧아졌습니다"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The project misses {n} plug-in…"
+msgid_plural "The project misses {n} plug-ins…"
+msgstr[0] "프로젝트에 없는 플러그인 {n}개…"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The project uses {n} audio plug-in that was not found. The sound goes through it unchanged."
+msgid_plural "The project uses {n} audio plug-ins that were not found. The sound goes through them unchanged."
+msgstr[0] "프로젝트가 찾을 수 없는 오디오 플러그인 {n}개를 사용합니다. 소리는 그대로 통과합니다."
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
 msgstr "프로젝트 미리 보기 (Esc 또는 타임라인 클릭)"
@@ -15235,8 +15265,8 @@ msgid "The sound does not take the speed of its picture: it plays normally, no l
 msgstr "소리가 화면의 속도를 따르지 않습니다. 보통으로 재생되며 더 이상 화면과 맞지 않습니다"
 
 #: crates/rustyveg-app/src/plugins_ui.rs
-msgid "The sound goes through it unchanged. Its settings stay in the project: once it is installed, View → Audio plug-ins → Search again"
-msgstr "소리가 그대로 통과합니다. 설정은 프로젝트에 남아 있습니다. 설치한 뒤 보기 → 오디오 플러그인 → 다시 찾기"
+msgid "The sound goes through it unchanged. Its settings stay in the project: once it is installed, it takes its place again"
+msgstr "소리는 그대로 통과합니다. 설정은 프로젝트에 남아 있어, 설치하면 다시 제자리로 돌아옵니다"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
@@ -15451,6 +15481,10 @@ msgstr "플레어가 빛을 찾는 영역: 끌어서 넓히거나 좁힙니다"
 msgid "Their places stay, to be filled with others"
 msgstr "자리는 남아 다른 클립으로 채울 수 있습니다"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Their settings stay in the project. Once a plug-in is installed, it takes its place again as soon as you come back to the editor."
+msgstr "설정은 프로젝트에 남아 있습니다. 플러그인을 설치하고 편집기로 돌아오면 바로 제자리로 돌아옵니다."
+
 #: crates/rustyveg-app/src/send_ui.rs
 msgid "Their words and their times, in a file that most programs import: they can still be changed"
 msgstr "글과 시간을 대부분의 프로그램이 가져오는 파일에 담습니다. 나중에도 수정할 수 있습니다"
@@ -15634,6 +15668,15 @@ msgstr "이 대상은 더 이상 프로젝트에 없습니다"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "This picture could not be read: {error}"
 msgstr "이 이미지를 읽을 수 없습니다: {error}"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "This plug-in is not copied, it has to be installed on the other computer: {names}"
+msgid_plural "These plug-ins are not copied, they have to be installed on the other computer: {names}"
+msgstr[0] "다음 플러그인은 복사되지 않으니 다른 컴퓨터에 설치해야 합니다: {names}"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "This plug-in is on this computer as {format}. It takes the place of the missing one everywhere in the project, with the settings that both have"
+msgstr "이 플러그인은 이 컴퓨터에 {format} 형식으로 있습니다. 프로젝트 전체에서 없는 플러그인을 대신하며, 둘 다 가진 설정을 이어받습니다"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "This sound cannot be played: {error}"
@@ -16383,6 +16426,14 @@ msgstr "위로"
 #: crates/rustyveg-app/src/app.rs
 msgid "Use a template"
 msgstr "템플릿 사용"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Use its {format} version"
+msgstr "{format} 버전 사용"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Use the one that is here"
+msgstr "여기 있는 것 사용"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Use this template"
@@ -18387,6 +18438,16 @@ msgstr "{maker} 그래픽 카드"
 msgid "{m} min {s} s"
 msgstr "{m}분 {s}초"
 
+#: crates/rveg-engine/src/plugins.rs
+msgid "{names} is not on this computer: the sound will be made without it"
+msgid_plural "{names} are not on this computer: the sound will be made without them"
+msgstr[0] "{names}이(가) 이 컴퓨터에 없어서, 소리는 이것 없이 만들어집니다"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "{names} is on this computer now: the project has it back"
+msgid_plural "{names} are on this computer now: the project has them back"
+msgstr[0] "{names}이(가) 이제 이 컴퓨터에 있어, 프로젝트에서 다시 사용합니다"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{name} (bypassed)"
 msgstr "{name} (바이패스됨)"
@@ -19375,6 +19436,10 @@ msgstr "“{name}”을(를) “{track}”에 녹음했습니다"
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "“{name}” recorded: the clip has {n} takes, choose one in its menu"
 msgstr "“{name}”을(를) 녹음했습니다: 클립에 테이크가 {n}개 있습니다. 메뉴에서 고르세요"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "“{name}” replaced by its {format} version: {kept} of its {all} settings were kept, listen to it"
+msgstr "“{name}”을(를) {format} 버전으로 바꿨습니다. 설정 {all}개 중 {kept}개를 유지했으니 들어 보세요"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” saved among your flares"

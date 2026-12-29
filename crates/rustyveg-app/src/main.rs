@@ -39,6 +39,7 @@ mod gallery;
 mod gather_ui;
 mod gpu;
 mod grip;
+mod hand;
 mod highlights_ui;
 mod icons;
 mod inspector;

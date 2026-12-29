@@ -15,7 +15,8 @@ use rveg_video::Frame;
 
 use crate::app::{FxTarget, State};
 use crate::color_ui::slot;
-use crate::inspector::{half_frame, set_at};
+use crate::hand::Grip;
+use crate::inspector::half_frame;
 use crate::theme;
 
 const THUMB_W: f32 = 112.0;
@@ -73,13 +74,14 @@ impl LookBrowser {
             }
             if let Some(v) = looks::intensity(g, t) {
                 theme::row(ui, tr!("Intensity"), "", |ui| {
-                    let mut v = v;
+                    let id = ui.next_auto_id();
+                    let mut v = crate::hand::value(ui, id.with(0)).unwrap_or(v);
                     let r = crate::grip::slider(ui, &mut v, 0.0..=1.0, |s| s.custom_formatter(|v, _| tr!("{value}%", value = format!("{:.0}", v * 100.0))).custom_parser(|s| s.trim().trim_end_matches('%').trim().replace(',', ".").parse::<f64>().ok().map(|v| v / 100.0)));
-                    if r.changed() {
-                        for l in g.layers.iter_mut().filter(|l| looks::is_look(l)) {
-                            set_at(&mut l.opacity, t, half_frame(rate), v);
+                    for (k, l) in g.layers.iter_mut().filter(|l| looks::is_look(l)).enumerate() {
+                        let grip = Grip { id: id.with(k), t, near: half_frame(rate), held: r.dragged(), at: &crate::hand::along(0.0, 1.0) };
+                        if crate::hand::set(ui, &mut l.opacity, r.changed().then_some(v), grip) {
+                            changed = Some(n_("Look intensity"));
                         }
-                        changed = Some(n_("Look intensity"));
                     }
                     if ui.button(tr!("Remove")).on_hover_text(tr!("Remove the look (its layers)")).clicked() && looks::remove(g) {
                         st.color_layer = st.color_layer.min(g.layers.len());

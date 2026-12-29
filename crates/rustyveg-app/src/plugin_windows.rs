@@ -2,13 +2,14 @@
 //! is done there, which goes into the project as if it had been done in the panel.
 //!
 //! A gesture is one step of the history. What the plug-in keeps beside its settings is known a moment after
-//! it, and joins that step. A setting that is animated takes a keyframe at the cursor.
+//! it, and joins that step. A setting that is animated takes a keyframe at the cursor; while the project plays,
+//! what the hand does is written ([`crate::hand`]).
 
 use std::time::{Duration, Instant};
 
 use eframe::egui;
 use rveg_core::i18n::n_;
-use rveg_core::{ParamSpec, ParamValue, Params, PluginRef, Time, tr};
+use rveg_core::{ParamKind, ParamSpec, ParamValue, Params, PluginRef, Time, tr};
 use rveg_engine::plugins::called;
 use rveg_engine::{Id, Project, edit};
 use rveg_plugins::seats::{self, News};
@@ -16,6 +17,7 @@ use rveg_plugins::{Key, Moved};
 
 use crate::app::{FxTarget, State};
 use crate::color_ui::local_time;
+use crate::hand::{self, Grip};
 use crate::inspector::{half_frame, set_at};
 use crate::keys::Cmd;
 
@@ -26,6 +28,8 @@ const DONE: Duration = Duration::from_millis(400);
 pub struct Windows {
     open: Vec<One>,
     asked: Vec<Asked>,
+    /// A plug-in that is not on this computer, its name, and the one to put in its place.
+    pub swap: Option<(String, String, &'static rveg_plugins::Found)>,
 }
 
 enum Asked {
@@ -45,6 +49,8 @@ struct One {
     held: Vec<&'static str>,
     /// When one last moved that nobody held.
     loose: Option<Instant>,
+    /// Those whose moves are written while the project plays.
+    written: Vec<&'static str>,
     /// Asked to close.
     closing: bool,
     /// Its effect is no longer there: what the window still says is about nothing.
@@ -159,10 +165,39 @@ fn put(fx: &mut PluginRef, specs: &[ParamSpec], (id, v): (&str, Moved), t: Time,
     let Some(spec) = specs.iter().find(|s| s.id == id) else { return };
     match (fx.params.entry(id.to_owned()).or_insert_with(|| spec.default_value()), v) {
         (ParamValue::Float(env), Moved::Number(x)) => set_at(env, t, tolerance, x),
-        (ParamValue::Choice(k), Moved::Choice(x)) => *k = x,
-        (ParamValue::Toggle(on), Moved::On(x)) => *on = x,
+        (value, Moved::Choice(_) | Moved::On(_)) if spec.steps().is_some() => {
+            let k = match v {
+                Moved::Choice(x) => x,
+                v => (v == Moved::On(true)).into(),
+            };
+            let mut env = spec.stepped(Some(value));
+            set_at(&mut env, t, tolerance, k as f32);
+            *value = spec.of_steps(env);
+        }
         _ => {}
     }
+}
+
+/// What a hand does in the window number `k` to a setting that is animated, while the project plays; `v`: its new
+/// value, `None` if it did not move. `false`: it is not such a setting.
+fn write(st: &mut State, ctx: &egui::Context, k: usize, id: &'static str, v: Option<f32>, held: bool) -> bool {
+    let (w, near) = (&st.windows.open[k], half_frame(st.doc.project.settings.frame_rate));
+    let (target, index, seat, t) = (w.target, w.index, w.seat, local_time(st, w.target));
+    let spec = w.chain.get(index).and_then(|fx| rveg_plugins::found(&fx.plugin)).and_then(|f| f.info.params.iter().find(|s| s.id == id));
+    let Some(ParamKind::Float { min, max, .. }) = spec.map(|s| &s.kind) else { return false };
+    let Some(ParamValue::Float(env)) = effect_mut(&mut st.doc.project, target, index).and_then(|fx| fx.params.get_mut(id)) else { return false };
+    if v.is_some() && !(st.playing && env.is_animated()) {
+        return false;
+    }
+    if hand::set(ctx, env, v, Grip { id: egui::Id::unique((seat, id)), t, near, held, at: &hand::along(*min, *max) }) {
+        st.doc.touch();
+    }
+    let written = &mut st.windows.open[k].written;
+    written.retain(|w| *w != id);
+    if held {
+        written.push(id);
+    }
+    true
 }
 
 /// What was being done elsewhere is a step of its own.
@@ -176,21 +211,31 @@ const STEP: &str = n_("Effects");
 
 /// Puts what was done in the windows into the project. Returns the commands whose keys were pressed there.
 pub fn take(st: &mut State, ctx: &egui::Context) -> Vec<Cmd> {
-    let keys = receive(st, seats::news());
-    for w in &mut st.windows.open {
-        match w.loose.map(|t| t.elapsed()) {
-            Some(since) if since >= DONE => {
-                w.loose = None;
-                st.doc.checkpoint(STEP);
+    let keys = receive(st, ctx, seats::news());
+    for k in 0..st.windows.open.len() {
+        let w = &mut st.windows.open[k];
+        let over = w.loose.is_some_and(|t| t.elapsed() >= DONE);
+        if over {
+            w.loose = None;
+        }
+        // A knob that is held still is held all the same.
+        let (free, here) = (w.loose.is_some(), !w.gone);
+        for id in w.written.clone() {
+            let held = free || st.windows.open[k].held.contains(&id);
+            if !(here && write(st, ctx, k, id, None, held)) {
+                st.windows.open[k].written.retain(|w| *w != id);
             }
-            Some(since) => ctx.request_repaint_after(DONE - since),
-            None => {}
+        }
+        if over {
+            st.doc.checkpoint(STEP);
+        } else if let Some(t) = st.windows.open[k].loose {
+            ctx.request_repaint_after(DONE.saturating_sub(t.elapsed()));
         }
     }
     keys
 }
 
-fn receive(st: &mut State, all: Vec<(u32, News)>) -> Vec<Cmd> {
+fn receive(st: &mut State, ctx: &egui::Context, all: Vec<(u32, News)>) -> Vec<Cmd> {
     let mut keys = Vec::new();
     for (seat, news) in all {
         let Some(k) = st.windows.open.iter().position(|w| w.seat == seat) else { continue };
@@ -205,6 +250,9 @@ fn receive(st: &mut State, all: Vec<(u32, News)>) -> Vec<Cmd> {
         match news {
             News::Closed(why) => {
                 crate::robot::note(&format!("the window of {name} closes: {why:?}"));
+                for id in if there { w.written.clone() } else { Vec::new() } {
+                    write(st, ctx, k, id, None, false);
+                }
                 let w = st.windows.open.remove(k);
                 if !(w.held.is_empty() && w.loose.is_none()) {
                     st.doc.checkpoint(STEP);
@@ -235,14 +283,19 @@ fn receive(st: &mut State, all: Vec<(u32, News)>) -> Vec<Cmd> {
                 if alone {
                     settle(st);
                 }
-                if let Some(fx) = effect_mut(&mut st.doc.project, target, index) {
+                let written = matches!(v, Moved::Number(x) if write(st, ctx, k, id, Some(x), true));
+                if let Some(fx) = effect_mut(&mut st.doc.project, target, index).filter(|_| !written) {
                     put(fx, specs, (id, v), t, tolerance);
                     st.doc.touch();
                 }
             }
             News::End(id) => {
                 w.held.retain(|h| *h != id);
-                if w.held.is_empty() {
+                let over = w.held.is_empty();
+                if w.written.contains(&id) {
+                    write(st, ctx, k, id, None, false);
+                }
+                if over {
                     st.doc.checkpoint(STEP);
                 }
             }
@@ -303,7 +356,7 @@ pub fn follow(st: &mut State, main: crate::windows::Handle) {
                 if let Some(seat) = seats::open(owner(target), index, &fx.plugin, &params, local_time(st, target), &title(st, target, fx), main.raw()) {
                     crate::robot::note(&format!("the window of {} opens", fx.name));
                     let (timeline, chain) = (st.doc.project.open_timeline, chain.clone());
-                    st.windows.open.push(One { seat, target, index, timeline, chain, held: Vec::new(), loose: None, closing: false, gone: false });
+                    st.windows.open.push(One { seat, target, index, timeline, chain, held: Vec::new(), loose: None, written: Vec::new(), closing: false, gone: false });
                 }
             }
         }
@@ -333,24 +386,21 @@ pub fn follow(st: &mut State, main: crate::windows::Handle) {
 
 #[cfg(test)]
 mod tests {
-    use rveg_core::{Chunk, Envelope, ParamValues};
+    use rveg_core::{Chunk, Curve, Envelope, ParamValues};
     use rveg_engine::Document;
 
     use super::*;
 
-    const WARM: &str = "clap:test.warm";
+    use crate::plugins_ui::made_up::{self, WARM};
 
     /// A project whose master has two effects, the window of the second one being open.
     fn state() -> State {
-        let setting = |id: u32, name: &str, steps: u32| serde_json::json!({ "id": id, "name": name, "group": "", "unit": "", "min": 0.0, "max": 1.0, "default": 0.5, "steps": steps, "choices": [] });
-        let card = serde_json::json!({ "key": "test.warm", "name": "Warm", "vendor": "", "version": "", "kinds": [], "settings": [setting(1, "Heat", 0), setting(2, "Glow", 0)], "window": true });
-        let library = serde_json::json!({ "path": "nowhere/warm.clap", "stamp": [0, 0], "cards": [card], "troubles": [] });
-        rveg_plugins::publish(&serde_json::from_value(serde_json::json!({ "version": 0, "folders": [], "libraries": [library] })).unwrap());
+        made_up::are_here();
         let mut st = State::open(Document::new(Project::default()), None);
         let warm = rveg_engine::plugins::fresh(&rveg_plugins::found(WARM).unwrap().info);
         st.doc.edit("start", |p| p.master_fx = vec![PluginRef::new("rveg.reverb", Default::default()), warm]);
         let chain = st.doc.project.master_fx.clone();
-        st.windows.open.push(One { seat: 7, target: FxTarget::Master, index: 1, timeline: None, chain, held: Vec::new(), loose: None, closing: false, gone: false });
+        st.windows.open.push(One { seat: 7, target: FxTarget::Master, index: 1, timeline: None, chain, held: Vec::new(), loose: None, written: Vec::new(), closing: false, gone: false });
         st
     }
 
@@ -359,7 +409,7 @@ mod tests {
     }
 
     fn told(st: &mut State, news: impl IntoIterator<Item = News>) {
-        receive(st, news.into_iter().map(|n| (7, n)).collect());
+        receive(st, &egui::Context::default(), news.into_iter().map(|n| (7, n)).collect());
     }
 
     fn kept(n: u8, acted: bool) -> News {
@@ -419,6 +469,56 @@ mod tests {
         told(&mut st, [News::Begin("1"), News::Value("1", Moved::Number(0.9)), News::Value("1", Moved::Number(0.2)), News::End("1")]);
         let Some(ParamValue::Float(heat)) = warm(&st).params.get("1") else { panic!() };
         assert_eq!(heat.keys().iter().map(|k| (k.time.seconds(), k.value)).collect::<Vec<_>>(), [(0.0, 0.0), (2.0, 0.2), (4.0, 1.0)]);
+    }
+
+    #[test]
+    fn a_switch_that_is_animated_takes_one_too() {
+        let mut st = state();
+        told(&mut st, [News::Value("3", Moved::On(true))]);
+        assert_eq!(warm(&st).params["3"], ParamValue::Toggle(true), "it is not animated");
+        let spec = &rveg_plugins::found(WARM).unwrap().info.params[2];
+        let mut fan = spec.stepped(Some(&ParamValue::Toggle(false)));
+        edit::animate(&mut fan, Time::ZERO);
+        st.doc.edit("animated", |p| drop(p.master_fx[1].params.insert("3".into(), spec.of_steps(fan))));
+        for (t, on) in [(1.0, true), (2.0, false)] {
+            st.cursor = Time::from_seconds(t);
+            told(&mut st, [News::Value("3", Moved::On(on))]);
+        }
+        let ParamValue::Float(fan) = &warm(&st).params["3"] else { panic!() };
+        assert_eq!(fan.keys().iter().map(|k| (k.time.seconds(), k.value, k.curve)).collect::<Vec<_>>(), [(0.0, 0.0, Curve::Hold), (1.0, 1.0, Curve::Hold), (2.0, 0.0, Curve::Hold)]);
+    }
+
+    #[test]
+    fn what_a_hand_does_while_the_project_plays_is_written_in_one_step() {
+        let (mut st, ctx) = (state(), egui::Context::default());
+        let heat = Envelope::from_keys([(0.0, 0.0), (10.0, 0.0)].map(|(t, v)| rveg_core::Keyframe::at(t, v, Curve::Linear)));
+        st.doc.edit("animated", |p| drop(p.master_fx[1].params.insert("1".into(), ParamValue::Float(heat))));
+        let (before, steps) = (st.doc.project.clone(), st.doc.history.len());
+        st.playing = true;
+        hand::playing(&ctx, true);
+        let play = |st: &mut State, from: f64, to: f64, news: &dyn Fn(f64) -> Option<News>| {
+            for i in 0..=((to - from) * 60.0) as usize {
+                let t = from + i as f64 / 60.0;
+                st.cursor = Time::from_seconds(t);
+                receive(st, &ctx, news(t).into_iter().map(|n| (7, n)).collect());
+                take(st, &ctx);
+            }
+        };
+        told(&mut st, [News::Begin("1")]);
+        // It turns for a second, stays held without a word for another, and is let go.
+        play(&mut st, 1.0, 2.0, &|t| Some(News::Value("1", Moved::Number((t - 1.0) as f32))));
+        play(&mut st, 2.0, 3.0, &|_| None);
+        assert_eq!(st.doc.history.len(), steps, "still going");
+        receive(&mut st, &ctx, vec![(7, News::End("1"))]);
+        take(&mut st, &ctx);
+        play(&mut st, 3.0, 4.0, &|_| None);
+        assert_eq!(st.doc.history.len(), steps + 1);
+        let ParamValue::Float(heat) = &warm(&st).params["1"] else { panic!() };
+        let at = |t: f64| (heat.value_at(Time::from_seconds(t)) * 100.0).round();
+        assert_eq!([0.5, 1.5, 1.9, 2.5, 2.98, 3.5].map(at), [0.0, 50.0, 90.0, 100.0, 100.0, 0.0]);
+        assert!(heat.keys().len() <= 7, "{:?}", heat.keys());
+        st.doc.undo();
+        assert_eq!(st.doc.project, before);
     }
 
     #[test]

@@ -117,7 +117,7 @@ fn what_is_not_a_setting_is_kept_and_played_elsewhere() {
         let render = |state: Option<&Chunk>, values: &ParamValues| {
             let mut fx = processor(f, 2);
             let p = Params::new(f.info.params, values).with(state);
-            let ctx = AudioContext { sample_rate: RATE, time: Time::ZERO };
+            let ctx = AudioContext::new(RATE, Time::ZERO);
             fx.prepare(&p, &ctx);
             let mut b = sound.clone();
             fx.process(&mut b, &p, &ctx);
@@ -215,7 +215,7 @@ impl Player {
                     Err(mpsc::TryRecvError::Disconnected) => return,
                 }
                 let p = Params::new(f.info.params, &now.0).with(now.1.as_ref());
-                let ctx = AudioContext { sample_rate: RATE, time: Time::from_samples(at, RATE) };
+                let ctx = AudioContext::new(RATE, Time::from_samples(at, RATE));
                 fx.placed(owner, 0);
                 fx.prepare(&p, &ctx);
                 let mut b = AudioBuffer::from_channels(vec![vec![0.1; 480]; 2]);

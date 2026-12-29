@@ -2,17 +2,17 @@
 //! processor ([`Voice`]) sends the sound to its program and takes it back.
 //!
 //! While someone listens, a plug-in that is not ready yet, or late, lets the sound through unchanged; an
-//! export waits for it. One that is given up lets it through as well, and it is written down
+//! export waits for it, and gives one that falls what it had heard again. One that is given up lets it through as well, and it is written down
 //! ([`troubles_since`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use rveg_audio::fx::listened_to;
+use rveg_audio::fx::{given_up, listened_to};
 use rveg_audio::{AudioBuffer, AudioContext, AudioFx, AudioProcessor};
 use rveg_core::{Chunk, ParamKind, ParamSpec, ParamValue, Params, PluginInfo, Time, tr};
 
@@ -133,11 +133,14 @@ impl AudioFx for Fx {
 
 /// The number that the plug-in is given for a value of the project.
 fn number(s: &Setting, v: &ParamValue, t: Time) -> Option<f64> {
+    let place = |k: f64| s.min + (s.max - s.min) * k / f64::from(s.steps.max(1));
     let v = match v {
+        // One of its choices, that is animated: held from one keyframe to the next.
+        ParamValue::Float(env) if !s.choices.is_empty() => place(env.held_at(t).round().into()),
         ParamValue::Float(env) => env.value_at(t).into(),
         ParamValue::Placed(v) => (*v).into(),
         ParamValue::Toggle(on) => if *on { s.max } else { s.min },
-        ParamValue::Choice(k) => s.min + (s.max - s.min) * f64::from(*k) / f64::from(s.steps.max(1)),
+        ParamValue::Choice(k) => place((*k).into()),
         _ => return None,
     };
     v.is_finite().then(|| v.clamp(s.min, s.max))
@@ -205,7 +208,33 @@ const LOST: Duration = Duration::from_secs(5);
 const EXACT: Duration = Duration::from_secs(60);
 const START: Duration = Duration::from_secs(90);
 /// A setting that moves takes a value every so many samples.
-const STEP: usize = 64;
+pub(crate) const STEP: usize = 64;
+/// When nobody listens, the last seconds that a plug-in heard are kept: started again, it hears them again, and
+/// what lasts in it (an echo, a reverb, how loud it was) goes on.
+const PAST: usize = 8;
+/// How often one that keeps us waiting is asked whether anybody still wants it.
+const SLICE: Duration = Duration::from_millis(50);
+
+/// What `wait` gives, for that long at most, unless nobody wants it any more.
+fn patiently<T>(most: Duration, mut wait: impl FnMut(Duration) -> Option<T>) -> Option<T> {
+    let end = Instant::now() + most;
+    loop {
+        let left = end.saturating_duration_since(Instant::now());
+        let got = wait(left.min(SLICE));
+        if got.is_some() || left.is_zero() || given_up() {
+            return got;
+        }
+    }
+}
+
+/// The next one of `from`, or that there will be none.
+fn next<T>(from: &Receiver<T>, most: Duration) -> Result<T, RecvTimeoutError> {
+    let one = |wait| match from.recv_timeout(wait) {
+        Err(RecvTimeoutError::Timeout) => None,
+        other => Some(other),
+    };
+    patiently(most, one).unwrap_or(Err(RecvTimeoutError::Timeout))
+}
 
 /// A plug-in at work in a chain.
 pub struct Voice {
@@ -228,6 +257,10 @@ pub struct Voice {
     /// The window that shows its plug-in, and when it was looked for.
     window: Option<Attached>,
     looked: Option<u32>,
+    /// What it heard last, when nobody listens.
+    past: VecDeque<(AudioContext, AudioBuffer)>,
+    /// It was just started: it has not heard it.
+    fresh: bool,
 }
 
 /// Where it is.
@@ -271,7 +304,7 @@ impl Voice {
         let door = found.door();
         // It starts while the rest gets ready.
         door.open();
-        Voice { found, door, sound: Sound { rate, channels, live: false }, at: At::Closed, told: HashMap::new(), late: 0, anew: false, number: 0, owed: None, state: None, place: None, window: None, looked: None }
+        Voice { found, door, sound: Sound { rate, channels, live: false }, at: At::Closed, told: HashMap::new(), late: 0, anew: false, number: 0, owed: None, state: None, place: None, window: None, looked: None, past: VecDeque::new(), fresh: false }
     }
 
     fn out(&mut self, why: &str) {
@@ -320,8 +353,8 @@ impl Voice {
                 At::Playing(_) => return,
                 At::Out(chances) if *chances == self.door.chances() => return,
                 At::Out(_) => self.at = At::Closed,
-                At::Closed => match self.door.program(if live { Duration::ZERO } else { START }) {
-                    None if live => return,
+                At::Closed => match if live { self.door.program(Duration::ZERO) } else { patiently(START, |wait| self.door.program(wait)) } {
+                    None if live || given_up() => return,
                     None => self.out(tr!("it no longer answers")),
                     Some(Err(why)) => self.out(&why),
                     Some(Ok(program)) => {
@@ -353,16 +386,16 @@ impl Voice {
                     }
                 },
                 At::Starting(line, answer) => {
-                    let got = if live { answer.try_recv() } else { answer.recv_timeout(START).map_err(|e| if e == RecvTimeoutError::Timeout { TryRecvError::Empty } else { TryRecvError::Disconnected }) };
+                    let got = if live { answer.try_recv() } else { next(answer, START).map_err(|e| if e == RecvTimeoutError::Timeout { TryRecvError::Empty } else { TryRecvError::Disconnected }) };
                     match got {
                         Ok(Answer::Started(late)) => {
                             let At::Starting(line, _) = std::mem::replace(&mut self.at, At::Closed) else { return };
                             self.at = At::Playing(line);
-                            (self.late, self.anew, self.owed) = (late as usize, false, None);
+                            (self.late, self.anew, self.owed, self.fresh) = (late as usize, false, None, true);
                         }
                         Ok(Answer::Failed(why)) => self.out(&why),
                         Ok(_) => self.out(tr!("an unexpected answer")),
-                        Err(TryRecvError::Empty) if live || line.program.is_busy() => return,
+                        Err(TryRecvError::Empty) if live || given_up() || line.program.is_busy() => return,
                         Err(TryRecvError::Empty) => {
                             line.program.end();
                             self.fell(tr!("it no longer answers"));
@@ -382,8 +415,26 @@ impl Voice {
         let mut changes = Vec::new();
         for (id, v) in p.values() {
             let Some(s) = self.found.setting(id) else { continue };
-            let moves = matches!(v, ParamValue::Float(env) if env.is_animated());
-            for at in (0..frames).step_by(if moves { STEP } else { frames.max(1) }) {
+            let every = |step: usize| (0..frames).step_by(step).collect::<Vec<usize>>();
+            let instants = match v {
+                // Nothing between two of its choices: at the very sample of each keyframe.
+                ParamValue::Float(env) if env.is_animated() && !s.choices.is_empty() => {
+                    let start = ctx.time.to_samples(ctx.sample_rate);
+                    let of = |t: Time| {
+                        let n = t.to_samples(ctx.sample_rate);
+                        n + i64::from(Time::from_samples(n, ctx.sample_rate) < t) - start
+                    };
+                    [0].into_iter().chain(env.keys().iter().filter_map(|k| usize::try_from(of(k.time)).ok()).filter(|n| (1..frames).contains(n))).collect()
+                }
+                // Up to the last sample: it does not wait for the next block to go on.
+                ParamValue::Float(env) if env.is_animated() => {
+                    let mut all = every(STEP);
+                    all.extend(frames.checked_sub(1).filter(|n| n % STEP != 0));
+                    all
+                }
+                _ => every(frames.max(1)),
+            };
+            for at in instants {
                 let Some(value) = number(s, v, ctx.time + Time::from_samples(at as i64, ctx.sample_rate)) else { continue };
                 if self.told.insert(s.id, value) != Some(value) {
                     changes.push(Change { at: at as u32, setting: s.id, value });
@@ -436,13 +487,13 @@ impl Voice {
         self.number = self.number.wrapping_add(1);
         let start = ctx.time.to_samples(ctx.sample_rate);
         // The sound itself goes, and comes back: on the way it is nowhere else.
-        let block = Block { voice: line.voice, number: self.number, anew: std::mem::take(&mut self.anew), start, changes, sound: std::mem::take(buf), ..Block::default() };
+        let block = Block { voice: line.voice, number: self.number, anew: std::mem::take(&mut self.anew), start, pulse: ctx.pulse, changes, sound: std::mem::take(buf), ..Block::default() };
         let sent = line.program.play(&block);
         *buf = block.sound;
         if !sent {
             return Went::Fell(line.program.fall().to_string());
         }
-        match line.from.recv_timeout(if self.sound.live { LIVE } else { EXACT }) {
+        match if self.sound.live { line.from.recv_timeout(LIVE) } else { next(&line.from, EXACT) } {
             Ok(b) if b.failed || b.number != self.number || b.sound.frames() != buf.frames() || b.sound.channels() != buf.channels() => {
                 self.out(tr!("it could not work on this sound"));
                 Went::Through
@@ -451,7 +502,7 @@ impl Voice {
                 (*buf, self.late) = (b.sound, b.late as usize);
                 Went::Through
             }
-            Err(RecvTimeoutError::Timeout) if self.sound.live => {
+            Err(RecvTimeoutError::Timeout) if self.sound.live || given_up() => {
                 self.owed = Some((1, Instant::now()));
                 Went::Late
             }
@@ -462,13 +513,43 @@ impl Voice {
             Err(RecvTimeoutError::Disconnected) => Went::Fell(line.program.fall().to_string()),
         }
     }
+
+    /// Started again on the way, it hears again what it had heard, that nobody else does: what comes next is as if
+    /// it had never fallen. `false`: it fell again.
+    fn hear_again(&mut self, p: &Params) -> bool {
+        if !std::mem::take(&mut self.fresh) {
+            return true;
+        }
+        let past = std::mem::take(&mut self.past);
+        let mut fell = None;
+        for (ctx, sound) in &past {
+            if !matches!(self.at, At::Playing(_)) || given_up() {
+                break;
+            }
+            if let Went::Fell(why) = self.play(&mut sound.clone(), p, ctx) {
+                fell = Some(why);
+                break;
+            }
+        }
+        self.past = past;
+        fell.map(|why| self.fell(&why)).is_none()
+    }
+
+    /// What it has just heard, for [`Voice::hear_again`].
+    fn remember(&mut self, ctx: &AudioContext, sound: AudioBuffer) {
+        self.past.push_back((*ctx, sound));
+        let mut much: usize = self.past.iter().map(|(_, b)| b.frames()).sum();
+        while much > PAST * self.sound.rate as usize {
+            much -= self.past.pop_front().map_or(much, |(_, b)| b.frames());
+        }
+    }
 }
 
 impl AudioProcessor for Voice {
     fn prepare(&mut self, p: &Params, ctx: &AudioContext) {
         self.sound.live = listened_to();
         self.look();
-        self.get_ready(p, ctx.time);
+        self.get_ready(p, self.past.front().map_or(ctx.time, |(first, _)| first.time));
     }
 
     fn placed(&mut self, owner: u64, index: usize) {
@@ -479,13 +560,27 @@ impl AudioProcessor for Voice {
 
     fn process(&mut self, buf: &mut AudioBuffer, p: &Params, ctx: &AudioContext) {
         self.look();
+        let goes_on = |(before, b): &(AudioContext, AudioBuffer)| before.time.to_samples(ctx.sample_rate) + b.frames() as i64 == ctx.time.to_samples(ctx.sample_rate);
+        if self.sound.live || !self.past.back().is_some_and(goes_on) {
+            self.past.clear();
+        }
+        let sound = (!self.sound.live).then(|| buf.clone());
         for _ in 0..3 {
-            self.get_ready(p, ctx.time);
+            self.get_ready(p, self.past.front().map_or(ctx.time, |(first, _)| first.time));
             if !matches!(self.at, At::Playing(_)) {
                 return;
             }
+            if !self.hear_again(p) || !matches!(self.at, At::Playing(_)) {
+                continue;
+            }
             match self.play(buf, p, ctx) {
-                Went::Through | Went::Late => return,
+                Went::Through => {
+                    if let Some(sound) = sound {
+                        self.remember(ctx, sound);
+                    }
+                    return;
+                }
+                Went::Late => return,
                 Went::Fell(why) => self.fell(&why),
             }
         }
@@ -493,6 +588,7 @@ impl AudioProcessor for Voice {
 
     fn reset(&mut self) {
         self.anew = true;
+        self.past.clear();
     }
 
     fn latency(&self) -> usize {

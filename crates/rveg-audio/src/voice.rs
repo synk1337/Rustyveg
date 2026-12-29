@@ -889,7 +889,7 @@ pub(crate) mod tests {
             let at = out[0].len();
             let to = (at + parts.next().unwrap()).min(sides[0].len());
             let mut buf = AudioBuffer::from_channels(sides.iter().map(|s| s[at..to].to_vec()).collect());
-            fx.process(&mut buf, &params, &AudioContext { sample_rate: rate, time: Time::ZERO });
+            fx.process(&mut buf, &params, &AudioContext::new(rate, Time::ZERO));
             out.iter_mut().enumerate().for_each(|(c, out)| out.extend_from_slice(buf.channel(c)));
         }
         out.iter_mut().for_each(|o| drop(o.drain(..late)));

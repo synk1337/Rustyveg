@@ -169,6 +169,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   Pan/Crop move with the edge.
 - **Ramps that do what they say**: linear, smooth, fast or slow, the speed follows the very line you
   see on the clip, as smooth on the way down as on the way up. Older projects keep their timing to the frame.
+- **Animate by hand, while it plays** *(next version)*: give a setting a keyframe, press play and move its slider. What your
+  hand does is written down, with as few keyframes as it takes. Switches and lists can be animated too.
 - **Moves by one pixel**: points, keyframes, clip edges, frames and sliders follow the mouse at
   once, from the exact spot you took them. Prefer a little resistance against moves by accident? One box in the Edit menu.
 - **Sounds go anywhere** *(next version)*: a picture moves from frame to frame, a sound does not have to. Its place, its
@@ -192,7 +194,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   voice, then comes back. Move, cut or record a voice, and it follows. No points to place, and nothing sent: your computer listens.
 - **Your own audio plug-ins, VST3 and CLAP** *(next version)*: the effects already on your computer are in the list with ours, and open
   in their own window, with their real buttons. What you do there is saved in the project, can be animated, and is undone like the rest.
-  Each library runs in a program of its own: if one crashes, your edit goes on.
+  They follow the beats found in your music. Each library runs in a program of its own: if one crashes, your edit goes on. If one is
+  not on this computer, the editor says so when the project opens, and gives it its place back once it is installed.
 - **The right loudness for YouTube, podcasts or the television** *(next version)*: one box, and the whole edit is measured and
   brought to the level they expect, without distortion. You hear it at once, and a graph shows where it is too quiet.
 - Titles with your own fonts, animated by letter, word or line. SRT and VTT files are read too.
@@ -309,10 +312,10 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Buses: several tracks under one volume and the same effects *(next version)*
 - [x] Music that lowers itself when someone speaks *(next version)*
 - [x] Loudness standards for the web and television *(next version)*
-- [ ] VST3 and CLAP plug-ins
+- [x] VST3 and CLAP plug-ins *(next version)*
   - [x] Used as effects, each library in a program of its own *(next version)*
   - [x] Their own windows, and all that they keep saved in the project *(next version)*
-  - [ ] The last touches of their animation and of their export
+  - [x] Animated to the last switch, with the tempo of the music, and exported without a gap *(next version)*
 
 #### 0.13 · The basics, all of them
 - [ ] Paste only what you choose from a clip, and turn a clip off without deleting it

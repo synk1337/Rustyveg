@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 use rveg_core::tr;
 use rveg_media::VideoCodec;
@@ -16,6 +16,7 @@ use super::{Media, Source, clips, write_capcut, write_fcp7, write_fcpx, write_ot
 use crate::document::write_atomic;
 use crate::export::{Progress, Render};
 use crate::model::{Id, MediaSource, Project};
+use crate::plugins;
 use crate::runtime::Runtime;
 
 /// What to write, and where.
@@ -79,11 +80,12 @@ pub fn send(p: &Project, rt: &Runtime, to: &Sending, progress: &Progress, step: 
 }
 
 fn make(p: &Project, rt: &Runtime, to: &Sending, folder: &Path, progress: &Progress, step: &(dyn Fn(usize, usize) + Sync), render: &Render) -> Result<Written, String> {
+    let started = Instant::now();
     let p = settled(p, rt);
     progress.go_on()?;
     if to.form == Form::Clips {
         let files = clips::write(&p, rt, &to.to, to.texts, progress, render)?;
-        return Ok(Written { rendered: files.len(), folder: Some(to.to.clone()), files, left: Default::default() });
+        return Ok(Written { rendered: files.len(), folder: Some(to.to.clone()), files, left: Default::default(), plugins: plugins::told_since(&p, started) });
     }
     let base = to.base.as_deref();
     let can = Skills { texts: to.form.skills().texts && to.texts, ..to.form.skills() };
@@ -98,13 +100,14 @@ fn make(p: &Project, rt: &Runtime, to: &Sending, folder: &Path, progress: &Progr
     };
     let (mut d, facts) = said(&p, &HashMap::new(), step);
     progress.go_on()?;
-    let mut out = Written { files: Vec::new(), left: Default::default(), rendered: 0, folder: None };
+    let mut out = Written { files: Vec::new(), left: Default::default(), rendered: 0, folder: None, plugins: Vec::new() };
     if to.render && to.form.renders() {
         let how = Baking { can: &can, movie: to.program.movie(), folder, progress, render };
         let baked = bake(&p, rt, &facts, &d.poor, &how)?;
         if !baked.files.is_empty() {
             d = said(&baked.project, &baked.facts, &|_, _| {}).0;
             (out.rendered, out.folder) = (baked.files.len(), Some(folder.to_owned()));
+            out.plugins = plugins::told_since(&p, started);
         }
     }
     // The blur of the whole project is on what is rendered only.

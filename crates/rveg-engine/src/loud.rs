@@ -7,12 +7,14 @@
 //! another timeline, a timeline sounds as it was mixed: only the outer one is brought to its level.
 
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::Hasher;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
+use rveg_audio::fx::unless;
 use rveg_audio::loud::{Fitted, Heard, Leveler, MOST_GAIN, Meter};
 use rveg_audio::AudioBuffer;
 use rveg_core::Time;
@@ -115,11 +117,14 @@ pub fn listen(project: &Project, rt: &Runtime, start: Time, end: Time, go: &(dyn
     let from = if voices_first.into_inner() { 0.5 } else { 0.0 };
     let s = &project.settings;
     let mut meter = Meter::new(s.sample_rate, s.channels);
-    let (all, mut done) = ((end - start).to_samples(s.sample_rate).max(1) as f32, 0);
-    render_audio_to(&as_mixed(&spoken), &voices, start, end, |block| {
-        meter.push(block);
-        done += block.frames();
-        if go(from + (1.0 - from) * done as f32 / all) { Ok(()) } else { Err(()) }
+    let (all, done) = ((end - start).to_samples(s.sample_rate).max(1) as f32, Cell::new(0));
+    let on = || go(from + (1.0 - from) * done.get() as f32 / all);
+    unless(&|| !on(), || {
+        render_audio_to(&as_mixed(&spoken), &voices, start, end, |block| {
+            meter.push(block);
+            done.set(done.get() + block.frames());
+            if on() { Ok(()) } else { Err(()) }
+        })
     })
     .ok()?;
     Some(meter.finish())

@@ -22,6 +22,12 @@ pub const PATIENT: &str = "none hangs";
 /// The same, and their windows do things by themselves, at random.
 pub const RESTLESS: &str = "none hangs, all are restless";
 
+/// The first one says what it is told of the music instead of playing it: the tempo, the beat, the beats of a bar, and
+/// whether it has all its time.
+pub const TELLS: &str = "the first one tells";
+/// The one that falls does so once for each file of this name: it makes it. Without it, each time.
+pub const ONCE: &str = "RUSTYVEG_PLUGIN_TOY_ONCE";
+
 /// Proof that it was asked for.
 #[derive(Clone, Copy)]
 pub struct Toy(());
@@ -140,6 +146,10 @@ struct Core {
     late: usize,
     behind: Vec<VecDeque<f32>>,
     heard: u64,
+    rate: f64,
+    offline: bool,
+    /// The tempo, the beat and the beats of a bar, at the first sample of what it is given.
+    music: [f64; 3],
 }
 
 impl Core {
@@ -147,7 +157,7 @@ impl Core {
         if does == Does::Fragile {
             fall();
         }
-        Core { does, values: Arc::default(), late: 0, behind: Vec::new(), heard: 0 }
+        Core { does, values: Arc::default(), late: 0, behind: Vec::new(), heard: 0, rate: 0.0, offline: false, music: [0.0; 3] }
     }
 
     fn get(&self, id: u32) -> f64 {
@@ -178,10 +188,19 @@ impl Core {
     /// As many channels as [`Core::sizes`] says, of `n` samples each.
     unsafe fn play(&mut self, ins: &[*mut f32], outs: &[*mut f32], from: usize, to: usize) {
         self.heard += (to - from) as u64;
+        let told = std::env::var_os(TOY);
+        if self.does == Does::Gain && told.as_ref().is_some_and(|v| v == TELLS) {
+            let [tempo, beat, bar] = self.music;
+            for i in from..to {
+                let x = [tempo, beat + i as f64 / self.rate * tempo / 60.0, bar, f64::from(u8::from(self.offline))][i % 4];
+                outs.iter().for_each(|out| unsafe { out.add(i).write(x as f32) });
+            }
+            return;
+        }
         if self.heard > 2000 {
             match self.does {
-                Does::Falls => fall(),
-                Does::Hangs if std::env::var_os(TOY).is_none_or(|v| v != PATIENT && v != RESTLESS) => loop {
+                Does::Falls if std::env::var_os(ONCE).is_none_or(|file| std::fs::File::create_new(file).is_ok()) => fall(),
+                Does::Hangs if told.is_none_or(|v| v != PATIENT && v != RESTLESS) => loop {
                     std::thread::sleep(std::time::Duration::from_secs(1));
                 },
                 _ => {}
@@ -313,8 +332,10 @@ unsafe extern "C" fn create(_: *const clap::Factory, host: *const clap::Host, id
         // SAFETY: made below, for the last time.
         drop(unsafe { Box::from_raw((*plugin).data.cast::<Clap>()) });
     }
-    unsafe extern "C" fn activate(plugin: *const clap::Plugin, _: f64, _: u32, _: u32) -> clap::Yes {
-        lock(&unsafe { made(plugin) }.core).start();
+    unsafe extern "C" fn activate(plugin: *const clap::Plugin, rate: f64, _: u32, _: u32) -> clap::Yes {
+        let mut core = lock(&unsafe { made(plugin) }.core);
+        core.rate = rate;
+        core.start();
         1
     }
     unsafe extern "C" fn nothing(_: *const clap::Plugin) {}
@@ -399,6 +420,10 @@ unsafe extern "C" fn clap_process(plugin: *const clap::Plugin, process: *const c
         };
         let (ins, outs) = (channels(p.inputs, p.inputs_count), channels(p.outputs, p.outputs_count));
         let (mut next, mut core) = (0, lock(&toy.core));
+        let t = &*p.transport;
+        // The start of the bar is one, and the beat is in it.
+        let right = t.bar_start <= t.beats && t.bar_start == (t.bar_number as f64 * f64::from(t.signature_num) * clap::ONE) as i64;
+        core.music = [t.tempo, t.beats as f64 / clap::ONE, if right { t.signature_num.into() } else { -1.0 }];
         tell(toy, p.out_events);
         for i in 0..p.frames {
             follow(toy, p.in_events, &mut next, i);
@@ -478,11 +503,17 @@ unsafe extern "C" fn extension(plugin: *const clap::Plugin, id: *const c_char) -
     static PARAMS: clap::PluginParams = clap::PluginParams { count: Some(count), info: Some(info), value: Some(value), to_text: Some(to_text), from_text: Some(from_text), flush: Some(flush) };
     static PORTS: clap::PluginPorts = clap::PluginPorts { count: Some(ports), get: Some(port) };
     static LATE: clap::PluginLatency = clap::PluginLatency { get: Some(late) };
+    unsafe extern "C" fn render(plugin: *const clap::Plugin, mode: i32) -> clap::Yes {
+        lock(&unsafe { made(plugin) }.core).offline = mode == clap::RENDER_OFFLINE;
+        1
+    }
+    static RENDER: clap::PluginRender = clap::PluginRender { has_hard_realtime_requirement: None, set: Some(render) };
     match unsafe { CStr::from_ptr(id) } {
         id if id == clap::PARAMS => std::ptr::from_ref(&PARAMS).cast(),
         id if id == clap::AUDIO_PORTS => std::ptr::from_ref(&PORTS).cast(),
         id if id == clap::LATENCY => std::ptr::from_ref(&LATE).cast(),
         id if id == clap::STATE => std::ptr::from_ref(&STATE).cast(),
+        id if id == clap::RENDER => std::ptr::from_ref(&RENDER).cast(),
         id if id == clap::GUI && unsafe { made(plugin) }.does != Does::Side => std::ptr::from_ref(&CLAP_WINDOW).cast(),
         _ => std::ptr::null(),
     }
@@ -820,7 +851,9 @@ static PROCESSOR: vst3::Processor = {
     unsafe extern "system" fn late(at: *mut c_void) -> u32 {
         lock(&unsafe { Play::inside(at) }.core).late as u32
     }
-    unsafe extern "system" fn setup(_: *mut c_void, _: *mut vst3::Setup) -> i32 {
+    unsafe extern "system" fn setup(at: *mut c_void, setup: *mut vst3::Setup) -> i32 {
+        let (mut core, setup) = (lock(&unsafe { Play::inside(at) }.core), unsafe { &*setup });
+        (core.rate, core.offline) = (setup.rate, setup.mode == vst3::OFFLINE);
         vst3::OK
     }
     unsafe extern "system" fn processing(_: *mut c_void, _: u8) -> i32 {
@@ -832,6 +865,9 @@ static PROCESSOR: vst3::Processor = {
             let channels = |b: *mut vst3::BusBuffers, n: i32| -> Vec<*mut f32> {
                 (0..n as usize).flat_map(|i| (0..(*b.add(i)).channels as usize).map(move |c| *(*b.add(i)).buffers.add(c))).collect()
             };
+            let t = &*d.context;
+            let right = t.bar <= t.music && t.bar % f64::from(t.signature_num) == 0.0;
+            core.music = [t.tempo, t.music, if right { t.signature_num.into() } else { -1.0 }];
             // Each value holds from its sample on.
             let mut moves = Vec::new();
             let list = d.in_changes;

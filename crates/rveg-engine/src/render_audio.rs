@@ -18,8 +18,10 @@ use std::collections::HashMap;
 use rveg_audio::loud::Leveler;
 use rveg_audio::stretch::{Map, Stretch, Taped, tape};
 use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, AudioSource, db_to_gain};
-use rveg_core::{Envelope, Param, Params, PluginRef, Time, VelocityMap};
+use rveg_core::params::{any_steps, held};
+use rveg_core::{Envelope, Param, ParamValue, ParamValues, Params, PluginInfo, PluginRef, Time, VelocityMap};
 
+use crate::beats;
 use crate::duck::Lowered;
 use crate::loud::Loudness;
 use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project};
@@ -289,7 +291,7 @@ impl AudioRenderer {
         }
         let heard = project.heard();
         let AudioRenderer { track_fx, bus_fx, master_fx, level, lowered, clips, track_buf, bus_buf, .. } = self;
-        let pass = |chain| Pass { rt, chain, sample_rate: sr, scrub: clips.scrub };
+        let pass = |chain| Pass { project, start: Time::ZERO, rt, chain, sample_rate: sr, scrub: clips.scrub };
         let (master, passes) = (pass(&project.master_fx), project.audio_tracks.iter().map(|t| pass(&t.fx)).collect::<Vec<_>>());
         let through: Vec<_> = project.buses.iter().map(|b| pass(&b.fx)).collect();
         // Where each track goes: the number of its bus, or straight to the master bus.
@@ -377,7 +379,7 @@ impl Clips {
         let scrub = *scrub;
         let mut sound = |at: i64, out: &mut AudioBuffer| read_event(event, &*src, sr, scrub, voices, event_buf, at, out);
         match event_fx.iter_mut().find(|(id, _)| *id == event.id) {
-            Some((_, links)) => Pass { rt, chain: &event.fx, sample_rate: sr, scrub }.pull(links, from - ev_start, clip_buf, &mut sound),
+            Some((_, links)) => Pass { project, start: event.start, rt, chain: &event.fx, sample_rate: sr, scrub }.pull(links, from - ev_start, clip_buf, &mut sound),
             None => sound(from - ev_start, clip_buf),
         }
         if to == ev_end {
@@ -471,6 +473,9 @@ fn read_event(event: &AudioEvent, src: &dyn AudioSource, sr: u32, scrub: bool, v
 
 /// A sound going through a chain of effects.
 struct Pass<'a> {
+    project: &'a Project,
+    /// Where its time begins, in that of the project.
+    start: Time,
     rt: &'a Runtime,
     chain: &'a [PluginRef],
     sample_rate: u32,
@@ -479,7 +484,13 @@ struct Pass<'a> {
 
 impl Pass<'_> {
     fn context(&self, at: i64) -> AudioContext {
-        AudioContext { sample_rate: self.sample_rate, time: Time::from_samples(at, self.sample_rate) }
+        AudioContext::new(self.sample_rate, Time::from_samples(at, self.sample_rate))
+    }
+
+    /// The same for an effect: a plug-in of others is told where the music is.
+    fn context_of(&self, info: &PluginInfo, at: i64) -> AudioContext {
+        let ctx = self.context(at);
+        if rveg_plugins::is_plugin(info.id) { AudioContext { pulse: beats::pulse(self.project, self.start + ctx.time), ..ctx } } else { ctx }
     }
 
     /// What comes out of the effects of `links` from the sample `at`; `source` gives what goes in, from any
@@ -491,8 +502,8 @@ impl Pass<'_> {
         let Some((link, before)) = links.split_last_mut() else { return source(at, out) };
         let r = &self.chain[before.len()];
         let (true, Some(link), Some(fx)) = (r.enabled, link, self.rt.registry.audio_fx(&r.plugin)) else { return self.pull(before, at, out, source) };
-        let params = Params::new(fx.info().params, &r.params).with(r.state.as_ref());
-        link.proc.prepare(&params, &self.context(at));
+        let info = fx.info();
+        link.proc.prepare(&Params::new(info.params, &held(info.params, &r.params, self.context(at).time)).with(r.state.as_ref()), &self.context_of(info, at));
         let (late, habit) = (link.proc.latency() as i64, link.proc.habit() as i64);
         if self.scrub && habit > 0 {
             return self.pull(before, at, out, source);
@@ -503,13 +514,46 @@ impl Pass<'_> {
             while from < at + late {
                 part.resize(out.channels(), (at + late - from).min(BLOCK as i64) as usize);
                 self.pull(before, from, &mut part, source);
-                link.proc.process(&mut part, &params, &self.context(from - late));
+                self.work(&mut *link.proc, info, r, from - late, &mut part);
                 from += part.frames() as i64;
             }
         }
         self.pull(before, at + late, out, source);
-        link.proc.process(out, &params, &self.context(at));
+        self.work(&mut *link.proc, info, r, at, out);
         link.next = at + late + out.frames() as i64;
+    }
+
+    /// `buf`, that begins at the sample `at`, through an effect. What it has on, or chosen in a list, changes at the
+    /// very sample of its keyframe: the sound goes through in as many parts as there are such changes.
+    fn work(&self, proc: &mut dyn AudioProcessor, info: &PluginInfo, r: &PluginRef, at: i64, buf: &mut AudioBuffer) {
+        let mut through = |values: &ParamValues, at: i64, buf: &mut AudioBuffer| proc.process(buf, &Params::new(info.params, values).with(r.state.as_ref()), &self.context_of(info, at));
+        // A plug-in of others follows by itself what moves.
+        if rveg_plugins::is_plugin(info.id) || !any_steps(info.params, &r.params) {
+            return through(&r.params, at, buf);
+        }
+        let first = |t: Time| {
+            let n = t.to_samples(self.sample_rate);
+            n + i64::from(Time::from_samples(n, self.sample_rate) < t) - at
+        };
+        let frames = buf.frames();
+        let moved = info.params.iter().filter(|s| s.steps().is_some()).filter_map(|s| match r.params.get(s.id) {
+            Some(ParamValue::Float(env)) => Some(env.keys()),
+            _ => None,
+        });
+        let mut ends: Vec<usize> = moved.flatten().filter_map(|k| usize::try_from(first(k.time)).ok()).filter(|n| (1..frames).contains(n)).chain([frames]).collect();
+        ends.sort_unstable();
+        ends.dedup();
+        let now = |from: usize| held(info.params, &r.params, self.context(at + from as i64).time);
+        if ends.len() == 1 {
+            return through(&now(0), at, buf);
+        }
+        let mut from = 0;
+        for end in ends {
+            let mut part = AudioBuffer::from_channels((0..buf.channels()).map(|c| buf.channel(c)[from..end].to_vec()).collect());
+            through(&now(from), at + from as i64, &mut part);
+            buf.write_at(from, &part);
+            from = end;
+        }
     }
 }
 
@@ -640,6 +684,26 @@ mod tests {
         r.render(&p, &rt, s(1.9).to_samples(SR), &mut block);
         let reference = render_audio(&p, &rt, s(1.9), s(1.9) + Time::from_samples(BLOCK as i64, SR));
         assert_eq!(block.channel(0), reference.channel(0));
+    }
+
+    #[test]
+    fn what_an_effect_has_on_changes_at_the_very_sample_of_its_keyframes() {
+        let mut p = Project::default();
+        let tone = p.add_media("tone", MediaSource::AudioGenerator { generator: PluginRef::new("rveg.gen.tone", values([("freq", 440.0.into())])) });
+        let id = p.new_id();
+        let sr = p.settings.sample_rate;
+        p.add_audio_track("A1").add(AudioEvent::new(id, tone, Time::from_seconds(0.25), Time::from_seconds(1.0)));
+        let rt = Runtime::for_project(&p);
+        let whole = |p: &Project| render_audio(p, &rt, Time::ZERO, Time::from_seconds(1.5));
+        let plain = whole(&p);
+        // In the time of the clip: upside down from its sample 1001 to its sample 9000.
+        let keys = [(0, 0.0), (1001, 1.0), (9000, 0.0)].map(|(n, v)| rveg_core::Keyframe::new(Time::from_samples(n, sr), v, Curve::Hold));
+        p.audio_tracks[0].events[0].fx = vec![PluginRef::new("rveg.stereo", values([("invert_left", ParamValue::Float(Envelope::from_keys(keys)))]))];
+        let (out, start) = (whole(&p), Time::from_seconds(0.25).to_samples(sr) as usize);
+        for i in 0..plain.frames() {
+            let sign = if (1001..9000).contains(&i.wrapping_sub(start)) { -1.0 } else { 1.0 };
+            assert!((out.channel(0)[i] - sign * plain.channel(0)[i]).abs() < 1e-6 && (out.channel(1)[i] - plain.channel(1)[i]).abs() < 1e-6, "{i}");
+        }
     }
 
     #[test]

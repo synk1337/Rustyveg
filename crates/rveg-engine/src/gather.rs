@@ -293,6 +293,8 @@ pub struct Gathered {
     pub whole: Vec<String>,
     /// The files that could not be copied, and why: the project still looks for them where they are.
     pub left: Vec<(String, String)>,
+    /// The plug-ins of others that it needs, which are not copied.
+    pub plugins: Vec<String>,
 }
 
 /// What was written, taken away if it does not get to its end.
@@ -387,7 +389,8 @@ pub fn gather(p: &Project, view: &View, rt: &Runtime, found: &Found, wish: &Wish
     written.kept = true;
     // A folder made for files that could not be copied.
     written.folders.iter().rev().for_each(|f| drop(fs::remove_dir(f)));
-    Ok(Gathered { project: path, ..report })
+    let plugins = crate::plugins::used(p).into_iter().map(|fx| crate::plugins::called(fx).to_owned()).collect();
+    Ok(Gathered { project: path, plugins, ..report })
 }
 
 /// `film.mp4` → `film.mkv`.

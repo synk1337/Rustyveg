@@ -33,6 +33,39 @@ impl Lerp for f64 {
     }
 }
 
+impl Envelope<f32> {
+    /// Its last keyframe reached at instant `t`: nothing between two of them.
+    pub fn held_at(&self, t: Time) -> f32 {
+        self.keys[self.keys.partition_point(|k| k.time <= t).max(1) - 1].value
+    }
+
+    /// Without the keyframes strictly between `from` and `to` that say nothing: a straight line goes less than
+    /// `tolerance` away from them, once `at` has brought the values to a scale (that of a slider). What a hand draws while the project plays has one at each picture, and a few are
+    /// enough. Those that are not joined by a straight line stay.
+    pub fn thinned(&self, from: Time, to: Time, tolerance: f32, at: impl Fn(f32) -> f32) -> Self {
+        let keys = &self.keys;
+        let (first, last) = (keys.partition_point(|k| k.time < from), keys.partition_point(|k| k.time <= to));
+        if last < first + 3 {
+            return self.clone();
+        }
+        let mut kept = vec![false; keys.len()];
+        kept[..=first].fill(true);
+        kept[last - 1..].fill(true);
+        let mut parts = vec![(first, last - 1)];
+        while let Some((a, b)) = parts.pop() {
+            let line = |k: usize| keys[a].value + (keys[b].value - keys[a].value) * ((keys[k].time - keys[a].time).0 as f64 / (keys[b].time - keys[a].time).0.max(1) as f64) as f32;
+            let away = |k: usize| if keys[a..b].iter().all(|k| k.curve == Curve::Linear) { (at(keys[k].value) - at(line(k))).abs() } else { f32::INFINITY };
+            let Some(worst) = (a + 1..b).max_by(|x, y| away(*x).total_cmp(&away(*y))) else { continue };
+            if away(worst) > tolerance {
+                kept[worst] = true;
+                parts.extend([(a, worst), (worst, b)]);
+            }
+        }
+        let mut kept = kept.into_iter();
+        Envelope { keys: keys.iter().filter(|_| kept.next().unwrap_or(true)).cloned().collect(), lone: self.lone }
+    }
+}
+
 impl Lerp for f32 {
     fn lerp(a: f32, b: f32, t: f64) -> f32 {
         a + (b - a) * t as f32
@@ -320,6 +353,22 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn what_a_hand_drew_keeps_the_keyframes_that_say_something() {
+        // Sixty pictures a second for two seconds: still, up, still; then a key of before that must stay.
+        let hand = |t: f64| if t < 0.5 { 1.0 } else if t < 1.5 { 1.0 + 8.0 * (t - 0.5) } else { 9.0 } as f32;
+        let keys = (0..=120).map(|i| i as f64 / 60.0).map(|t| Keyframe::at(t, hand(t), Curve::Linear)).chain([Keyframe::at(3.0, 5.0, Curve::Smooth), Keyframe::at(4.0, 5.0, Curve::Linear), Keyframe::at(5.0, 5.0, Curve::Linear)]);
+        let drawn = Envelope::from_keys(keys);
+        let thin = drawn.thinned(s(0.0), s(2.0), 0.01, |v| v);
+        let left: Vec<f64> = thin.keys().iter().map(|k| (k.time.seconds() * 100.0).round() / 100.0).collect();
+        assert_eq!(left, [0.0, 0.5, 1.5, 2.0, 3.0, 4.0, 5.0]);
+        (0..500).map(|i| s(i as f64 / 100.0)).for_each(|t| assert!((thin.value_at(t) - drawn.value_at(t)).abs() < 0.011, "{t:?}"));
+        // A curve that is not straight is not touched, and two keyframes are enough for anyone.
+        let curved = Envelope::from_keys([0.0, 1.0, 2.0].map(|t| Keyframe::at(t, 1.0, Curve::Smooth)));
+        assert_eq!(curved.thinned(s(0.0), s(2.0), 1.0, |v| v), curved);
+        assert_eq!(drawn.thinned(s(0.5), s(0.51), 1.0, |v| v), drawn);
     }
 
     #[test]

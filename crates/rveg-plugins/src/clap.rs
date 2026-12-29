@@ -259,6 +259,17 @@ pub struct PluginLatency {
     pub get: f!((*const Plugin) -> u32),
 }
 
+pub const RENDER: &CStr = c"clap.render";
+/// It has all its time, or none.
+pub const RENDER_REALTIME: i32 = 0;
+pub const RENDER_OFFLINE: i32 = 1;
+
+#[repr(C)]
+pub struct PluginRender {
+    pub has_hard_realtime_requirement: f!((*const Plugin) -> Yes),
+    pub set: f!((*const Plugin, i32) -> Yes),
+}
+
 /// `clap_host_latency`, `clap_host_tail` and `clap_host_state`: something has changed.
 #[repr(C)]
 pub struct HostChanged {
