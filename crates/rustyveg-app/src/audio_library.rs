@@ -18,9 +18,10 @@ use rveg_core::i18n::{n_, tr};
 use rveg_core::params::values;
 use rveg_core::{PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
+use rveg_engine::plugins::{called, fresh, name_of};
 use rveg_engine::{AudioEvent, Id, MediaSource, Project, ProjectSettings, Runtime};
 
-use crate::{icons, theme};
+use crate::{icons, plugins_ui, theme};
 use crate::app::{FxTarget, Payload, State};
 use crate::library::folded;
 use crate::shelf::Shelf;
@@ -275,10 +276,10 @@ enum Action {
 /// Everything there is, by group: the user's presets, the ready-made ones, the effects.
 fn sections(st: &State) -> Vec<Section> {
     let infos: Vec<_> = st.rt.registry.audio_fx.iter().map(|f| f.info()).collect();
-    let fx_name = |id: &str| infos.iter().find(|i| i.id == id).map_or(id.to_owned(), |i| tr(i.name).to_owned());
+    let fx_name = |r: &PluginRef| st.rt.registry.info(&r.plugin).map_or_else(|| called(r).to_owned(), |i| name_of(i).to_owned());
     // A preset: its effects under its name.
     let preset = |key: String, name: &str, mut words: Vec<String>, chain: Vec<PluginRef>, own: bool| {
-        let made_of: Vec<String> = chain.iter().map(|r| fx_name(&r.plugin)).collect();
+        let made_of: Vec<String> = chain.iter().map(fx_name).collect();
         let hover = format!("{name}\n{}", made_of.join(" → "));
         words.push(name.to_owned());
         words.extend(made_of);
@@ -309,6 +310,15 @@ fn sections(st: &State) -> Vec<Section> {
             }
         };
         all.push((tr(cat).to_owned(), infos.iter().filter(|i| i.category == cat).map(entry).collect()));
+    }
+    // Those made by others, by maker.
+    let plugins = rveg_plugins::all();
+    for (maker, some) in plugins_ui::by_maker(&plugins) {
+        let entry = |f: &&'static rveg_plugins::Found| {
+            let name = plugins_ui::shown_name(f, &plugins);
+            Entry { key: f.info.id.to_owned(), hover: format!("{name}\n{}", plugins_ui::about(f)), chain: vec![fresh(&f.info)], words: vec![name.clone(), maker.to_owned(), f.format.name().to_owned(), tr!("Plug-ins").to_owned()], name, own: false }
+        };
+        all.push((tr!("Plug-ins · {name}", name = maker), some.iter().map(entry).collect()));
     }
     all
 }
@@ -346,8 +356,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     let target = target(st);
     let to = target_name(&st.doc.project, &target);
     ui.horizontal(|ui| {
-        let width = theme::beside(ui, 1);
+        let width = theme::beside(ui, 2);
         theme::search(ui, &mut st.audio_library.search, tr!("Search an effect or a preset"), width);
+        let button = theme::tool(ui, icons::PLUG, tr!("Audio plug-ins of this computer (CLAP, VST3)"));
+        egui::Popup::menu(&button).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| st.plugins.menu(ui));
         theme::help(ui, &tr!("Double-click: add to {target} · ▶: listen first · or drag onto a clip, a track, or outside the tracks for the master bus", target = to));
     });
     theme::line(ui, theme::note(tr!("Goes on: {target}", target = to)));
@@ -432,6 +444,10 @@ fn row(ui: &mut egui::Ui, e: &Entry, playing: bool, favorite: bool, places: &[(T
     let ((play, star), resp) = (inner.inner, inner.response);
     let on = |zone: egui::Rect| resp.interact_pointer_pos().or(resp.hover_pos()).is_some_and(|p| zone.contains(p));
     let (on_play, on_star) = (on(play), on(star));
+    if on_play && rveg_plugins::is_plugin(&e.key) {
+        // It takes a moment to be ready.
+        rveg_plugins::get_ready(std::iter::once(e.key.as_str()));
+    }
     let star_text = if favorite { tr!("Remove from favorites") } else { tr!("Add to favorites") };
     if resp.clicked() && on_play {
         *action = Some(Action::Listen(e.key.clone(), pick.clone()));

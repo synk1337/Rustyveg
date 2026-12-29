@@ -13,5 +13,6 @@ rveg-core.workspace = true
 rveg-video.workspace = true
 rveg-audio.workspace = true
 rveg-media.workspace = true
+rveg-plugins.workspace = true
 serde.workspace = true
 serde_json.workspace = true

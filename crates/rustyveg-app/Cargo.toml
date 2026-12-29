@@ -19,6 +19,7 @@ rveg-audio.workspace = true
 rveg-engine.workspace = true
 rveg-media.workspace = true
 rveg-ai.workspace = true
+rveg-plugins.workspace = true
 eframe = "0.38"
 cpal = "0.18"
 rfd = "0.18"

@@ -59,7 +59,7 @@ impl Search {
 
 /// What an effect or a transition is called, in the language of the interface and in English.
 fn names(registry: &Registry, r: &PluginRef) -> Vec<String> {
-    registry.info(&r.plugin).map_or_else(Vec::new, |i| vec![rveg_core::i18n::tr(i.name).to_owned(), i.name.to_owned()])
+    registry.info(&r.plugin).map_or_else(|| vec![r.name.clone()], |i| vec![rveg_engine::plugins::name_of(i).to_owned(), i.name.to_owned()])
 }
 
 /// Opens the bar, or gives it the keyboard back.

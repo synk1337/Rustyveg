@@ -131,6 +131,8 @@ pub struct Report {
     pub rate: FrameRate,
     /// Frames of slow motion asked of the AI engine, that the optical flow made ([`crate::between`]).
     pub without_ai: u64,
+    /// What is to be said of the plug-ins of others ([`crate::plugins`]).
+    pub plugins: Vec<String>,
     /// How its sound was brought to the loudness of the project.
     pub loud: Option<Leveled>,
 }
@@ -138,7 +140,9 @@ pub struct Report {
 impl Report {
     /// What is to be told besides, if anything did not go as asked.
     pub fn but(&self) -> Option<String> {
-        (self.without_ai > 0).then(|| trn!("the AI engine could not make {n} frame of the slow motion, the optical flow did", "the AI engine could not make {n} frames of the slow motion, the optical flow did", self.without_ai))
+        let frames = (self.without_ai > 0).then(|| trn!("the AI engine could not make {n} frame of the slow motion, the optical flow did", "the AI engine could not make {n} frames of the slow motion, the optical flow did", self.without_ai));
+        let all: Vec<String> = frames.into_iter().chain(self.plugins.iter().cloned()).collect();
+        (!all.is_empty()).then(|| all.join(" · "))
     }
 }
 
@@ -390,7 +394,7 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     progress.total.store(total, Ordering::Relaxed);
     let cancelled = || progress.go_on();
     cancelled()?;
-    let mut report = Report { path: out.to_path_buf(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate, without_ai: 0, loud: None };
+    let mut report = Report { path: out.to_path_buf(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate, without_ai: 0, plugins: Vec::new(), loud: None };
     let missed = crate::between::missed();
     // What goes down while someone speaks: all the voices have to be known.
     let Some((spoken, voices)) = duck::ready(own, rt, &|_| !progress.cancel.load(Ordering::Relaxed)) else { return Err(tr(CANCELLED).to_owned()) };
@@ -417,6 +421,8 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
             })?;
         }
     }
+    // A GIF has no sound to be told about.
+    report.plugins = if order.what == What::Gif { Vec::new() } else { crate::plugins::told_since(own, started) };
     let done = Draft::new(out, "partial", order.what.extension());
     match order.what {
         What::Sound(codec) => convert::write_sound(&sound, &done.0, codec, order.audio_kbps, &mut progress.tell())?,

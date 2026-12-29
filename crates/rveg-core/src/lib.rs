@@ -11,7 +11,8 @@
 //! - [`window`]: soft windows and their tracked motion (masks of corrections and effects);
 //! - [`path`]: their free shapes, made of Bézier curves;
 //! - [`outline`]: the outline of an object cut out of a picture, and the distance to it;
-//! - [`pictures`]: the small pictures that settings hold, kept once and saved with the project.
+//! - [`pictures`]: the small pictures that settings hold, kept once and saved with the project;
+//! - [`program`]: the programs of our own that run beside the editor, for what may crash.
 
 pub mod attach;
 pub mod curve;
@@ -21,6 +22,7 @@ pub mod outline;
 pub mod params;
 pub mod path;
 pub mod pictures;
+pub mod program;
 pub mod time;
 pub mod velocity;
 pub mod window;

@@ -252,6 +252,9 @@ pub struct PluginInfo {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PluginRef {
     pub plugin: String,
+    /// A plug-in of others: what it is called, for a computer that does not have it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
     #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -276,7 +279,7 @@ fn is_true(v: &bool) -> bool {
 
 impl PluginRef {
     pub fn new(plugin: &str, params: ParamValues) -> Self {
-        PluginRef { plugin: plugin.to_owned(), enabled: true, params, mask: Vec::new(), attach: BTreeMap::new() }
+        PluginRef { plugin: plugin.to_owned(), name: String::new(), enabled: true, params, mask: Vec::new(), attach: BTreeMap::new() }
     }
 
     /// Instance with all parameters at their default value.

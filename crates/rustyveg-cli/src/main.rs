@@ -44,7 +44,8 @@ use rveg_core::{FrameRate, Time, VelocityMap, tr, trn};
 use rveg_engine::exchange::{Form, Program, Sending};
 use rveg_engine::export::{Progress, VideoCodec};
 use rveg_engine::order::{Lines, Order, Shape, SoundCodec, What};
-use rveg_engine::{Project, Quality, Runtime, demo, document, exchange, loud, render_audio, render_frames};
+use rveg_engine::{Project, Quality, Runtime, demo, document, exchange, loud, plugins, render_audio, render_frames};
+use rveg_plugins::Known;
 use rveg_video::between::Ways;
 use rveg_video::draw::{fill_circle, fill_rect, polyline, stroke_line};
 use rveg_video::text::{draw_text, text_width};
@@ -63,7 +64,8 @@ fn make_frames_with_ai() {
 }
 
 fn main() -> ExitCode {
-    // Started by itself to run the AI models: nothing else.
+    // Started by itself to run a plug-in, or the AI models: nothing else.
+    rveg_plugins::serve_if_asked();
     rveg_ai::serve_if_asked();
     make_frames_with_ai();
     let mut out_dir = PathBuf::from("out");
@@ -201,7 +203,21 @@ fn read(project_path: Option<&Path>) -> Result<(Project, document::View), Box<dy
     if let Err(errors) = project.validate() {
         return Err(tr!("invalid project:\n  {errors}", errors = errors.join("\n  ")).into());
     }
+    find_plugins(&project);
     Ok((project, view))
+}
+
+/// The plug-ins that the project uses: as the editor found them, otherwise where they usually are.
+fn find_plugins(project: &Project) {
+    if plugins::used(project).is_empty() {
+        return;
+    }
+    let settings = std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("Rustyveg"));
+    let known = settings.map(|p| Known::read(&p.join(rveg_plugins::KNOWN_FILE))).unwrap_or_default();
+    rveg_plugins::publish(&known);
+    if !plugins::missing(plugins::used(project)).is_empty() {
+        rveg_plugins::publish(&rveg_plugins::search(&known.places(), &known, false, &Default::default()));
+    }
 }
 
 /// Where an edit goes: at `file`, for the program that was asked for or for the one its name is of. `None`: it is a
@@ -325,6 +341,9 @@ fn export_film(project_path: Option<&Path>, file: &Path, mut order: Order, chose
         if let Some(l) = &report.loud {
             say_loudness(l.after.loudness, l.gain_db, l.held_db);
         }
+        if let Some(but) = report.but() {
+            println!("  {but}");
+        }
         return Ok(());
     }
     println!(
@@ -412,6 +431,7 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
         Some((spoken, voices)) => mixed(&spoken, &voices),
         None => mixed(&project, &rt),
     };
+    let plugins = plugins::told_since(&project, t0);
     let brought = loud::bring(&mut audio, &project);
     println!(
         "  {}",
@@ -422,6 +442,7 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
             peak = format!("{:.1}", rveg_audio::gain_to_db(audio.peak()))
         )
     );
+    plugins.iter().for_each(|said| println!("  {said}"));
     if let Some(l) = brought {
         say_loudness(l.after.loudness, l.gain_db, l.held_db);
     }

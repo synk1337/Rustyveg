@@ -10,6 +10,7 @@
 use rveg_core::i18n::{self, n_};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, ParamKind, ParamValue, ParamValues, PluginInfo, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
+use rveg_engine::plugins::{called, name_of, reset, untouched, word_of};
 use rveg_engine::transitions::{Overlap, overlap_of};
 use rveg_engine::{Fade, MediaSource, MotionBlur, Pitch, ProgressKey, Registry, Resample, VideoEvent, progress_at};
 use eframe::egui::{self, Color32, RichText};
@@ -100,12 +101,21 @@ pub(crate) fn half_frame(rate: FrameRate) -> Time {
 
 /// An animatable real: slider + keyframe button.
 pub(crate) fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, range: (f32, f32, f32), unit: &str, t: Time, rate: FrameRate) -> bool {
-    float_value(ui, env, range, unit, t, Some(rate))
+    float_value(ui, env, range, Says::Unit(unit), t, Some(rate))
+}
+
+/// How a number is written.
+#[derive(Copy, Clone)]
+enum Says<'a> {
+    Unit(&'a str),
+    /// By a plug-in of others: its identifier, and that of the setting.
+    Plugin(&'static str, &'static str),
 }
 
 /// A number, with its keyframe button if it can be animated (`rate`: `None` if it cannot).
-fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f32, f32, f32), unit: &str, t: Time, rate: Option<FrameRate>) -> bool {
+fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f32, f32, f32), says: Says, t: Time, rate: Option<FrameRate>) -> bool {
     let mut changed = false;
+    let unit = if let Says::Unit(unit) = says { unit } else { "" };
     let mut v = env.value_at(t);
     ui.horizontal(|ui| {
         // Rounded when it is moved only: a value read between two keyframes is not a change.
@@ -114,6 +124,11 @@ fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f3
         let slider = crate::grip::slider_log(ui, by_times, &mut v, min..=max, |s| {
             let s = s.clamping(egui::SliderClamping::Edits).max_decimals(decimals).suffix(if unit.is_empty() { String::new() } else { format!(" {}", i18n::tr(unit)) });
             let s = if step > 0.0 { s.step_by(step as f64) } else { s };
+            if let Says::Plugin(id, setting) = says {
+                let written = move |v: f64, _| rveg_plugins::text(id, setting, v as f32).unwrap_or_else(|| format!("{v:.2}"));
+                let read = move |text: &str| rveg_plugins::value(id, setting, text).map(f64::from);
+                return s.update_while_editing(false).custom_formatter(written).custom_parser(read);
+            }
             if step > 0.0 && step.fract() == 0.0 { s.fixed_decimals(0) } else { s }
         });
         if slider.changed() {
@@ -205,7 +220,7 @@ fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::P
     let mut changed = false;
     grid(ui, &format!("{}/{}", id.0, id.1), |ui| {
         for spec in specs {
-            let name = theme::name(ui, i18n::tr(spec.label));
+            let name = theme::name(ui, word_of(id.0, spec.label));
             if let Some(tip) = rveg_video::fx::tip(id.0, spec.id) {
                 name.on_hover_text(i18n::tr(tip));
             }
@@ -224,7 +239,7 @@ fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::P
             let before = changed;
             changed = false;
             match (&spec.kind, &mut value) {
-                (ParamKind::Float { min, max, step, .. }, ParamValue::Float(env)) => changed |= float_value(ui, env, (*min, *max, *step), spec.unit, t, rate),
+                (ParamKind::Float { min, max, step, .. }, ParamValue::Float(env)) => changed |= float_value(ui, env, (*min, *max, *step), if rveg_plugins::is_plugin(id.0) { Says::Plugin(id.0, spec.id) } else { Says::Unit(spec.unit) }, t, rate),
                 (ParamKind::Toggle { .. }, ParamValue::Toggle(b)) => changed |= ui.checkbox(b, "").changed(),
                 (ParamKind::Color { .. }, ParamValue::Color(c)) => {
                     ui.horizontal(|ui| {
@@ -239,10 +254,10 @@ fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::P
                     });
                 }
                 (ParamKind::Choice { options, .. }, ParamValue::Choice(i)) => {
-                    let current = i18n::tr(options.get(*i as usize).copied().unwrap_or("?"));
+                    let current = word_of(id.0, options.get(*i as usize).copied().unwrap_or("?"));
                     theme::combo((id.0, spec.id)).selected_text(current).show_ui(ui, |ui| {
                         for (k, o) in options.iter().enumerate() {
-                            changed |= ui.selectable_value(i, k as u32, i18n::tr(o)).changed();
+                            changed |= ui.selectable_value(i, k as u32, word_of(id.0, o)).changed();
                         }
                     });
                 }
@@ -319,7 +334,7 @@ struct ChainTools<'a> {
 
 /// Name proposed for a preset made of `chain`: its effects, one after the other.
 fn preset_suggestion(registry: &Registry, chain: &[PluginRef]) -> String {
-    chain.iter().filter_map(|r| registry.info(&r.plugin)).map(|i| i18n::tr(i.name)).collect::<Vec<_>>().join(" + ")
+    chain.iter().filter_map(|r| registry.info(&r.plugin)).map(name_of).collect::<Vec<_>>().join(" + ")
 }
 
 /// Effect chain: add, enable, order, delete, settings.
@@ -334,12 +349,9 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
     let mut action: Option<(usize, i32)> = None; // (index, -1 up / +1 down / 0 delete)
     for (i, fx) in chain.iter_mut().enumerate() {
         let Some(info) = registry.info(&fx.plugin) else {
-            ui.horizontal(|ui| {
-                ui.label(theme::warning(tr!("{plugin} (unknown, ignored)", plugin = fx.plugin)));
-                if theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked() {
-                    action = Some((i, 0));
-                }
-            });
+            if crate::plugins_ui::absent(ui, fx) {
+                action = Some((i, 0));
+            }
             continue;
         };
         ui.push_id((salt, i), |ui| {
@@ -350,17 +362,17 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
             theme::heading(ui, false, |ui| {
                 open ^= theme::tool(ui, if open { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT }, tr!("Click to fold or unfold")).clicked();
                 changed |= ui.checkbox(&mut fx.enabled, "").on_hover_text(tr!("Enable / bypass")).changed();
-                let text = theme::strong(i18n::tr(info.name));
+                let text = theme::strong(name_of(info));
                 let name = theme::heading_name(ui, if fx.enabled { text } else { text.color(theme::FAINT) }, 4);
                 open ^= name.clicked();
                 name.on_hover_text(tr!("Right-click: copy it, save it as a preset")).context_menu(|ui| {
                     if ui.button(tr!("Copy this effect")).clicked() {
                         *tools.clipboard = vec![fx.clone()];
-                        *tools.status = tr!("“{name}” copied: Paste adds it to another chain", name = i18n::tr(info.name));
+                        *tools.status = tr!("“{name}” copied: Paste adds it to another chain", name = name_of(info));
                         ui.close();
                     }
                     ui.menu_button(tr!("Save as preset…"), |ui| {
-                        tools.library.save_menu(ui, std::slice::from_ref(fx), i18n::tr(info.name), tools.status);
+                        tools.library.save_menu(ui, std::slice::from_ref(fx), name_of(info), tools.status);
                     });
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -373,9 +385,8 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                     if theme::tool(ui, icons::ARROW_UP, tr!("Earlier in the chain")).clicked() {
                         action = Some((i, -1));
                     }
-                    let defaults = rveg_core::params::defaults(info.params);
-                    if theme::tool_if(ui, fx.params != defaults || !fx.attach.is_empty(), icons::RESET, false, tr!("Back to the default settings")).clicked() {
-                        fx.params = defaults;
+                    if theme::tool_if(ui, !untouched(fx, info) || !fx.attach.is_empty(), icons::RESET, false, tr!("Back to the default settings")).clicked() {
+                        reset(fx, info);
                         fx.attach.clear();
                         changed = true;
                     }
@@ -412,6 +423,8 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                     if !owned {
                         changed |= mask_ui(ui, &mut tools, fx, i, t, rate, false);
                     }
+                } else if rveg_plugins::is_plugin(info.id) {
+                    changed |= crate::plugins_ui::settings(ui, info, fx, t, rate, |ui, part, specs, values, t, rate| specs_ui(ui, (info.id, part), specs, values, t, Some(rate), &mut None));
                 } else if !info.params.is_empty() {
                     changed |= params_ui(ui, info, &mut fx.params, t, rate);
                 }
@@ -466,6 +479,10 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                         }
                     }
                 });
+            }
+            if !video && let Some(plugin) = crate::plugins_ui::add_menu(ui) {
+                chain.push(plugin);
+                changed = true;
             }
         });
         let n = chain.len();
@@ -1649,7 +1666,7 @@ pub(crate) fn fx_section(ui: &mut egui::Ui, key: &str, title: &str, registry: &R
         ui.label(theme::note(tr!("No effects.")));
     }
     for fx in chain {
-        let name = registry.info(&fx.plugin).map_or(fx.plugin.as_str(), |i| i18n::tr(i.name));
+        let name = registry.info(&fx.plugin).map_or(called(fx), |i| name_of(i));
         theme::line(ui, if fx.enabled { RichText::new(name) } else { RichText::new(tr!("{name} (bypassed)", name = name)).color(theme::FAINT) });
     }
     ui.button(icons::with(icons::WAND, tr!("FX…"))).on_hover_text(tr!("Opens the “Effects” panel: add, adjust, reorder")).clicked()

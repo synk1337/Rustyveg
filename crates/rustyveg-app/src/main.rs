@@ -66,6 +66,7 @@ mod pancrop_ui;
 mod path_ui;
 mod panels;
 mod picture_ui;
+mod plugins_ui;
 mod pitch;
 mod playback;
 mod preview;
@@ -104,7 +105,8 @@ mod windows;
 use eframe::egui;
 
 fn main() -> eframe::Result {
-    // Started by another editor to run its AI models: nothing else.
+    // Started by another editor to run a plug-in, or its AI models: nothing else.
+    rveg_plugins::serve_if_asked();
     rveg_ai::serve_if_asked();
     if std::env::args().nth(1).as_deref() == Some("--version") {
         println!("Rustyveg {}", env!("CARGO_PKG_VERSION"));

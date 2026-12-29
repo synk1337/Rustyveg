@@ -190,6 +190,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   beside the master in the mixer.
 - **Music that lowers itself when someone speaks** *(next version)*: one box on the music, and it goes down just before each
   voice, then comes back. Move, cut or record a voice, and it follows. No points to place, and nothing sent: your computer listens.
+- **Your own audio plug-ins, VST3 and CLAP** *(next version)*: the effects already on your computer are in the list with ours, with
+  their settings and keyframes. Each library runs in a program of its own: if one crashes, your edit goes on.
 - **The right loudness for YouTube, podcasts or the television** *(next version)*: one box, and the whole edit is measured and
   brought to the level they expect, without distortion. You hear it at once, and a graph shows where it is too quiet.
 - Titles with your own fonts, animated by letter, word or line. SRT and VTT files are read too.
@@ -295,6 +297,8 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Music that lowers itself when someone speaks *(next version)*
 - [x] Loudness standards for the web and television *(next version)*
 - [ ] VST3 and CLAP plug-ins
+  - [x] Used as effects, each library in a program of its own *(next version)*
+  - [ ] Their own windows
 
 #### 0.13 · Professional picture
 - [ ] Motion tracking of a whole object, of a surface (a screen, a sign), and of the camera in 3D

@@ -753,6 +753,10 @@ msgstr "Sonra (look)"
 msgid "After a change of the clip's media or of its length"
 msgstr "Klibin medyası veya uzunluğu değiştikten sonra"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "After installing one. Those that failed are tried again"
+msgstr "Yeni bir eklenti kurduktan sonra. Çalışmayanlar yeniden denenir"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "After the last clip of the track"
 msgstr "Parçanın son klibinden sonra"
@@ -970,6 +974,10 @@ msgstr "Yerine başka bir dosya: kesimler, hız, efektler ve geçişler kalır. 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Another flare like this one: its elements are drawn again. Click as many times as you like"
 msgstr "Buna benzer başka bir parlama: öğeleri yeniden çekilir. İstediğiniz kadar tıklayın"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Another folder…"
+msgstr "Başka bir klasör…"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Another music: the montage gets longer or shorter so that its cuts fall on the beats"
@@ -1212,6 +1220,14 @@ msgstr "Ana ses çıkışı"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Audio master bus"
 msgstr "Ana ses çıkışı"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Audio plug-ins"
+msgstr "Ses eklentileri"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Audio plug-ins of this computer (CLAP, VST3)"
+msgstr "Bu bilgisayardaki ses eklentileri (CLAP, VST3)"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Audio track"
@@ -1928,6 +1944,10 @@ msgstr "Türe göre"
 #: crates/rveg-video/src/fx.rs
 msgid "CINEMATIC"
 msgstr "SİNEMA"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "CLAP plug-in"
+msgstr "CLAP eklentisi"
 
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "CPU"
@@ -7043,6 +7063,10 @@ msgstr "Daha yüksek olamaz: tepeleri geri kalanın çok üzerinde. Mikste en y�
 msgid "It does not work here: {error}"
 msgstr "Burada çalışmıyor: {error}"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "It failed, the sound goes through it unchanged: {why}"
+msgstr "Çalışmadı, ses değişmeden geçiyor: {why}"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
 msgstr "Başka bir parçadaki konuşmadan hemen önce kendiliğinden kısılır ve sonra geri gelir. Elle konacak bir şey yok: bir konuşmayı taşıyın, kesin ya da kaydedin, kısılma onu izler"
@@ -7066,6 +7090,10 @@ msgstr "Nesne yaklaştıkça büyür"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "It has a tracked motion of its own, from {from} to {to}: moving it shifts it on top."
 msgstr "Kendi izlenen hareketi var, {from} ile {to} arasında: taşımak onu buna ek olarak kaydırır."
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "It has no setting."
+msgstr "Hiç ayarı yok."
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "It holds all the others: with them, everything is heard twice"
@@ -8054,6 +8082,10 @@ msgstr "En iyi anlar aranıyor: boş yerleri dolduracaklar"
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Looking for the kills… {percent}%"
 msgstr "Öldürmeler aranıyor… %{percent}"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Looking for them… {done}/{all}"
+msgstr "Aranıyor… {done}/{all}"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Looking for who is filmed… {percent}%"
@@ -9123,6 +9155,10 @@ msgstr "Nitro Basic veya takviyeli sunucu"
 msgid "No RAM preview ({key} makes one)"
 msgstr "RAM önizleme yok ({key} oluşturur)"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "No audio plug-in found"
+msgstr "Ses eklentisi bulunamadı"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
 msgstr "Ses parçası yok"
@@ -9222,6 +9258,10 @@ msgstr "Görüntü yok. Önizlemeyi yakalayın ({key}) veya bir referans görün
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "No length of its own: it lasts {n} s once placed"
 msgstr "Kendi süresi yok: yerleştirilince {n} sn sürer"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "No longer look in this folder"
+msgstr "Bu klasörde artık arama"
 
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "No look"
@@ -9415,7 +9455,7 @@ msgstr "Çentik"
 msgid "Nothing"
 msgstr "Hiçbir şey"
 
-#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Nothing found"
 msgstr "Hiçbir şey bulunamadı"
 
@@ -10769,6 +10809,14 @@ msgstr "Her yerde çalar"
 msgid "Plop"
 msgstr "Plop"
 
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/plugins_ui.rs
+msgid "Plug-ins"
+msgstr "Eklentiler"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Plug-ins · {name}"
+msgstr "Eklentiler · {name}"
+
 #: crates/rveg-engine/src/loud.rs
 msgid "Podcast"
 msgstr "Podcast"
@@ -11663,7 +11711,7 @@ msgstr "Sürümler sayfası"
 msgid "Remember this part"
 msgstr "Burayı unutma"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/keying.rs
 msgid "Remove"
 msgstr "Kaldır"
 
@@ -12592,6 +12640,16 @@ msgstr "Medya ara"
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Search a sound"
 msgstr "Ses ara"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Search again"
+msgstr "Yeniden ara"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Search among its {n} setting"
+msgid_plural "Search among its {n} settings"
+msgstr[0] "{n} ayarı içinde ara"
+msgstr[1] "{n} ayarı içinde ara"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Search an effect or a preset"
@@ -14475,6 +14533,10 @@ msgstr "Yapay zekâ motoru burada çalışmıyor: {error}"
 msgid "The AI engine is getting ready…"
 msgstr "Yapay zekâ motoru hazırlanıyor…"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The CLAP and VST3 effects of this computer stand in the “Audio FX” tab, after ours. Each library runs in a program of its own: if it fails, your edit goes on without it."
+msgstr "Bu bilgisayardaki CLAP ve VST3 efektleri “Ses efektleri” sekmesinde, bizimkilerden sonra gelir. Her biri ayrı bir programda çalışır: çökerse kurgunuz onsuz devam eder."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
 msgstr "Temel düzeltme: kaynak, tekerlekler, ayarlar, eğriler, LUT"
@@ -15027,6 +15089,10 @@ msgstr "Görüntüler hâlâ inceleniyor"
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr "Perde hızla birlikte alçalır ve yükselir, bir bant ya da plak gibi"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The plug-in “{name}” failed: the sound goes on without it. The Effects panel tries it again"
+msgstr "“{name}” eklentisi çalışmadı: ses onsuz devam ediyor. Efektler panelinden yeniden denenebilir"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The points keep the times they had in the clip they come from"
 msgstr "Noktalar, geldikleri klipteki zamanlarını korur"
@@ -15212,6 +15278,10 @@ msgstr "Ses ayrılamadı: {error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
 msgstr "Ses, görüntüsünün hızını almaz: normal çalar ve artık onunla eşzamanlı değildir"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The sound goes through it unchanged. Its settings stay in the project: once it is installed, View → Audio plug-ins → Search again"
+msgstr "Ses değişmeden geçer. Ayarları projede kalır: kurulduktan sonra Görünüm → Ses eklentileri → Yeniden ara"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
@@ -15490,6 +15560,10 @@ msgstr "Bu kliplerin ortak bir sesi yok: hiçbir şey taşınmadı"
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
 msgstr "Bu dosyalar zaten projede"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "They are looked for in:"
+msgstr "Arandıkları yerler:"
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "They become a single clip that plays the first of them. The others wait in it, to be compared in place: each keeps its passage and its framing"
@@ -16141,6 +16215,10 @@ msgstr "Yeniden dene"
 msgid "Try it"
 msgstr "Dene"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Try it again"
+msgstr "Yeniden dene"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"
 msgstr "Yeniden açmayı dene"
@@ -16380,6 +16458,10 @@ msgstr "VHS"
 #: crates/rustyveg-cli/src/main.rs
 msgid "VIDEO FX"
 msgstr "VIDEO EFEKTLERI"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "VST3 plug-in"
+msgstr "VST3 eklentisi"
 
 #: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/transition.rs
 msgid "Variation"
@@ -16925,6 +17007,10 @@ msgstr "CapCut projelerini nerede tutuyor"
 msgid "Where I put it"
 msgstr "Koyduğum yerde"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Where are the plug-ins?"
+msgstr "Eklentiler nerede?"
+
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "Where is the missing file?"
 msgid_plural "Where are the {n} missing files?"
@@ -17291,6 +17377,10 @@ msgstr "Kare dolu kalacak kadar yakınlaştırır; aksi halde kenarlar saydam ol
 msgid "a file changed while it was read"
 msgstr "bir dosya okunurken değişti"
 
+#: crates/rveg-plugins/src/client.rs
+msgid "a file that it needs is missing: install it again"
+msgstr "ihtiyaç duyduğu bir dosya eksik: yeniden kurun"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "alpha"
 msgstr "alfa"
@@ -17303,7 +17393,7 @@ msgstr "“{name}” içinde zaten var"
 msgid "an envelope must have at least one point"
 msgstr "bir zarfın en az bir noktası olmalıdır"
 
-#: crates/rveg-ai/src/client.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs
 msgid "an unexpected answer"
 msgstr "beklenmeyen bir yanıt"
 
@@ -17563,15 +17653,31 @@ msgstr "kopyalanırken değişti"
 msgid "it could not be read"
 msgstr "okunamadı"
 
+#: crates/rveg-plugins/src/fx.rs
+msgid "it could not work on this sound"
+msgstr "bu ses üzerinde çalışamadı"
+
+#: crates/rveg-plugins/src/client.rs
+msgid "it crashed"
+msgstr "çöktü"
+
+#: crates/rveg-plugins/src/client.rs
+msgid "it crashed ({code})"
+msgstr "çöktü ({code})"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "it goes no further"
 msgstr "daha ileri gitmez"
+
+#: crates/rveg-plugins/src/client.rs
+msgid "it is made for another kind of computer, or it is not a plug-in"
+msgstr "başka tür bir bilgisayar için yapılmış ya da bir eklenti değil"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "it is not a file of flares"
 msgstr "bu bir parlama dosyası değil"
 
-#: crates/rveg-ai/src/client.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs
 msgid "it no longer answers"
 msgstr "artık yanıt vermiyor"
 
@@ -17929,6 +18035,10 @@ msgstr "yükleyicinin sağlama toplamı eşleşmiyor ({expected} yerine {actual}
 msgid "the master bus"
 msgstr "ana çıkış"
 
+#: crates/rveg-engine/src/plugins.rs
+msgid "the plug-in “{name}” failed, the sound was made without it: {why}"
+msgstr "“{name}” eklentisi çalışmadı, ses onsuz yapıldı: {why}"
+
 #: crates/rustyveg-app/src/proxies.rs crates/rveg-media/src/proxy.rs
 msgid "the proxy could not be written ({error})"
 msgstr "proxy yazılamadı ({error})"
@@ -17982,6 +18092,18 @@ msgstr "bu dosya projede kullanılıyor, dışa aktarma onu siler: başka bir ad
 #: crates/rveg-engine/src/template.rs
 msgid "this is not a Rustyveg template, or it is damaged"
 msgstr "bu bir Rustyveg şablonu değil ya da bozuk"
+
+#: crates/rveg-engine/src/plugins.rs
+msgid "this plug-in fell on the way and was started again, listen to the result: {names}"
+msgid_plural "these plug-ins fell on the way and were started again, listen to the result: {names}"
+msgstr[0] "bu eklenti yolda çöktü ve yeniden başlatıldı, sonucu dinleyin: {names}"
+msgstr[1] "bu eklentiler yolda çöktü ve yeniden başlatıldı, sonucu dinleyin: {names}"
+
+#: crates/rveg-engine/src/plugins.rs
+msgid "this plug-in is not on this computer, the sound was made without it: {names}"
+msgid_plural "these plug-ins are not on this computer, the sound was made without them: {names}"
+msgstr[0] "bu eklenti bu bilgisayarda yok, ses onsuz yapıldı: {names}"
+msgstr[1] "bu eklentiler bu bilgisayarda yok, ses onlarsız yapıldı: {names}"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "this version has no verifiable installer"
@@ -18387,7 +18509,7 @@ msgstr "{name}: yazılımsal render, CPU'dan daha yavaş"
 msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
 msgstr "{name}: nesne burada görünmüyor. Oradaysa üzerine sürükleyin"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/record_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
 msgid "{name}: {error}"
 msgstr "{name}: {error}"
 
@@ -18402,6 +18524,12 @@ msgstr "{next}: sonraki araç · {prev}: önceki araç · {normal}: Normal araç
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "{n} MB"
 msgstr "{n} MB"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "{n} audio plug-in found"
+msgid_plural "{n} audio plug-ins found"
+msgstr[0] "{n} ses eklentisi bulundu"
+msgstr[1] "{n} ses eklentisi bulundu"
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} audio track is not in the middle: check it, few programs read it."
@@ -18536,6 +18664,12 @@ msgstr "Bu düzey için {n} dB fazla yüksek."
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "{n} dB too quiet for this level."
 msgstr "Bu düzey için {n} dB fazla alçak."
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "{n} does not work here"
+msgid_plural "{n} do not work here"
+msgstr[0] "{n} tanesi burada çalışmıyor"
+msgstr[1] "{n} tanesi burada çalışmıyor"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
@@ -19041,7 +19175,7 @@ msgstr "{path}: {error}"
 msgid "{picture} · {fps} fps · {size} in {secs} s"
 msgstr "{picture} · {fps} fps · {secs} sn'de {size}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/plugins_ui.rs
 msgid "{plugin} (unknown, ignored)"
 msgstr "{plugin} (bilinmiyor, yok sayıldı)"
 
@@ -19319,6 +19453,10 @@ msgstr "“{name}” zaten projede"
 msgid "“{name}” is in your templates"
 msgstr "“{name}” şablonlarınızda"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "“{name}” is not on this computer"
+msgstr "“{name}” bu bilgisayarda yok"
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is open"
 msgstr "“{name}” açık"
@@ -19456,6 +19594,12 @@ msgstr "“{text}”: 1 ile {max} fps arasında bir kare hızı yazın"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "“{text}”: bir zaman kodu (00:01:30:12) veya saniye (90,5) yazın"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "… and {n} other: search for it"
+msgid_plural "… and {n} others: search for them"
+msgstr[0] "… ve {n} tane daha: arayın"
+msgstr[1] "… ve {n} tane daha: arayın"
 
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "−16 LUFS: what Apple Podcasts asks for"

@@ -17,4 +17,5 @@ rveg-core.workspace = true
 rveg-video.workspace = true
 rveg-audio.workspace = true
 rveg-ai.workspace = true
+rveg-plugins.workspace = true
 rveg-engine.workspace = true

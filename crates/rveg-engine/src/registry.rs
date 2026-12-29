@@ -1,5 +1,6 @@
 //! Plug-in registry: resolves the identifiers written in projects (`"rveg.gaussian_blur"`)
-//! to implementations. External plug-ins (step 8) will be added to it at startup.
+//! to implementations. The audio plug-ins of others (CLAP, VST 3) are not in it: they are found where all of
+//! them are ([`rveg_plugins`]), which may change while the editor is open.
 
 use std::sync::Arc;
 
@@ -41,7 +42,7 @@ impl Registry {
     }
 
     pub fn audio_fx(&self, id: &str) -> Option<&Arc<dyn AudioFx>> {
-        self.audio_fx.iter().find(|p| p.info().id == id)
+        self.audio_fx.iter().find(|p| p.info().id == id).or_else(|| rveg_plugins::effect(id))
     }
 
     pub fn audio_generator(&self, id: &str) -> Option<&Arc<dyn AudioGenerator>> {

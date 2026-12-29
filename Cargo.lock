@@ -2936,6 +2936,7 @@ dependencies = [
  "rveg-core",
  "rveg-engine",
  "rveg-media",
+ "rveg-plugins",
  "rveg-video",
  "serde_json",
 ]
@@ -2948,6 +2949,7 @@ dependencies = [
  "rveg-audio",
  "rveg-core",
  "rveg-engine",
+ "rveg-plugins",
  "rveg-video",
 ]
 
@@ -2983,6 +2985,7 @@ dependencies = [
  "rveg-audio",
  "rveg-core",
  "rveg-media",
+ "rveg-plugins",
  "rveg-video",
  "serde",
  "serde_json",
@@ -2995,6 +2998,16 @@ dependencies = [
  "rveg-audio",
  "rveg-core",
  "rveg-video",
+ "serde_json",
+]
+
+[[package]]
+name = "rveg-plugins"
+version = "0.11.0"
+dependencies = [
+ "rveg-audio",
+ "rveg-core",
+ "serde",
  "serde_json",
 ]
 

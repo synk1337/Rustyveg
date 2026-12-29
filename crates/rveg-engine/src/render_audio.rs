@@ -13,6 +13,8 @@
 //! Some effects answer late, for they have to hear what comes next. Nothing is late for all that: each
 //! effect asks the one before it, and in the end the clips, for the sound it needs, ahead ([`Pass`]).
 
+use std::collections::HashMap;
+
 use rveg_audio::loud::Leveler;
 use rveg_audio::stretch::{Map, Stretch, Taped, tape};
 use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, AudioSource, db_to_gain};
@@ -73,6 +75,8 @@ pub struct AudioRenderer {
         /// Signature of the structure the processors were created for.
     layout: Vec<(Id, Vec<String>)>,
     format: (u32, usize),
+    /// Which plug-ins of others there were ([`rveg_plugins::edition`]).
+    edition: u64,
     /// Each track, and the bus it goes to.
     routes: Vec<(Id, Option<Id>)>,
     track_fx: Vec<Chain>,
@@ -196,26 +200,42 @@ impl AudioRenderer {
     fn prepare(&mut self, project: &Project, rt: &Runtime) {
         let format = (project.settings.sample_rate, project.settings.channels);
         let layout = layout_of(project);
-        if layout == self.layout && format == self.format {
+        // A plug-in that was missing may have been found.
+        let edition = rveg_plugins::edition();
+        if layout == self.layout && format == self.format && edition == self.edition {
             return;
         }
-        let build = |chain: &[PluginRef]| -> Chain {
-            chain.iter().map(|r| rt.registry.audio_fx(&r.plugin).map(|fx| Link::new(fx.instantiate(format.0, format.1)))).collect()
-        };
-        self.track_fx = project.audio_tracks.iter().map(|t| build(&t.fx)).collect();
-        self.bus_fx = project.buses.iter().map(|b| build(&b.fx)).collect();
-        self.master_fx = build(&project.master_fx);
-        self.level = None;
-        // An event keeps its processors (and their state) while its chain stays the same.
-        let mut old = std::mem::take(&mut self.clips.event_fx);
-        let kept = |id: Id, chain: &[PluginRef]| self.layout.iter().any(|(i, l)| *i == id && l.iter().eq(chain.iter().map(|r| &r.plugin)));
-        for e in project.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| !e.fx.is_empty()) {
-            let procs = match old.iter().position(|(i, _)| *i == e.id).filter(|_| kept(e.id, &e.fx) && format == self.format) {
-                Some(i) => old.swap_remove(i).1,
-                None => build(&e.fx),
-            };
-            self.clips.event_fx.push((e.id, procs));
+        self.edition = edition;
+        // What there was, in the order of the layout: a chain that stays the same goes on as if nothing had
+        // happened elsewhere.
+        let links = self.track_fx.drain(..).chain([std::mem::take(&mut self.master_fx)]).chain(self.bus_fx.drain(..)).chain(self.clips.event_fx.drain(..).map(|e| e.1));
+        let mut old: HashMap<Id, (Vec<String>, Chain)> = self.layout.drain(..).zip(links).map(|((id, names), links)| (id, (names, links))).collect();
+        if format != self.format {
+            old.clear();
+            self.level = None;
         }
+        let mut build = |id: Id, chain: &[PluginRef]| -> Chain {
+            let (mut names, mut links) = old.remove(&id).unwrap_or_default();
+            if names.iter().eq(chain.iter().map(|r| &r.plugin)) && links.iter().all(Option::is_some) {
+                return links;
+            }
+            // In another one, an effect that was already there is not made again, for some take long to make:
+            // it forgets what it heard.
+            links.iter_mut().flatten().for_each(Link::reset);
+            let one = |r: &PluginRef| {
+                let kept = names.iter().position(|n| *n == r.plugin).and_then(|i| {
+                    names.remove(i);
+                    links.remove(i)
+                });
+                kept.or_else(|| rt.registry.audio_fx(&r.plugin).map(|fx| Link::new(fx.instantiate(format.0, format.1))))
+            };
+            chain.iter().map(one).collect()
+        };
+        self.track_fx = project.audio_tracks.iter().map(|t| build(t.id, &t.fx)).collect();
+        self.bus_fx = project.buses.iter().map(|b| build(b.id, &b.fx)).collect();
+        self.master_fx = build(Id(0), &project.master_fx);
+        let events = project.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| !e.fx.is_empty());
+        self.clips.event_fx = events.map(|e| (e.id, build(e.id, &e.fx))).collect();
         self.layout = layout;
         self.format = format;
     }
@@ -454,11 +474,12 @@ impl Pass<'_> {
         let Some((link, before)) = links.split_last_mut() else { return source(at, out) };
         let r = &self.chain[before.len()];
         let (true, Some(link), Some(fx)) = (r.enabled, link, self.rt.registry.audio_fx(&r.plugin)) else { return self.pull(before, at, out, source) };
+        let params = Params::new(fx.info().params, &r.params);
+        link.proc.prepare(&params, &self.context(at));
         let (late, habit) = (link.proc.latency() as i64, link.proc.habit() as i64);
         if self.scrub && habit > 0 {
             return self.pull(before, at, out, source);
         }
-        let params = Params::new(fx.info().params, &r.params);
         if late + habit > 0 && link.next != at + late {
             link.proc.reset();
             let (mut from, mut part) = (at - habit, AudioBuffer::default());

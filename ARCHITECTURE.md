@@ -66,6 +66,7 @@ rustyveg/
 ├── crates/rveg-audio    buffers, sources, 23 effects (EQ, dynamics, voice cleanup, pitch, modulation…), presets, 90 synthesized sound effects, beat detection, time stretching
 ├── crates/rveg-media    import/export through out-of-process FFmpeg: probing, exact frame access, audio, encoding, exact partial copies
 ├── crates/rveg-ai       AI models run by ONNX Runtime in a process of its own, the graphics card first
+├── crates/rveg-plugins  VST3 and CLAP audio plug-ins, each library in a process of its own
 ├── crates/rveg-engine   serializable project, registry, editing, undo/redo, video and audio rendering, export
 ├── crates/rustyveg-app  the editor: timeline, preview, dockable panels, mixer, Pan/Crop, Color, scopes, playback (egui + cpal), GPU engine (wgpu)
 ├── crates/rustyveg-cli  command-line rendering: PNG, WAV, Y4M, MP4/MOV export
@@ -97,8 +98,8 @@ Foundational choices that matter for what comes next:
 - **A single envelope abstraction** (`Envelope<T>`) for everything: volume, velocity, blur radius,
   the full Pan/Crop frame. Vegas's six curves (Linear, Fast, Slow, Smooth, Sharp, Hold).
 - **Stateless video FX**: a prerequisite for parallel rendering and random access.
-- **Two-part audio FX** (saved description / DSP processor), like CLAP and VST3: hosting external
-  plug-ins later will not change the model.
+- **Two-part audio FX** (saved description / DSP processor), like CLAP and VST3: the plug-ins of
+  others are effects like ours (§ 5.18).
 - **Floating-point frames with premultiplied alpha**: correct fades and transparent edges.
 
 ## 4. The priorities
@@ -2791,6 +2792,41 @@ music without looking.
 
 **Escape gives a gesture up**, on the whole timeline. egui also ends the drag on that key: it is looked at first, or the
 gesture would be taken for finished, and kept.
+
+### 5.18 The audio plug-ins of others
+
+**A plug-in that crashes must not take the edit with it.** So its code never runs in the editor. Each library is opened by a program of
+its own (`rveg-plugins`): the executable of the editor started again with `--plug-in`, as for the AI engine (§ 5.12). The two talk through its
+standard input and output: words in JSON for what is asked once, bare samples for the sound (`wire`). An instance is a *voice* of that program,
+and has its own thread there. One of ours costs a few microseconds per block, one of theirs 20 to 110 more.
+
+**CLAP and VST3 behind one trait.** `clap` and `vst3` describe what is in memory, written again from the two official descriptions (MIT);
+`clap_host` and `vst3_host` bring both to the same few calls: list, make, set, play. `wiring` gives a plug-in the channels it wants. All are
+asked for stereo: some say they take mono, then crash. Instruments, by what they say they are, are left out.
+
+**An effect like the others** (`fx`). What a library says of its settings becomes a `ParamSpec`, so the Effects panel, the keyframes, the
+presets, copying and undo work with nothing more. Values are written as the plug-in counts them, and shown in its own words, asked
+when they are needed. Settings are sent block after block, with the time they change at, and the latency it announces is made up for like ours. The project keeps the name of the
+plug-in beside its identifier: without it, one still knows what to install.
+
+**Someone who listens never waits; a file never lacks anything.** The thread of the playback says that it is listened to
+(`rveg_audio::fx::listen`): a plug-in that is late or not started yet lets the sound through. Everywhere else, the exact sound is waited
+for.
+
+**When it falls**, its program is started again, once. If it falls again, it is given up until someone asks for another try: the sound goes through it
+unchanged, and its section of the Effects panel says why. One that no longer answers is ended after five seconds of playback, or a minute of export. An export says which plug-ins were
+absent, failed or had to be started again (`rveg_engine::plugins::told_since`).
+
+**Finding them** (`scan`). Opening an unknown library can crash as well: each is read by a program of its own, several at a time, in the background when the
+editor starts. What they said is kept in `plugins.json` with the size and the date of the file: the next start reads only what changed. A library that failed is
+not opened again before someone asks. The usual folders of Windows are searched (`Common Files\VST3` and `Common Files\CLAP`, those of the user, `CLAP_PATH`), and those that were added.
+
+**The tests need no plug-in**: `toy` makes some, in both formats, through the same functions as real ones. Some are late, some crash, one hangs. The robot of the interface has them too. Real ones
+were tried by hand: 22 effects, the same figures in both formats.
+
+What is left: their own windows, and what they keep beside their settings.
+
+VST is a trademark of Steinberg Media Technologies GmbH.
 
 ## 6. In-house project format
 

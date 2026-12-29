@@ -308,7 +308,7 @@ impl<'a> Describer<'a> {
     }
 
     fn name_of(&self, plugin: &str) -> String {
-        self.registry.info(plugin).map_or_else(|| plugin.to_owned(), |i| i18n::tr(i.name).to_owned())
+        self.registry.info(plugin).map_or_else(|| plugin.to_owned(), |i| crate::plugins::name_of(i).to_owned())
     }
 
     /// Whether something is lost while `f` describes.

@@ -742,6 +742,10 @@ msgstr "보정 후 (룩)"
 msgid "After a change of the clip's media or of its length"
 msgstr "클립의 미디어나 길이를 바꾼 뒤에"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "After installing one. Those that failed are tried again"
+msgstr "새로 설치한 뒤에 누르세요. 실패한 것도 다시 시도합니다"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "After the last clip of the track"
 msgstr "트랙의 마지막 클립 뒤에"
@@ -958,6 +962,10 @@ msgstr "대신 다른 파일: 컷, 속도, 효과, 전환은 그대로입니다.
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Another flare like this one: its elements are drawn again. Click as many times as you like"
 msgstr "비슷한 다른 플레어: 요소를 다시 뽑습니다. 원하는 만큼 클릭하세요"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Another folder…"
+msgstr "다른 폴더…"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Another music: the montage gets longer or shorter so that its cuts fall on the beats"
@@ -1199,6 +1207,14 @@ msgstr "오디오 마스터"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Audio master bus"
 msgstr "오디오 마스터 버스"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Audio plug-ins"
+msgstr "오디오 플러그인"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Audio plug-ins of this computer (CLAP, VST3)"
+msgstr "이 컴퓨터의 오디오 플러그인(CLAP, VST3)"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Audio track"
@@ -1915,6 +1931,10 @@ msgstr "종류순"
 #: crates/rveg-video/src/fx.rs
 msgid "CINEMATIC"
 msgstr "시네마"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "CLAP plug-in"
+msgstr "CLAP 플러그인"
 
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "CPU"
@@ -7014,6 +7034,10 @@ msgstr "더 키울 수 없습니다: 피크가 나머지보다 너무 높습니�
 msgid "It does not work here: {error}"
 msgstr "여기서는 작동하지 않습니다: {error}"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "It failed, the sound goes through it unchanged: {why}"
+msgstr "작동하지 않아 소리가 그대로 통과합니다: {why}"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
 msgstr "다른 트랙의 목소리 바로 전에 저절로 낮아졌다가 끝나면 돌아옵니다. 손으로 놓을 것이 없습니다. 목소리를 옮기거나 자르거나 녹음하면 그대로 따라갑니다"
@@ -7037,6 +7061,10 @@ msgstr "대상이 가까워지면 커집니다"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "It has a tracked motion of its own, from {from} to {to}: moving it shifts it on top."
 msgstr "{from}부터 {to}까지 자체 트래킹된 움직임이 있습니다. 옮기면 그 움직임에 더해 이동합니다."
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "It has no setting."
+msgstr "설정이 없습니다."
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "It holds all the others: with them, everything is heard twice"
@@ -8023,6 +8051,10 @@ msgstr "하이라이트를 찾는 중: 빈자리에 들어갑니다"
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Looking for the kills… {percent}%"
 msgstr "킬을 찾는 중… {percent}%"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Looking for them… {done}/{all}"
+msgstr "찾는 중… {done}/{all}"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Looking for who is filmed… {percent}%"
@@ -9088,6 +9120,10 @@ msgstr "Nitro Basic 또는 부스트된 서버"
 msgid "No RAM preview ({key} makes one)"
 msgstr "RAM 미리 보기 없음 ({key}로 만들기)"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "No audio plug-in found"
+msgstr "오디오 플러그인을 찾지 못했습니다"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
 msgstr "오디오 트랙 없음"
@@ -9187,6 +9223,10 @@ msgstr "이미지가 없습니다. 미리 보기를 캡처({key})하거나 참�
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "No length of its own: it lasts {n} s once placed"
 msgstr "자체 길이가 없음: 배치하면 {n}초입니다"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "No longer look in this folder"
+msgstr "이 폴더에서 더 이상 찾지 않기"
 
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "No look"
@@ -9380,7 +9420,7 @@ msgstr "노치"
 msgid "Nothing"
 msgstr "없음"
 
-#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Nothing found"
 msgstr "찾은 항목 없음"
 
@@ -10719,6 +10759,14 @@ msgstr "어디서나 재생됨"
 msgid "Plop"
 msgstr "퐁"
 
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/plugins_ui.rs
+msgid "Plug-ins"
+msgstr "플러그인"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Plug-ins · {name}"
+msgstr "플러그인 · {name}"
+
 #: crates/rveg-engine/src/loud.rs
 msgid "Podcast"
 msgstr "팟캐스트"
@@ -11608,7 +11656,7 @@ msgstr "릴리스 페이지"
 msgid "Remember this part"
 msgstr "이 부분을 기억하세요"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/keying.rs
 msgid "Remove"
 msgstr "제거"
 
@@ -12536,6 +12584,15 @@ msgstr "미디어 검색"
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Search a sound"
 msgstr "소리 검색"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Search again"
+msgstr "다시 찾기"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Search among its {n} setting"
+msgid_plural "Search among its {n} settings"
+msgstr[0] "설정 {n}개에서 검색"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Search an effect or a preset"
@@ -14416,6 +14473,10 @@ msgstr "AI 엔진이 여기서는 작동하지 않습니다: {error}"
 msgid "The AI engine is getting ready…"
 msgstr "AI 엔진을 준비하는 중…"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The CLAP and VST3 effects of this computer stand in the “Audio FX” tab, after ours. Each library runs in a program of its own: if it fails, your edit goes on without it."
+msgstr "이 컴퓨터의 CLAP 및 VST3 효과는 ‘오디오 효과’ 탭에서 Rustyveg의 효과 다음에 있습니다. 각각 별도의 프로그램에서 실행되므로 멈추더라도 편집은 그것 없이 계속됩니다."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
 msgstr "기본 보정: 소스, 휠, 설정, 커브, LUT"
@@ -14968,6 +15029,10 @@ msgstr "영상을 아직 분석하고 있습니다"
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr "테이프나 레코드처럼 속도에 따라 음높이가 오르내립니다"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The plug-in “{name}” failed: the sound goes on without it. The Effects panel tries it again"
+msgstr "“{name}” 플러그인이 작동하지 않습니다. 소리는 그것 없이 계속됩니다. 효과 패널에서 다시 시도할 수 있습니다"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The points keep the times they had in the clip they come from"
 msgstr "포인트는 원래 클립에서의 시점을 유지합니다"
@@ -15152,6 +15217,10 @@ msgstr "소리를 분리하지 못했습니다: {error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
 msgstr "소리가 화면의 속도를 따르지 않습니다. 보통으로 재생되며 더 이상 화면과 맞지 않습니다"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The sound goes through it unchanged. Its settings stay in the project: once it is installed, View → Audio plug-ins → Search again"
+msgstr "소리가 그대로 통과합니다. 설정은 프로젝트에 남아 있습니다. 설치한 뒤 보기 → 오디오 플러그인 → 다시 찾기"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
@@ -15429,6 +15498,10 @@ msgstr "이 클립들에는 공통된 소리가 없습니다: 아무것도 옮�
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
 msgstr "이 파일들은 이미 프로젝트에 있습니다"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "They are looked for in:"
+msgstr "찾는 위치:"
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "They become a single clip that plays the first of them. The others wait in it, to be compared in place: each keeps its passage and its framing"
@@ -16079,6 +16152,10 @@ msgstr "다시 시도"
 msgid "Try it"
 msgstr "시험해 보기"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Try it again"
+msgstr "다시 시도"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"
 msgstr "다시 열어 보기"
@@ -16318,6 +16395,10 @@ msgstr "VHS"
 #: crates/rustyveg-cli/src/main.rs
 msgid "VIDEO FX"
 msgstr "VIDEO FX"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "VST3 plug-in"
+msgstr "VST3 플러그인"
 
 #: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/transition.rs
 msgid "Variation"
@@ -16863,6 +16944,10 @@ msgstr "CapCut이 프로젝트를 보관하는 위치"
 msgid "Where I put it"
 msgstr "내가 놓은 곳에"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Where are the plug-ins?"
+msgstr "플러그인이 어디에 있나요?"
+
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "Where is the missing file?"
 msgid_plural "Where are the {n} missing files?"
@@ -17228,6 +17313,10 @@ msgstr "화면이 꽉 차도록 필요한 만큼만 확대합니다. 그렇지 �
 msgid "a file changed while it was read"
 msgstr "읽는 동안 파일이 바뀌었습니다"
 
+#: crates/rveg-plugins/src/client.rs
+msgid "a file that it needs is missing: install it again"
+msgstr "필요한 파일이 없습니다. 다시 설치하세요"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "alpha"
 msgstr "알파"
@@ -17240,7 +17329,7 @@ msgstr "“{name}”에 이미 있음"
 msgid "an envelope must have at least one point"
 msgstr "엔벨로프에는 포인트가 하나 이상 있어야 합니다"
 
-#: crates/rveg-ai/src/client.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs
 msgid "an unexpected answer"
 msgstr "예상하지 못한 응답"
 
@@ -17500,15 +17589,31 @@ msgstr "복사하는 동안 파일이 바뀌었습니다"
 msgid "it could not be read"
 msgstr "읽을 수 없었습니다"
 
+#: crates/rveg-plugins/src/fx.rs
+msgid "it could not work on this sound"
+msgstr "이 소리를 처리하지 못했습니다"
+
+#: crates/rveg-plugins/src/client.rs
+msgid "it crashed"
+msgstr "비정상 종료되었습니다"
+
+#: crates/rveg-plugins/src/client.rs
+msgid "it crashed ({code})"
+msgstr "비정상 종료되었습니다({code})"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "it goes no further"
 msgstr "더 이상 갈 수 없음"
+
+#: crates/rveg-plugins/src/client.rs
+msgid "it is made for another kind of computer, or it is not a plug-in"
+msgstr "다른 종류의 컴퓨터용이거나 플러그인이 아닙니다"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "it is not a file of flares"
 msgstr "플레어 파일이 아닙니다"
 
-#: crates/rveg-ai/src/client.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs
 msgid "it no longer answers"
 msgstr "더 이상 응답하지 않습니다"
 
@@ -17863,6 +17968,10 @@ msgstr "설치 프로그램 체크섬이 일치하지 않습니다 ({expected} �
 msgid "the master bus"
 msgstr "마스터 버스"
 
+#: crates/rveg-engine/src/plugins.rs
+msgid "the plug-in “{name}” failed, the sound was made without it: {why}"
+msgstr "“{name}” 플러그인이 작동하지 않아 소리를 그것 없이 만들었습니다: {why}"
+
 #: crates/rustyveg-app/src/proxies.rs crates/rveg-media/src/proxy.rs
 msgid "the proxy could not be written ({error})"
 msgstr "프록시를 쓸 수 없습니다 ({error})"
@@ -17915,6 +18024,16 @@ msgstr "이 파일은 프로젝트에서 사용 중이라 내보내면 지워집
 #: crates/rveg-engine/src/template.rs
 msgid "this is not a Rustyveg template, or it is damaged"
 msgstr "Rustyveg 템플릿이 아니거나 손상되었습니다"
+
+#: crates/rveg-engine/src/plugins.rs
+msgid "this plug-in fell on the way and was started again, listen to the result: {names}"
+msgid_plural "these plug-ins fell on the way and were started again, listen to the result: {names}"
+msgstr[0] "다음 플러그인이 도중에 비정상 종료되어 다시 시작되었습니다. 결과를 들어 보세요: {names}"
+
+#: crates/rveg-engine/src/plugins.rs
+msgid "this plug-in is not on this computer, the sound was made without it: {names}"
+msgid_plural "these plug-ins are not on this computer, the sound was made without them: {names}"
+msgstr[0] "다음 플러그인이 이 컴퓨터에 없어 소리를 그것 없이 만들었습니다: {names}"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "this version has no verifiable installer"
@@ -18313,7 +18432,7 @@ msgstr "{name}: 소프트웨어 렌더링, CPU보다 느림"
 msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
 msgstr "{name}: 여기서는 대상이 보이지 않습니다. 대상이 있다면 그 위로 끄세요"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/record_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
 msgid "{name}: {error}"
 msgstr "{name}: {error}"
 
@@ -18328,6 +18447,11 @@ msgstr "{next}: 다음 도구 · {prev}: 이전 도구 · {normal}: 일반 도�
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "{n} MB"
 msgstr "{n}MB"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "{n} audio plug-in found"
+msgid_plural "{n} audio plug-ins found"
+msgstr[0] "오디오 플러그인 {n}개를 찾았습니다"
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} audio track is not in the middle: check it, few programs read it."
@@ -18441,6 +18565,11 @@ msgstr "이 레벨보다 {n} dB 큽니다."
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "{n} dB too quiet for this level."
 msgstr "이 레벨보다 {n} dB 작습니다."
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "{n} does not work here"
+msgid_plural "{n} do not work here"
+msgstr[0] "{n}개는 여기서 작동하지 않습니다"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
@@ -18866,7 +18995,7 @@ msgstr "{path}: {error}"
 msgid "{picture} · {fps} fps · {size} in {secs} s"
 msgstr "{picture} · {fps} fps · {size}, {secs}초"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/plugins_ui.rs
 msgid "{plugin} (unknown, ignored)"
 msgstr "{plugin} (알 수 없음, 무시됨)"
 
@@ -19141,6 +19270,10 @@ msgstr "“{name}”은(는) 이미 프로젝트에 있습니다"
 msgid "“{name}” is in your templates"
 msgstr "“{name}”이(가) 내 템플릿에 있습니다"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "“{name}” is not on this computer"
+msgstr "“{name}”이(가) 이 컴퓨터에 없습니다"
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is open"
 msgstr "“{name}”을(를) 열었습니다"
@@ -19273,6 +19406,11 @@ msgstr "“{text}”: 1~{max} fps 사이의 프레임 속도를 입력하세요"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "“{text}”: 타임코드(00:01:30:12) 또는 초(90.5)를 입력하세요"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "… and {n} other: search for it"
+msgid_plural "… and {n} others: search for them"
+msgstr[0] "… 외 {n}개: 검색하세요"
 
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "−16 LUFS: what Apple Podcasts asks for"

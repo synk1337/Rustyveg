@@ -542,6 +542,8 @@ fn fill(data: &mut [f32], shared: &Shared, offset: &mut usize, mute: bool, ahead
 
 /// Render thread: keeps the ring full while playback lasts.
 fn render_loop(shared: &Shared, device_rate: u32) {
+    // A plug-in that is late is not waited for.
+    rveg_audio::fx::listen();
     let ring = &shared.ring;
     let mut mixdown = Mixdown::default();
     let mut chunk = vec![0.0f32; CHUNK * ring.channels];

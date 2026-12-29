@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
@@ -291,7 +291,7 @@ struct Process {
 impl Process {
     fn start(engine: &Engine, card: bool, stop: &AtomicBool) -> Result<Process, Trouble> {
         let fallen = |e: std::io::Error| Trouble::Fallen(e.to_string());
-        let mut c = hidden(&engine.program);
+        let mut c = rveg_core::program::hidden(&engine.program, false);
         c.args([FLAG, VERSION]).arg(if card { "card" } else { "processor" }).arg(&engine.folder);
         c.envs(engine.vars.iter().map(|(n, v)| (n, v)));
         let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(fallen)?;
@@ -420,20 +420,6 @@ impl Drop for Process {
     fn drop(&mut self) {
         self.end();
     }
-}
-
-/// A program without a window, which goes after the editor.
-pub(crate) fn hidden(program: &Path) -> Command {
-    let mut c = Command::new(program);
-    c.stdin(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x4000;
-        c.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
-    }
-    c
 }
 
 /// The engine at work for someone, who has it to themselves.

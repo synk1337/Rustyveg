@@ -129,6 +129,17 @@ pub fn prepare() {
     if let Some(tools) = tools {
         make_files(&tools.ffmpeg, &files);
     }
+    // Its audio plug-ins are made up: some crash.
+    let plugins = folder.join("plug-ins");
+    let inside = plugins.join("toy.vst3/Contents/x86_64-win");
+    let _ = std::fs::create_dir_all(&inside);
+    for file in [plugins.join("toy.clap"), inside.join("toy.vst3"), plugins.join("broken.clap")] {
+        let _ = std::fs::write(file, "made up");
+    }
+    for (name, value) in [(crate::plugins_ui::GIVEN, plugins.as_os_str()), (rveg_plugins::TOY, rveg_plugins::PATIENT.as_ref())] {
+        // SAFETY: the same.
+        unsafe { std::env::set_var(name, value) };
+    }
     // Two computers in three have a CapCut.
     if seed % 3 != 0 {
         let _ = std::fs::create_dir_all(home.join(CAPCUT));
@@ -293,6 +304,8 @@ pub enum Wish {
     Gather,
     /// The window that exports to another program: no key either.
     Send(Program),
+    /// One of the audio plug-ins, by a number, on what is chosen.
+    Plugin(usize),
     /// Its window as it is, to see what became of it.
     Picture(PathBuf),
     Close,
@@ -419,6 +432,10 @@ impl Robot {
             }
             note("the project is to be gathered");
             return Some(Wish::Gather);
+        }
+        if self.gestures % 50 == 10 && self.dice.once_in(2) {
+            note("a plug-in is added");
+            return Some(Wish::Plugin(self.dice.next() as usize));
         }
         if self.gestures % 50 == 25 {
             let program = if self.dice.once_in(3) { Program::CapCut } else { *self.dice.pick(&Program::ALL) };

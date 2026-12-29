@@ -43,6 +43,7 @@ pub mod order;
 pub mod own_moves;
 pub mod pace;
 pub mod pieces;
+pub mod plugins;
 pub mod prints;
 pub mod registry;
 mod repair;

@@ -754,6 +754,10 @@ msgstr "Depois (look)"
 msgid "After a change of the clip's media or of its length"
 msgstr "Após uma mudança na mídia do clipe ou na sua duração"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "After installing one. Those that failed are tried again"
+msgstr "Depois de instalar um. Os que falharam são tentados de novo"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "After the last clip of the track"
 msgstr "Depois do último clipe da faixa"
@@ -971,6 +975,10 @@ msgstr "Outro arquivo no lugar: os cortes, a velocidade, os efeitos e as transi�
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Another flare like this one: its elements are drawn again. Click as many times as you like"
 msgstr "Outro flare parecido com este: seus elementos são sorteados de novo. Clique quantas vezes quiser"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Another folder…"
+msgstr "Outra pasta…"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Another music: the montage gets longer or shorter so that its cuts fall on the beats"
@@ -1213,6 +1221,14 @@ msgstr "Master de áudio"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Audio master bus"
 msgstr "Barramento master de áudio"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Audio plug-ins"
+msgstr "Plug-ins de áudio"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Audio plug-ins of this computer (CLAP, VST3)"
+msgstr "Plug-ins de áudio deste computador (CLAP, VST3)"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Audio track"
@@ -1929,6 +1945,10 @@ msgstr "Por tipo"
 #: crates/rveg-video/src/fx.rs
 msgid "CINEMATIC"
 msgstr "CINEMA"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "CLAP plug-in"
+msgstr "Plug-in CLAP"
 
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "CPU"
@@ -7044,6 +7064,10 @@ msgstr "Não dá para ficar mais forte: os picos estão muito acima do resto. Ab
 msgid "It does not work here: {error}"
 msgstr "Ele não funciona aqui: {error}"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "It failed, the sound goes through it unchanged: {why}"
+msgstr "Ele falhou, o som passa sem mudar: {why}"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
 msgstr "Ela baixa sozinha logo antes de uma voz de outra trilha e volta depois. Nada para colocar à mão: mova, corte ou grave uma voz, e ela acompanha"
@@ -7067,6 +7091,10 @@ msgstr "Cresce quando o objeto se aproxima"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "It has a tracked motion of its own, from {from} to {to}: moving it shifts it on top."
 msgstr "Ela tem seu próprio movimento rastreado, de {from} a {to}: movê-la a desloca além dele."
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "It has no setting."
+msgstr "Ele não tem nenhum ajuste."
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "It holds all the others: with them, everything is heard twice"
@@ -8055,6 +8083,10 @@ msgstr "Procurando os melhores momentos: eles ocuparão os lugares vazios"
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Looking for the kills… {percent}%"
 msgstr "Procurando os abates… {percent}%"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Looking for them… {done}/{all}"
+msgstr "Procurando… {done}/{all}"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Looking for who is filmed… {percent}%"
@@ -9124,6 +9156,10 @@ msgstr "Nitro Basic ou servidor com impulso"
 msgid "No RAM preview ({key} makes one)"
 msgstr "Nenhuma prévia em RAM ({key} cria uma)"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "No audio plug-in found"
+msgstr "Nenhum plug-in de áudio encontrado"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
 msgstr "Nenhuma trilha de áudio"
@@ -9223,6 +9259,10 @@ msgstr "Nenhuma imagem. Capture a pré-visualização ({key}) ou importe uma ima
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "No length of its own: it lasts {n} s once placed"
 msgstr "Sem duração própria: dura {n} s depois de colocado"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "No longer look in this folder"
+msgstr "Não procurar mais nesta pasta"
 
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "No look"
@@ -9416,7 +9456,7 @@ msgstr "Rejeita-faixa"
 msgid "Nothing"
 msgstr "Nada"
 
-#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Nothing found"
 msgstr "Nada encontrado"
 
@@ -10770,6 +10810,14 @@ msgstr "Toca em qualquer lugar"
 msgid "Plop"
 msgstr "Plop"
 
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/plugins_ui.rs
+msgid "Plug-ins"
+msgstr "Plug-ins"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Plug-ins · {name}"
+msgstr "Plug-ins · {name}"
+
 #: crates/rveg-engine/src/loud.rs
 msgid "Podcast"
 msgstr "Podcast"
@@ -11664,7 +11712,7 @@ msgstr "Página de versões"
 msgid "Remember this part"
 msgstr "Lembre-se desta parte"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/keying.rs
 msgid "Remove"
 msgstr "Remover"
 
@@ -12593,6 +12641,16 @@ msgstr "Buscar mídia"
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Search a sound"
 msgstr "Buscar um som"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Search again"
+msgstr "Procurar de novo"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Search among its {n} setting"
+msgid_plural "Search among its {n} settings"
+msgstr[0] "Procurar no seu {n} ajuste"
+msgstr[1] "Procurar entre os seus {n} ajustes"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Search an effect or a preset"
@@ -14476,6 +14534,10 @@ msgstr "O motor de IA não funciona aqui: {error}"
 msgid "The AI engine is getting ready…"
 msgstr "O motor de IA está se preparando…"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The CLAP and VST3 effects of this computer stand in the “Audio FX” tab, after ours. Each library runs in a program of its own: if it fails, your edit goes on without it."
+msgstr "Os efeitos CLAP e VST3 deste computador ficam na aba “Efeitos de áudio”, depois dos nossos. Cada um funciona em um programa à parte: se ele falhar, sua edição continua sem ele."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
 msgstr "A correção de base: fonte, rodas, ajustes, curvas, LUT"
@@ -15028,6 +15090,10 @@ msgstr "As imagens ainda estão sendo analisadas"
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr "O tom desce e sobe com a velocidade, como uma fita ou um disco"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The plug-in “{name}” failed: the sound goes on without it. The Effects panel tries it again"
+msgstr "O plug-in “{name}” falhou: o som continua sem ele. O painel Efeitos permite tentar de novo"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The points keep the times they had in the clip they come from"
 msgstr "Os pontos mantêm os instantes que tinham no clipe de origem"
@@ -15213,6 +15279,10 @@ msgstr "Não foi possível separar o som: {error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
 msgstr "O som não segue a velocidade da sua imagem: toca normalmente e deixa de estar sincronizado com ela"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "The sound goes through it unchanged. Its settings stay in the project: once it is installed, View → Audio plug-ins → Search again"
+msgstr "O som passa sem mudar. Os ajustes dele ficam no projeto: depois de instalado, Exibir → Plug-ins de áudio → Procurar de novo"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
@@ -15491,6 +15561,10 @@ msgstr "Estes clipes não têm nenhum som em comum: nada foi movido"
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
 msgstr "Estes arquivos já estão no projeto"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "They are looked for in:"
+msgstr "Eles são procurados em:"
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "They become a single clip that plays the first of them. The others wait in it, to be compared in place: each keeps its passage and its framing"
@@ -16142,6 +16216,10 @@ msgstr "Tentar de novo"
 msgid "Try it"
 msgstr "Testar"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Try it again"
+msgstr "Tentar de novo"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"
 msgstr "Tentar abri-los de novo"
@@ -16381,6 +16459,10 @@ msgstr "VHS"
 #: crates/rustyveg-cli/src/main.rs
 msgid "VIDEO FX"
 msgstr "EFEITOS DE VIDEO"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "VST3 plug-in"
+msgstr "Plug-in VST3"
 
 #: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/transition.rs
 msgid "Variation"
@@ -16926,6 +17008,10 @@ msgstr "Onde o CapCut guarda os projetos"
 msgid "Where I put it"
 msgstr "Onde eu o coloco"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Where are the plug-ins?"
+msgstr "Onde estão os plug-ins?"
+
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "Where is the missing file?"
 msgid_plural "Where are the {n} missing files?"
@@ -17292,6 +17378,10 @@ msgstr "Amplia só o suficiente para o quadro ficar cheio; senão as bordas apar
 msgid "a file changed while it was read"
 msgstr "um arquivo mudou durante a leitura"
 
+#: crates/rveg-plugins/src/client.rs
+msgid "a file that it needs is missing: install it again"
+msgstr "falta um arquivo de que ele precisa: instale-o de novo"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "alpha"
 msgstr "alfa"
@@ -17304,7 +17394,7 @@ msgstr "já está em “{name}”"
 msgid "an envelope must have at least one point"
 msgstr "um envelope deve ter pelo menos um ponto"
 
-#: crates/rveg-ai/src/client.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs
 msgid "an unexpected answer"
 msgstr "uma resposta inesperada"
 
@@ -17564,15 +17654,31 @@ msgstr "ele mudou enquanto era copiado"
 msgid "it could not be read"
 msgstr "não foi possível lê-lo"
 
+#: crates/rveg-plugins/src/fx.rs
+msgid "it could not work on this sound"
+msgstr "ele não conseguiu trabalhar com este som"
+
+#: crates/rveg-plugins/src/client.rs
+msgid "it crashed"
+msgstr "ele travou"
+
+#: crates/rveg-plugins/src/client.rs
+msgid "it crashed ({code})"
+msgstr "ele travou ({code})"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "it goes no further"
 msgstr "não vai além disso"
+
+#: crates/rveg-plugins/src/client.rs
+msgid "it is made for another kind of computer, or it is not a plug-in"
+msgstr "ele é feito para outro tipo de computador, ou não é um plug-in"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "it is not a file of flares"
 msgstr "não é um arquivo de flares"
 
-#: crates/rveg-ai/src/client.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs
 msgid "it no longer answers"
 msgstr "ele não responde mais"
 
@@ -17930,6 +18036,10 @@ msgstr "a soma de verificação do instalador não confere ({actual} em vez de {
 msgid "the master bus"
 msgstr "barramento master"
 
+#: crates/rveg-engine/src/plugins.rs
+msgid "the plug-in “{name}” failed, the sound was made without it: {why}"
+msgstr "o plug-in “{name}” falhou, o som foi feito sem ele: {why}"
+
 #: crates/rustyveg-app/src/proxies.rs crates/rveg-media/src/proxy.rs
 msgid "the proxy could not be written ({error})"
 msgstr "não foi possível gravar o proxy ({error})"
@@ -17983,6 +18093,18 @@ msgstr "este arquivo é usado no projeto e a exportação o apagaria: escolha ou
 #: crates/rveg-engine/src/template.rs
 msgid "this is not a Rustyveg template, or it is damaged"
 msgstr "não é um modelo do Rustyveg, ou está danificado"
+
+#: crates/rveg-engine/src/plugins.rs
+msgid "this plug-in fell on the way and was started again, listen to the result: {names}"
+msgid_plural "these plug-ins fell on the way and were started again, listen to the result: {names}"
+msgstr[0] "este plug-in travou no caminho e foi reiniciado, ouça o resultado: {names}"
+msgstr[1] "estes plug-ins travaram no caminho e foram reiniciados, ouça o resultado: {names}"
+
+#: crates/rveg-engine/src/plugins.rs
+msgid "this plug-in is not on this computer, the sound was made without it: {names}"
+msgid_plural "these plug-ins are not on this computer, the sound was made without them: {names}"
+msgstr[0] "este plug-in não está neste computador, o som foi feito sem ele: {names}"
+msgstr[1] "estes plug-ins não estão neste computador, o som foi feito sem eles: {names}"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "this version has no verifiable installer"
@@ -18388,7 +18510,7 @@ msgstr "{name}: renderização por software, mais lenta que a CPU"
 msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
 msgstr "{name}: o objeto está fora de vista aqui. Se ele estiver aí, arraste-a para cima dele"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/record_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
 msgid "{name}: {error}"
 msgstr "{name}: {error}"
 
@@ -18403,6 +18525,12 @@ msgstr "{next}: próxima ferramenta · {prev}: ferramenta anterior · {normal}: 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "{n} MB"
 msgstr "{n} MB"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "{n} audio plug-in found"
+msgid_plural "{n} audio plug-ins found"
+msgstr[0] "{n} plug-in de áudio encontrado"
+msgstr[1] "{n} plug-ins de áudio encontrados"
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} audio track is not in the middle: check it, few programs read it."
@@ -18537,6 +18665,12 @@ msgstr "{n} dB forte demais para este nível."
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "{n} dB too quiet for this level."
 msgstr "{n} dB baixo demais para este nível."
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "{n} does not work here"
+msgid_plural "{n} do not work here"
+msgstr[0] "{n} não funciona aqui"
+msgstr[1] "{n} não funcionam aqui"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
@@ -19042,7 +19176,7 @@ msgstr "{path}: {error}"
 msgid "{picture} · {fps} fps · {size} in {secs} s"
 msgstr "{picture} · {fps} fps · {size} em {secs} s"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/plugins_ui.rs
 msgid "{plugin} (unknown, ignored)"
 msgstr "{plugin} (desconhecido, ignorado)"
 
@@ -19320,6 +19454,10 @@ msgstr "“{name}” já está no projeto"
 msgid "“{name}” is in your templates"
 msgstr "“{name}” está nos seus modelos"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "“{name}” is not on this computer"
+msgstr "“{name}” não está neste computador"
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is open"
 msgstr "“{name}” está aberta"
@@ -19457,6 +19595,12 @@ msgstr "“{text}”: digite uma taxa de quadros de 1 a {max} fps"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "“{text}”: digite um código de tempo (00:01:30:12) ou segundos (90,5)"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "… and {n} other: search for it"
+msgid_plural "… and {n} others: search for them"
+msgstr[0] "… e mais {n}: procure por ele"
+msgstr[1] "… e mais {n}: procure por eles"
 
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "−16 LUFS: what Apple Podcasts asks for"

@@ -8,6 +8,7 @@ use eframe::egui;
 use rveg_core::i18n::{self, n_};
 use rveg_core::window::Window;
 use rveg_core::{ParamSpec, ParamValue, PluginRef, Time, tr};
+use rveg_engine::plugins::{name_of, word_of};
 use rveg_engine::{Project, Registry, edit};
 use rveg_video::flare;
 use rveg_video::fx::MIX;
@@ -105,7 +106,7 @@ fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
         let Some(info) = registry.info(&fx.plugin) else { continue };
         // The same effect twice: numbered.
         let same = |upto: usize| ids[..upto].iter().filter(|p| **p == ids[i]).count();
-        let group = if same(ids.len()) > 1 { format!("{} {}", i18n::tr(info.name), same(i) + 1) } else { i18n::tr(info.name).to_owned() };
+        let group = if same(ids.len()) > 1 { format!("{} {}", name_of(info), same(i) + 1) } else { name_of(info).to_owned() };
         let id = |what: &str| lane_id(i, &ids[i], what);
         let place = |name: &str| info.params.iter().chain([&MIX]).position(|s: &ParamSpec| s.id == name);
         // The settings of the elements of a flare come after its own.
@@ -130,7 +131,7 @@ fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
                 settings.push((*at, Lane { id: id(name), name: label.clone(), group: group.clone(), level: Some(env.clone()), keys: Box::new(env) }));
             } else if let Some(at) = place(name) {
                 let spec = info.params.get(at).unwrap_or(&MIX);
-                settings.push((at, Lane { id: id(name), name: i18n::tr(spec.label).to_owned(), group: group.clone(), level: Some(env.clone()), keys: Box::new(env) }));
+                settings.push((at, Lane { id: id(name), name: word_of(info.id, spec.label).to_owned(), group: group.clone(), level: Some(env.clone()), keys: Box::new(env) }));
             }
         }
         settings.sort_by_key(|s| s.0);

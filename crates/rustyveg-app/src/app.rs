@@ -166,6 +166,8 @@ pub struct State {
     /// Listening to the voices of the project, and its transcript.
     pub speech: crate::listening::Listener,
     pub ai: crate::ai_ui::Ai,
+    /// The audio plug-ins of the computer.
+    pub plugins: crate::plugins_ui::Plugins,
     /// The edit of another program the project was made of: it is saved beside it.
     pub from_edit: Option<PathBuf>,
     pub text: crate::text_ui::TextPanel,
@@ -325,6 +327,7 @@ impl State {
             upright: None,
             speech: Default::default(),
             ai: Default::default(),
+            plugins: Default::default(),
             from_edit: None,
             text: Default::default(),
             highlights: Default::default(),
@@ -901,6 +904,7 @@ impl App {
         };
         crate::crash::step("project ready");
         let mut st = State::open(doc, Some(cc.egui_ctx.clone()));
+        st.plugins.start(&cc.egui_ctx);
         st.status = status;
         let snapshot = Arc::new(st.doc.project.clone());
         let playback = Playback::new(snapshot.clone(), st.rt.clone());
@@ -1579,7 +1583,7 @@ impl App {
         let (speech, text) = (std::mem::take(&mut self.st.speech), std::mem::take(&mut self.st.text).elsewhere());
         let library = std::mem::take(&mut self.st.library);
         let media = std::mem::take(&mut self.st.media).renewed();
-        let ai = std::mem::take(&mut self.st.ai);
+        let (ai, plugins) = (std::mem::take(&mut self.st.ai), std::mem::take(&mut self.st.plugins));
         let separating = std::mem::take(&mut self.st.separating).elsewhere();
         let highlights = std::mem::take(&mut self.st.highlights).elsewhere();
         let templates = std::mem::take(&mut self.st.templates).elsewhere();
@@ -1596,7 +1600,7 @@ impl App {
         let window = self.st.window.take();
         self.st = State::open(doc, window);
         self.st.library = library;
-        self.st.ai = ai;
+        (self.st.ai, self.st.plugins) = (ai, plugins);
         self.st.separating = separating;
         self.st.highlights = highlights;
         self.st.templates = templates;
@@ -2318,6 +2322,7 @@ impl App {
                 theme::settings_menu(ui, tr!("RAM preview memory"), |ui| self.ram_memory_menu(ui));
                 theme::settings_menu(ui, tr!("Proxies"), |ui| self.st.proxies.menu(ui, &mut self.updater));
                 theme::settings_menu(ui, tr!("AI engine"), |ui| self.st.ai.menu(ui));
+                theme::settings_menu(ui, tr!("Audio plug-ins"), |ui| self.st.plugins.menu(ui));
                 let mut compare = self.st.compare.is_some() && self.st.compare_ref.is_none();
                 if ui.checkbox(&mut compare, tr!("Compare before / after")).changed() {
                     self.st.compare_ref = None;
@@ -3205,6 +3210,7 @@ impl eframe::App for App {
 
         self.st.speech.poll(&mut self.st.doc, &ctx);
         self.st.ai.poll(&ctx, self.playback.is_playing());
+        crate::plugins_ui::poll(&mut self.st, &ctx);
         crate::text_ui::poll(&mut self.st);
         if let Some(track) = self.captions.poll(&mut self.st) {
             self.timeline.reveal_track(&self.st.doc.project, Kind::Video, track);
@@ -3626,6 +3632,13 @@ impl App {
                 }
             }
             Wish::Gather => self.gather_project(ctx),
+            Wish::Plugin(n) => {
+                let all = rveg_plugins::all();
+                if let Some(f) = n.checked_rem(all.len()).map(|i| all[i]) {
+                    crate::audio_library::apply_key(&mut self.st, f.info.id);
+                    self.st.show_tab(Tab::Fx);
+                }
+            }
             Wish::Send(program) => {
                 self.send_edit();
                 self.send.choose_for(program.key(), None);
@@ -3658,7 +3671,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.crosses.busy() || self.st.cutouts.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.highlights.busy() || self.st.aligning.busy() || self.st.separating.busy() || crate::templates_ui::busy(&self.st) {
+        if self.st.crosses.busy() || self.st.cutouts.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.plugins.busy() || self.st.highlights.busy() || self.st.aligning.busy() || self.st.separating.busy() || crate::templates_ui::busy(&self.st) {
             c.frames = 0;
             return;
         }

@@ -1,0 +1,20 @@
+[package]
+name = "rveg-plugins"
+description = "Rustyveg: the audio plug-ins of others (CLAP and VST3), run in programs of their own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+# The host alone, for the tests: the editor is its own.
+[[bin]]
+name = "rveg-plugin-host"
+path = "src/main.rs"
+
+[dependencies]
+rveg-audio.workspace = true
+rveg-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

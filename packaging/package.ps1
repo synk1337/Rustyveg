@@ -84,6 +84,11 @@ $texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-audio\assets\ya
 $lines.Add("YAMNet (weights converted) - Apache-2.0 - [$($texts.Count)]")
 $texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-audio\assets\deepfilternet.LICENSE"))).Trim())
 $lines.Add("DeepFilterNet 3 (weights converted) - MIT - [$($texts.Count)]")
+# The two descriptions the plug-ins of others follow, written again in Rust from the original ones.
+$texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-plugins\clap.LICENSE"))).Trim())
+$lines.Add("CLAP (interface of plug-ins) - MIT - [$($texts.Count)]")
+$texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-plugins\vst3.LICENSE"))).Trim())
+$lines.Add("VST 3 (interface of plug-ins; VST is a trademark of Steinberg Media Technologies GmbH) - MIT - [$($texts.Count)]")
 $texts.Add(([IO.File]::ReadAllText((Join-Path $root "LICENSE-APACHE"))).Trim())
 $lines.Add("Segment Anything Model 2.1 (tiny, by Meta; weights converted: small tables in the executables, the rest in ai-engine\cutout.models) - Apache-2.0 - [$($texts.Count)]")
 $lines.Add("RIFE 4.25 (by hzwer; weights converted: ai-engine\between.models) - MIT - ai-engine\RIFE-LICENSE.txt")

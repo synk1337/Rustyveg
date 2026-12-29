@@ -9,6 +9,7 @@
 //! Parameters are re-read at every block: they are all animatable, and the UI can change them
 //! during playback without recreating the processor.
 
+use std::cell::Cell;
 use std::f32::consts::{PI, TAU};
 use std::fmt::Debug;
 use std::sync::Arc;
@@ -33,6 +34,22 @@ impl AudioContext {
     }
 }
 
+thread_local! {
+    static LISTENED_TO: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The sound that this thread makes is heard as it goes: an effect made elsewhere is no longer waited for
+/// ([`listened_to`]).
+pub fn listen() {
+    LISTENED_TO.set(true);
+}
+
+/// Whether someone is listening to the sound that this thread makes. If not, it has all its time, and must be
+/// exact.
+pub fn listened_to() -> bool {
+    LISTENED_TO.get()
+}
+
 pub trait AudioFx: Debug + Send + Sync {
     fn info(&self) -> &'static PluginInfo;
     fn instantiate(&self, sample_rate: u32, channels: usize) -> Box<dyn AudioProcessor>;
@@ -40,6 +57,9 @@ pub trait AudioFx: Debug + Send + Sync {
 
 pub trait AudioProcessor: Send {
     fn process(&mut self, buf: &mut AudioBuffer, p: &Params, ctx: &AudioContext);
+    /// Before the block that begins at the instant of `ctx`, and before its latency is asked: an effect that
+    /// is made in another program gets there now.
+    fn prepare(&mut self, _p: &Params, _ctx: &AudioContext) {}
     /// Forgets the history (playback jump, new render).
     fn reset(&mut self);
     /// How late its answers are, in samples: the mixer gives it the sound that much ahead, so that
