@@ -99,7 +99,7 @@ fn ask(codec: VideoCodec, hdr: bool, device: Device) -> Option<Maker> {
     let found = match device {
         Device::Processor if codec != VideoCodec::Av1 => Some(best),
         Device::Processor => Some(best).filter(|m| try_out(codec, hdr, *m)),
-        _ if codec == VideoCodec::ProRes => None,
+        _ if codec.is_prores() => None,
         _ => [best, Maker { plain: true, ..best }].into_iter().find(|m| try_out(codec, hdr, *m)),
     };
     note(codec, hdr, device, found);
@@ -120,10 +120,15 @@ fn cards(codec: VideoCodec, hdr: bool) -> Vec<Maker> {
     answers.into_iter().flatten().collect()
 }
 
-/// Who can encode `codec`, the one to take first: a card if `fast`, the others in case it refuses
-/// this very movie (too large for it, busy elsewhere). Otherwise the processor, and a card only for
-/// what the processor cannot do. The first call for a codec takes a second or two.
-pub fn encoders(codec: VideoCodec, hdr: bool, fast: bool) -> Vec<Maker> {
+/// The smallest side of a picture that goes to a card. They refuse the smaller ones, or worse: AMD's never ends on
+/// some (HEVC in 10 bits, 128 pixels). The processor makes them in no time.
+const SMALLEST: u32 = 144;
+
+/// Who can encode a movie of `size` in `codec`, the one to take first: a card if `fast`, the others in
+/// case it refuses this very movie (too large for it, busy elsewhere). Otherwise the processor, and a
+/// card only for what the processor cannot do. The first call for a codec takes a second or two.
+pub fn encoders(codec: VideoCodec, hdr: bool, size: (u32, u32), fast: bool) -> Vec<Maker> {
+    let fast = fast && size.0.min(size.1) >= SMALLEST;
     let processor = || ask(codec, hdr, Device::Processor);
     if !fast && let Some(processor) = processor() {
         return vec![processor];

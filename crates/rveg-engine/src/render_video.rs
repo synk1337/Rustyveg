@@ -74,6 +74,8 @@ pub struct Quality {
         /// Mask of a correction layer shown in place of the result (Color panel).
     pub mask_view: Option<(GradeSlot, MaskView)>,
     pub copies: Copies,
+    /// Over nothing instead of black: what no clip hides is transparent.
+    pub clear: bool,
 }
 
 /// Where a color grade sits.
@@ -85,11 +87,11 @@ pub enum GradeSlot {
 }
 
 impl Quality {
-    pub const FULL: Quality = Quality { scale: 1.0, whole: true, motion_blur: true, grades: true, compare: None, mask_view: None, copies: Copies::Never };
+    pub const FULL: Quality = Quality { scale: 1.0, whole: true, motion_blur: true, grades: true, compare: None, mask_view: None, copies: Copies::Never, clear: false };
 
         /// Preview: reduced resolution, no motion blur.
     pub fn preview(scale: f32) -> Quality {
-        Quality { scale: scale.clamp(0.05, 1.0), whole: false, motion_blur: false, grades: true, compare: None, mask_view: None, copies: Copies::Never }
+        Quality { scale: scale.clamp(0.05, 1.0), whole: false, motion_blur: false, grades: true, compare: None, mask_view: None, copies: Copies::Never, clear: false }
     }
 }
 
@@ -408,7 +410,7 @@ fn pixels_per_second(e: &VideoEvent, src: &dyn VideoSource) -> f64 {
 impl<'a> Ctx<'a> {
     fn new(project: &'a Project, rt: &'a Runtime, q: Quality) -> Ctx<'a> {
         let (width, height) = output_size(&project.settings, q);
-        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None, hdr: project.settings.hdr.as_ref(), clear: false, thumbnail: false, camera: None, cadence: Cadence::of(project) }
+        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None, hdr: project.settings.hdr.as_ref(), clear: q.clear, thumbnail: false, camera: None, cadence: Cadence::of(project) }
     }
 
     /// The size an event is read at from the copy of its media, if one can stand for it: `exact` is

@@ -14,6 +14,7 @@ use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Time, VelocityMap};
 
 use super::build::Facts;
 use super::describe::{Described, points};
+use super::laid::{Item, Thing, frame, laid, rate_of, told};
 use super::names;
 use super::{Clip, Keys, Pace, Passage, Sequence, Source, Title, Track};
 use crate::model::BlendMode;
@@ -28,24 +29,6 @@ pub fn write(d: &Described) -> String {
     w.sequence(d.edit.main);
     w.close("xmeml");
     w.out
-}
-
-/// A clip on its track, in frames of the sequence.
-pub(super) struct Item<'a> {
-    pub clip: &'a Clip,
-    pub start: i64,
-    pub end: i64,
-    /// It starts, it ends under a transition.
-    pub under: (bool, bool),
-    /// By its identifier in the document, and its place among those of its track, from 1.
-    pub id: usize,
-    pub nth: usize,
-}
-
-/// Something on a track.
-pub(super) enum Thing<'a> {
-    Clip(Item<'a>),
-    Passage { start: i64, end: i64, place: &'static str, passage: &'a Passage },
 }
 
 /// A track of the document: the two sides of a sound are on two of them.
@@ -84,25 +67,14 @@ struct Writer<'a> {
     sequences: Vec<bool>,
 }
 
-/// The rate these files can say that is the nearest to `rate`: so many frames, or a thousandth less.
-pub(super) fn told(rate: FrameRate) -> (u64, bool) {
-    let fps = rate.fps();
-    let (whole, less) = (fps.round().max(1.0), (fps * 1.001).round().max(1.0));
-    if (less / 1.001 - fps).abs() < (whole - fps).abs() { (less as u64, true) } else { (whole as u64, false) }
-}
-
-pub(super) fn rate_of((base, less): (u64, bool)) -> FrameRate {
-    if less { FrameRate::reduced(base * 1000, 1001) } else { FrameRate::reduced(base, 1) }.unwrap_or(FrameRate::FPS_30)
-}
-
 /// A number, without useless zeros.
-fn number(x: f64) -> String {
+pub(super) fn number(x: f64) -> String {
     let text = format!("{x:.4}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     if text == "-0" { "0".to_owned() } else { text.to_owned() }
 }
 
-fn escaped(text: &str) -> String {
+pub(super) fn escaped(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
@@ -501,7 +473,7 @@ impl<'a> Writer<'a> {
         self.parameter("str", "Text", None, |w| w.leaf("value", &t.text));
         self.parameter("fontname", "Font", None, |w| w.leaf("value", t.font.as_deref().unwrap_or("Arial")));
         self.parameter("fontsize", "Size", Some((0.0, 1000.0)), |w| w.leaf("value", &number(f64::from(t.size) * 480.0)));
-        self.parameter("fontstyle", "Style", Some((1.0, 4.0)), |w| w.whole("value", 1 + i64::from(t.bold) + 2 * i64::from(t.italic)));
+        self.parameter("fontstyle", "Style", Some((1.0, 4.0)), |w| w.whole("value", 1 + i64::from(t.weight >= 600) + 2 * i64::from(t.italic)));
         self.parameter("fontalign", "Alignment", Some((1.0, 3.0)), |w| w.whole("value", i64::from(t.align) + 1));
         self.parameter("fontcolor", "Font Color", None, |w| w.color_value(t.color));
         self.parameter("origin", "Origin", None, |w| w.pair("value", (f64::from(t.place.0) / 100.0, f64::from(t.place.1) / 100.0)));
@@ -625,68 +597,10 @@ impl<'a> Writer<'a> {
 }
 
 /// A place, that a small part of a large picture may count for.
-fn number_fine(x: f64) -> String {
+pub(super) fn number_fine(x: f64) -> String {
     let text = format!("{x:.6}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     if text == "-0" { "0".to_owned() } else { text.to_owned() }
-}
-
-pub(super) fn frame(rate: FrameRate, t: Time) -> i64 {
-    (t.seconds() * rate.fps()).round() as i64
-}
-
-/// The clips of a track in frames, with the transitions between them and at their edges.
-pub(super) fn laid<'a>(track: &'a Track, rate: FrameRate, ids: &mut usize) -> Vec<Thing<'a>> {
-    let mut items: Vec<Item> = Vec::with_capacity(track.clips.len());
-    for clip in track.clips.iter().filter(|c| !matches!(c.source, Source::Adjustment | Source::Unknown(_))) {
-        let (mut start, end) = (frame(rate, clip.start).max(0), frame(rate, clip.end()));
-        if let Some(last) = items.last() {
-            start = start.max(last.start + 1);
-        }
-        // Less than a frame.
-        if end <= start {
-            continue;
-        }
-        *ids += 1;
-        items.push(Item { clip, start, end, under: (false, false), id: *ids, nth: items.len() + 1 });
-    }
-    let mut out = Vec::with_capacity(2 * items.len());
-    let edges: Vec<(i64, i64)> = items.iter().map(|i| (i.start, i.end)).collect();
-    for (k, mut item) in items.into_iter().enumerate() {
-        let clip = item.clip;
-        let (before, after) = (k.checked_sub(1).map(|b| edges[b]), edges.get(k + 1));
-        // The part that is its own: what no transition with a neighbor holds.
-        let from = before.map_or(item.start, |b| b.1.clamp(item.start, item.end));
-        let to = after.map_or(item.end, |a| a.0.clamp(item.start, item.end));
-        let mut free = (from, to);
-        let length = |p: &Passage| frame(rate, p.length);
-        match (&clip.into, &clip.fade_in) {
-            (Some(passage), _) if from > item.start => {
-                item.under.0 = true;
-                out.push(Thing::Passage { start: item.start, end: from, place: "center", passage });
-            }
-            (_, Some(passage)) if length(passage) > 0 && free.0 == item.start => {
-                let end = (item.start + length(passage)).min(free.1);
-                if end > item.start {
-                    (item.under.0, free.0) = (true, end);
-                    out.push(Thing::Passage { start: item.start, end, place: "start-black", passage });
-                }
-            }
-            _ => {}
-        }
-        item.under.1 = to < item.end;
-        let mut leaving = None;
-        if to == item.end && let Some(passage) = clip.fade_out.as_ref().filter(|p| length(p) > 0) {
-            let start = (item.end - length(passage)).max(free.0);
-            if start < item.end {
-                item.under.1 = true;
-                leaving = Some(Thing::Passage { start, end: item.end, place: "end-black", passage });
-            }
-        }
-        out.push(Thing::Clip(item));
-        out.extend(leaving);
-    }
-    out
 }
 
 /// Takes away the clips that have one side only, with the transitions beside them, from the track of

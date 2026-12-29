@@ -538,12 +538,13 @@ impl<'a> Reader<'a> {
                 font,
                 // For a picture of standard definition, whose lines are 480.
                 size: value("fontsize").map_or(0.08, |s| (s / 480.0) as f32),
-                bold: matches!(style, 2 | 4),
+                weight: if matches!(style, 2 | 4) { 700 } else { 400 },
                 italic: matches!(style, 3 | 4),
                 align: value("fontalign").map_or(1, |a| (a.clamp(1.0, 3.0) - 1.0) as u32),
                 color: setting(effect, "fontcolor").and_then(|p| p.child("value")).and_then(color).unwrap_or([1.0; 4]),
                 place: place.map_or((0.0, 0.0), |(x, y)| (100.0 * x as f32, 100.0 * y as f32)),
                 by_line: false,
+                ..Title::default()
             }]);
         }
         if kind.contains("color") || kind.contains("matte") {
@@ -602,7 +603,7 @@ fn words_of(bytes: &[u8]) -> Option<(Title, f64)> {
         text: lines(sheet["mText"].as_str()?),
         font: (!family.is_empty()).then(|| spaced(family)),
         size: 0.0,
-        bold: style.contains("bold") || style.contains("black") || style.contains("heavy") || first("mFauxBold").as_bool() == Some(true),
+        weight: if style.contains("bold") || style.contains("black") || style.contains("heavy") || first("mFauxBold").as_bool() == Some(true) { 700 } else { 400 },
         italic: style.contains("italic") || style.contains("oblique") || first("mFauxItalic").as_bool() == Some(true),
         align: match number(&p["mAlignment"]).unwrap_or(0.0) as i32 {
             1 => 2,
@@ -612,6 +613,7 @@ fn words_of(bytes: &[u8]) -> Option<(Title, f64)> {
         color: [part(16), part(8), part(0), 1.0],
         place: (0.0, 0.0),
         by_line: true,
+        ..Title::default()
     };
     Some((title, number(first("mFontSize")).filter(|s| *s > 0.0).unwrap_or(100.0)))
 }

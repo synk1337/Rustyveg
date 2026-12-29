@@ -394,8 +394,7 @@ impl Gpu {
         self.failed.lock().expect("GPU state").clone()
     }
 
-    /// Renders a graph to a float frame (export, tests).
-    #[cfg(test)]
+    /// Renders a graph to a float frame (what keeps its transparency, tests).
     pub fn render(&self, node: Node) -> Result<Frame, String> {
         let (w, h, data) = self.frame(node, |x, img| {
             let (w, h) = (img.w, img.h);
@@ -427,6 +426,10 @@ impl Gpu {
     /// Renders a graph to the samples an encoder takes: converted here, a frame weighs a tenth of its
     /// floating-point pixels to read back.
     pub fn render_coded(&self, node: Node, coding: &Coding) -> Result<Vec<u8>, String> {
+        // Rare enough to be taken as it is.
+        if coding.alpha {
+            return self.render(node).map(|frame| coding.code(&frame));
+        }
         self.frame(node, |x, img| {
             let bytes = coding.bytes(img.w, img.h);
             let words = (bytes as u64).next_multiple_of(4);
@@ -2096,11 +2099,11 @@ mod tests {
         }
         // A picture with highlights for the HDR outputs, colored edges everywhere.
         let codings = [
-            Coding { deep: false, tall: false, hdr: None },
-            Coding { deep: true, tall: false, hdr: None },
-            Coding { deep: true, tall: true, hdr: None },
-            Coding { deep: true, tall: false, hdr: Some(Hdr::default()) },
-            Coding { deep: true, tall: true, hdr: Some(Hdr { transfer: HdrTransfer::Hlg, peak: 1000.0 }) },
+            Coding { deep: false, tall: false, hdr: None, alpha: false },
+            Coding { deep: true, tall: false, hdr: None, alpha: false },
+            Coding { deep: true, tall: true, hdr: None, alpha: false },
+            Coding { deep: true, tall: false, hdr: Some(Hdr::default()), alpha: false },
+            Coding { deep: true, tall: true, hdr: Some(Hdr { transfer: HdrTransfer::Hlg, peak: 1000.0 }), alpha: false },
         ];
         for coding in codings {
             for (w, h) in [(96, 54), (51, 33), (2, 2)] {

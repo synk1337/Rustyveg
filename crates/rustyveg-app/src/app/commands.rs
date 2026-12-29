@@ -310,11 +310,7 @@ impl App {
             Cmd::Export => self.export.open(ctx, &self.st),
             Cmd::ImportSubtitles => self.import_subtitles(None),
             Cmd::ExportSubtitles => self.export_subtitles(),
-            Cmd::ExportEdit => {
-                if let Some(to) = exchange_ui::pick_to(self.st.doc.path.as_deref()) {
-                    self.export_edit(to, ctx);
-                }
-            }
+            Cmd::ExportEdit => self.send_edit(),
             Cmd::GatherProject => self.gather_project(ctx),
             Cmd::AutoSubtitles => {
                 // Several clips chosen: for them; a single one may be selected by chance.
@@ -1501,7 +1497,7 @@ impl App {
             .add_filter(tr!("Projects and media"), &all)
             .add_filter(tr!("Rustyveg project"), &[document::EXTENSION])
             .add_filter(tr!("Media files"), &media)
-            .add_filter(tr!("Edits of other programs (XML, EDL)"), &exchange_ui::extensions())
+            .add_filter(tr!("Edits of other programs (XML, OTIO, EDL, CapCut)"), &exchange_ui::extensions())
             .add_filter(tr!("Rustyveg template"), &[rveg_engine::template::EXTENSION])
             .add_filter(tr!("All files"), &["*"]);
         if let Some(paths) = outside::pick_files(dialog) {

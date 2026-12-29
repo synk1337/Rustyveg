@@ -35,6 +35,9 @@ pub enum VideoCodec {
     Av1,
         /// ProRes 422 HQ: to continue editing elsewhere (large files).
     ProRes,
+    /// ProRes 4444: the same, with its transparency. It is for what goes to another program: it is not offered
+    /// for a finished movie.
+    ProResAlpha,
 }
 
 impl VideoCodec {
@@ -46,12 +49,13 @@ impl VideoCodec {
             VideoCodec::Hevc => "MP4 — HEVC (H.265)",
             VideoCodec::Av1 => "MP4 — AV1",
             VideoCodec::ProRes => "MOV — ProRes 422 HQ",
+            VideoCodec::ProResAlpha => "MOV — ProRes 4444",
         }
     }
 
     pub fn extension(self) -> &'static str {
         match self {
-            VideoCodec::ProRes => "mov",
+            _ if self.is_prores() => "mov",
             _ => "mp4",
         }
     }
@@ -61,10 +65,14 @@ impl VideoCodec {
         self != VideoCodec::H264
     }
 
+    pub fn is_prores(self) -> bool {
+        matches!(self, VideoCodec::ProRes | VideoCodec::ProResAlpha)
+    }
+
     /// What its encoders take for each frame.
     pub fn coding(self, hdr: Option<Hdr>) -> Coding {
         // AV1 is always decoded in 10 bits where it is at all: smoother skies, for no larger a file.
-        Coding { deep: hdr.is_some() || matches!(self, VideoCodec::Av1 | VideoCodec::ProRes), tall: self == VideoCodec::ProRes, hdr }
+        Coding { deep: hdr.is_some() || matches!(self, VideoCodec::Av1 | VideoCodec::ProRes), tall: self == VideoCodec::ProRes, hdr, alpha: self == VideoCodec::ProResAlpha }
     }
 }
 
@@ -162,6 +170,7 @@ pub(crate) fn video_args(codec: VideoCodec, maker: Maker, crf: f32, hdr: Option<
                 }
             }
             VideoCodec::ProRes => args += "-c:v prores_ks -profile:v 3 -vendor apl0",
+            VideoCodec::ProResAlpha => args += "-c:v prores_ks -profile:v 4 -alpha_bits 16 -vendor apl0",
         },
         Device::Nvidia => {
             let name = match codec {
@@ -227,6 +236,11 @@ fn tags(hdr: Option<&Hdr>) -> (&'static str, &'static str, &'static str) {
 pub(crate) fn filters(codec: VideoCodec, maker: Maker, hdr: Option<&Hdr>) -> String {
     let (primaries, trc, matrix) = tags(hdr);
     let mut f = format!("setparams=color_primaries={primaries}:color_trc={trc}:colorspace={matrix}:range=tv");
+    if codec.coding(hdr.copied()).alpha {
+        // Its colors are turned into those of a video first.
+        let named = if hdr.is_some() { "bt2020" } else { "bt709" };
+        return format!("scale=out_color_matrix={named}:out_range=tv:sws_dither=none,format=yuva444p10le,{f}");
+    }
     if maker.device == Device::Processor {
         let coding = codec.coding(hdr.copied());
         f += match (coding.tall, coding.deep) {
@@ -340,7 +354,7 @@ impl Encoder {
         /// Starts encoding `out` with the first of [`cards::encoders`]; `sound` is the full mix (or
     /// `None`: no sound).
     pub fn start(out: &Path, width: u32, height: u32, rate: FrameRate, sound: Option<Arc<Mix>>, opts: &EncodeOptions) -> Result<Encoder, String> {
-        let maker = cards::encoders(opts.codec, opts.hdr.is_some(), opts.fast).first().copied().ok_or_else(|| tr(cards::NO_AV1))?;
+        let maker = cards::encoders(opts.codec, opts.hdr.is_some(), (width, height), opts.fast).first().copied().ok_or_else(|| tr(cards::NO_AV1))?;
         Encoder::start_with(maker, out, width, height, rate, sound, opts)
     }
 
@@ -373,11 +387,11 @@ impl Encoder {
         cmd.args(["-colorspace", matrix, "-color_primaries", primaries, "-color_trc", trc, "-color_range", "tv"]);
         if sound.is_some() {
             match opts.codec {
-                VideoCodec::ProRes => cmd.args(["-c:a", "pcm_s24le"]),
+                _ if opts.codec.is_prores() => cmd.args(["-c:a", "pcm_s24le"]),
                 _ => cmd.args(["-c:a", "aac", "-b:a", &format!("{}k", opts.audio_kbps)]),
             };
         }
-        if opts.codec != VideoCodec::ProRes {
+        if !opts.codec.is_prores() {
             cmd.args(["-movflags", "+faststart"]);
         }
         cmd.arg(out).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());

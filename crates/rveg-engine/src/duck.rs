@@ -876,7 +876,7 @@ mod tests {
         p.media.iter_mut().find(|m| m.id == music).unwrap().source = MediaSource::File { path: "music.wav".into() };
         p.audio_tracks[1].events[0].fade_in = Fade::NONE;
         let none = std::collections::HashMap::new();
-        let told = crate::exchange::describe(&p, &std::collections::HashMap::new(), &none, None, false);
+        let told = crate::exchange::describe(&p, &std::collections::HashMap::new(), &none, None, &crate::exchange::FCP7);
         let clip = told.edit.sequences[0].audio.iter().flat_map(|t| &t.clips).next().unwrap();
         let gain = Envelope::from_keys(clip.gain.iter().map(|(t, v, c)| Keyframe::new(*t, *v, *c)));
         near([1.0, 2.5, 4.5, 6.5].map(|t| gain.value_at(s(t))), [1.0, db_to_gain(-12.0), 1.0, db_to_gain(-12.0)]);

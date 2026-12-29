@@ -24,8 +24,10 @@
 //!
 //! In place of a project, an edit of another program can be given: the XML of Premiere, Resolve,
 //! Vegas or Final Cut, or an edit decision list. `--save` only makes a project of it, and says what
-//! did not come along. The other way round, `--save` with a name in `.xml` or `.edl` writes the edit
-//! for another program, and says what stays behind.
+//! did not come along. The other way round, `--save` with a name in `.xml`, `.fcpxml`, `.otio` or `.edl`
+//! writes the edit for another program, and says what stays behind; `--for` says which one, and `--for capcut`
+//! makes a folder that is a project of CapCut. What the other program does not have is rendered, without
+//! `--no-render`.
 
 mod export;
 
@@ -39,6 +41,7 @@ use std::time::Instant;
 use rveg_ai::Engine;
 use rveg_ai::between::{Finder, looked_at};
 use rveg_core::{FrameRate, Time, VelocityMap, tr, trn};
+use rveg_engine::exchange::{Form, Program, Sending};
 use rveg_engine::export::{Progress, VideoCodec};
 use rveg_engine::order::{Lines, Order, Shape, SoundCodec, What};
 use rveg_engine::{Project, Quality, Runtime, demo, document, exchange, loud, render_audio, render_frames};
@@ -72,6 +75,7 @@ fn main() -> ExitCode {
     let mut order = Order::default();
     let (mut from, mut to): (Option<f64>, Option<f64>) = (None, None);
     let mut region = false;
+    let (mut program, mut render): (Option<Program>, bool) = (None, true);
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -86,8 +90,13 @@ fn main() -> ExitCode {
             },
             "--save" => match args.next() {
                 Some(file) => save_to = Some(PathBuf::from(file)),
-                None => return usage(tr!("--save expects a file (project.rveg, edit.xml or edit.edl)")),
+                None => return usage(tr!("--save expects a file (project.rveg, edit.xml, edit.fcpxml, edit.otio or edit.edl)")),
             },
+            "--for" => match args.next().and_then(|name| Program::of_key(&name)) {
+                Some(p) => program = Some(p),
+                None => return usage(&tr!("--for expects one of these: {names}", names = Program::ALL.map(Program::key).join(", "))),
+            },
+            "--no-render" => render = false,
             "--codec" => match args.next().as_deref() {
                 Some("h264") => codec = Some(VideoCodec::H264),
                 Some("hevc" | "h265") => codec = Some(VideoCodec::Hevc),
@@ -132,9 +141,12 @@ fn main() -> ExitCode {
         }
     }
     if let Some(file) = &save_to {
-        let saved = || match read(project_path.as_deref())? {
-            (project, _) if exchange::is_written(file) => save_edit(project_path.as_deref(), &project, file),
-            (project, view) => Ok(document::save_with_view(&project, &view, file)?),
+        let saved = || {
+            let (project, view) = read(project_path.as_deref())?;
+            match sending(file, program, render, project_path.as_deref().and_then(Path::parent)) {
+                Some(to) => save_edit(project_path.as_deref(), &project, &to),
+                None => Ok(document::save_with_view(&project, &view, file)?),
+            }
         };
         return finished(saved());
     }
@@ -169,7 +181,7 @@ fn usage(error: &str) -> ExitCode {
     }
     eprintln!(
         "{}",
-        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render EDIT.xml --save PROJECT.rveg\n       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
+        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render EDIT.xml --save PROJECT.rveg\n       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.fcpxml|EDIT.otio|EDIT.edl [--for PROGRAM] [--no-render]\n       rustyveg-render PROJECT.rveg --for capcut --save FOLDER\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
     );
     if error.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
@@ -192,13 +204,47 @@ fn read(project_path: Option<&Path>) -> Result<(Project, document::View), Box<dy
     Ok((project, view))
 }
 
+/// Where an edit goes: at `file`, for the program that was asked for or for the one its name is of. `None`: it is a
+/// project of Rustyveg.
+fn sending(file: &Path, program: Option<Program>, render: bool, base: Option<&Path>) -> Option<Sending> {
+    let named = Form::of(file);
+    let form = named.or(program.map(|p| p.forms()[0]))?;
+    let program = program.unwrap_or(match form {
+        Form::Fcp7 | Form::Edl => Program::Premiere,
+        Form::Fcpx => Program::FinalCut,
+        _ => Program::Other,
+    });
+    let mut to = file.to_owned().into_os_string();
+    if let (None, Some(ending)) = (named, form.extension()) {
+        to.push(format!(".{ending}"));
+    }
+    Some(Sending { program, form, to: to.into(), base: base.map(Path::to_owned), render, texts: true })
+}
+
 /// Writes the edit of `project` for another program, and says what stays behind.
-fn save_edit(project_path: Option<&Path>, project: &Project, file: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    // Only what goes with something in a picture has to be looked at, and what goes down under voices heard.
-    let settled = if exchange::unsettled(project) { exchange::settled(project, &open(project_path, project)).into_owned() } else { project.clone() };
-    let written = exchange::write(&settled, project_path.and_then(Path::parent), file, &|_, _| {})?;
+fn save_edit(project_path: Option<&Path>, project: &Project, to: &Sending) -> Result<(), Box<dyn std::error::Error>> {
+    if to.form.extension().is_none() && to.to.exists() {
+        return Err(tr!("{path} is already there", path = to.to.display()).into());
+    }
+    let rt = open(project_path, project);
+    let progress = Progress::default();
+    let written = std::thread::scope(|s| {
+        let work = s.spawn(|| exchange::send(project, &rt, to, &progress, &|_, _| {}, &|plan, coding| coding.code(&rveg_engine::run(plan()))));
+        while !work.is_finished() {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            if progress.total.load(Ordering::Relaxed) > 0 {
+                eprint!("\r  {:3.0} %", (progress.fraction() * 100.0).floor());
+            }
+        }
+        eprint!("\r        \r");
+        work.join().unwrap_or_else(|_| Err(tr!("the render crashed").into()))
+    })?;
     written.left.lines().iter().for_each(|l| println!("  {l}"));
+    if let Some(folder) = written.folder.as_ref().filter(|_| written.rendered > 0 && to.form != Form::Clips) {
+        println!("  {}", trn!("{n} clip was rendered in {folder}", "{n} clips were rendered in {folder}", written.rendered, folder = folder.display()));
+    }
     written.files.iter().for_each(|f| println!("  {}", tr!("wrote {file}", file = f.display())));
+    println!("  {}", to.program.how(to.form));
     Ok(())
 }
 

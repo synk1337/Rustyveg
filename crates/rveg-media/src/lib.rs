@@ -694,7 +694,7 @@ mod tests {
             let all = VideoCodec::ALL.map(|codec| {
                 s.spawn(move || {
                     let outputs = [None, Some(pq)].into_iter().filter(|h| h.is_none() || codec.supports_hdr());
-                    outputs.flat_map(|hdr| cards::encoders(codec, hdr.is_some(), true).into_iter().map(move |m| check(codec, hdr, m))).collect::<Vec<_>>()
+                    outputs.flat_map(|hdr| cards::encoders(codec, hdr.is_some(), (1920, 1080), true).into_iter().map(move |m| check(codec, hdr, m))).collect::<Vec<_>>()
                 })
             });
             all.into_iter().flat_map(|t| t.join().expect("an encoder failed")).collect()

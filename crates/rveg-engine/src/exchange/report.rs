@@ -102,9 +102,25 @@ pub struct Left {
     /// Clips of a list whose speed changes, or that show another timeline.
     pub speeds: usize,
     pub nested: usize,
+    /// How some clips mix with those under them, by its name here.
+    pub blends: BTreeMap<String, usize>,
+    /// It is another format that says the cuts, the crossfades and the speeds, and nothing more.
+    pub bare: bool,
+    /// The blur of what moves is that of the whole project: only the rendered clips have it.
+    pub blur: bool,
+    /// Tracks that are turned off.
+    pub muted: usize,
+    /// Markers, where they cannot be said.
+    pub markers: usize,
 }
 
 impl Left {
+    /// How many times something of a clip was lost.
+    pub(super) fn lost(&self) -> usize {
+        let named = [&self.effects, &self.transitions, &self.generators];
+        named.iter().map(|names| names.values().sum::<usize>()).sum::<usize>() + self.blends.values().sum::<usize>() + self.stretched + self.loud + self.nested + self.speeds
+    }
+
     /// One sentence for each thing to know, what needs a hand first.
     pub fn lines(&self) -> Vec<String> {
         let mut out = Vec::new();
@@ -119,12 +135,17 @@ impl Left {
         say(self.transitions.len(), &|_| tr!("Transitions replaced by a crossfade: {names}", names = listed(&self.transitions)));
         say(self.generators.len(), &|_| tr!("Pictures and sounds made by Rustyveg, left out: {names}", names = listed(&self.generators)));
         say(self.titles, &|n| trn!("{n} title has its words, not its look.", "{n} titles have their words, not their look.", n));
+        say(usize::from(self.bare), &|_| tr!("An OTIO file only says the cuts and the crossfades: for the rest to be there too, let what the other program does not have be rendered.").to_owned());
+        say(self.blends.len(), &|_| tr!("Blend modes that the other program does not have: {names}", names = listed(&self.blends)));
         say(self.nested, &|n| trn!("{n} clip shows another timeline: it is left out.", "{n} clips show another timeline: they are left out.", n));
         say(self.speeds, &|n| trn!("{n} clip changes speed along the way: it has its average speed.", "{n} clips change speed along the way: they have their average speed.", n));
         say(self.stretched, &|n| trn!("{n} clip is stretched: it keeps its proportions.", "{n} clips are stretched: they keep their proportions.", n));
         say(self.pans, &|n| trn!("{n} audio track is not in the middle: check it, few programs read it.", "{n} audio tracks are not in the middle: check them, few programs read it.", n));
         say(self.loud, &|n| trn!("{n} clip is louder than +12 dB: it stays at +12.", "{n} clips are louder than +12 dB: they stay at +12.", n));
         say(usize::from(self.loudness), &|_| tr!("The loudness is not in this file: bring the sound to its level in the other program.").to_owned());
+        say(self.muted, &|n| trn!("{n} muted track is left out.", "{n} muted tracks are left out.", n));
+        say(self.markers, &|n| trn!("{n} marker stays here: this file has none.", "{n} markers stay here: this file has none.", n));
+        say(usize::from(self.blur), &|_| tr!("The motion blur of the project is only on the clips that were rendered: turn it on in the other program for those that move.").to_owned());
         say(self.channels, &|n| trn!("{n} sound has more than two channels: only the first two are there.", "{n} sounds have more than two channels: only the first two are there.", n));
         out
     }

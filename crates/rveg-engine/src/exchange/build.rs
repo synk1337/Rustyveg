@@ -26,6 +26,8 @@ pub struct Facts {
     pub sounds: Vec<usize>,
     /// The timecode it starts at.
     pub timecode: Option<String>,
+    /// Its picture has transparent parts.
+    pub alpha: bool,
 }
 
 impl Facts {
@@ -38,6 +40,7 @@ impl Facts {
             length: v.and_then(|v| v.duration).or(info.duration),
             sounds: info.audio.iter().map(|a| a.channels.max(1)).collect(),
             timecode: info.timecode.clone(),
+            alpha: v.is_some_and(|v| v.has_alpha()),
         }
     }
 }
@@ -478,7 +481,7 @@ fn back(take: Time, backward: bool) -> Time {
 }
 
 /// The value of a setting at `t`.
-fn value<T: Copy>(keys: &Keys<T>, t: Time, usual: T, between: impl Fn(T, T, f64) -> T) -> T {
+pub(super) fn value<T: Copy>(keys: &Keys<T>, t: Time, usual: T, between: impl Fn(T, T, f64) -> T) -> T {
     let i = keys.partition_point(|k| k.0 <= t);
     match (i.checked_sub(1).map(|b| &keys[b]), keys.get(i)) {
         (Some(a), Some(b)) => between(a.1, b.1, a.2.shape((t - a.0).0 as f64 / (b.0 - a.0).0.max(1) as f64)),
@@ -637,7 +640,7 @@ fn title(t: &Title, out: (u32, u32)) -> PluginRef {
     let size = (100.0 * t.size).clamp(1.0, 60.0);
     let (mut x, mut y) = t.place;
     if t.by_line {
-        let style = rveg_video::title::TextStyle { family: family.clone(), weight: if t.bold { 700 } else { 400 }, italic: t.italic, size: size / 100.0 * out.1 as f32, tracking: 0.0, leading: 1.0, align: t.align };
+        let style = rveg_video::title::TextStyle { family: family.clone(), weight: t.weight, italic: t.italic, size: size / 100.0 * out.1 as f32, tracking: t.tracking, leading: t.leading, align: t.align };
         let l = rveg_video::title::layout(&t.text, &style);
         let wide = 100.0 * l.half[0] / out.0 as f32;
         x += [wide, 0.0, -wide][t.align.min(2) as usize];
@@ -647,8 +650,10 @@ fn title(t: &Title, out: (u32, u32)) -> PluginRef {
         ("text", ParamValue::Text(t.text.clone())),
         ("font", ParamValue::Text(family)),
         ("size", size.into()),
-        ("weight", ParamValue::Choice(if t.bold { 6 } else { 3 })),
+        ("weight", ParamValue::Choice(u32::from((t.weight + 50) / 100).clamp(1, 9) - 1)),
         ("italic", t.italic.into()),
+        ("tracking", (100.0 * t.tracking).clamp(-20.0, 100.0).into()),
+        ("leading", (100.0 * t.leading).clamp(50.0, 300.0).into()),
         ("align", ParamValue::Choice(t.align.min(2))),
         ("color", t.color.into()),
         ("center_x", x.clamp(-50.0, 50.0).into()),

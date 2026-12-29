@@ -60,7 +60,7 @@ pub fn transition(name: &str, through: Option<[f32; 4]>) -> Look {
         _ if has(&["zoom"]) => plugin("rveg.zoom", []),
         _ if has(&["spin"]) => plugin("rveg.spin", []),
         _ if has(&["flash"]) => plugin("rveg.flash", []),
-        _ if has(&["linear wipe", "edge wipe"]) || name.trim() == "wipe" => {
+        _ if has(&["linear wipe", "edge wipe"]) || name.trim() == "wipe" || name.starts_with("wipe ") => {
             let angle = match direction(&name, 1) {
                 ParamValue::Choice(0) => 180.0,
                 ParamValue::Choice(2) => -90.0,

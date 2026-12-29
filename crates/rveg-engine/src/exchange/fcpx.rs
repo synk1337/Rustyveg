@@ -402,7 +402,9 @@ impl<'a> Reader<'a> {
                 match resource {
                     Some(asset) if asset.name == "asset" => {
                         let media = self.asset(id, asset);
-                        let has = |what: &str| asset.attr(what).is_none_or(|h| h != "0");
+                        // One that only says it has sound has no picture.
+                        let heard = asset.attr("hasAudio").is_some_and(|h| h == "1");
+                        let has = |what: &str| asset.attr(what).map_or(!heard, |h| h != "0");
                         let begin = time_of(asset, "start").unwrap_or_default();
                         if n.name != "audio" && enabled("video") && has("hasVideo") {
                             add(false, paced(Clip::new(name, Source::File(media), spot.from, spot.length()), spot.local, begin, map));
@@ -563,6 +565,18 @@ impl<'a> Reader<'a> {
             }
             if let Some(b) = n.child("adjust-blend") {
                 c.opacity = keys(b, "amount", &at, |v| number(v).map(|x| x.clamp(0.0, 1.0) as f32));
+                let fade = |name: &str| {
+                    let f = param(b, "amount")?.child(name)?;
+                    let curve = match f.attr("type") {
+                        Some("linear") => Curve::Linear,
+                        Some("easeIn") => Curve::Slow,
+                        Some("easeOut") => Curve::Fast,
+                        _ => Curve::Smooth,
+                    };
+                    Some(Passage { length: time_of(f, "duration")?.min(c.length), look: None, curve })
+                };
+                let (fade_in, fade_out) = (fade("fadeIn"), fade("fadeOut"));
+                (c.fade_in, c.fade_out) = (fade_in.or(c.fade_in.take()), fade_out.or(c.fade_out.take()));
                 if let Some(mode) = b.attr("mode") {
                     match blend(mode).or_else(|| names::blend(mode)) {
                         Some(b) => c.blend = b,
@@ -657,7 +671,7 @@ fn title(n: &Node, size: Option<(u32, u32)>) -> Option<Title> {
         text: words.trim_matches('\n').to_owned(),
         font: get("font").map(str::to_owned),
         size: get("fontSize").and_then(number).map_or(0.08, |s| (s / 1080.0) as f32),
-        bold: get("bold") == Some("1") || heavy,
+        weight: if get("bold") == Some("1") || heavy { 700 } else { 400 },
         italic: get("italic") == Some("1") || get("fontFace").is_some_and(|f| f.contains("Italic")),
         align: match get("alignment") {
             Some("left") => 0,
@@ -667,6 +681,7 @@ fn title(n: &Node, size: Option<(u32, u32)>) -> Option<Title> {
         color: get("fontColor").and_then(color).unwrap_or([1.0; 4]),
         place: ((100.0 * place.0 / w) as f32, (-100.0 * place.1 / h) as f32),
         by_line: false,
+        ..Title::default()
     })
 }
 
@@ -777,7 +792,7 @@ mod tests {
         // Only the microphone that was chosen is heard.
         assert_eq!(e.sequences[1].audio.iter().map(|t| t.muted).collect::<Vec<_>>(), [false, true]);
         let Source::Titles(t) = &v[3].source else { panic!() };
-        assert_eq!((t[0].text.as_str(), t[0].bold, t[0].align, t[0].color, t[0].place), ("Hello", true, 0, [1.0, 0.0, 0.0, 1.0], (0.0, 25.0)));
+        assert_eq!((t[0].text.as_str(), t[0].weight, t[0].align, t[0].color, t[0].place), ("Hello", 700, 0, [1.0, 0.0, 0.0, 1.0], (0.0, 25.0)));
         assert!((t[0].size - 0.1).abs() < 1e-6);
     }
 

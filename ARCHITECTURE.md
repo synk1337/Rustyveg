@@ -2204,7 +2204,8 @@ size is made even by doubling the last column or line, instead of a black edge.
 (Quick Sync); *Best*: the processor (x264, x265, SVT-AV1; always, for ProRes). A card is not taken
 at its word: each is asked once to encode a few frames with the very settings of an export, first the
 best ones, then plainer ones for older models; the window does it in the background. If a card
-refuses a movie (wider than 4096 pixels in H.264), the next encoder takes over by itself, and the
+refuses a movie (wider than 4096 pixels in H.264), the next encoder takes over by itself (pictures
+below 144 pixels go straight to the processor: AMD's HEVC never ends on some of them), and the
 window says who encoded. `RUSTYVEG_CARD=amd` (or `nvidia`, `intel`, `none`) keeps to one, to test.
 
 **One quality for all** (`encode::level`). Each encoder has its own scale; the setting is x264's CRF,
@@ -2297,7 +2298,8 @@ the same seed always gives the same session, so a failure can be replayed.
   the widgets that egui knows of, menus and windows first. It cannot reach the rest of the computer:
   its window is off the screen and silent, its settings, caches and exports are in a folder of its
   own, and file dialogs, links and File Explorer (`outside.rs`) answer from that folder or not at all.
-  Now and then it gathers its project in a folder (§ 5.11), or opens one that was gathered.
+  Now and then it gathers its project in a folder (§ 5.11), or opens one that was gathered, and exports
+  it to another program (§ 5.9), to the empty CapCut folder of its own included, while it goes on editing.
   Its log holds each gesture before it is made, and notes every frame longer than 0.7 s.
 
 - **Thousands of clips.** One command can make ten thousand (two hours of music cut on every beat).
@@ -2401,10 +2403,11 @@ the same picture, and exports computed on the processor are 17% faster.
 ### 5.9 Edits of other programs
 
 `rveg_engine::exchange` opens the files other editors exchange: the XML of Final Cut Pro 7, which Premiere,
-Resolve and Vegas write, that of Final Cut Pro (`.fcpxml`), and edit decision lists (`.edl`). It also writes the
-first and the last of these. No project file of another program is read.
+Resolve and Vegas write, that of Final Cut Pro (`.fcpxml`), edit decision lists (`.edl`) and OpenTimelineIO
+(`.otio`), and writes them all. The projects of CapCut, which imports none of these, are read and written too: they
+are plain JSON. No other project file is.
 
-- **One description for all.** Each format has its reader (`fcp7`, `fcpx`, `edl`, `vegas`), and all give the same
+- **One description for all.** Each format has its reader (`fcp7`, `fcpx`, `edl`, `vegas`, `otio`, `capcut`), and all give the same
   `Edit`: tracks, clips, where they come from, their speed, frame, fades and volume. `build` alone turns it into
   a project, so a gap in one place is a gap to fill once.
 - **What the files leave unsaid is asked to the media.** Every file is probed, several at a time, while a window
@@ -2422,9 +2425,17 @@ first and the last of these. No project file of another program is read.
 
 Going the other way uses the same description:
 
-- **`describe` makes the `Edit` of a project, the writers only spell it.** `write_fcp7` gives the XML that Premiere,
-  Resolve and Vegas import, `write_edl` the lists. What a format cannot say is counted in `Left`, and a window shows
-  it after the export.
+- **One names the program, not the format.** `program` knows what each of them opens, how one opens it there, and
+  what each format can say (`Skills`). `send` does the rest; `send_ui` is its window, and one goes on editing meanwhile.
+- **What a format cannot say is rendered, clip by clip** (`bake`). Each such clip becomes a file that looks and sounds
+  the same, just as long as the clip, with its transparency (ProRes 4444) when something shows beneath. The other clips
+  stay the files they are. Then the project so changed is described, and what is left out is only what one chose to leave.
+- **Three are made at once** (`export::together`): each one spends most of its time waiting for a file or for the
+  encoder. The first failure stops the others, and nothing of what was made stays.
+- **`clips` is for any program at all**: a finished video for each cut and the sounds beside, which need nothing but
+  to be put one after the other.
+- **`describe` makes the `Edit` of a project, the writers only spell it** (`write_fcp7`, `write_fcpx`, `write_otio`,
+  `write_edl`, `write_capcut`). What stays behind is counted in `Left`, and a window shows it after the export.
 - **What Rustyveg computes becomes plain data.** Attached and tracked things get keyframes (`settled`), a multicam
   clip becomes cuts between the files of its cameras, a loop becomes as many clips as it has turns. Curves are
   reduced to the few points that stay within a tolerance one cannot see.
@@ -2433,11 +2444,18 @@ Going the other way uses the same description:
 - **An EDL holds one video track and two sounds**: each other track has its own list beside the first one. A file of
   the same name that is not one of ours is never replaced.
 
+A CapCut project has no public format, and what one version writes another may refuse. So nothing about the version is
+invented: `write_capcut` takes the newest real project of the folder as its model, keeps the names and the kinds of
+its fields, empties what they say, and fills in ours. Without any, a small one that is known to open is used. What the
+fields mean was measured by comparing the pictures of CapCut with ours: its times are those of the media, a scale of 1
+fits the frame, and the size of a text is that of a line of its font, for a frame of a given width whatever its shape.
+CapCut only looks for new projects when something is added to its folder, so a sign is made there once all is written.
+
 These files come from anywhere: a test damages samples of each format, thousands of times on every run, and asks
 that each result be refused or make a sound project. The robot that edits at random (§ 5.4) also writes what it made
 and opens it again. An edit of 20,000 cuts opens in a second, once its media are known, and is written in less.
-`rustyveg-render EDIT.xml --save PROJECT.rveg` does the same without a window, and `PROJECT.rveg --save EDIT.xml` the
-other way.
+`rustyveg-render EDIT.xml --save PROJECT.rveg` does the same without a window, and `PROJECT.rveg --for PROGRAM --save
+EDIT` the other way.
 
 ### 5.10 A big project, tidied: takes, folders, search
 

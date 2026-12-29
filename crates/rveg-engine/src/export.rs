@@ -88,6 +88,24 @@ impl Progress {
         (since > 1.0 && f > 0.01).then(|| since * (1.0 - f) / f)
     }
 
+    /// Starts counting, up to `total`.
+    pub(crate) fn begin(&self, total: i64) {
+        self.twice.store(false, Ordering::Relaxed);
+        self.done.store(0, Ordering::Relaxed);
+        self.total.store(total, Ordering::Relaxed);
+    }
+
+    /// `n` more are made.
+    pub(crate) fn add(&self, n: i64) {
+        self.done.fetch_add(n, Ordering::Relaxed);
+        self.begun.get_or_init(Instant::now);
+    }
+
+    /// An error once it is canceled.
+    pub(crate) fn go_on(&self) -> Result<(), String> {
+        if self.cancel.load(Ordering::Relaxed) { Err(tr(CANCELLED).to_owned()) } else { Ok(()) }
+    }
+
     /// For what follows the frames.
     fn tell(&self) -> impl FnMut(f32) -> bool {
         |p| {
@@ -236,7 +254,7 @@ impl Drop for Pass<'_> {
 /// Makes `total` items with `make` on several threads, and hands them in order to `take` on this
 /// one, at the same time. At most `ahead` of them wait or are being made. Stops at the first error of
 /// `take`.
-fn in_order<T: Send, E>(total: i64, ahead: usize, make: &(dyn Fn(i64) -> T + Sync), mut take: impl FnMut(i64, T) -> Result<(), E>) -> Result<(), E> {
+pub(crate) fn in_order<T: Send, E>(total: i64, ahead: usize, make: &(dyn Fn(i64) -> T + Sync), mut take: impl FnMut(i64, T) -> Result<(), E>) -> Result<(), E> {
     #[derive(Default)]
     struct Line<T> {
         ready: BTreeMap<i64, T>,
@@ -310,17 +328,17 @@ fn in_order<T: Send, E>(total: i64, ahead: usize, make: &(dyn Fn(i64) -> T + Syn
 const SURE: i64 = 200;
 
 /// A file that goes away unless it was put in its place.
-struct Draft(PathBuf);
+pub(crate) struct Draft(pub PathBuf);
 
 impl Draft {
     /// Beside `out`, for `what`.
-    fn new(out: &Path, what: &str, extension: &str) -> Draft {
+    pub(crate) fn new(out: &Path, what: &str, extension: &str) -> Draft {
         let stem = out.file_stem().unwrap_or_default().to_string_lossy();
         Draft(out.with_file_name(format!("{stem}.{what}-{}.{extension}", std::process::id())))
     }
 
     /// Puts it at `out`, or beside it under a free name if that file is open somewhere.
-    fn settle(self, out: &Path) -> Result<PathBuf, String> {
+    pub(crate) fn settle(self, out: &Path) -> Result<PathBuf, String> {
         let (stem, extension) = (out.file_stem().unwrap_or_default().to_string_lossy().into_owned(), out.extension().unwrap_or_default().to_string_lossy().into_owned());
         let others = (2..100).map(|n| out.with_file_name(format!("{stem} ({n}).{extension}"))).filter(|p| !p.exists());
         let mut failed = None;
@@ -370,7 +388,7 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     progress.after.store(0, Ordering::Relaxed);
     progress.done.store(0, Ordering::Relaxed);
     progress.total.store(total, Ordering::Relaxed);
-    let cancelled = || if progress.cancel.load(Ordering::Relaxed) { Err(tr(CANCELLED).to_owned()) } else { Ok(()) };
+    let cancelled = || progress.go_on();
     cancelled()?;
     let mut report = Report { path: out.to_path_buf(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate, without_ai: 0, loud: None };
     let missed = crate::between::missed();
@@ -417,8 +435,8 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
             if let Some(limit) = limit.filter(|l| std::fs::metadata(&done.0).is_ok_and(|m| m.len() > *l)) {
                 let movie = Draft::new(out, "master", codec.extension());
                 std::fs::rename(&done.0, &movie.0).map_err(|e| e.to_string())?;
-                let maker = cards::encoders(codec, false, order.fast).into_iter().next().ok_or_else(|| tr(cards::NO_AV1))?;
                 let size = rveg_media::even(report.size);
+                let maker = cards::encoders(codec, false, size, order.fast).into_iter().next().ok_or_else(|| tr(cards::NO_AV1))?;
                 let fit = Fit { from: &movie.0, to: &done.0, sound: &sound, limit, size, rate: s.frame_rate, codec, maker };
                 let Fitted { size, rate } = convert::fit(&fit, &mut progress.tell())?;
                 (report.size, report.rate, report.device) = (size, rate, maker.device());
@@ -438,51 +456,130 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
 fn film(project: &Project, rt: &Runtime, out: &Path, order: &Order, first: i64, total: i64, sound: Option<std::sync::Arc<Mix>>, progress: &Progress, render: &Render) -> Result<Device, String> {
     let s = &project.settings;
     let What::Video(codec) = order.what else { return Err(tr!("nothing to encode").into()) };
-    let opts = &EncodeOptions { codec, crf: order.quality, fast: order.fast, audio_kbps: order.audio_kbps, hdr: s.hdr };
-    let (w, h) = order.size(s);
+    let opts = EncodeOptions { codec, crf: order.quality, fast: order.fast, audio_kbps: order.audio_kbps, hdr: s.hdr };
+    let reel = Reel { out, size: order.size(s), rate: s.frame_rate, opts, total, sound, may_stand: false, shared: false };
+    // The last one is only done once the file is.
+    let step = |made: i64| {
+        progress.done.store(made.min(total - 1), Ordering::Relaxed);
+        if made > 0 {
+            progress.begun.get_or_init(Instant::now);
+        }
+    };
+    let made = film_of(&reel, &|i| order.plan(project, rt, first + i), &step, &|| progress.cancel.load(Ordering::Relaxed), render)?;
+    progress.done.store(total, Ordering::Relaxed);
+    made.ok_or_else(|| tr!("nothing to encode").into())
+}
+
+/// Movies made at the same time, when there are many short ones: each waits for its files, then for its encoder, much
+/// longer than it takes to make its pictures.
+const LANES: usize = 3;
+
+/// What ends several works at once.
+pub(crate) struct Stop<'a> {
+    progress: &'a Progress,
+    /// The first that failed.
+    failed: OnceLock<String>,
+}
+
+impl Stop<'_> {
+    pub(crate) fn asked(&self) -> bool {
+        self.progress.cancel.load(Ordering::Relaxed) || self.failed.get().is_some()
+    }
+
+    /// An error once it is.
+    pub(crate) fn go_on(&self) -> Result<(), String> {
+        if self.asked() { Err(tr(CANCELLED).to_owned()) } else { Ok(()) }
+    }
+}
+
+/// What `make` makes of each number up to `total`, several at the same time. The first one that fails stops the others.
+pub(crate) fn together<T: Send>(total: usize, progress: &Progress, make: &(dyn Fn(usize, &Stop) -> Result<T, String> + Sync)) -> Result<Vec<T>, String> {
+    let stop = Stop { progress, failed: OnceLock::new() };
+    let mut all = Vec::with_capacity(total);
+    let one = |i: i64| stop.go_on().and_then(|()| make(i as usize, &stop)).map_err(|e| _ = stop.failed.set(e));
+    match in_order(total as i64, LANES, &one, |_, made| made.map(|m| all.push(m))) {
+        Ok(()) => Ok(all),
+        Err(()) => Err(stop.failed.into_inner().unwrap_or_default()),
+    }
+}
+
+/// A movie to make, one picture after another.
+pub(crate) struct Reel<'a> {
+    pub out: &'a Path,
+    pub size: (u32, u32),
+    pub rate: FrameRate,
+    pub opts: EncodeOptions,
+    pub total: i64,
+    pub sound: Option<std::sync::Arc<Mix>>,
+    /// Its pictures may well all be the same one: it is then not made.
+    pub may_stand: bool,
+    /// Others are made at the same time: it takes its share of the memory only.
+    pub shared: bool,
+}
+
+/// Makes `reel` of the graphs of `plan`, and says who encoded it; `None`: all its pictures are the same, and
+/// nothing is written. `step`: how many of them are made; it goes back to 0 when an encoder gives up and
+/// another one starts again.
+pub(crate) fn film_of(reel: &Reel, plan: &(dyn Fn(i64) -> Node + Sync), step: &dyn Fn(i64), cancel: &(dyn Fn() -> bool + Sync), render: &Render) -> Result<Option<Device>, String> {
+    let (opts, codec, total, (w, h)) = (&reel.opts, reel.opts.codec, reel.total, reel.size);
     let coding = codec.coding(opts.hdr);
-    let ahead = (AHEAD / coding.bytes(w, h).max(1)).clamp(4, 3 * std::thread::available_parallelism().map_or(8, |n| n.get()).max(2));
+    let share = if reel.shared { LANES } else { 1 };
+    let ahead = (AHEAD / share / coding.bytes(w, h).max(1)).clamp(4, 3 * std::thread::available_parallelism().map_or(8, |n| n.get()).max(2));
     // Beside its sources, a frame takes at least a picture of the size of the output.
-    let (room, working) = (Room::new(MAKING), w as usize * h as usize * size_of::<rveg_video::Rgba>());
-    let mut encoders = cards::encoders(codec, opts.hdr.is_some(), opts.fast).into_iter();
+    let (room, working) = (Room::new(MAKING / share), w as usize * h as usize * size_of::<rveg_video::Rgba>());
+    let mut encoders = cards::encoders(codec, opts.hdr.is_some(), reel.size, opts.fast).into_iter();
     let mut encoder = encoders.next().ok_or_else(|| tr(cards::NO_AV1))?;
     loop {
-        let mut enc = Encoder::start_with(encoder, out, w, h, s.frame_rate, sound.clone(), opts)?;
+        let start = || Encoder::start_with(encoder, reel.out, w, h, reel.rate, reel.sound.clone(), opts);
+        let mut enc = if reel.may_stand { None } else { Some(start()?) };
+        // The first picture, as long as those that follow are the same.
+        let mut first: Option<Vec<u8>> = None;
+        let mut made = 0;
         let make = |i| {
             let pass = room.enter();
             let plan = || {
-                let node = order.plan(project, rt, first + i);
+                let node = plan(i);
                 pass.weighs(node.weight() + working);
                 node
             };
             render(&plan, &coding)
         };
         let result = in_order(total, ahead, &make, |i, frame| {
-            if progress.cancel.load(Ordering::Relaxed) {
+            if cancel() {
                 return Err(tr(CANCELLED).to_owned());
             }
-            enc.write(&frame)?;
-            // The last one is only done once the file is.
-            progress.done.store((i + 1).min(total - 1), Ordering::Relaxed);
-            progress.begun.get_or_init(Instant::now);
+            match (&mut enc, &first) {
+                (Some(enc), _) => enc.write(&frame)?,
+                (None, None) => first = Some(frame),
+                (None, Some(same)) if *same == frame => {}
+                (None, Some(same)) => {
+                    let mut e = start()?;
+                    let all = (0..i).try_for_each(|_| e.write(same)).and_then(|()| e.write(&frame));
+                    enc = Some(e);
+                    first = None;
+                    all?;
+                }
+            }
+            made = i + 1;
+            step(made);
             Ok(())
         });
-        let result = match result {
-            Ok(()) => enc.finish(),
-            Err(e) => {
-                enc.cancel();
+        let result = match (result, enc) {
+            (Ok(()), None) => return Ok(None),
+            (Ok(()), Some(enc)) => enc.finish(),
+            (Err(e), enc) => {
+                enc.into_iter().for_each(Encoder::cancel);
                 Err(e)
             }
         };
-        let Err(e) = result else {
-            progress.done.store(total, Ordering::Relaxed);
-            return Ok(encoder.device());
-        };
-        let _ = std::fs::remove_file(out);
-        // A card that refuses this size, or is busy elsewhere, says so at once: the next one.
-        let sure = progress.cancel.load(Ordering::Relaxed) || progress.done.load(Ordering::Relaxed) >= SURE;
+        let Err(e) = result else { return Ok(Some(encoder.device())) };
+        // A card that refuses this size, or is busy elsewhere, says so at once: the next one. Of small pictures, many are
+        // on their way to it by then, and it is only asked once those that are the same are over.
+        let begun = std::fs::metadata(reel.out).is_ok_and(|m| m.len() > 0);
+        let sure = cancel() || begun && made >= SURE;
+        let _ = std::fs::remove_file(reel.out);
         encoder = encoders.next().filter(|_| !sure).ok_or(e)?;
-        progress.done.store(0, Ordering::Relaxed);
+        step(0);
     }
 }
 
@@ -490,10 +587,19 @@ fn film(project: &Project, rt: &Runtime, out: &Path, order: &Order, first: i64, 
 mod tests {
     use super::*;
     use crate::model::*;
-    use crate::Quality;
+    use crate::{Quality, plan_frame};
     use crate::order::{Framing, Shape, SoundCodec};
     use rveg_core::PluginRef;
     use rveg_core::params::values;
+
+    /// Takes this folder away once all that was made after it is gone: a file that is still read would stay.
+    struct Gone(PathBuf);
+
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
 
     #[test]
     fn frames_made_at_once_fit_in_their_room() {
@@ -581,6 +687,7 @@ mod tests {
         let rt = Runtime::for_project(&p);
         let dir = std::env::temp_dir().join(format!("rustyveg-export-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        let _gone = Gone(dir.clone());
         let out = dir.join("film.mp4");
         let progress = Progress::default();
         let report = export(&p, &rt, &out, &Order::default(), None, &progress).unwrap();
@@ -639,7 +746,6 @@ mod tests {
         let audio = rt3.audio(film).unwrap();
         audio.read(2_400, &mut buf);
         assert!(buf.rms() > 0.01, "the beep starts with the region");
-        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
@@ -650,6 +756,7 @@ mod tests {
         };
         let dir = std::env::temp_dir().join(format!("rustyveg-hdr-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        let _gone = Gone(dir.clone());
         let grey = [0.5, 0.35, 0.65, 1.0];
         for (transfer, codec, fast, file, trc, pix) in [
             (HdrTransfer::Pq, VideoCodec::Hevc, false, "pq.mp4", "smpte2084", "yuv420p10le"),
@@ -658,7 +765,7 @@ mod tests {
             (HdrTransfer::Pq, VideoCodec::Av1, true, "pq-av1-fast.mp4", "smpte2084", "yuv420p10le"),
             (HdrTransfer::Hlg, VideoCodec::ProRes, false, "hlg.mov", "arib-std-b67", "yuv422p10le"),
         ] {
-            if cards::encoders(codec, true, fast).is_empty() {
+            if cards::encoders(codec, true, (256, 144), fast).is_empty() {
                 eprintln!("{codec:?}: no encoder here");
                 continue;
             }
@@ -704,7 +811,6 @@ mod tests {
                 assert!((got - want).abs() < 0.012, "{transfer:?}: {px:?} instead of {grey:?}");
             }
         }
-        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
@@ -761,6 +867,7 @@ mod tests {
         }
         let dir = std::env::temp_dir().join(format!("rustyveg-limit-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        let _gone = Gone(dir.clone());
         let (p, rt) = busy(&dir);
         let out = dir.join("small.mp4");
         // The one of the day before, that a canceled export leaves alone.
@@ -793,7 +900,34 @@ mod tests {
         let report = export(&p, &rt, &out, &Order { limit: Some(500_000_000), ..order }, None, &Progress::default()).unwrap();
         assert_eq!((report.size, report.rate), ((640, 360), FrameRate::FPS_60));
         assert_eq!(names(&dir), ["busy.mkv", "small.mp4"]);
-        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// Cards refuse the pictures that are not as wide as this, and only say it once they are given one.
+    #[test]
+    fn a_small_film_is_made_whatever_a_card_says_and_when() {
+        if rveg_media::tools().is_none() {
+            return eprintln!("FFmpeg missing: test skipped");
+        }
+        let dir = std::env::temp_dir().join(format!("rustyveg-small-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _gone = Gone(dir.clone());
+        for ((width, height), still, may_stand) in [((144, 144), 400, true), ((144, 144), 10, false), ((2, 2), 3000, false)] {
+            let mut p = Project::new(ProjectSettings { width, height, ..Default::default() });
+            p.add_video_track("V");
+            let rate = p.settings.frame_rate;
+            for (k, color) in [[1.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0f32]].into_iter().enumerate() {
+                let solid = PluginRef::new("rveg.gen.solid", values([("color", color.into())]));
+                let (media, id) = (p.add_media("Solid", MediaSource::VideoGenerator { generator: solid, width, height }), p.new_id());
+                p.video_tracks[0].add(VideoEvent::new(id, media, rate.time_of_frame(k as i64 * still), rate.time_of_frame(still)));
+            }
+            let (rt, total, out) = (Runtime::for_project(&p), 2 * still, dir.join("small.mp4"));
+            let opts = EncodeOptions { fast: true, ..Default::default() };
+            let reel = Reel { out: &out, size: (width, height), rate, opts, total, sound: None, may_stand, shared: false };
+            let render = |plan: &dyn Fn() -> Node, coding: &Coding| coding.code(&run(plan()));
+            let made = film_of(&reel, &|i| plan_frame(&p, &rt, i, Quality::FULL), &|_| {}, &|| false, &render);
+            assert!(matches!(made, Ok(Some(_))), "{width} x {height}: {made:?}");
+            assert_eq!(rveg_media::probe(&out).unwrap().video.unwrap().frame_count(), total);
+        }
     }
 
     #[test]
@@ -803,6 +937,7 @@ mod tests {
         }
         let dir = std::env::temp_dir().join(format!("rustyveg-gif-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        let _gone = Gone(dir.clone());
         let (p, rt) = busy(&dir);
         let out = dir.join("loop.gif");
         let gif = Order { what: What::Gif, lines: Lines::Exactly(180), rate: Some(FrameRate::FPS_25), ..Default::default() };
@@ -853,7 +988,6 @@ mod tests {
             assert!((r.loudness + 18.0).abs() < 0.3 && r.peak < -1.5, "{name}: {r:?}");
         }
         assert_eq!(export(&p, &rt, &dir.join("loud.gif"), &gif, second, &Progress::default()).unwrap().loud, None);
-        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]

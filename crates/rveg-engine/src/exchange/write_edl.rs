@@ -7,7 +7,7 @@ use rveg_core::FrameRate;
 use super::describe::Described;
 use super::edl::start_of;
 use super::names;
-use super::write_fcp7::{Item, Thing, frame, laid, rate_of, told};
+use super::laid::{Item, Thing, frame, laid, rate_of, told};
 use super::{Clip, Pace, Passage, Source, Track};
 
 /// The reel of a file, which has none.

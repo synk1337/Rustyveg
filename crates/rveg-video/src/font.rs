@@ -204,6 +204,13 @@ impl Face {
         self.tables.iter().find(|t| &t.0 == tag).map(|t| t.1)
     }
 
+    /// Above the baseline and below it (positive), as it asks typesetting programs to count them, in font units.
+    pub fn typographic(&self) -> (f32, f32) {
+        let at = |o: usize| i16_at(&self.data, o).map(f32::from);
+        let own = self.table(b"OS/2").and_then(|o| Some((at(o + 68)?, -at(o + 70)?)));
+        own.filter(|(up, down)| up + down > 0.0).unwrap_or((self.ascent, self.descent))
+    }
+
     /// The glyph of `c`, if the face has one.
     pub fn glyph(&self, c: char) -> Option<u16> {
         let (at, format) = self.cmap?;

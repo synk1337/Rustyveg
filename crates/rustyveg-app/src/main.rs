@@ -76,6 +76,7 @@ mod reframe;
 mod rhythm;
 mod robot;
 mod scopes;
+mod send_ui;
 mod separate_ui;
 mod shelf;
 mod sound_library;

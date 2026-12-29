@@ -759,6 +759,7 @@ pub struct App {
     leaving: Option<Pending>,
     /// Edits of other programs, being opened.
     exchange: exchange_ui::Exchange,
+    send: crate::send_ui::Send,
     gather: crate::gather_ui::Gather,
     fit: bool,
     loop_playback: bool,
@@ -952,6 +953,7 @@ impl App {
             title: String::new(),
             leaving: None,
             exchange: Default::default(),
+            send: crate::send_ui::Send::new(gpu.clone()),
             gather: Default::default(),
             fit: true,
             loop_playback: false,
@@ -1036,8 +1038,16 @@ impl App {
                 }
                 "into" => self.gather.put_in(PathBuf::from(v)),
                 "exchange" => {
-                    self.export_edit(PathBuf::from(v), ctx);
-                    self.edit_written(true);
+                    self.st.sync_runtime();
+                    let project = self.project_arc();
+                    self.send.write(PathBuf::from(v), project, self.st.rt.clone(), ctx);
+                    self.edit_sent(true);
+                }
+                // The window for another program: "send:resolve", or "send:capcut:C:/Projects".
+                "send" => {
+                    let (program, into) = v.split_once(':').map_or((v, None), |(p, f)| (p, Some(PathBuf::from(f))));
+                    self.send_edit();
+                    self.send.choose_for(program, into);
                 }
                 "import" => {
                     self.import_files(vec![PathBuf::from(v)], ctx, None);
@@ -1615,7 +1625,7 @@ impl App {
 
     /// Runs an action that closes the current project (after confirmation if needed).
     fn run(&mut self, action: Pending, ctx: &egui::Context) {
-        if matches!(action, Pending::Quit | Pending::Update(_)) && (self.export.is_running() || self.gather.is_running()) {
+        if matches!(action, Pending::Quit | Pending::Update(_)) && (self.export.is_running() || self.gather.is_running() || self.send.is_running()) {
             self.leaving = Some(action);
             return;
         }
@@ -1742,14 +1752,6 @@ impl App {
         }
     }
 
-    /// Writes the timeline that is open for another program.
-    fn export_edit(&mut self, to: PathBuf, ctx: &egui::Context) {
-        self.st.sync_runtime();
-        let project = self.project_arc();
-        self.st.status = tr!("Exporting the edit: {path}", path = to.display());
-        self.exchange.write(to, project, self.st.rt.clone(), ctx);
-    }
-
     /// The project and its files, to be copied in one folder.
     fn gather_project(&mut self, ctx: &egui::Context) {
         self.st.doc.checkpoint(n_("Change"));
@@ -1758,12 +1760,18 @@ impl App {
         self.gather.start(&self.st, project, ctx);
     }
 
-    /// The edit that was being written, once it is (`wait`: now, for captures).
-    fn edit_written(&mut self, wait: bool) {
-        match self.exchange.written(wait) {
-            Some(Ok(path)) => self.st.status = tr!("Exported: {path}", path = path.display()),
-            Some(Err(e)) => self.st.status = tr!("Could not export: {error}", error = e),
-            None => {}
+    /// The window that exports the edit to another program.
+    fn send_edit(&mut self) {
+        self.st.sync_runtime();
+        let project = self.project_arc();
+        self.send.start(&self.st, project);
+    }
+
+    /// The edit that was going to another program, once it is there (`wait`: now, for captures).
+    fn edit_sent(&mut self, wait: bool) {
+        if let Some(said) = self.send.poll(wait) {
+            crate::robot::note(&format!("  {said}"));
+            self.st.status = said;
         }
     }
 
@@ -2763,7 +2771,7 @@ impl App {
         if self.leaving.is_none() {
             return;
         }
-        let (left, gathering) = (self.export.queue.left(), self.gather.is_running());
+        let (left, gathering) = (self.export.queue.left() + usize::from(self.send.is_running()), self.gather.is_running());
         // The last one has just ended: nothing holds it back any more.
         let mut choice = (left == 0 && !gathering).then_some(true);
         egui::Modal::new(egui::Id::unique("exports left?")).show(ctx, |ui| {
@@ -2791,6 +2799,7 @@ impl App {
             if leave && let Some(action) = action {
                 self.export.queue.stop();
                 self.gather.stop();
+                self.send.stop();
                 self.run(action, ctx);
             }
         }
@@ -2961,7 +2970,7 @@ impl eframe::App for App {
         let hidden = ctx.input(|i| i.viewport().visible()) == Some(false);
         // Window closing: ask whether to save, and about the exports that are not finished. Here, for
         // the task bar closes a minimized window too: it comes back to ask.
-        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && (self.st.doc.is_dirty() || self.recorder.is_busy() || self.export.is_running() || self.gather.is_running()) {
+        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && (self.st.doc.is_dirty() || self.recorder.is_busy() || self.export.is_running() || self.gather.is_running() || self.send.is_running()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if hidden {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
@@ -3012,11 +3021,11 @@ impl eframe::App for App {
             self.use_template(name, montage, &ctx);
         }
         self.receive_edit(false, &ctx);
-        self.edit_written(false);
+        self.edit_sent(false);
         if let Some(choice) = self.keys.listen(&ctx, &self.updater.prefs().keys.clone().unwrap_or_default()) {
             self.updater.set_keys(choice);
         }
-        let asking = self.keys.asks() || self.exchange.asking() || self.gather.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
+        let asking = self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
         if !asking {
             crate::highlights_ui::keys(&ctx, &mut self.st);
             if self.viewer.keys(&ctx, &mut self.st) {
@@ -3082,6 +3091,7 @@ impl eframe::App for App {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     self.export.progress(ui);
                     self.gather.progress(ui);
+                    self.send.progress(ui);
                     self.captions.progress(ui, &self.st);
                     self.vertical.progress(ui);
                     crate::text_ui::progress(ui, &mut self.st);
@@ -3391,6 +3401,7 @@ impl eframe::App for App {
         self.match_dialog(&ctx);
         if self.pending.is_none() {
             self.exchange.windows(&ctx);
+            self.send.windows(&ctx);
             if let Some(copy) = self.gather.windows(&ctx, &self.st) {
                 self.request(Pending::Open(Some(copy)), &ctx);
             }
@@ -3410,6 +3421,7 @@ impl Drop for App {
         let unsaved = self.st.doc.is_dirty() && !self.allow_close;
         self.dock.save();
         self.gather.stop();
+        self.send.stop();
         self.st.separating.leave();
         let (autosaves, doc) = (&mut self.autosaves, &self.st.doc);
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| autosaves.end(doc, unsaved)));
@@ -3607,8 +3619,17 @@ impl App {
             Wish::Demo => self.run(Pending::Demo, ctx),
             Wish::Empty => self.run(Pending::New { properties: false }, ctx),
             Wish::Open(path) => self.run(Pending::Open(Some(path)), ctx),
-            Wish::StopExports => self.export.queue.stop(),
+            Wish::StopExports { all } => {
+                self.export.queue.stop();
+                if all {
+                    self.send.give_up();
+                }
+            }
             Wish::Gather => self.gather_project(ctx),
+            Wish::Send(program) => {
+                self.send_edit();
+                self.send.choose_for(program.key(), None);
+            }
             Wish::Picture(path) => ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| save_png(&path, &img)))),
             Wish::Close => {
                 self.export.queue.stop();
@@ -3633,7 +3654,7 @@ impl App {
             return;
         }
         // Files or shots on their way.
-        if !self.imports.is_empty() || self.exchange.is_reading() || self.exchange.is_writing() || self.gather.busy() || self.recorder.is_busy() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
+        if !self.imports.is_empty() || self.exchange.is_reading() || self.send.is_running() || self.gather.busy() || self.recorder.is_busy() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.

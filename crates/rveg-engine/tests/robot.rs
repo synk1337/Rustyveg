@@ -11,6 +11,7 @@
 //! and to see one again, `RUSTYVEG_ROBOT_SEED=1234`.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -1533,16 +1534,38 @@ impl Robot<'_> {
 
     /// Writes the edit for other programs, and opens what was written.
     fn send(&mut self) {
-        let to = self.folder.join(if self.eye.once_in(3) { "sent.edl" } else { "sent.xml" });
-        self.journal.note(format!("write the edit in {to:?}"));
-        let settled = exchange::settled(self.p(), &self.rt);
-        assert!(!exchange::follows(&settled), "something still follows a cross");
-        let Ok(written) = exchange::write(&settled, self.rt.base_dir.as_deref(), &to, &|_, _| {}) else {
-            assert!(self.clips().is_empty(), "the edit could not be written");
+        use exchange::{Form, Program, Sending, send};
+        // Only what is quickly made: what follows a detail does it at each frame.
+        let p = self.p();
+        let long = p.duration().seconds();
+        if long * p.settings.frame_rate.fps() > 2e5 {
             return;
+        }
+        let short = long * p.settings.frame_rate.fps() < 3e3 && long * f64::from(p.settings.width * p.settings.height) < 1.2e5;
+        let forms = [(Form::Fcp7, "sent.xml"), (Form::Edl, "sent.edl"), (Form::Fcpx, "sent.fcpxml"), (Form::Otio, "sent.otio"), (Form::CapCut, "sent"), (Form::Clips, "clips")];
+        let (form, name) = forms[self.eye.below(if short { 6 } else { 5 })];
+        let program = Program::ALL[self.eye.below(Program::ALL.len())];
+        let (render, texts) = (short && self.eye.once_in(2), self.eye.once_in(2));
+        let to = Sending { program, form, to: self.folder.join(name), base: self.rt.base_dir.clone(), render, texts };
+        self.journal.note(format!("send the edit: {to:?}"));
+        let p = self.p();
+        let settled = exchange::settled(p, &self.rt);
+        assert!(!exchange::follows(&settled), "something still follows a cross");
+        drop(settled);
+        self.journal.note("  it is settled".into());
+        let written = match send(p, &self.rt, &to, &Default::default(), &|_, _| {}, &|plan, coding| coding.code(&rveg_engine::run(plan()))) {
+            Ok(written) => written,
+            Err(e) => {
+                assert!(self.clips().is_empty(), "the edit could not be written: {e}");
+                return;
+            }
         };
+        if form == Form::Clips {
+            return;
+        }
         let _ = written.left.lines();
         for file in &written.files {
+            self.journal.note(format!("  it is written, open {file:?}"));
             match exchange::open(file, &[], &|_, _| {}) {
                 Ok(o) => assert!(faults(&o.project).is_empty(), "{file:?}: {:#?}", faults(&o.project)),
                 // What it holds may all have stayed behind.
@@ -1959,18 +1982,25 @@ fn bench(name: &str, usual: usize, session: Session) {
         }
         // A step that never ends is a failure too: nothing else would tell.
         let mut seen = vec![(0, Instant::now()); threads];
+        let mut longest = (Duration::ZERO, String::new());
         while !journals.iter().all(|j| j.over.load(Ordering::Relaxed)) {
             std::thread::sleep(Duration::from_millis(50));
             for (journal, seen) in journals.iter().zip(&mut seen) {
                 let steps = journal.steps.load(Ordering::Relaxed);
+                if steps == seen.0 && seen.1.elapsed() > longest.0 {
+                    let what = journal.last.lock().unwrap_or_else(|e| e.into_inner()).iter().rfind(|l| !l.starts_with(' ')).cloned().unwrap_or_default();
+                    longest = (seen.1.elapsed(), format!("seed {}: {}", journal.seed.load(Ordering::Relaxed), what.chars().take(300).collect::<String>()));
+                }
                 if steps != seen.0 {
                     *seen = (steps, Instant::now());
                 } else if seen.1.elapsed() > Duration::from_secs(60) && !journal.over.load(Ordering::Relaxed) {
-                    eprintln!("{}\nseed {}, stuck for a minute:\n{}", failures.lock().unwrap().join("\n"), journal.seed.load(Ordering::Relaxed), journal.text());
+                    // Not `eprintln`: what the tests print that way is lost here.
+                    let _ = writeln!(std::io::stderr(), "{}\nseed {}, stuck for a minute:\n{}", failures.lock().unwrap().join("\n"), journal.seed.load(Ordering::Relaxed), journal.text());
                     std::process::exit(101);
                 }
             }
         }
+        println!("{name}: the longest took {:.1} s, {}", longest.0.as_secs_f64(), longest.1);
     });
     let _ = std::fs::remove_dir_all(&folder);
     let failures = failures.into_inner().unwrap();

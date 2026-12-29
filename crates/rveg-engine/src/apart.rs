@@ -679,7 +679,7 @@ mod tests {
         assert_eq!((of[&e.media], e.stream, e.take_offset), (media, 0, s(0.5)));
         assert!((e.gain_db - 6.02).abs() < 0.01);
         let to = dir.join("edit.xml");
-        let written = crate::exchange::write(&p, None, &to, &|_, _| ()).unwrap();
+        let written = crate::exchange::sent(&p, &to).unwrap();
         assert_eq!(written.left.missing, 0, "{:?}", written.left);
         let text = std::fs::read_to_string(&to).unwrap();
         assert!(text.contains("effects%29.mka") || text.contains("effects).mka"), "{text}");

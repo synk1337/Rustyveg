@@ -10,18 +10,28 @@
 //! The other way round, a project becomes the same description ([`describe`]), which is written as
 //! an XML or as a list ([`write`]).
 
+mod bake;
 pub mod build;
+mod capcut;
+mod clips;
 mod describe;
 mod edl;
 mod fcp7;
 mod fcpx;
 pub mod files;
+mod laid;
 mod names;
+mod otio;
+mod program;
 mod report;
+mod send;
 mod vegas;
 mod write;
+mod write_capcut;
 mod write_edl;
 mod write_fcp7;
+mod write_fcpx;
+mod write_otio;
 pub mod xml;
 
 use std::path::{Path, PathBuf};
@@ -30,12 +40,18 @@ use rveg_core::{Curve, FrameRate, PluginRef, Time, tr};
 use rveg_video::blend::BlendMode;
 
 pub use build::{Facts, Opened, open};
-pub use describe::{Described, describe};
+pub use describe::{Described, Need, Poor, describe};
+pub use program::{FCP7, Form, LIST, Program, Skills};
 pub use report::{Left, Report};
-pub use write::{WRITTEN, Written, follows, is_written, settled, unsettled, write};
+pub use send::{Sending, send};
+pub use write::{Written, follows, settled};
+pub use write_capcut::homes;
 
 /// The files these edits come in.
-pub const EXTENSIONS: [&str; 4] = ["xml", "fcpxml", "fcpxmld", "edl"];
+pub const EXTENSIONS: [&str; 5] = ["xml", "fcpxml", "fcpxmld", "edl", "otio"];
+
+/// The file a project of CapCut is in, in its folder.
+pub const CAPCUT: &str = "draft_content.json";
 
 /// Two weeks, much more than any edit: what a damaged file says past it is not believed.
 const LONGEST: Time = Time(14 * 24 * 3600 * rveg_core::time::FLICKS_PER_SECOND);
@@ -117,8 +133,13 @@ pub struct Title {
     pub font: Option<String>,
     /// Height of the letters, as a part of that of the picture.
     pub size: f32,
-    pub bold: bool,
+    /// 400: regular; 700: bold.
+    pub weight: u16,
     pub italic: bool,
+    /// Added between the letters, in parts of their height.
+    pub tracking: f32,
+    /// The space from a line to the next one, in parts of what the font asks for.
+    pub leading: f32,
     /// Left, center, right.
     pub align: u32,
     pub color: [f32; 4],
@@ -130,7 +151,7 @@ pub struct Title {
 
 impl Default for Title {
     fn default() -> Title {
-        Title { text: String::new(), font: None, size: 0.08, bold: false, italic: false, align: 1, color: [1.0; 4], place: (0.0, 0.0), by_line: false }
+        Title { text: String::new(), font: None, size: 0.08, weight: 400, italic: false, tracking: 0.0, leading: 1.0, align: 1, color: [1.0; 4], place: (0.0, 0.0), by_line: false }
     }
 }
 
@@ -309,7 +330,7 @@ fn speeds(keys: &[(Time, f64)]) -> Keys<f64> {
 
 /// Whether the file at `path` may be such an edit, by its name.
 pub fn is_edit(path: &Path) -> bool {
-    path.extension().and_then(|e| e.to_str()).is_some_and(|e| EXTENSIONS.iter().any(|x| x.eq_ignore_ascii_case(e)))
+    path.file_name().is_some_and(|n| n.eq_ignore_ascii_case(CAPCUT)) || path.extension().and_then(|e| e.to_str()).is_some_and(|e| EXTENSIONS.iter().any(|x| x.eq_ignore_ascii_case(e)))
 }
 
 /// Whether the text file at `path` is the list of an edit of Vegas.
@@ -322,12 +343,17 @@ pub fn is_vegas_list(path: &Path) -> bool {
 
 /// The edit written in the file at `path`. `rate`: as for [`of_text`].
 pub fn read(path: &Path, rate: Option<FrameRate>) -> Result<Edit, String> {
-    // Final Cut Pro may put its file in a folder of its own.
-    let inside = path.join("Info.fcpxml");
-    let file = if path.is_dir() { inside.as_path() } else { path };
+    // Final Cut Pro may put its file in a folder of its own, and CapCut always does.
+    let inside = [CAPCUT, "Info.fcpxml"].map(|name| path.join(name)).into_iter().find(|p| p.is_file());
+    let file = inside.as_deref().unwrap_or(path);
     let bytes = std::fs::read(file).map_err(|e| tr!("{path}: {error}", path = path.display(), error = e))?;
-    let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    of_text(&xml::decode(&bytes), &name, rate)
+    let folder = file.parent().filter(|_| file.file_name().is_some_and(|n| n.eq_ignore_ascii_case(CAPCUT)));
+    let name = folder.and_then(Path::file_name).or(path.file_stem()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut edit = of_text(&xml::decode(&bytes), &name, rate)?;
+    if let Some(folder) = folder {
+        capcut::placed(&mut edit, folder);
+    }
+    Ok(edit)
 }
 
 /// The edit described by `text`, called `name` where it has no name of its own. `rate`: the frames
@@ -340,6 +366,13 @@ pub fn of_text(text: &str, name: &str, rate: Option<FrameRate>) -> Result<Edit, 
             "xmeml" => fcp7::read(&root),
             "fcpxml" => fcpx::read(&root),
             other => return Err(tr!("this XML file (“{name}”) is not an edit", name = other)),
+        }
+    } else if start.starts_with('{') {
+        let root: serde_json::Value = serde_json::from_str(start).map_err(|e| tr!("this file cannot be read: {error}", error = e))?;
+        match () {
+            _ if otio::is(&root) => otio::read(&root),
+            _ if capcut::is(&root) => capcut::read(&root),
+            _ => return Err(tr!("no edit was found in this file").to_owned()),
         }
     } else if vegas::is_list(start) {
         vegas::read(start)
@@ -356,6 +389,13 @@ pub fn of_text(text: &str, name: &str, rate: Option<FrameRate>) -> Result<Edit, 
         edit.main = edit.sequences.iter().position(|s| !s.inner && clips(s) > 0).or(edit.sequences.iter().position(|s| clips(s) > 0)).unwrap_or(0);
     }
     Ok(edit)
+}
+
+/// Writes the edit of `p` at `to`, whose name says in which way, with nothing rendered.
+#[cfg(test)]
+pub(crate) fn sent(p: &crate::Project, to: &Path) -> Result<Written, String> {
+    let to = Sending { program: Program::Other, form: Form::of(to).unwrap(), to: to.to_owned(), base: None, render: false, texts: true };
+    send(p, &crate::Runtime::for_project(p), &to, &Default::default(), &|_, _| {}, &|_, _| unreachable!())
 }
 
 #[cfg(test)]
@@ -472,7 +512,7 @@ mod tests {
                 }
                 let t: String = t.into_iter().collect();
                 let Ok(edit) = of_text(&t, "x", None) else { continue };
-                let facts = |k: usize| build::Facts { size: Some((1280, 720)), rate: Some(FrameRate::FPS_60), still: k % 4 == 3, length: Some(Time::from_seconds(20.0)), sounds: vec![2; k % 3], timecode: None };
+                let facts = |k: usize| build::Facts { alpha: false, size: Some((1280, 720)), rate: Some(FrameRate::FPS_60), still: k % 4 == 3, length: Some(Time::from_seconds(20.0)), sounds: vec![2; k % 3], timecode: None };
                 let found: Vec<build::Found> = edit.media.iter().enumerate().map(|(k, _)| if k % 5 == 4 { (None, None) } else { (Some(PathBuf::from("a.mp4")), Some(facts(k + round))) }).collect();
                 let made = build::project(edit, &found);
                 if let Err(e) = made.project.validate() {
@@ -487,7 +527,7 @@ mod tests {
                 }
                 let known: std::collections::HashMap<_, _> = made.project.media.iter().enumerate().filter(|(k, _)| k % 7 != 6).map(|(k, m)| (m.id, facts(k + round))).collect();
                 let list = round % 2 == 1;
-                let d = describe(&made.project, &known, &Default::default(), None, list);
+                let d = describe(&made.project, &known, &Default::default(), None, if list { &LIST } else { &FCP7 });
                 let _ = d.left.lines();
                 let written = if list { write_edl::write(&d, "x") } else { vec![write_fcp7::write(&d)] };
                 let clips = d.edit.sequences[d.edit.main].video.iter().filter(|t| !list || !t.muted).flat_map(|t| &t.clips).filter(|c| c.length.seconds() > 0.1 && !matches!(c.source, Source::Adjustment)).count();

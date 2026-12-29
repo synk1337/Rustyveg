@@ -19,6 +19,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2, pos2, vec2};
+use rveg_engine::exchange::Program;
 use rveg_engine::{Project, document};
 
 static FOLDER: OnceLock<PathBuf> = OnceLock::new();
@@ -32,6 +33,9 @@ static SPOTS: Mutex<Vec<Rect>> = Mutex::new(Vec::new());
 
 /// A frame longer than this is noted.
 const LONG: Duration = Duration::from_millis(700);
+
+/// Where a CapCut would keep its projects.
+const CAPCUT: &str = "CapCut/User Data/Projects/com.lveditor.draft";
 
 /// A window that no longer answers.
 const FROZEN: Duration = Duration::from_secs(120);
@@ -68,7 +72,7 @@ impl Dice {
     }
 }
 
-fn note(line: &str) {
+pub fn note(line: &str) {
     if let Some(log) = LOG.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
         let _ = writeln!(log, "{line}");
     }
@@ -118,12 +122,16 @@ pub fn prepare() {
         eprintln!("robot: can't write in {}", folder.display());
         std::process::exit(2);
     }
-    for (name, value) in [("APPDATA", home.as_path()), ("LOCALAPPDATA", &home), ("USERPROFILE", &home), ("RUSTYVEG_CAPTURE", &folder.join("robot.png"))] {
+    for (name, value) in [("APPDATA", home.as_path()), ("LOCALAPPDATA", &home), ("USERPROFILE", &home), ("HOME", &home), ("RUSTYVEG_CAPTURE", &folder.join("robot.png"))] {
         // SAFETY: a single thread runs, the one of `main`.
         unsafe { std::env::set_var(name, value) };
     }
     if let Some(tools) = tools {
         make_files(&tools.ffmpeg, &files);
+    }
+    // Two computers in three have a CapCut.
+    if seed % 3 != 0 {
+        let _ = std::fs::create_dir_all(home.join(CAPCUT));
     }
     *LOG.lock().unwrap_or_else(|e| e.into_inner()) = File::create(folder.join("robot.log")).ok();
     damage(&home.join("Rustyveg"), &mut Dice(seed ^ 0xbad));
@@ -279,9 +287,12 @@ pub enum Wish {
     Demo,
     Empty,
     Open(PathBuf),
-    StopExports,
+    /// `all`: the edit on its way to another program too.
+    StopExports { all: bool },
     /// The window that gathers the project, which has no key.
     Gather,
+    /// The window that exports to another program: no key either.
+    Send(Program),
     /// Its window as it is, to see what became of it.
     Picture(PathBuf),
     Close,
@@ -390,8 +401,13 @@ impl Robot {
             for f in FOLDER.get().and_then(|f| std::fs::read_dir(f.join("home").join("Videos")).ok()).into_iter().flatten().flatten() {
                 let _ = std::fs::remove_file(f.path());
             }
-            note("exports stopped");
-            return Some(Wish::StopExports);
+            // Most often, a short edit is left the time to get to the other program.
+            let all = project.duration().seconds() > 60.0 || self.dice.once_in(4);
+            for f in FOLDER.get().filter(|_| all).and_then(|f| std::fs::read_dir(f.join("home").join(CAPCUT)).ok()).into_iter().flatten().flatten() {
+                let _ = std::fs::remove_dir_all(f.path());
+            }
+            note(if all { "everything on its way is stopped" } else { "exports stopped" });
+            return Some(Wish::StopExports { all });
         }
         if self.gestures % 100 == 50 {
             // One of the projects gathered so far, now and then; no more of them than the disk can take.
@@ -403,6 +419,21 @@ impl Robot {
             }
             note("the project is to be gathered");
             return Some(Wish::Gather);
+        }
+        if self.gestures % 50 == 25 {
+            let program = if self.dice.once_in(3) { Program::CapCut } else { *self.dice.pick(&Program::ALL) };
+            note(&format!("the edit is for {}", program.name()));
+            // Changed first by the gestures that follow, or left as it is; most often the editing goes on
+            // while it is made.
+            if !self.dice.once_in(3) {
+                self.pause(8);
+                self.key(Key::Enter, Modifiers::NONE);
+                if !self.dice.once_in(4) {
+                    self.pause(8);
+                    self.key(Key::Escape, Modifiers::NONE);
+                }
+            }
+            return Some(Wish::Send(program));
         }
         let clips: usize = project.video_tracks.iter().map(|t| t.events.len()).sum();
         let poor = clips == 0 && self.dice.once_in(60);

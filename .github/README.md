@@ -162,6 +162,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - **From and to other editors**: open an XML or EDL edit made in VEGAS Pro, Premiere Pro, DaVinci
   Resolve or Final Cut Pro, or export yours to finish it there. Tracks, cuts, speeds and fades come along, and what
   does not is listed.
+- **Finish it in CapCut, or anywhere** *(next version)*: name the other program, and Rustyveg writes what it can open. A
+  real CapCut project, an XML for Premiere Pro, DaVinci Resolve, Filmora or VEGAS Pro, an FCPXML for Final Cut Pro, an OTIO for Kdenlive
+  and Avid, or one finished clip for each cut. The effects it does not have are rendered, so the video looks the same there.
 - While you trim, the preview shows the very frame you are cutting on, and the points of the speed and of the
   Pan/Crop move with the edge.
 - **Ramps that do what they say**: linear, smooth, fast or slow, the speed follows the very line you

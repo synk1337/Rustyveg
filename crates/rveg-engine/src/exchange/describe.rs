@@ -4,7 +4,7 @@
 //! What moves in a clip follows shapes that other programs do not have, or draw otherwise: it is
 //! told by points with straight lines between them, as few as it takes to stay on it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use rveg_audio::db_to_gain;
@@ -15,14 +15,12 @@ use rveg_video::{CropRect, Fit, Placing};
 
 use super::build::{Facts, within};
 use super::names;
+use super::program::Skills;
 use super::report::{Left, count};
 use super::{Basis, Clip, Edit, Framing, Keys, Media, Pace, Passage, Sequence, Source, Title, Track, Unit};
 use crate::model::{AudioEvent, AudioTrack, BlendMode, Bus, Fade, Id, Marker, MediaSource, Project, VideoEvent, VideoTrack};
 use crate::subtitles::TITLE;
 use crate::{Registry, buses, duck};
-
-/// The loudest level these files know, +12 dB.
-const LOUDEST: f64 = 3.98107;
 
 /// Pieces a clip is cut into at most when its media starts again and again.
 const MOST_PIECES: usize = 2000;
@@ -33,18 +31,46 @@ pub struct Described {
     /// What is known of each of its files.
     pub facts: Vec<Option<Facts>>,
     pub left: Left,
+    pub poor: Poor,
 }
 
-/// The edit of `p`, the open timeline first. `facts`: what its files say; `of`: the recording each file of
-/// separated sounds comes from; `base`: the folder the paths of the project start from; `list`: for an edit
-/// decision list, that says much less.
-pub fn describe(p: &Project, facts: &HashMap<Id, Facts>, of: &HashMap<Id, Id>, base: Option<&Path>, list: bool) -> Described {
+/// The clips of the open timeline of which something would be lost, by their identifiers in the project.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Poor {
+    pub pictures: HashMap<Id, Need>,
+    pub sounds: HashSet<Id>,
+    /// The sound tracks that something changes as a whole.
+    pub tracks: HashSet<Id>,
+}
+
+/// What a clip needs to be said whole.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Need {
+    /// Its media at its own speed, from its first picture: the rest can be said.
+    Pace,
+    /// To be drawn as it is seen.
+    Look,
+}
+
+impl Poor {
+    fn picture(&mut self, id: Id, need: Need) {
+        let known = self.pictures.entry(id).or_insert(need);
+        *known = need.max(*known);
+    }
+}
+
+/// The edit of `p`, the open timeline first, for a format that says what `can` tells. `facts`: what its
+/// files say; `of`: the recording each file of separated sounds comes from; `base`: the folder the paths of
+/// the project start from.
+pub fn describe(p: &Project, facts: &HashMap<Id, Facts>, of: &HashMap<Id, Id>, base: Option<&Path>, can: &Skills) -> Described {
+    let list = can.list;
     let lowered = &p.each_timeline().map(|t| (t.media, duck::on_timeline(p, t.media))).collect();
-    let mut d = Describer { p, lowered, known: facts, of, base, list, registry: Registry::builtin(), out: Described { edit: Edit::default(), facts: Vec::new(), left: Left::default() }, media_at: HashMap::new(), sequence_at: HashMap::new() };
+    let mut d = Describer { p, lowered, known: facts, of, base, list, can, registry: Registry::builtin(), out: Described { edit: Edit::default(), facts: Vec::new(), left: Left::default(), poor: Poor::default() }, lost_inside: false, short: HashMap::new(), media_at: HashMap::new(), sequence_at: HashMap::new() };
     let name = p.open_timeline.and_then(|id| p.media_item(id)).map(|m| m.name.clone()).unwrap_or_default();
     d.sequence((p.open_timeline, None), name);
     let left = &mut d.out.left;
     left.loudness = p.loudness.as_ref().is_some_and(|l| l.on);
+    left.bare = !can.looks && !list;
     if list {
         // Said once for all.
         *left = Left { list, loudness: false, stretched: 0, pans: 0, loud: 0, ..std::mem::take(left) };
@@ -167,8 +193,13 @@ struct Describer<'a> {
     of: &'a HashMap<Id, Id>,
     base: Option<&'a Path>,
     list: bool,
+    can: &'a Skills,
     registry: Registry,
     out: Described,
+    /// Something is lost on a timeline that the clip being described shows.
+    lost_inside: bool,
+    /// The timelines of which something is lost, among their pictures, among their sounds.
+    short: HashMap<(Option<Id>, Option<Id>), (bool, bool)>,
     media_at: HashMap<Id, usize>,
     /// By timeline, and by camera when it only shows that one.
     sequence_at: HashMap<(Option<Id>, Option<Id>), usize>,
@@ -186,21 +217,35 @@ impl<'a> Describer<'a> {
         let markers = l.markers.iter().enumerate().map(|(i, m)| (m.time, if m.label.is_empty() { (i + 1).to_string() } else { m.label.clone() })).collect();
         self.out.edit.sequences.push(Sequence { name, size: Some(l.size), rate: Some(s.frame_rate), sample_rate: Some(s.sample_rate), inner: at > 0, markers, ..Sequence::default() });
         self.sequence_at.insert(key, at);
-        self.effects(l.fx[0], false);
-        self.graded(l.grade);
+        // The clips of the timeline it is in come back afterwards.
+        let outer = std::mem::take(&mut self.out.poor);
+        // What changes the whole picture, or that of a track, changes each of its clips.
+        let whole = self.loses(|d| {
+            d.effects(l.fx[0], false);
+            d.graded(l.grade);
+        });
         let solo = l.video.iter().any(|t| t.solo);
         let mut video = Vec::new();
         for t in l.video.iter().filter(|t| key.1.is_none_or(|camera| t.id == camera)) {
             // A camera is seen whatever is muted.
             let hidden = key.1.is_none() && (!t.plays(solo) || l.video.iter().any(|o| o.id != t.id && o.matte.is_some_and(|m| m.track == t.id)));
-            self.effects(&t.fx, false);
-            self.graded(t.grade.as_ref());
-            if t.matte.is_some() {
-                count(&mut self.out.left.effects, tr!("Track matte"));
-            }
+            let own = self.loses(|d| {
+                d.effects(&t.fx, false);
+                d.graded(t.grade.as_ref());
+                if t.matte.is_some() {
+                    count(&mut d.out.left.effects, tr!("Track matte"));
+                }
+            });
             let (mut clips, mut titles) = (Vec::new(), Vec::new());
             for e in &t.events {
-                self.picture(e, t, l.size, &mut clips, &mut titles);
+                let from = clips.len();
+                let mut lost = self.loses(|d| d.picture(e, t, l.size, &mut clips, &mut titles));
+                let asked = clips[from..].iter().map(|c| self.asks(c, false)).max().flatten();
+                let words = !self.can.texts && e.fx.iter().any(|r| r.enabled && r.plugin == TITLE);
+                lost |= own || whole || words && !self.list;
+                if !hidden && let Some(need) = lost.then_some(Need::Look).max(asked) {
+                    self.out.poor.picture(e.id, need);
+                }
             }
             let mut layers = lay(clips, s.frame_rate);
             layers.extend(lay(titles, s.frame_rate));
@@ -215,23 +260,36 @@ impl<'a> Describer<'a> {
             let heard = buses::heard(l.audio, l.buses);
             for t in l.audio {
                 self.effects(&t.fx, true);
+                let through = buses::of(l.buses, t);
+                let aside = [Some(&t.pan), through.map(|b| &b.pan)].into_iter().flatten().any(|p| !p.is_constant() || p.value_at(Time::ZERO) != 0.0);
                 let mut clips = Vec::new();
                 for e in &t.events {
-                    self.sound(e, t, l, &mut clips);
+                    let from = clips.len();
+                    let lost = self.loses(|d| d.sound(e, t, l, &mut clips));
+                    if heard(t) && (lost || aside && !self.can.pans || clips[from..].iter().any(|c| self.asks(c, true).is_some())) {
+                        self.out.poor.sounds.insert(e.id);
+                    }
+                }
+                if heard(t) && !t.events.is_empty() && [Some(&t.fx), through.map(|b| &b.fx)].into_iter().flatten().flatten().any(|r| r.enabled) {
+                    self.out.poor.tracks.insert(t.id);
                 }
                 let pan = t.pan.value_at(Time::ZERO).clamp(-1.0, 1.0);
-                let through = buses::of(l.buses, t).map(|b| &b.pan);
-                self.out.left.pans += usize::from([Some(&t.pan), through].into_iter().flatten().any(|p| !p.is_constant() || p.value_at(Time::ZERO) != 0.0) && !clips.is_empty());
+                self.out.left.pans += usize::from(aside && !clips.is_empty());
                 let layers = lay(clips, s.frame_rate);
                 audio.extend(layers.into_iter().filter(|l| !l.is_empty()).map(|clips| Track { name: t.name.clone(), muted: !heard(t), pan, clips, ..Track::default() }));
             }
         }
-        let passages = video.iter().flat_map(|t| &t.clips).filter(|c| !matches!(c.source, Source::Titles(_))).flat_map(|c| [&c.fade_in, &c.fade_out, &c.into]);
-        for look in passages.flatten().filter_map(|p| p.look.as_ref()) {
-            if if self.list { names::wipe_code(look).is_none() } else { names::said(look).is_none() } {
-                let name = self.name_of(&look.plugin);
-                count(&mut self.out.left.transitions, &name);
+        let passages = video.iter().flat_map(|t| &t.clips).filter(|c| !matches!(c.source, Source::Titles(_))).flat_map(|c| [(&c.fade_in, true), (&c.fade_out, true), (&c.into, false)]);
+        let lost = self.loses(|d| {
+            for look in passages.filter_map(|(p, edge)| p.as_ref()?.look.as_ref().filter(|look| !(d.can.passage)(look, edge))) {
+                let name = d.name_of(&look.plugin);
+                count(&mut d.out.left.transitions, &name);
             }
+        });
+        let own = std::mem::replace(&mut self.out.poor, outer);
+        self.short.insert(key, (lost || whole || !own.pictures.is_empty(), !own.sounds.is_empty() || !own.tracks.is_empty() || l.fx[1].iter().any(|r| r.enabled)));
+        if at == 0 {
+            self.out.poor = own;
         }
         // Clips that go together: one on each track.
         let mut numbers: HashMap<(u64, usize), u64> = HashMap::new();
@@ -251,6 +309,54 @@ impl<'a> Describer<'a> {
 
     fn name_of(&self, plugin: &str) -> String {
         self.registry.info(plugin).map_or_else(|| plugin.to_owned(), |i| i18n::tr(i.name).to_owned())
+    }
+
+    /// Whether something is lost while `f` describes.
+    fn loses(&mut self, f: impl FnOnce(&mut Self)) -> bool {
+        let (before, inside) = (self.out.left.lost(), std::mem::take(&mut self.lost_inside));
+        f(self);
+        let deeper = std::mem::replace(&mut self.lost_inside, inside);
+        deeper || self.out.left.lost() != before
+    }
+
+    /// What `c` would need: what these files can say depends on how it goes through its media.
+    fn asks(&self, c: &Clip, sound: bool) -> Option<Need> {
+        let can = self.can;
+        if can.list {
+            return None;
+        }
+        if let Source::File(i) = c.source
+            && self.out.facts[i].is_none()
+        {
+            return None;
+        }
+        let plain = c.pace == Pace::Steady(1.0) && c.take == Time::ZERO;
+        let paced = match &c.pace {
+            Pace::Steady(0.0) => can.frozen,
+            Pace::Steady(s) => (can.backward || *s > 0.0) && s.abs() > can.steady.0 * 0.999 && s.abs() < can.steady.1 * 1.001,
+            Pace::Changing(keys) => can.ramps.is_some_and(|(least, most)| keys.iter().all(|k| k.1 > least - 1e-3 && k.1 < most + 1e-3)),
+        };
+        let f = &c.framing;
+        let cut = c.crop.iter().any(|k| k.len() > 1);
+        let fades = c.fade_in.is_some() || c.fade_out.is_some();
+        // A picture that fades is said by points, where they are.
+        let moves = f.scale.len() > 1 || f.place.len() > 1 || f.turn.len() > 1 || c.opacity.len() > 1 || c.gain.len() > 1 || fades && !sound;
+        let seen = can.looks || c.opacity.is_empty() && c.gain.is_empty() && !fades && c.crop.iter().all(Vec::is_empty) && f.turn.is_empty() && self.fits(c);
+        if !seen || cut && !can.crops_move || sound && !can.sounds && c.channels.is_some_and(|c| c.0 > 0) {
+            return Some(Need::Look);
+        }
+        (!paced || moves && !can.moves && !plain).then_some(Need::Pace)
+    }
+
+    /// Whether its picture is whole, in the middle, as large as it can be: what is shown when nothing is said.
+    fn fits(&self, c: &Clip) -> bool {
+        let Source::File(i) = c.source else { return c.framing.is_plain() };
+        let (Some(size), Some(out)) = (self.out.edit.media[i].size, self.out.edit.sequences[0].size) else { return true };
+        let whole = (f64::from(out.0) / f64::from(size.0.max(1))).min(f64::from(out.1) / f64::from(size.1.max(1)));
+        let (x, y) = c.framing.scale.first().map_or((1.0, 1.0), |k| k.1);
+        let far = c.framing.place.first().map_or(0.0, |k| (k.1.0 * whole * f64::from(size.0)).hypot(k.1.1 * whole * f64::from(size.1)));
+        let near = |s: f64| (s / whole - 1.0).abs() < 0.003;
+        near(x) && near(y) && far < 0.003 * f64::from(out.1)
     }
 
     /// Counts those that stay behind.
@@ -314,13 +420,15 @@ impl<'a> Describer<'a> {
                     self.clip_effects(shot);
                     return Some(Shown { source: Source::File(self.file(shot.media)), size: f.size, rate: f.rate, length: f.length.map(Time::seconds), still: f.still, run, camera: Some((shot, l.size)), alpha: 1.0 });
                 }
-                if self.list {
+                if !self.can.nested {
                     self.out.left.nested += 1;
                     return None;
                 }
                 let track = e.camera.and_then(|c| l.video.iter().find(|t| t.id == c));
                 let name = track.map_or(item.name.clone(), |t| format!("{} · {}", item.name, t.name));
-                let source = Source::Sequence(self.sequence((Some(e.media), track.map(|t| t.id)), name)?);
+                let key = (Some(e.media), track.map(|t| t.id));
+                let source = Source::Sequence(self.sequence(key, name)?);
+                self.lost_inside |= self.short.get(&key).is_some_and(|s| s.0);
                 let end = l.video.iter().flat_map(|t| &t.events).map(|e| e.end()).chain(l.audio.iter().flat_map(|t| &t.events).map(|e| e.end())).max()?;
                 Some(Shown { source, size: Some(l.size), rate: Some(self.p.settings.frame_rate), length: Some(end.seconds()), still: false, run, camera: None, alpha: 1.0 })
             }
@@ -387,6 +495,10 @@ impl<'a> Describer<'a> {
         let mut clip = Clip::new(&name, shown.source.clone(), e.start, e.length);
         clip.pace = if shown.still { Pace::Steady(1.0) } else { shown.run.pace() };
         clip.blend = if e.blend == BlendMode::SourceAlpha { track.blend } else { e.blend };
+        if clip.blend != BlendMode::SourceAlpha && !(self.can.blend)(clip.blend) {
+            *self.out.left.blends.entry(i18n::tr(clip.blend.label()).to_owned()).or_default() += 1;
+            clip.blend = BlendMode::SourceAlpha;
+        }
         let inner = shown.camera.map_or(1.0, |c| c.0.opacity.value_at(Time::ZERO));
         let seen = |t: Time| f64::from((e.opacity.value_at(t) * track.opacity.value_at(e.start + t) * inner).clamp(0.0, 1.0));
         let moves = !e.opacity.is_constant() || !track.opacity.is_constant();
@@ -415,6 +527,8 @@ impl<'a> Describer<'a> {
             let (upright, flip) = place(Time::ZERO).upright(size);
             if flip != (false, false) {
                 clip.fx.push(names::flipped(flip));
+            }
+            if flip != (false, false) && !self.can.flips {
                 let name = self.name_of("rveg.flip_picture");
                 count(&mut self.out.left.effects, &name);
             }
@@ -441,7 +555,7 @@ impl<'a> Describer<'a> {
                 self.fills(&mut keys, &mut clip, size, out);
             }
             if keys.iter().any(|k| (k.1[0] - k.1[1]).abs() > 0.005 * k.1[0].max(k.1[1])) {
-                self.out.left.stretched += 1;
+                self.out.left.stretched += usize::from(!self.can.stretches);
             }
             let given = if drawn { (f64::from(out.0), f64::from(out.1)) } else { size };
             clip.framing = framing(&keys, given);
@@ -510,8 +624,10 @@ impl<'a> Describer<'a> {
                 text: v.text("text").to_owned(),
                 font: Some(v.text("font").to_owned()),
                 size: size as f32,
-                bold: v.choice("weight") >= 5,
+                weight: 100 * (v.choice("weight") as u16 + 1),
                 italic: v.toggle("italic"),
+                tracking: v.float("tracking", Time::ZERO) / 100.0,
+                leading: v.float("leading", Time::ZERO) / 100.0,
                 align: v.choice("align"),
                 color: { let [r, g, b, _] = v.color("color"); [r, g, b, 1.0] },
                 place: if simple { ((100.0 * first[2]) as f32, (100.0 * first[3]) as f32) } else { (0.0, 0.0) },
@@ -524,7 +640,7 @@ impl<'a> Describer<'a> {
                 c.framing = Framing { unit: Unit::Sources, ..Framing::new(Basis::Native) };
             }
             c.name = v.text("text").split_whitespace().collect::<Vec<_>>().join(" ").chars().take(40).collect();
-            self.out.left.titles += 1;
+            self.out.left.titles += usize::from(dressed(&v, self.can.spaces));
             titles.push(c);
         }
     }
@@ -552,12 +668,14 @@ impl<'a> Describer<'a> {
                         (stream, under) = (inner.stream, Some((inner, volumes(l, own))));
                         (Source::File(self.file(inner.media)), inner.media)
                     }
-                    None if self.list => {
+                    None if !self.can.nested => {
                         self.out.left.nested += 1;
                         return;
                     }
                     None => {
-                        let Some(at) = self.sequence((Some(e.media), None), item.name.clone()) else { return };
+                        let key = (Some(e.media), None);
+                        let Some(at) = self.sequence(key, item.name.clone()) else { return };
+                        self.lost_inside |= self.short.get(&key).is_some_and(|s| s.1);
                         (Source::Sequence(at), e.media)
                     }
                 }
@@ -586,9 +704,9 @@ impl<'a> Describer<'a> {
         };
         let moves = e.volume.as_ref().is_some_and(|v| !v.is_constant()) || through.iter().any(|v| !v.is_constant());
         let levels = points(if moves { &times } else { &times[..1] }, |t| [level(t)], |a, b| (a[0] - b[0]).abs() / (0.03 * a[0].max(b[0]) + 0.003));
-        self.out.left.loud += usize::from(levels.iter().any(|k| k.1[0] > LOUDEST * 1.001));
+        self.out.left.loud += usize::from(levels.iter().any(|k| k.1[0] > self.can.loudest * 1.001));
         if levels.iter().any(|k| (k.1[0] - 1.0).abs() > 1e-4) {
-            clip.gain = levels.into_iter().map(|(t, [v])| (t, v.min(LOUDEST) as f32, Curve::Linear)).collect();
+            clip.gain = levels.into_iter().map(|(t, [v])| (t, v.min(self.can.loudest) as f32, Curve::Linear)).collect();
         }
         let passage = |fade: Fade| (!fade.is_none()).then(|| Passage { length: fade.length.min(e.length), look: None, curve: fade.curve });
         (clip.fade_in, clip.fade_out) = (passage(e.fade_in), passage(e.fade_out));
@@ -876,4 +994,18 @@ fn placed(e: &VideoEvent, shown: &Shown, t: Time, out: (u32, u32)) -> Affine {
         }
         None => own(e, t, size, out),
     }
+}
+
+/// Whether a title has more than its words, their font, their size, their color and their place: what it has besides
+/// stays here.
+fn dressed(v: &Params, spaces: bool) -> bool {
+    let some = |id: &str| v.is_animated(id) || v.float(id, Time::ZERO) > 0.0;
+    ["outline", "glow", "shadow"].into_iter().any(some)
+        || v.color("box")[3] > 0.0
+        || v.color("color")[3] < 1.0
+        || ["anim_in", "anim_out", "letters_loop", "highlight", "roll"].into_iter().any(|id| v.choice(id) != 0)
+        || v.toggle("cursor")
+        || v.is_animated("tracking")
+        || v.is_animated("leading")
+        || !spaces && (v.float("tracking", Time::ZERO) != 0.0 || (v.float("leading", Time::ZERO) - 100.0).abs() > 0.01)
 }

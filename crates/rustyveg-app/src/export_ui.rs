@@ -36,7 +36,7 @@ fn codec_note(codec: VideoCodec) -> &'static str {
         VideoCodec::H264 => n_("plays everywhere"),
         VideoCodec::Hevc => n_("smaller files, 4K and HDR"),
         VideoCodec::Av1 => n_("the smallest files, recent devices"),
-        VideoCodec::ProRes => n_("to go on editing, large files"),
+        VideoCodec::ProRes | VideoCodec::ProResAlpha => n_("to go on editing, large files"),
     })
 }
 

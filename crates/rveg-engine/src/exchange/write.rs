@@ -1,26 +1,20 @@
-//! Writing the edit of a project for other programs: an XML that Premiere, Resolve and Vegas open,
-//! or an edit decision list.
+//! What an edit is before it is written for another program, and what is said once it is.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, ParamValue, Time, tr};
 use rveg_video::PanCrop;
 
-use super::build::{Facts, facts_of};
-use super::describe::describe;
+use super::describe::Described;
 use super::report::Left;
-use super::{write_edl, write_fcp7, xml};
+use super::{write_edl, xml};
 use crate::attached::{Scene, Space};
 use crate::document::write_atomic;
 use crate::duck;
-use crate::model::{Id, MediaSource, Project, VideoEvent, VideoTrack};
+use crate::model::{Project, VideoEvent, VideoTrack};
 use crate::runtime::Runtime;
 use crate::subtitles::TITLE;
-
-/// The files an edit is written in.
-pub const WRITTEN: [&str; 2] = ["xml", "edl"];
 
 /// An edit that was written.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,51 +22,20 @@ pub struct Written {
     /// The one that was asked for, then the lists of the other tracks.
     pub files: Vec<PathBuf>,
     pub left: Left,
+    /// How many new files were made for it, and the folder they are in.
+    pub rendered: usize,
+    pub folder: Option<PathBuf>,
 }
 
-/// Whether `path` is that of an edit that can be written, by its name.
-pub fn is_written(path: &Path) -> bool {
-    path.extension().and_then(|e| e.to_str()).is_some_and(|e| WRITTEN.iter().any(|x| x.eq_ignore_ascii_case(e)))
-}
-
-/// Writes the timeline of `p` that is open at `to`, as its name says: XML or EDL. `p` is
-/// [`settled`]; `base`: the folder its paths start from; `step`: how many of its files were looked
-/// at, of how many.
-pub fn write(p: &Project, base: Option<&Path>, to: &Path, step: &(dyn Fn(usize, usize) + Sync)) -> Result<Written, String> {
-    // What was taken apart of a sound is in a file of its own.
-    let apart = crate::apart::as_files(p);
-    let (p, of) = apart.as_ref().map_or((p, Default::default()), |(p, of)| (p, of.clone()));
-    let seen = p.shown_in(p.open_timeline);
-    let files: Vec<(Id, PathBuf)> = p
-        .media
-        .iter()
-        .filter(|m| seen.contains(&m.id))
-        .filter_map(|m| if let MediaSource::File { path } = &m.source { Some((m.id, base.filter(|_| path.is_relative()).map_or(path.clone(), |b| b.join(path)))) } else { None })
-        .collect();
-    if seen.is_empty() {
-        return Err(tr!("there is no clip to export").to_owned());
-    }
-    let paths: Vec<Option<PathBuf>> = files.iter().map(|f| Some(f.1.clone()).filter(|p| p.is_file())).collect();
-    let facts: HashMap<Id, Facts> = files.iter().map(|f| f.0).zip(facts_of(&paths, step)).filter_map(|(id, f)| Some((id, f?))).collect();
-    let list = to.extension().is_some_and(|e| e.eq_ignore_ascii_case("edl"));
-    let mut d = describe(p, &facts, &of, base, list);
-    let stem = to.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let main = &mut d.edit.sequences[d.edit.main];
-    if main.name.is_empty() {
-        main.name.clone_from(&stem);
-    }
-    let save = |path: &Path, text: &str| write_atomic(path, text.as_bytes(), false).map_err(|e| tr!("{path}: {error}", path = path.display(), error = e));
-    if !list {
-        save(to, &write_fcp7::write(&d))?;
-        return Ok(Written { files: vec![to.to_owned()], left: d.left });
-    }
+/// The lists of an edit, one for each of its tracks of pictures: the first one is `to`.
+pub(super) fn lists(d: &Described, to: &Path, stem: &str) -> Result<Vec<PathBuf>, String> {
     let mut written = Vec::new();
-    for (k, text) in write_edl::write(&d, &stem).iter().enumerate() {
-        let path = if k == 0 { to.to_owned() } else { beside(to, &stem, k + 1) };
-        save(&path, text)?;
+    for (k, text) in write_edl::write(d, stem).iter().enumerate() {
+        let path = if k == 0 { to.to_owned() } else { beside(to, stem, k + 1) };
+        write_atomic(&path, text.as_bytes(), false).map_err(|e| tr!("{path}: {error}", path = path.display(), error = e))?;
         written.push(path);
     }
-    Ok(Written { files: written, left: d.left })
+    Ok(written)
 }
 
 /// Where list number `n` goes: beside the first one, over the one it wrote before, never over
@@ -105,11 +68,6 @@ pub fn settled<'p>(p: &'p Project, rt: &Runtime) -> Cow<'p, Project> {
 /// Whether something in `p` goes with a detail followed in a picture.
 pub fn follows(p: &Project) -> bool {
     carried(&p.video_tracks) || p.timelines.iter().any(|t| carried(&t.video_tracks))
-}
-
-/// Whether [`settled`] may have something to do in `p`.
-pub fn unsettled(p: &Project) -> bool {
-    follows(p) || duck::any(p)
 }
 
 fn carried(tracks: &[VideoTrack]) -> bool {
@@ -165,7 +123,11 @@ fn times(length: Time, rate: FrameRate) -> Vec<Time> {
 mod tests {
     use super::*;
     use crate::edit::{MAX_RATE, MIN_RATE};
-    use crate::exchange::{Described, Edit, Pace, Source, build, of_text};
+    use crate::exchange::build::Facts;
+    use crate::exchange::describe::describe;
+    use crate::exchange::{Edit, FCP7, Form, LIST, Pace, Source, build, of_text, sent, write_fcp7};
+    use crate::model::{Id, MediaSource};
+    use std::collections::HashMap;
     use crate::model::{AudioEvent, AudioTrack, BlendMode, Fade, Marker, MediaItem, ProjectSettings, Shared, Timeline};
     use rveg_core::PluginRef;
     use rveg_core::params::values;
@@ -184,7 +146,7 @@ mod tests {
     fn project() -> (Project, HashMap<Id, Facts>, [Id; 2]) {
         let mut p = Project::new(settings(FrameRate::FPS_30));
         let ids = ["A b&é.mp4", "B.mp4"].map(|n| p.add_media(n, MediaSource::File { path: format!("D:/Films/{n}").into() }));
-        let facts = |size, rate| Facts { size: Some(size), rate: Some(rate), still: false, length: Some(s(20.0)), sounds: vec![2], timecode: None };
+        let facts = |size, rate| Facts { size: Some(size), rate: Some(rate), still: false, length: Some(s(20.0)), sounds: vec![2], alpha: false, timecode: None };
         let known = HashMap::from([(ids[0], facts((1280, 720), FrameRate::FPS_60)), (ids[1], facts((1920, 1080), FrameRate::FPS_30))]);
         (p, known, ids)
     }
@@ -203,7 +165,7 @@ mod tests {
 
     /// `p` written then read again: what was written, what is read, the project it makes.
     fn trip(p: &Project, facts: &HashMap<Id, Facts>) -> (Described, Edit, Project) {
-        let d = describe(p, facts, &HashMap::new(), None, false);
+        let d = describe(p, facts, &HashMap::new(), None, &FCP7);
         let text = write_fcp7::write(&d);
         let back = of_text(&text, "x", None).unwrap_or_else(|e| panic!("{e}\n{text}"));
         let found: Vec<build::Found> = back.media.iter().map(|m| (Some(m.path.clone()), p.media.iter().find(|i| i.name == m.name).and_then(|i| facts.get(&i.id).cloned()))).collect();
@@ -282,7 +244,7 @@ mod tests {
         // Picture 270 at the first instant, 241 at the last one.
         assert_eq!((e.source_seconds(Time::ZERO) * 30.0).round(), 270.0);
         track(&mut p, "V", vec![e]);
-        let text = write_fcp7::write(&describe(&p, &facts, &HashMap::new(), None, false));
+        let text = write_fcp7::write(&describe(&p, &facts, &HashMap::new(), None, &FCP7));
         assert!(text.contains("<value>TRUE</value>") && text.contains("<when>329</when>") && text.contains("<value>271</value>"), "{text}");
         let made = trip(&p, &facts).2;
         assert_eq!((made.video_tracks[0].events[0].source_seconds(Time::ZERO) * 30.0).floor(), 270.0);
@@ -383,7 +345,7 @@ mod tests {
         // The camera had not started yet: it stays a timeline.
         let early = VideoEvent { camera: Some(camera), ..clip(&mut p, inside, 7.0, 3.0, 0.0) };
         track(&mut p, "V", vec![whole, shot, early]);
-        let d = describe(&p, &facts, &HashMap::new(), None, false);
+        let d = describe(&p, &facts, &HashMap::new(), None, &FCP7);
         let clips = &d.edit.sequences[0].video[0].clips;
         assert!(matches!(clips[0].source, Source::Sequence(1)) && matches!(clips[2].source, Source::Sequence(2)));
         // The film of the camera itself, 5 s in the timeline being 6 s in it.
@@ -404,15 +366,17 @@ mod tests {
         let mut turned = e.clone();
         (turned.id, turned.start) = (p.new_id(), s(4.0));
         turned.fx[0].params.insert("angle".into(), 30.0.into());
+        turned.fx[0].params.insert("outline".into(), 5.0.into());
         let color = clip(&mut p, red, 0.0, 6.0, 0.0);
         track(&mut p, "Titles", vec![e, turned]);
         track(&mut p, "Colors", vec![color]);
         let (d, back, _) = trip(&p, &facts);
-        assert_eq!(d.left.titles, 2);
+        // The outline of the second one stays here.
+        assert_eq!(d.left.titles, 1);
         let video = &back.sequences[0].video;
         let Source::Titles(t) = &video[0].clips[0].source else { panic!("{:?}", video[0]) };
         assert_eq!(t[0].text, "Two\nlines <3");
-        assert!(t[0].bold && (t[0].size - 0.1).abs() < 0.002 && (t[0].place.0 - 20.0).abs() < 0.1 && (t[0].place.1 + 30.0).abs() < 0.1, "{t:?}");
+        assert!(t[0].weight == 700 && (t[0].size - 0.1).abs() < 0.002 && (t[0].place.0 - 20.0).abs() < 0.1 && (t[0].place.1 + 30.0).abs() < 0.1, "{t:?}");
         // The other one is turned by its frame.
         assert!((video[0].clips[1].framing.turn[0].1 - 30.0).abs() < 0.01);
         assert!(matches!(video[1].clips[0].source, Source::Color([r, g, _, _]) if r > 0.99 && g < 0.01) && (video[1].clips[0].opacity[0].1 - 0.5).abs() < 0.01);
@@ -450,7 +414,7 @@ mod tests {
         let mut t = AudioTrack::new(p.new_id(), "A");
         t.add(AudioEvent { take_offset: s(1.0), group: Some(group), ..AudioEvent::new(id, a, Time::ZERO, s(2.0)) });
         p.audio_tracks.push(t);
-        let d = describe(&p, &facts, &HashMap::new(), None, true);
+        let d = describe(&p, &facts, &HashMap::new(), None, &LIST);
         let [text] = &write_edl::write(&d, "Mine")[..] else { panic!() };
         let lines: Vec<&str> = text.lines().filter(|l| l.starts_with("00") || l.starts_with("M2")).collect();
         assert_eq!(
@@ -487,7 +451,7 @@ mod tests {
             track(&mut p, "V", vec![one]);
             p.markers.clear();
             marks.iter().for_each(|m| { p.add_marker(Marker::new(s(*m), "Here")); });
-            let text = &write_edl::write(&describe(&p, &facts, &HashMap::new(), None, true), "Late")[0];
+            let text = &write_edl::write(&describe(&p, &facts, &HashMap::new(), None, &LIST), "Late")[0];
             let made = build::project(of_text(text, "x", None).unwrap(), &[]).project;
             assert!(near(made.video_tracks[0].events[0].start, s(start)), "{text}");
             assert_eq!(made.markers.len(), marks.len());
@@ -522,15 +486,15 @@ mod tests {
         std::fs::write(dir.join("Mine 2.edl"), "TITLE: Another one\r\n").unwrap();
         let to = dir.join("Mine.edl");
         let names = |w: &Written| w.files.iter().map(|f| f.file_name().unwrap().to_string_lossy().into_owned()).collect::<Vec<_>>();
-        let first = write(&p, None, &to, &|_, _| {}).unwrap();
+        let first = sent(&p, &to).unwrap();
         assert_eq!((names(&first), first.left.missing), (vec!["Mine.edl".to_owned(), "Mine 2 (2).edl".to_owned()], 2));
         // Again: over its own.
-        assert_eq!(names(&write(&p, None, &to, &|_, _| {}).unwrap()), names(&first));
+        assert_eq!(names(&sent(&p, &to).unwrap()), names(&first));
         assert!(std::fs::read_to_string(dir.join("Mine 2.edl")).unwrap().contains("Another"));
-        let xml = write(&p, None, &dir.join("Mine.XML"), &|_, _| {}).unwrap();
+        let xml = sent(&p, &dir.join("Mine.XML")).unwrap();
         assert_eq!(xml.files.len(), 1);
-        assert!(write(&Project::new(settings(FrameRate::FPS_30)), None, &to, &|_, _| {}).is_err());
-        assert!(is_written(Path::new("a.EDL")) && !is_written(Path::new("a.rveg")));
+        assert!(sent(&Project::new(settings(FrameRate::FPS_30)), &to).is_err());
+        assert!(Form::of(Path::new("a.EDL")) == Some(Form::Edl) && Form::of(Path::new("a.rveg")).is_none());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -540,7 +504,7 @@ mod tests {
         let ramp = Envelope::from_keys([Keyframe::new(s(0.0), 0.0, Curve::Smooth), Keyframe::new(s(4.0), 4.0, Curve::Linear)]);
         let e = VideoEvent { velocity: Some(ramp), ..clip(&mut p, a, 0.0, 4.0, 2.0) };
         track(&mut p, "V", vec![e]);
-        let d = describe(&p, &facts, &HashMap::new(), None, false);
+        let d = describe(&p, &facts, &HashMap::new(), None, &FCP7);
         assert!(matches!(d.edit.sequences[0].video[0].clips[0].pace, Pace::Changing(_)));
         let made = trip(&p, &facts).2;
         same_pictures(&p, &made, [(1280, 720), (1920, 1080)], (0..119).map(|k| (f64::from(k) + 0.1) / 30.0));

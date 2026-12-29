@@ -120,6 +120,34 @@ pub fn write_sound(mix: &Mix, to: &Path, codec: SoundCodec, kbps: u32, tell: Tel
 }
 
 // ---------------------------------------------------------------------------------------------
+// A picture
+
+/// Writes a picture of `size` to `to`, in PNG: `pixels`, as a [`Coding`](rveg_video::Coding) with its
+/// transparency gives them. Without any, it has none in the file.
+pub fn write_picture(pixels: &[u8], size: (u32, u32), to: &Path) -> Result<(), String> {
+    if size.0 == 0 || size.1 == 0 || pixels.len() != 8 * size.0 as usize * size.1 as usize {
+        return Err(rveg_core::tr!("frame of {got} instead of {expected}", got = pixels.len(), expected = 8 * u64::from(size.0) * u64::from(size.1)));
+    }
+    let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
+    let whole = pixels.chunks_exact(8).all(|p| p[6..8] == [255, 255]);
+    let mut child = command(&tools.ffmpeg)
+        .args(["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba64le", "-s", &format!("{}x{}", size.0, size.1), "-i", "-"])
+        .args(["-frames:v", "1", "-update", "1", "-vf", &format!("format={}", if whole { "rgb24" } else { "rgba" }), "-c:v", "png", "-f", "image2"])
+        .arg(to)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("ffmpeg: {e}"))?;
+    if let Some(mut input) = child.stdin.take() {
+        // Refused, its message says why.
+        let _ = std::io::Write::write_all(&mut input, pixels);
+    }
+    let done = child.wait_with_output().map_err(|e| format!("FFmpeg: {e}"))?;
+    if done.status.success() { Ok(()) } else { Err(format!("FFmpeg: {}", first_error(&done.stderr))) }
+}
+
+// ---------------------------------------------------------------------------------------------
 // A movie that fits
 
 /// A picture size and a frame rate, relative to those asked for.
