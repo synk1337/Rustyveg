@@ -10,17 +10,26 @@ use rveg_plugins::is_plugin;
 
 use crate::model::{Id, Project};
 
-/// The plug-ins of others in the timeline that is open, and in the others for which `also` says so. Each one
-/// once; those that are bypassed are left out.
-fn inside(p: &Project, also: impl Fn(Id) -> bool) -> Vec<&PluginRef> {
+/// The audio effects of the timeline that is open, and of the others for which `also` says so.
+fn effects<'a>(p: &'a Project, also: impl Fn(Id) -> bool + 'a) -> impl Iterator<Item = &'a PluginRef> {
     let open = (&p.audio_tracks, &p.buses, &p.master_fx);
-    let others = p.timelines.iter().filter(|t| also(t.media)).map(|t| (&t.audio_tracks, &t.buses, &t.master_fx));
-    let effects = std::iter::once(open).chain(others).flat_map(|(tracks, buses, master)| {
+    let others = p.timelines.iter().filter(move |t| also(t.media)).map(|t| (&t.audio_tracks, &t.buses, &t.master_fx));
+    std::iter::once(open).chain(others).flat_map(|(tracks, buses, master)| {
         let clips = tracks.iter().flat_map(|t| t.fx.iter().chain(t.events.iter().flat_map(|e| &e.fx)));
         clips.chain(buses.iter().flat_map(|b| &b.fx)).chain(master)
-    });
+    })
+}
+
+/// Whether one of them keeps more than its settings ([`PluginRef::state`]).
+pub fn keep_more(p: &Project) -> bool {
+    effects(p, |_| true).any(|fx| fx.state.is_some())
+}
+
+/// The plug-ins of others in the timeline that is open, and in the others for which `also` says so. Each one
+/// once; those that are bypassed are left out.
+fn inside<'a>(p: &'a Project, also: impl Fn(Id) -> bool + 'a) -> Vec<&'a PluginRef> {
     let mut all: Vec<&PluginRef> = Vec::new();
-    for fx in effects.filter(|fx| fx.enabled && is_plugin(&fx.plugin)) {
+    for fx in effects(p, also).filter(|fx| fx.enabled && is_plugin(&fx.plugin)) {
         if all.iter().all(|a| a.plugin != fx.plugin) {
             all.push(fx);
         }
@@ -47,11 +56,12 @@ pub fn fresh(info: &'static PluginInfo) -> PluginRef {
 
 /// Whether all its settings are as they are at first.
 pub fn untouched(fx: &PluginRef, info: &PluginInfo) -> bool {
-    fx.params.iter().all(|(id, v)| info.params.iter().find(|s| s.id == id).is_none_or(|s| s.default_value() == *v))
+    fx.state.is_none() && fx.params.iter().all(|(id, v)| info.params.iter().find(|s| s.id == id).is_none_or(|s| s.default_value() == *v))
 }
 
 /// All its settings as they are at first.
 pub fn reset(fx: &mut PluginRef, info: &PluginInfo) {
+    fx.state = None;
     fx.params = if is_plugin(info.id) { Default::default() } else { defaults(info.params) };
 }
 

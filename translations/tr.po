@@ -1197,7 +1197,7 @@ msgstr "Ses efektleri yukarıdan aşağıya uygulanır."
 msgid "Audio bus"
 msgstr "Grup kanalı"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio bus · {name}"
 msgstr "Grup kanalı · {name}"
 
@@ -1217,7 +1217,7 @@ msgstr "Ses üreteci (efekt sesi)"
 msgid "Audio master"
 msgstr "Ana ses çıkışı"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio master bus"
 msgstr "Ana ses çıkışı"
 
@@ -1237,7 +1237,7 @@ msgstr "Ses parçası"
 msgid "Audio track {number}"
 msgstr "Ses parçası {number}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio track {number} · {name}"
 msgstr "Ses parçası {number} · {name}"
 
@@ -2173,7 +2173,7 @@ msgstr "Merkez / kenarlar"
 msgid "Center the view on the cursor"
 msgstr "Görünümü imlece ortala"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
 msgid "Change"
 msgstr "Değişiklik"
 
@@ -2670,6 +2670,10 @@ msgstr "Tüm parça klasörlerini kapat veya aç"
 #: crates/rustyveg-app/src/app.rs
 msgid "Close anyway"
 msgstr "Yine de kapat"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Close its window"
+msgstr "Penceresini kapat"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Close project"
@@ -4429,7 +4433,7 @@ msgstr "Efekt merkezi"
 msgid "Effect point"
 msgstr "Efekt noktası"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Effects"
 msgstr "Efektler"
 
@@ -7207,6 +7211,10 @@ msgstr "Ortası artının üzerine gelir"
 msgid "Its name"
 msgstr "Adı"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Its own buttons and displays, as its maker drew them. What you do there goes into the project, as from here"
+msgstr "Yapımcısının çizdiği haliyle kendi düğmeleri ve göstergeleri. Orada yaptıkların, buradan yapılmış gibi projeye girer"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Its own colors"
 msgstr "Kendi renkleri"
@@ -7250,6 +7258,10 @@ msgstr "Saydamlığı: görüntü olan yerler"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
 msgstr "Ses düzeyi, elle konmuş gibi aynı noktaları alır; böylece tek tek değiştirilebilir. Bundan sonra konuşmaları izlemez"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Its window is coming…"
+msgstr "Penceresi geliyor…"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
@@ -10054,6 +10066,10 @@ msgstr "Açılsın mı? GitHub'daki bir hata bildirimine eklenirse sorunun çöz
 #: crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Open its media in the source viewer"
 msgstr "Medyasını kaynak görüntüleyicide aç"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Open its window"
+msgstr "Penceresini aç"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Open now"
@@ -17393,7 +17409,7 @@ msgstr "“{name}” içinde zaten var"
 msgid "an envelope must have at least one point"
 msgstr "bir zarfın en az bir noktası olmalıdır"
 
-#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs crates/rveg-plugins/src/seats.rs
 msgid "an unexpected answer"
 msgstr "beklenmeyen bir yanıt"
 
@@ -17669,6 +17685,10 @@ msgstr "çöktü ({code})"
 msgid "it goes no further"
 msgstr "daha ileri gitmez"
 
+#: crates/rveg-plugins/src/seats.rs
+msgid "it has no window of its own"
+msgstr "kendine ait bir penceresi yok"
+
 #: crates/rveg-plugins/src/client.rs
 msgid "it is made for another kind of computer, or it is not a plug-in"
 msgstr "başka tür bir bilgisayar için yapılmış ya da bir eklenti değil"
@@ -17677,7 +17697,7 @@ msgstr "başka tür bir bilgisayar için yapılmış ya da bir eklenti değil"
 msgid "it is not a file of flares"
 msgstr "bu bir parlama dosyası değil"
 
-#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/seats.rs
 msgid "it no longer answers"
 msgstr "artık yanıt vermiyor"
 
@@ -18509,7 +18529,7 @@ msgstr "{name}: yazılımsal render, CPU'dan daha yavaş"
 msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
 msgstr "{name}: nesne burada görünmüyor. Oradaysa üzerine sürükleyin"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
 msgid "{name}: {error}"
 msgstr "{name}: {error}"
 
@@ -19506,6 +19526,10 @@ msgstr "“{name}” başka bir şablonun adı"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is the timeline that is open: it cannot be placed inside itself"
 msgstr "“{name}” açık olan zaman çizelgesi: kendi içine yerleştirilemez"
+
+#: crates/rustyveg-app/src/plugin_windows.rs
+msgid "“{name}” keeps too much for a project: only its settings are saved"
+msgstr "“{name}” bir proje için çok fazla şey saklıyor: yalnızca ayarları kaydedilir"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” kept: it is in “Add element”, under “My elements”"

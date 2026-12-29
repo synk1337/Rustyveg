@@ -66,6 +66,7 @@ mod pancrop_ui;
 mod path_ui;
 mod panels;
 mod picture_ui;
+mod plugin_windows;
 mod plugins_ui;
 mod pitch;
 mod playback;

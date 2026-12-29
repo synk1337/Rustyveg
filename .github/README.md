@@ -190,8 +190,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   beside the master in the mixer.
 - **Music that lowers itself when someone speaks** *(next version)*: one box on the music, and it goes down just before each
   voice, then comes back. Move, cut or record a voice, and it follows. No points to place, and nothing sent: your computer listens.
-- **Your own audio plug-ins, VST3 and CLAP** *(next version)*: the effects already on your computer are in the list with ours, with
-  their settings and keyframes. Each library runs in a program of its own: if one crashes, your edit goes on.
+- **Your own audio plug-ins, VST3 and CLAP** *(next version)*: the effects already on your computer are in the list with ours, and open
+  in their own window, with their real buttons. What you do there is saved in the project, can be animated, and is undone like the rest.
+  Each library runs in a program of its own: if one crashes, your edit goes on.
 - **The right loudness for YouTube, podcasts or the television** *(next version)*: one box, and the whole edit is measured and
   brought to the level they expect, without distortion. You hear it at once, and a graph shows where it is too quiet.
 - Titles with your own fonts, animated by letter, word or line. SRT and VTT files are read too.
@@ -262,7 +263,13 @@ this off in the Help menu.
 
 ## Roadmap
 
-Ten versions are out, from the first timeline to a complete editor. Four steps are left, up to 1.0.
+The goal of 1.0: a complete editor, free and open source, that people choose because it is the best one for them, not because it
+costs nothing. Twelve versions are out. The way there has three parts:
+
+1. **Have everything** (0.12 to 0.18): what a complete editor needs and Rustyveg does not have yet.
+2. **Rework everything** (from 0.20): each part is taken again, one at a time, and compared with the best editors on the same
+   real tasks. It is finished when it stands beside them, not when it exists.
+3. **Trust** (1.0): a beta open to all, and nothing but fixes.
 
 ### Done
 
@@ -286,7 +293,13 @@ Ten versions are out, from the first timeline to a complete editor. Four steps a
 | Version | Theme | Status |
 |:--:|---|:--:|
 | **0.12** | [Professional sound](#012--professional-sound) | **Next** |
-| **0.13** | [Professional picture](#013--professional-picture) | Planned |
+| **0.13** | [The basics, all of them](#013--the-basics-all-of-them) | Planned |
+| **0.14** | [Professional picture](#014--professional-picture) | Planned |
+| **0.15** | [Titles and motion graphics](#015--titles-and-motion-graphics) | Planned |
+| **0.16** | [More AI on your computer](#016--more-ai-on-your-computer) | Planned |
+| **0.17** | [Open to everyone's work](#017--open-to-everyones-work) | Planned |
+| **0.18** | [Everywhere](#018--everywhere) | Planned |
+| **0.20 and on** | [Everything reworked](#020-and-on--everything-reworked) | Planned |
 | **1.0** | [Trust](#10--trust) | Planned |
 
 The order can change with what you report. A crash always comes before a new feature.
@@ -298,20 +311,60 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Loudness standards for the web and television *(next version)*
 - [ ] VST3 and CLAP plug-ins
   - [x] Used as effects, each library in a program of its own *(next version)*
-  - [ ] Their own windows
+  - [x] Their own windows, and all that they keep saved in the project *(next version)*
+  - [ ] The last touches of their animation and of their export
 
-#### 0.13 · Professional picture
+#### 0.13 · The basics, all of them
+- [ ] Paste only what you choose from a clip, and turn a clip off without deleting it
+- [ ] A curve editor with free handles, for every keyframe
+- [ ] The picture alone in full screen, and saved as a photo
+- [ ] Labels, notes and folders that fill themselves in the project media
+- [ ] Earlier versions of a project, with their picture
+- [ ] Sends, buses inside buses, and live loudness in the mixer
+- [ ] Image sequences, transparency, DNxHR, 4:2:2 on the graphics card, interlaced video, several sound tracks in one file, 5.1
+- [ ] Automatic file names, YouTube chapters, subtitles inside the file
+
+#### 0.14 · Professional picture
 - [ ] Motion tracking of a whole object, of a surface (a screen, a sign), and of the camera in 3D
 - [ ] OFX plug-ins
-- [ ] 2D and 3D motion graphics, shapes, text on a path
-- [ ] The rest of the color tools on the graphics card
-- [ ] Arabic, Hindi and other scripts in titles
+- [ ] The rest of the color tools on the graphics card, HDR shown on HDR screens, more camera profiles
+
+#### 0.15 · Titles and motion graphics
+- [ ] Shapes to draw, animate and cut out
+- [ ] A style for each letter, text on a path, and Arabic, Hindi and other scripts
+- [ ] Text and objects in 3D, with light and shadows
+- [ ] Tracks that move in 2D and 3D, attached to one another
+- [ ] Settings that follow another one, or the sound
+- [ ] SVG and Lottie files, animated numbers and charts
+
+#### 0.16 · More AI on your computer
+- [ ] Find a shot by describing it
+- [ ] Who is speaking, and subtitles in other languages
+- [ ] Text read by a voice
+- [ ] Videos made larger and cleaner
+- [ ] Depth: blur what is behind, put a text behind someone
+- [ ] Skin retouching that follows the face
+- [ ] A first draft of an edit, and music fitted to the right length
+
+#### 0.17 · Open to everyone's work
+- [ ] Effects and transitions in files, for anyone to write and share
+- [ ] Scripts and macros
+- [ ] A door for AI assistants, to sort or export by asking
+- [ ] A shared library of templates, presets, effects and sounds
+
+#### 0.18 · Everywhere
+- [ ] Linux
+- [ ] macOS
+- [ ] Small computers, measured and made comfortable
+
+#### 0.20 and on · Everything reworked
+- [ ] The timeline, velocity, Pan/Crop, transitions, effects, titles, color, sound, masks and tracking, big projects, social
+  videos, import and export, first steps, speed: fourteen parts, each compared with the best editors, then reworked until it is as good or better
 
 #### 1.0 · Trust
-- [ ] Linux and macOS
 - [ ] A signed installer
-- [ ] Tutorials inside the editor
-- [ ] A period of fixes only, on many different computers
+- [ ] First steps taught inside the editor
+- [ ] An open beta with fixes only, on many different computers, by people who edit real projects
 
 ## Build from source
 

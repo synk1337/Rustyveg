@@ -79,6 +79,8 @@ pub struct AudioRenderer {
     edition: u64,
     /// Each track, and the bus it goes to.
     routes: Vec<(Id, Option<Id>)>,
+    /// See [`AudioRenderer::of_the_editor`].
+    shown: bool,
     track_fx: Vec<Chain>,
     bus_fx: Vec<Chain>,
     master_fx: Chain,
@@ -179,6 +181,11 @@ impl AudioRenderer {
         Self::default()
     }
 
+    /// The one that is listened to while editing: the plug-ins it plays with are those that their windows show.
+    pub fn of_the_editor() -> Self {
+        Self { shown: true, ..Self::default() }
+    }
+
     /// A track that goes elsewhere: the effects of the bus it leaves and of the one it joins have already
     /// listened further on, those that answer late. They listen again, or it would be heard twice, or not at
     /// all, for a moment.
@@ -236,6 +243,16 @@ impl AudioRenderer {
         self.master_fx = build(Id(0), &project.master_fx);
         let events = project.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| !e.fx.is_empty());
         self.clips.event_fx = events.map(|e| (e.id, build(e.id, &e.fx))).collect();
+        if self.shown {
+            let chains = self.track_fx.iter_mut().chain([&mut self.master_fx]).chain(&mut self.bus_fx).chain(self.clips.event_fx.iter_mut().map(|e| &mut e.1));
+            for ((owner, _), chain) in layout.iter().zip(chains) {
+                for (i, link) in chain.iter_mut().enumerate() {
+                    if let Some(link) = link {
+                        link.proc.placed(owner.0, i);
+                    }
+                }
+            }
+        }
         self.layout = layout;
         self.format = format;
     }
@@ -474,7 +491,7 @@ impl Pass<'_> {
         let Some((link, before)) = links.split_last_mut() else { return source(at, out) };
         let r = &self.chain[before.len()];
         let (true, Some(link), Some(fx)) = (r.enabled, link, self.rt.registry.audio_fx(&r.plugin)) else { return self.pull(before, at, out, source) };
-        let params = Params::new(fx.info().params, &r.params);
+        let params = Params::new(fx.info().params, &r.params).with(r.state.as_ref());
         link.proc.prepare(&params, &self.context(at));
         let (late, habit) = (link.proc.latency() as i64, link.proc.habit() as i64);
         if self.scrub && habit > 0 {

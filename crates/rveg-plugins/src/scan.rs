@@ -15,8 +15,8 @@ use crate::client::{Program, Trouble};
 use crate::serve::lock;
 use crate::wire::{Answer, Ask, Card, Format};
 
-/// The way the catalogue is written: another one is not read.
-const VERSION: u32 = 1;
+/// The way the catalogue is written: of another one, only the folders are read. 2: the windows.
+const VERSION: u32 = 2;
 
 /// What is known of the libraries of the computer.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -25,7 +25,22 @@ pub struct Known {
     /// Where the user has some besides the usual places.
     #[serde(default)]
     pub folders: Vec<PathBuf>,
+    #[serde(deserialize_with = "if_known")]
     pub libraries: Vec<Library>,
+}
+
+/// Those that another version wrote are asked again.
+fn if_known<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<Library>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Read {
+        Known(Vec<Library>),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Read::deserialize(from)? {
+        Read::Known(all) => all,
+        Read::Other(_) => Vec::new(),
+    })
 }
 
 /// A file with plug-ins in it.
@@ -43,7 +58,11 @@ pub struct Library {
 impl Known {
     pub fn read(file: &Path) -> Known {
         let read = std::fs::read(file).ok().and_then(|b| serde_json::from_slice::<Known>(&b).ok());
-        read.filter(|k| k.version == VERSION).unwrap_or_default()
+        let mut known = read.unwrap_or_default();
+        if known.version != VERSION {
+            known.libraries.clear();
+        }
+        known
     }
 
     /// Where to look: the usual places, and those of the user.
@@ -188,7 +207,7 @@ fn ask(path: &Path, stop: &AtomicBool) -> (Vec<Card>, Troubles) {
         }
         let Some(p) = &program else { break };
         match p.ask(&Ask::Describe { key: card.key.clone() }, ANSWER) {
-            Ok(Answer::Described(whole)) => cards.push(Card { settings: whole.settings, ..card }),
+            Ok(Answer::Described(whole)) => cards.push(Card { settings: whole.settings, window: whole.window, ..card }),
             Ok(_) => {}
             Err(why) => {
                 if matches!(why, Trouble::Fallen(_)) {
@@ -199,4 +218,28 @@ fn ask(path: &Path, stop: &AtomicBool) -> (Vec<Card>, Troubles) {
         }
     }
     (cards, troubles)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_catalogue_of_another_version_keeps_the_folders() {
+        let at = std::env::temp_dir().join(format!("rustyveg-catalogue-{}", std::process::id()));
+        let folder = PathBuf::from("mine");
+        // Cards that say nothing of the windows, and ones that are not even cards.
+        for libraries in [r#"[{"path":"a.clap","size":1,"date":2,"cards":[{"key":"a","name":"A"}],"trouble":null}]"#, r#"{"later":true}"#] {
+            for version in [1, VERSION + 1] {
+                std::fs::write(&at, format!(r#"{{"version":{version},"folders":["mine"],"libraries":{libraries}}}"#)).unwrap();
+                let known = Known::read(&at);
+                assert!(known.libraries.is_empty() && known.folders == [folder.clone()], "{version}: {known:?}");
+            }
+        }
+        std::fs::write(&at, serde_json::to_vec(&Known { version: VERSION, folders: vec![folder.clone()], libraries: Vec::new() }).unwrap()).unwrap();
+        assert_eq!(Known::read(&at), Known { version: VERSION, folders: vec![folder], libraries: Vec::new() });
+        std::fs::write(&at, "nothing").unwrap();
+        assert_eq!(Known::read(&at), Known::default());
+        let _ = std::fs::remove_file(&at);
+    }
 }

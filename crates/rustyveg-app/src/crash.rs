@@ -47,6 +47,13 @@ static START: OnceLock<Instant> = OnceLock::new();
 static STEPS: Mutex<Vec<(Duration, &'static str)>> = Mutex::new(Vec::new());
 /// Frames of the interface begun and finished.
 static FRAMES_BEGUN: AtomicU64 = AtomicU64::new(0);
+/// The editor closes ([`leaving`]).
+static LEAVING: AtomicBool = AtomicBool::new(false);
+
+/// The interface no longer answers, and it is no failure: its windows are gone, it ends what is under way.
+pub fn leaving() {
+    LEAVING.store(true, Ordering::SeqCst);
+}
 static FRAMES_DONE: AtomicU64 = AtomicU64::new(0);
 
 /// Where the report is written. Automated checks have their own, next to their capture: the
@@ -495,9 +502,16 @@ mod native {
     /// Every second: does the window still answer? Reports a freeze when it begins, then twice
     /// more if it lasts, and when it ends.
     fn watch(w: Watched) {
+        /// Seconds it may take to close.
+        const TO_LEAVE: u32 = 30;
         let mut frozen: Option<(std::time::Instant, u32)> = None;
+        let mut leaving = 0;
         loop {
             std::thread::sleep(std::time::Duration::from_secs(1));
+            if super::LEAVING.load(Ordering::SeqCst) && leaving < TO_LEAVE {
+                leaving += 1;
+                continue;
+            }
             let Some(window) = window_of(w.id) else { continue };
             // SAFETY: a window of this process; the function only reads its state.
             let hung = unsafe { IsHungAppWindow(window as *mut c_void) } != 0;

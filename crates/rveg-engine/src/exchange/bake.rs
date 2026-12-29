@@ -532,7 +532,12 @@ fn shows_through(project: &Project, rt: &Runtime, frames: Range<i64>, how: &Baki
     let looks = (total / 10).clamp(3, 16).min(total);
     let quality = Quality { scale: (240.0 / project.settings.height.max(1) as f32).min(1.0), motion_blur: false, whole: false, clear: true, copies: Copies::Any, ..Quality::FULL };
     let coding = Coding { deep: false, tall: false, hdr: None, alpha: true };
-    let look = |k: i64| (how.render)(&|| plan_frame(project, rt, frames.start + k * (total - 1) / (looks - 1).max(1), quality), &coding);
+    let look = |k: i64| {
+        if stop.asked() {
+            return Vec::new();
+        }
+        (how.render)(&|| plan_frame(project, rt, frames.start + k * (total - 1) / (looks - 1).max(1), quality), &coding)
+    };
     let mut found = false;
     let seen = in_order(looks, 8, &look, |_, pixels: Vec<u8>| {
         stop.go_on().map_err(Some)?;

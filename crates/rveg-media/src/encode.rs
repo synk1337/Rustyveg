@@ -12,7 +12,7 @@
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::JoinHandle;
 
@@ -252,8 +252,21 @@ pub(crate) fn filters(codec: VideoCodec, maker: Maker, hdr: Option<&Hdr>) -> Str
     f
 }
 
+/// Ends an encoder from another thread, even while it is given a frame or finishes its file.
+pub struct Ender(Arc<Mutex<Child>>);
+
+impl Ender {
+    pub fn end(&self) {
+        let _ = lock(&self.0).kill();
+    }
+}
+
+fn lock(child: &Mutex<Child>) -> MutexGuard<'_, Child> {
+    child.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub struct Encoder {
-    child: Option<Child>,
+    child: Option<Arc<Mutex<Child>>>,
     stdin: Option<ChildStdin>,
     stderr: Option<JoinHandle<Vec<u8>>>,
     size: (u32, u32),
@@ -354,7 +367,7 @@ impl Encoder {
         /// Starts encoding `out` with the first of [`cards::encoders`]; `sound` is the full mix (or
     /// `None`: no sound).
     pub fn start(out: &Path, width: u32, height: u32, rate: FrameRate, sound: Option<Arc<Mix>>, opts: &EncodeOptions) -> Result<Encoder, String> {
-        let maker = cards::encoders(opts.codec, opts.hdr.is_some(), (width, height), opts.fast).first().copied().ok_or_else(|| tr(cards::NO_AV1))?;
+        let maker = cards::encoders(opts.codec, opts.hdr.is_some(), (width, height), opts.fast, &|| false).first().copied().ok_or_else(|| tr(cards::NO_AV1))?;
         Encoder::start_with(maker, out, width, height, rate, sound, opts)
     }
 
@@ -404,7 +417,11 @@ impl Encoder {
             let _ = err.read_to_end(&mut v);
             v
         });
-        Ok(Encoder { child: Some(child), stdin, stderr: Some(stderr), size: (width, height), coding, _sound: sound, out: out.to_path_buf() })
+        Ok(Encoder { child: Some(Arc::new(Mutex::new(child))), stdin, stderr: Some(stderr), size: (width, height), coding, _sound: sound, out: out.to_path_buf() })
+    }
+
+    pub fn ender(&self) -> Option<Ender> {
+        self.child.clone().map(Ender)
     }
 
     /// What it takes for each frame ([`Encoder::write`]).
@@ -437,8 +454,9 @@ impl Encoder {
 
     fn wait(&mut self) -> Result<(), String> {
         self.stdin = None;
-        let status = self.child.take().map(|mut c| c.wait());
+        // This ends with FFmpeg, and leaves it to an [`Ender`] meanwhile.
         let stderr = self.stderr.take().and_then(|h| h.join().ok()).unwrap_or_default();
+        let status = self.child.take().map(|c| lock(&c).wait());
         match status {
             Some(Ok(s)) if s.success() => Ok(()),
             Some(Ok(_)) => Err(format!("FFmpeg: {}", first_error(&stderr))),
@@ -454,22 +472,23 @@ impl Encoder {
 
         /// Aborts: stops FFmpeg and deletes the incomplete file.
     pub fn cancel(mut self) {
+        self.stop();
+        let _ = std::fs::remove_file(&self.out);
+    }
+
+    fn stop(&mut self) {
         self.stdin = None;
-        if let Some(mut c) = self.child.take() {
+        if let Some(c) = self.child.take() {
+            let mut c = lock(&c);
             let _ = c.kill();
             let _ = c.wait();
         }
-        let _ = std::fs::remove_file(&self.out);
     }
 }
 
 impl Drop for Encoder {
     fn drop(&mut self) {
-        self.stdin = None;
-        if let Some(mut c) = self.child.take() {
-            let _ = c.kill();
-            let _ = c.wait();
-        }
+        self.stop();
     }
 }
 
@@ -498,6 +517,29 @@ mod tests {
         assert_eq!(all.len(), 2 * n);
         assert!(all.chunks_exact(2).enumerate().all(|(i, x)| x == [2.0 * i as f32, -(i as f32)]));
         assert!(mix.rework(0, |_| Err("no".into())).is_err());
+    }
+
+    #[test]
+    fn an_encoder_is_ended_from_elsewhere_while_it_is_at_work() {
+        if tools().is_none() {
+            return eprintln!("FFmpeg missing: test skipped");
+        }
+        let out = std::env::temp_dir().join(format!("rustyveg-ended-{}.mov", std::process::id()));
+        let opts = EncodeOptions { codec: VideoCodec::ProRes, ..Default::default() };
+        let mut enc = Encoder::start(&out, 1920, 1080, FrameRate::FPS_30, None, &opts).unwrap();
+        let frame = vec![0; enc.coding().bytes(1920, 1080)];
+        let ender = enc.ender().unwrap();
+        // Frames for ever: only its end stops them.
+        let written = std::thread::scope(|s| {
+            let work = s.spawn(|| while enc.write(&frame).is_ok() {});
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            ender.end();
+            work.join()
+        });
+        written.unwrap();
+        assert!(enc.finish().is_err());
+        ender.end();
+        std::fs::remove_file(&out).ok();
     }
 
     #[test]

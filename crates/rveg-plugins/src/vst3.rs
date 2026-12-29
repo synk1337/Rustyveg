@@ -41,6 +41,10 @@ pub const COMPONENT: Tuid = tuid(0xE831FF31, 0xF2D54301, 0x928EBBEE, 0x25697802)
 pub const PROCESSOR: Tuid = tuid(0x42043F99, 0xB7DA453C, 0xA569E79D, 0x9AAEC33D);
 pub const CONTROLLER: Tuid = tuid(0xDCD7BBE3, 0x7742448D, 0xA874AACC, 0x979C759E);
 pub const HANDLER: Tuid = tuid(0x93A0BEA3, 0x0BD045DB, 0x8E890B0C, 0xC1E46AC6);
+pub const HANDLER_2: Tuid = tuid(0xF040B4B3, 0xA36045EC, 0xABCDC045, 0xB4D5A2CC);
+pub const PLUG_VIEW: Tuid = tuid(0x5BC32507, 0xD06049EA, 0xA6151B52, 0x2B755B29);
+pub const PLUG_FRAME: Tuid = tuid(0x367FAF01, 0xAFA94693, 0x8D4DA2A0, 0xED0882A3);
+pub const CONTENT_SCALE: Tuid = tuid(0x65ED9690, 0x8AC44525, 0x8AADEF7A, 0x72EA703F);
 pub const CONNECTION: Tuid = tuid(0x70A4156F, 0x6E6E4026, 0x989148BF, 0xAA60D8D1);
 pub const HOST: Tuid = tuid(0x58E595CC, 0xDB2D4969, 0x8B6AAF8C, 0x36A664E5);
 pub const MESSAGE: Tuid = tuid(0x936F033B, 0xC6C047DB, 0xBB0882F8, 0x13C1E613);
@@ -134,6 +138,48 @@ interface!(Handler: unknown: Unknown, {
     end_edit(u32) -> Status;
     restart(i32) -> Status;
 });
+
+interface!(
+    /// What its second version added, another object for the plug-in.
+    Handler2: unknown: Unknown, {
+        set_dirty(u8) -> Status;
+        request_open_editor(*const c_char) -> Status;
+        start_group_edit() -> Status;
+        finish_group_edit() -> Status;
+    }
+);
+
+/// The window of a plug-in ([`Controller::create_view`]), and the kind of place it is put in.
+pub const EDITOR: &std::ffi::CStr = c"editor";
+pub const HWND: &std::ffi::CStr = c"HWND";
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ViewRect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+interface!(PlugView: unknown: Unknown, {
+    is_supported(*const c_char) -> Status;
+    attached(*mut c_void, *const c_char) -> Status;
+    removed() -> Status;
+    on_wheel(f32) -> Status;
+    on_key_down(u16, i16, i16) -> Status;
+    on_key_up(u16, i16, i16) -> Status;
+    size(*mut ViewRect) -> Status;
+    on_size(*mut ViewRect) -> Status;
+    on_focus(u8) -> Status;
+    set_frame(*mut c_void) -> Status;
+    can_resize() -> Status;
+    check_size(*mut ViewRect) -> Status;
+});
+
+interface!(PlugFrame: unknown: Unknown, { resize_view(*mut c_void, *mut ViewRect) -> Status; });
+
+interface!(ContentScale: unknown: Unknown, { set_scale(f32) -> Status; });
 
 interface!(Connection: unknown: Unknown, {
     connect(*mut c_void) -> Status;
@@ -264,6 +310,8 @@ pub struct ParamInfo {
 /// Why it asks to be started again ([`Handler::restart`]).
 pub const RELOAD: i32 = 1;
 pub const IO_CHANGED: i32 = 1 << 1;
+/// Its values are others: it took a set of them.
+pub const VALUES_CHANGED: i32 = 1 << 2;
 pub const LATENCY_CHANGED: i32 = 1 << 3;
 
 pub const REALTIME: i32 = 0;

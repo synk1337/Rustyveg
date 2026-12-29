@@ -173,6 +173,13 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
             tr!("“{name}” added to the master bus", name = name)
         }
     };
+    // Its window comes with a plug-in of others.
+    if let ([fx], Some(shown)) = (&pick.chain[..], st.fx_target)
+        && fx.state.is_none()
+        && let Some(chain) = crate::plugin_windows::chain_of(&st.doc.project, shown).filter(|c| c.last() == Some(fx))
+    {
+        st.windows.open(shown, chain.len() - 1);
+    }
 }
 
 /// What ▶ plays: a copy of the project with `chain` added to `target`, keeping only what the

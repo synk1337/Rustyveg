@@ -133,7 +133,8 @@ mod tests {
         data.channel_mut(0).fill(0.25);
         let src: Arc<dyn AudioSource> = Arc::new(Kept(rveg_audio::source::Clip { sample_rate: 48_000, data }));
         let wait = || {
-            for _ in 0..500 {
+            // Those of the other tests may come first.
+            for _ in 0..6000 {
                 if waves().get(&key(&src)).is_some_and(|w| !w.waiting) {
                     break;
                 }

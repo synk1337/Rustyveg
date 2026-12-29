@@ -1,6 +1,9 @@
 //! What the tests of the plug-ins share: the made up libraries, and a sound sent through one of them.
 #![allow(dead_code)]
 
+#[cfg(windows)]
+pub mod hand;
+
 use std::path::PathBuf;
 use std::sync::Once;
 

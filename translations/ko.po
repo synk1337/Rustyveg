@@ -1184,7 +1184,7 @@ msgstr "오디오 효과, 위에서 아래 순서로 적용됩니다."
 msgid "Audio bus"
 msgstr "오디오 버스"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio bus · {name}"
 msgstr "오디오 버스 · {name}"
 
@@ -1204,7 +1204,7 @@ msgstr "오디오 생성기 (효과음)"
 msgid "Audio master"
 msgstr "오디오 마스터"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio master bus"
 msgstr "오디오 마스터 버스"
 
@@ -1224,7 +1224,7 @@ msgstr "오디오 트랙"
 msgid "Audio track {number}"
 msgstr "오디오 트랙 {number}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio track {number} · {name}"
 msgstr "오디오 트랙 {number} · {name}"
 
@@ -2160,7 +2160,7 @@ msgstr "가운데/가장자리"
 msgid "Center the view on the cursor"
 msgstr "커서를 화면 중앙에 표시"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
 msgid "Change"
 msgstr "변경"
 
@@ -2655,6 +2655,10 @@ msgstr "모든 트랙 폴더 닫기 또는 열기"
 #: crates/rustyveg-app/src/app.rs
 msgid "Close anyway"
 msgstr "그래도 닫기"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Close its window"
+msgstr "창 닫기"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Close project"
@@ -4406,7 +4410,7 @@ msgstr "효과 중심"
 msgid "Effect point"
 msgstr "효과 포인트"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Effects"
 msgstr "효과"
 
@@ -7178,6 +7182,10 @@ msgstr "가운데가 십자 위로 옵니다"
 msgid "Its name"
 msgstr "이름"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Its own buttons and displays, as its maker drew them. What you do there goes into the project, as from here"
+msgstr "제작자가 디자인한 버튼과 표시를 그대로 사용합니다. 거기서 한 작업은 여기서 한 것처럼 프로젝트에 들어갑니다"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Its own colors"
 msgstr "원래 색"
@@ -7221,6 +7229,10 @@ msgstr "투명도: 이미지가 있는 곳"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
 msgstr "손으로 놓은 것과 같은 포인트가 볼륨에 생겨 하나씩 바꿀 수 있습니다. 그 뒤로는 목소리를 따라가지 않습니다"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Its window is coming…"
+msgstr "창을 여는 중…"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
@@ -10009,6 +10021,10 @@ msgstr "열까요? GitHub의 버그 신고에 첨부하면 문제 해결에 도�
 #: crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Open its media in the source viewer"
 msgstr "원본 미디어를 소스 뷰어에서 열기"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Open its window"
+msgstr "창 열기"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Open now"
@@ -17329,7 +17345,7 @@ msgstr "“{name}”에 이미 있음"
 msgid "an envelope must have at least one point"
 msgstr "엔벨로프에는 포인트가 하나 이상 있어야 합니다"
 
-#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs crates/rveg-plugins/src/seats.rs
 msgid "an unexpected answer"
 msgstr "예상하지 못한 응답"
 
@@ -17605,6 +17621,10 @@ msgstr "비정상 종료되었습니다({code})"
 msgid "it goes no further"
 msgstr "더 이상 갈 수 없음"
 
+#: crates/rveg-plugins/src/seats.rs
+msgid "it has no window of its own"
+msgstr "전용 창이 없습니다"
+
 #: crates/rveg-plugins/src/client.rs
 msgid "it is made for another kind of computer, or it is not a plug-in"
 msgstr "다른 종류의 컴퓨터용이거나 플러그인이 아닙니다"
@@ -17613,7 +17633,7 @@ msgstr "다른 종류의 컴퓨터용이거나 플러그인이 아닙니다"
 msgid "it is not a file of flares"
 msgstr "플레어 파일이 아닙니다"
 
-#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/seats.rs
 msgid "it no longer answers"
 msgstr "더 이상 응답하지 않습니다"
 
@@ -18432,7 +18452,7 @@ msgstr "{name}: 소프트웨어 렌더링, CPU보다 느림"
 msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
 msgstr "{name}: 여기서는 대상이 보이지 않습니다. 대상이 있다면 그 위로 끄세요"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
 msgid "{name}: {error}"
 msgstr "{name}: {error}"
 
@@ -19322,6 +19342,10 @@ msgstr "“{name}”은(는) 다른 템플릿의 이름입니다"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is the timeline that is open: it cannot be placed inside itself"
 msgstr "“{name}”은(는) 열려 있는 타임라인입니다: 자기 자신 안에 배치할 수 없습니다"
+
+#: crates/rustyveg-app/src/plugin_windows.rs
+msgid "“{name}” keeps too much for a project: only its settings are saved"
+msgstr "“{name}”이(가) 보관하는 내용이 프로젝트에 담기에는 너무 많습니다: 설정만 저장됩니다"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” kept: it is in “Add element”, under “My elements”"

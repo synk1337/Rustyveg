@@ -168,6 +168,8 @@ pub struct State {
     pub ai: crate::ai_ui::Ai,
     /// The audio plug-ins of the computer.
     pub plugins: crate::plugins_ui::Plugins,
+    /// Those of their windows that are open.
+    pub windows: crate::plugin_windows::Windows,
     /// The edit of another program the project was made of: it is saved beside it.
     pub from_edit: Option<PathBuf>,
     pub text: crate::text_ui::TextPanel,
@@ -328,6 +330,7 @@ impl State {
             speech: Default::default(),
             ai: Default::default(),
             plugins: Default::default(),
+            windows: Default::default(),
             from_edit: None,
             text: Default::default(),
             highlights: Default::default(),
@@ -3211,6 +3214,10 @@ impl eframe::App for App {
         self.st.speech.poll(&mut self.st.doc, &ctx);
         self.st.ai.poll(&ctx, self.playback.is_playing());
         crate::plugins_ui::poll(&mut self.st, &ctx);
+        for cmd in crate::plugin_windows::take(&mut self.st, &ctx) {
+            self.run_cmd(cmd, &ctx);
+        }
+        crate::plugin_windows::follow(&mut self.st, crate::windows::Handle::of(frame));
         crate::text_ui::poll(&mut self.st);
         if let Some(track) = self.captions.poll(&mut self.st) {
             self.timeline.reveal_track(&self.st.doc.project, Kind::Video, track);
@@ -3426,11 +3433,18 @@ impl Drop for App {
     fn drop(&mut self) {
         let unsaved = self.st.doc.is_dirty() && !self.allow_close;
         self.dock.save();
+        // What is under way may take a moment to stop. Not in a panic: Windows would call back into what it broke.
+        if !std::thread::panicking() {
+            crate::crash::leaving();
+            crate::windows::leave();
+        }
+        // Those of the plug-ins too.
+        drop(std::mem::take(&mut self.st.windows));
+        let (autosaves, doc) = (&mut self.autosaves, &self.st.doc);
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| autosaves.end(doc, unsaved)));
         self.gather.stop();
         self.send.stop();
         self.st.separating.leave();
-        let (autosaves, doc) = (&mut self.autosaves, &self.st.doc);
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| autosaves.end(doc, unsaved)));
     }
 }
 

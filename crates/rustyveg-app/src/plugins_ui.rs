@@ -16,7 +16,8 @@ use rveg_core::{FrameRate, ParamSpec, PluginInfo, PluginRef, Time, tr, trn};
 use rveg_engine::plugins::{called, fresh, used};
 use rveg_plugins::{Found, Format, Known, Progress};
 
-use crate::app::State;
+use crate::app::{FxTarget, State};
+use crate::plugin_windows::{Is, Windows};
 use crate::{icons, outside, robot, theme, user_file};
 
 /// Where the automated checks have theirs: only these are looked for.
@@ -280,6 +281,39 @@ pub fn absent(ui: &mut egui::Ui, fx: &PluginRef) -> bool {
     .inner
 }
 
+/// A value as its plug-in writes it, or its beginning: the rest of the row must stay in the panel.
+pub fn short(text: &str) -> String {
+    const MOST: usize = 12;
+    if text.chars().count() <= MOST {
+        return text.to_owned();
+    }
+    // “2.8 kHz, F7, −19 ct.”: the first part says enough.
+    let first = text.split([',', '(', ';', '/']).next().unwrap_or_default().trim_end();
+    if !first.is_empty() && first.chars().count() <= MOST { first.to_owned() } else { text.chars().take(MOST - 1).chain(['…']).collect() }
+}
+
+/// Opens and closes the window of a plug-in, if it has one.
+pub fn window_button(ui: &mut egui::Ui, windows: &mut Windows, target: FxTarget, index: usize, plugin: &str) {
+    if !rveg_plugins::seats::has_window(plugin) {
+        return;
+    }
+    let tip = tr!("Its own buttons and displays, as its maker drew them. What you do there goes into the project, as from here");
+    match windows.is(target, index) {
+        Is::Closed => {
+            if theme::main_button(ui, true, &icons::with(icons::DETACH, tr!("Open its window"))).on_hover_text(tip).clicked() {
+                windows.open(target, index);
+            }
+        }
+        now => {
+            let text = if now == Is::Open { tr!("Close its window") } else { tr!("Its window is coming…") };
+            if ui.add(egui::Button::new(icons::with(icons::DETACH, text)).min_size(egui::vec2(90.0, 26.0))).on_hover_text(tip).clicked() {
+                windows.close(target, index);
+            }
+        }
+    }
+    ui.add_space(3.0);
+}
+
 /// The settings of a plug-in: `rows` shows some of them. Returns whether something changed.
 pub fn settings(ui: &mut egui::Ui, info: &'static PluginInfo, fx: &mut PluginRef, t: Time, rate: FrameRate, rows: impl Fn(&mut egui::Ui, usize, &[&ParamSpec], &mut rveg_core::ParamValues, Time, FrameRate) -> bool) -> bool {
     if let Some(why) = rveg_plugins::trouble(info.id) {
@@ -346,4 +380,14 @@ pub fn settings(ui: &mut egui::Ui, info: &'static PluginInfo, fx: &mut PluginRef
         }
     }
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_long_value_leaves_room_for_the_rest() {
+        for (text, short) in [("0.00 octaves", "0.00 octaves"), ("2.8 kHz, F7, -19 ct.", "2.8 kHz"), ("Very very long name", "Very very l…"), ("(a, b, c, d, e, f)", "(a, b, c, d…")] {
+            assert_eq!(super::short(text), short);
+        }
+    }
 }

@@ -60,6 +60,9 @@ pub trait AudioProcessor: Send {
     /// Before the block that begins at the instant of `ctx`, and before its latency is asked: an effect that
     /// is made in another program gets there now.
     fn prepare(&mut self, _p: &Params, _ctx: &AudioContext) {}
+    /// Where it is in the timeline that is open: on which track, clip or bus, and its place in the chain. It
+    /// finds its own window by that.
+    fn placed(&mut self, _owner: u64, _index: usize) {}
     /// Forgets the history (playback jump, new render).
     fn reset(&mut self);
     /// How late its answers are, in samples: the mixer gives it the sound that much ahead, so that

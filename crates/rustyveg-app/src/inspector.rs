@@ -125,7 +125,7 @@ fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f3
             let s = s.clamping(egui::SliderClamping::Edits).max_decimals(decimals).suffix(if unit.is_empty() { String::new() } else { format!(" {}", i18n::tr(unit)) });
             let s = if step > 0.0 { s.step_by(step as f64) } else { s };
             if let Says::Plugin(id, setting) = says {
-                let written = move |v: f64, _| rveg_plugins::text(id, setting, v as f32).unwrap_or_else(|| format!("{v:.2}"));
+                let written = move |v: f64, _| rveg_plugins::text(id, setting, v as f32).map_or_else(|| format!("{v:.2}"), |text| crate::plugins_ui::short(&text));
                 let read = move |text: &str| rveg_plugins::value(id, setting, text).map(f64::from);
                 return s.update_while_editing(false).custom_formatter(written).custom_parser(read);
             }
@@ -134,6 +134,12 @@ fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f3
         if slider.changed() {
             set_at(env, t, rate.map_or(Time::ZERO, half_frame), v);
             changed = true;
+        }
+        // Some write more than there is room for.
+        if let Says::Plugin(id, setting) = says
+            && let Some(text) = rveg_plugins::text(id, setting, v).filter(|text| crate::plugins_ui::short(text) != *text)
+        {
+            slider.on_hover_text(text);
         }
         let Some(rate) = rate else { return };
         let has_key = env.keys().iter().any(|k| (k.time - t).0.abs() <= half_frame(rate).0);
@@ -325,6 +331,8 @@ struct ChainTools<'a> {
     media: Option<rveg_engine::Id>,
     /// The flare of the chain to open in its own panel.
     flare: &'a mut Option<usize>,
+    /// The windows of the plug-ins of others.
+    windows: &'a mut crate::plugin_windows::Windows,
     /// What the preview shows of the picture.
     seen: crate::window_overlay::Seen,
     /// A clip's chain: its start, and where its effects reach the framed picture.
@@ -424,6 +432,7 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                         changed |= mask_ui(ui, &mut tools, fx, i, t, rate, false);
                     }
                 } else if rveg_plugins::is_plugin(info.id) {
+                    crate::plugins_ui::window_button(ui, tools.windows, tools.target, i, info.id);
                     changed |= crate::plugins_ui::settings(ui, info, fx, t, rate, |ui, part, specs, values, t, rate| specs_ui(ui, (info.id, part), specs, values, t, Some(rate), &mut None));
                 } else if !info.params.is_empty() {
                     changed |= params_ui(ui, info, &mut fx.params, t, rate);
@@ -482,6 +491,7 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
             }
             if !video && let Some(plugin) = crate::plugins_ui::add_menu(ui) {
                 chain.push(plugin);
+                tools.windows.open(tools.target, chain.len() - 1);
                 changed = true;
             }
         });
@@ -1970,6 +1980,7 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
     let tools = ChainTools {
         library,
         flare: &mut flare,
+        windows: &mut st.windows,
         clipboard,
         status: &mut st.status,
         pick: &mut st.pick,

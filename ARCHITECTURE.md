@@ -2264,6 +2264,10 @@ dots that stays still, so that only what changes is written again. The conversio
 one: with the default of FFmpeg, a pure green came out at (45, 252, 21). Rates are those a GIF can
 keep, which counts in hundredths of a second.
 
+**Given up**, an export stops at once: no frame is begun any more, the trial of the encoders ends, and a watch
+ends FFmpeg even while it is given a frame or finishes its file (`export::Guard`). The editor closes the same
+way: its windows go first, then it ends what is under way, out of sight.
+
 **The file** is written beside the one asked for, and takes its place at the very end: a canceled
 export leaves the former one alone. If that one is open elsewhere, the new one goes beside it.
 
@@ -2821,10 +2825,30 @@ absent, failed or had to be started again (`rveg_engine::plugins::told_since`).
 editor starts. What they said is kept in `plugins.json` with the size and the date of the file: the next start reads only what changed. A library that failed is
 not opened again before someone asks. The usual folders of Windows are searched (`Common Files\VST3` and `Common Files\CLAP`, those of the user, `CLAP_PATH`), and those that were added.
 
-**The tests need no plug-in**: `toy` makes some, in both formats, through the same functions as real ones. Some are late, some crash, one hangs. The robot of the interface has them too. Real ones
-were tried by hand: 22 effects, the same figures in both formats.
+**The tests need no plug-in**: `toy` makes some, in both formats, through the same functions as real ones. Some are late, some crash, one hangs. They have windows, far from the screens, that the tests
+pull with the messages a mouse would send. The robot of the interface has them too, and there the windows move by themselves. Real ones were tried by hand: 22 effects, the same figures in both formats.
 
-What is left: their own windows, and what they keep beside their settings.
+**Their own window** (`window`, `serve`). It belongs to the program of the plug-in, never to the editor: Windows would tie the keyboard and the mouse
+of the two together, and one that hangs would hold both. So a frame is kept above the editor by hand, each time another window comes to the
+front, and hidden while the editor is minimized. A plug-in that can draw at the scale of the screen is told it; the others are enlarged by
+Windows. A menu of a plug-in keeps the first thread of its program for as long as it is open: a timer goes on answering meanwhile, so the
+sound and the other windows do not stop.
+
+**What is seen is what is heard.** The window shows the very instance that plays, so its meters move and a knob is heard at once, before the
+project knows. The mixer names the place of each effect (`AudioProcessor::placed`: its owner, its rank), `seats` holds the windows by
+place, and the voice of a place plays with the plug-in of its window, whichever of the two comes first. Without any sound playing, the window has a silent voice of its own.
+Several could move the same setting: the hand in the window comes first, until a moment after it lets go (`hands`), then the project.
+
+**What it keeps beside its settings** (a drawn curve, a chosen preset) is a `Chunk`: bytes that only the plug-in understands, in base64 in the
+project (`PluginRef::state`). It is asked for when it says that something changed, and a moment after each gesture for those that say
+nothing. It is given back first, then the settings of the project, which have the last word. One that was damaged is left out rather than the whole
+project refused.
+
+**Back in the project** (`plugin_windows`, in the interface). A gesture is one step of the history. The chunk that follows it joins that step
+(`Document::note`), and a change that is not a setting is a step of its own. An animated setting takes a keyframe at the cursor. A
+window follows its effect when the chain is reordered, and closes when the effect goes. Space, undo, redo and save are passed on to the editor.
+
+What is left: the last touches of their animation and of their export, and projects whose plug-ins are not there.
 
 VST is a trademark of Steinberg Media Technologies GmbH.
 
@@ -2835,7 +2859,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), and as version 8 when a timeline is brought to a loudness (§ 4.2); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), and as version 9 when a plug-in keeps more than its settings (§ 5.18); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older
@@ -2911,6 +2935,9 @@ resampling (frame blending) and the motion blur of the video bus; the
 video crossfade (does Vegas composite A and B without a dip in brightness?).
 
 ## 8. Proposed roadmap
+
+How the first version was built, stage by stage. What comes next, up to 1.0, is in the
+[roadmap of the GitHub page](.github/README.md#roadmap).
 
 The order favors what you **feel** while using it (the timeline) as early as possible, so that the
 "Vegas feel" can be judged before investing in the rest.

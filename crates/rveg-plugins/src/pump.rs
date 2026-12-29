@@ -3,13 +3,16 @@
 
 use std::time::Duration;
 
-pub use system::Pump;
+#[cfg(windows)]
+pub use system::menu;
+pub use system::{Pump, Waker};
 
 #[cfg(windows)]
 mod system {
     use super::Duration;
     use std::ffi::c_void;
     use std::sync::Arc;
+    use std::time::Instant;
 
     #[repr(C)]
     struct Msg {
@@ -35,6 +38,18 @@ mod system {
         fn PeekMessageW(msg: *mut Msg, window: *mut c_void, first: u32, last: u32, remove: u32) -> i32;
         fn TranslateMessage(msg: *const Msg) -> i32;
         fn DispatchMessageW(msg: *const Msg) -> isize;
+        fn GetMessageW(msg: *mut Msg, window: *mut c_void, first: u32, last: u32) -> i32;
+    }
+
+    /// What a menu does: it deals with the messages itself, until this one.
+    pub fn menu(last: u32) {
+        // SAFETY: room for a message, where zeros are a value.
+        unsafe {
+            let mut msg: Msg = std::mem::zeroed();
+            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 && msg.message != last {
+                DispatchMessageW(&msg);
+            }
+        }
     }
 
     #[link(name = "ole32")]
@@ -87,6 +102,10 @@ mod system {
             const ALL_INPUT: u32 = 0x04FF;
             const INPUT_AVAILABLE: u32 = 4;
             const REMOVE: u32 = 1;
+            /// The left, right and middle buttons let go of, the wheel, a key let go of.
+            const DONE: [u32; 5] = [0x0202, 0x0205, 0x0208, 0x020A, 0x0101];
+            /// It was in a menu, or in a question: something may have been chosen.
+            const LONG: Duration = Duration::from_millis(200);
             let ms = most.as_millis().clamp(1, 60_000) as u32;
             // SAFETY: one open handle; a message with room for all of it, given back as it was received.
             unsafe {
@@ -98,7 +117,11 @@ mod system {
                         break;
                     }
                     TranslateMessage(&msg);
+                    let start = Instant::now();
                     DispatchMessageW(&msg);
+                    if DONE.contains(&msg.message) || start.elapsed() > LONG {
+                        crate::window::touch();
+                    }
                 }
             }
         }

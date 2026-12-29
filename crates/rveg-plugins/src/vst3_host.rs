@@ -1,19 +1,23 @@
 //! A host of VST 3 plug-ins ([`crate::vst3`]).
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use crate::clap::text_in;
 use crate::com::{Com, Held};
+use crate::hands::Hands;
 use crate::serve::{self, Player, State, without_tiny_numbers};
 use crate::toy::Toy;
 use crate::vst3::*;
-use crate::vst3_objects::{Asked, Host, Moves, changes, handler, host, no_notes, set_moves, stream};
-use crate::wire::{Block, Card, Setting, Sound};
+use crate::vst3_objects::{Around, Asked, Host, Moves, Told, around, changes, handler, host, kept, last_moves, no_notes, set_moves, stream};
+use crate::window::{Face, NO_WINDOW};
+use crate::wire::{Block, Card, Change, Setting, Sound};
 use crate::wiring::{MOST, Side, give, take};
 
 pub struct Library {
@@ -93,7 +97,7 @@ impl Library {
         let all = (0..count.clamp(0, 10_000)).filter_map(card).filter(|c| c.1 == AUDIO_CLASS);
         all.map(|(id, _, name, kinds, vendor, version)| {
             let kinds = kinds.split('|').map(|k| k.trim().to_owned()).filter(|k| !k.is_empty()).collect();
-            (id, Card { key: written(&id), name, vendor, version, kinds, settings: Vec::new() })
+            (id, Card { key: written(&id), name, vendor, version, kinds, ..Card::default() })
         }).collect()
     }
 }
@@ -117,8 +121,9 @@ struct Plugin {
     /// The controller is another object, that starts and ends on its own.
     apart: bool,
     links: Option<(Com<Connection>, Com<Connection>)>,
-    _handler: Held<Handler, Asked>,
-    asked: Asked,
+    asked: Arc<Asked>,
+    /// Some do not say that they hold it.
+    _handler: Told,
     units: HashMap<u32, String>,
     sizes: Option<[(Vec<usize>, usize); 2]>,
     setup: Option<Setup>,
@@ -153,7 +158,7 @@ impl Plugin {
                     apart = controller.is_some();
                 }
             }
-            let asked = Asked::new(AtomicBool::new(false));
+            let asked = Arc::<Asked>::default();
             let handler = handler(asked.clone());
             let mut links = None;
             if let Some(c) = &controller {
@@ -165,14 +170,12 @@ impl Plugin {
                         call!(b, connect, a.at());
                     }
                     // The half with the settings begins where the half with the sound does.
-                    let state = stream(Vec::new());
-                    if call!(component, get_state, state.at()) == OK {
-                        crate::serve::lock(&state).1 = 0;
-                        call!(c, set_component_state, state.at());
+                    if let Some(state) = kept(&component, component.f().get_state) {
+                        call!(c, set_component_state, stream(state).at());
                     }
                 }
             }
-            let mut made = Plugin { card, component, processor, controller, apart, links, _handler: handler, asked, units: HashMap::new(), sizes: None, setup: None, active: false, state: Arc::default() };
+            let mut made = Plugin { card, component, processor, controller, apart, links, asked, _handler: handler, units: HashMap::new(), sizes: None, setup: None, active: false, state: Arc::default() };
             made.units = made.infos().map(|i| (i.id, wide_in(&i.units))).filter(|(_, u)| !u.is_empty()).collect();
             Ok(made)
         }
@@ -186,6 +189,31 @@ impl Plugin {
             let mut info: Box<ParamInfo> = Box::new(std::mem::zeroed());
             (call!(c, info, i, &mut *info) == OK).then_some(info)
         })
+    }
+
+    /// Its settings that are for people.
+    fn open_infos(&self) -> impl Iterator<Item = Box<ParamInfo>> + '_ {
+        // The knobs of a keyboard, that some have by the thousand.
+        let keyboard = |i: &ParamInfo| i.flags & CAN_AUTOMATE == 0 && wide_in(&i.title).starts_with("MIDI CC");
+        self.infos().filter(move |i| i.flags & (HIDDEN | READ_ONLY | BYPASS) == 0 && !keyboard(i))
+    }
+
+    /// Something it is told, whose echoes are nobody's doing.
+    fn tell<R>(&self, f: impl FnOnce() -> R) -> R {
+        self.asked.told.store(true, Ordering::Release);
+        let r = f();
+        self.asked.told.store(false, Ordering::Release);
+        r
+    }
+
+    /// The half with the settings has these values.
+    fn show_values(&self, values: &[(u32, f64)]) {
+        if let Some(c) = &self.controller {
+            // SAFETY: on the first thread.
+            self.tell(|| for (setting, value) in values {
+                unsafe { call!(c, set_value, *setting, *value) };
+            });
+        }
     }
 
     /// The sizes of its inputs or of its outputs, and which one is the main one.
@@ -216,7 +244,7 @@ impl Plugin {
         }
         // What it asked for until now is done, its values given before the start may have made it ask: again
         // in the middle of the sound, it would lose what it heard.
-        if self.asked.swap(false, Ordering::AcqRel) && self.sizes.as_ref().is_some_and(|s| *s != [self.buses(INPUT), self.buses(OUTPUT)]) {
+        if self.asked.restart.swap(false, Ordering::AcqRel) && self.sizes.as_ref().is_some_and(|s| *s != [self.buses(INPUT), self.buses(OUTPUT)]) {
             return Err("it changed its channels".into());
         }
         Ok(())
@@ -242,6 +270,7 @@ impl Plugin {
             only,
             setup,
             started: false,
+            hands: self.asked.hands.clone(),
             moves: changes(),
             told: changes(),
             notes: no_notes(),
@@ -253,17 +282,15 @@ impl serve::Plugin for Plugin {
     fn describe(&self) -> Card {
         let mut card = self.card.clone();
         let Some(c) = &self.controller else { return card };
-        for i in self.infos().filter(|i| i.flags & (HIDDEN | READ_ONLY | BYPASS) == 0) {
+        for i in self.open_infos() {
             let name = wide_in(&i.title);
-            // The knobs of a keyboard, that some have by the thousand.
-            if i.flags & CAN_AUTOMATE == 0 && name.starts_with("MIDI CC") {
-                continue;
-            }
             // SAFETY: on the first thread.
             let default = unsafe { call!(c, value, i.id) };
             let steps = i.steps.max(0) as u32;
             card.settings.push(Setting { id: i.id, name, group: String::new(), unit: wide_in(&i.units), min: 0.0, max: 1.0, default, steps, choices: Vec::new() });
         }
+        // It only says for sure when it is asked to open it.
+        card.window = true;
         card
     }
 
@@ -318,6 +345,9 @@ impl serve::Plugin for Plugin {
 
     fn start(&mut self, sound: Sound, only: Option<usize>, values: &[(u32, f64)]) -> Result<Box<dyn Player>, String> {
         let [ins, outs] = self.sizes.clone().ok_or("it has no sound")?;
+        // The voice before this one left it as it was.
+        self.deactivate();
+        self.state.broken.store(false, Ordering::Release);
         let mut setup = Setup { mode: if sound.live { REALTIME } else { OFFLINE }, sample_size: SAMPLE_32, max_block: MOST as i32, rate: sound.rate.into() };
         // SAFETY: on the first thread, not active.
         unsafe {
@@ -340,12 +370,7 @@ impl serve::Plugin for Plugin {
             set_moves(&player.moves, values.iter().map(|&(setting, value)| (setting, 0, value)));
             player.process(0, 256)?;
             player.pause();
-            if let Some(c) = &self.controller {
-                for (setting, value) in values {
-                    // SAFETY: on the first thread.
-                    unsafe { call!(c, set_value, *setting, *value) };
-                }
-            }
+            self.show_values(values);
             self.deactivate();
             self.activate()?;
         }
@@ -363,11 +388,149 @@ impl serve::Plugin for Plugin {
     }
 
     fn tend(&mut self) -> bool {
-        self.asked.swap(false, Ordering::AcqRel) && self.setup.is_some()
+        self.asked.restart.swap(false, Ordering::AcqRel) && self.setup.is_some()
     }
 
     fn rest(&self) -> Duration {
         Duration::from_millis(50)
+    }
+
+    fn hands(&self) -> &Arc<Hands> {
+        &self.asked.hands
+    }
+
+    fn values(&self) -> Vec<(u32, f64)> {
+        let Some(c) = &self.controller else { return Vec::new() };
+        // SAFETY: on the first thread.
+        self.open_infos().map(|i| (i.id, unsafe { call!(c, value, i.id) })).filter(|v| v.1.is_finite()).collect()
+    }
+
+    /// What each of its halves keeps, the one with the sound first, with how long it is.
+    fn save(&self) -> Option<Vec<u8>> {
+        let sound = kept(&self.component, self.component.f().get_state);
+        let settings = self.controller.as_ref().and_then(|c| kept(c, c.f().get_state));
+        if sound.is_none() && settings.is_none() {
+            return None;
+        }
+        let sound = sound.unwrap_or_default();
+        let mut all = HALVES.to_vec();
+        all.extend((sound.len() as u32).to_le_bytes());
+        all.extend(sound);
+        all.extend(settings.unwrap_or_default());
+        Some(all)
+    }
+
+    fn load(&mut self, state: &[u8]) -> Result<(), String> {
+        let halves = state.strip_prefix(HALVES).and_then(|s| s.split_first_chunk::<4>()).and_then(|(n, s)| s.split_at_checked(u32::from_le_bytes(*n) as usize));
+        let (sound, settings) = halves.ok_or("what it kept is damaged")?;
+        // SAFETY: on the first thread; what they read is there as long as they hold it.
+        self.tell(|| unsafe {
+            let yes = sound.is_empty() || call!(self.component, set_state, stream(sound.to_vec()).at()) == OK;
+            if let Some(c) = &self.controller {
+                if self.apart && !sound.is_empty() {
+                    call!(c, set_component_state, stream(sound.to_vec()).at());
+                }
+                if !settings.is_empty() {
+                    call!(c, set_state, stream(settings.to_vec()).at());
+                }
+            }
+            if yes { Ok(()) } else { Err("it does not take back what it gave to keep".into()) }
+        })
+    }
+
+    fn face(&self) -> Result<Rc<dyn Face>, String> {
+        let c = self.controller.as_ref().ok_or(NO_WINDOW)?;
+        // SAFETY: on the first thread; what it gives is ours.
+        let view = unsafe { Com::<PlugView>::own(call!(c, create_view, EDITOR.as_ptr())) }.ok_or(NO_WINDOW)?;
+        // SAFETY: the same; the frame is there as long as the view.
+        unsafe {
+            if call!(view, is_supported, HWND.as_ptr()) != OK {
+                return Err(NO_WINDOW.into());
+            }
+            let around = around();
+            call!(view, set_frame, around.at());
+            Ok(Rc::new(Vst3Face { scale: view.query::<ContentScale>(&CONTENT_SCALE), view, around, there: Cell::new(false) }))
+        }
+    }
+
+    fn show(&mut self, values: &[(u32, f64)]) {
+        self.show_values(values);
+    }
+}
+
+/// What begins the two halves of what a plug-in keeps.
+const HALVES: &[u8] = b"vst3";
+
+/// Its window. All of it is for the first thread.
+struct Vst3Face {
+    scale: Option<Com<ContentScale>>,
+    view: Com<PlugView>,
+    around: Held<PlugFrame, Around>,
+    /// It is in our frame.
+    there: Cell<bool>,
+}
+
+fn rect([w, h]: [i32; 2]) -> ViewRect {
+    ViewRect { left: 0, top: 0, right: w, bottom: h }
+}
+
+impl Face for Vst3Face {
+    fn scale(&self, scale: f64) -> bool {
+        // SAFETY: on the first thread.
+        self.scale.as_ref().is_some_and(|s| unsafe { call!(s, set_scale, scale as f32) } == OK)
+    }
+
+    fn size(&self) -> Option<[i32; 2]> {
+        let mut r = ViewRect::default();
+        // SAFETY: the same; room for what is written.
+        let yes = unsafe { call!(self.view, size, &mut r) } == OK;
+        let size = [r.right.saturating_sub(r.left), r.bottom.saturating_sub(r.top)];
+        (yes && size[0] > 0 && size[1] > 0).then_some(size)
+    }
+
+    fn can_resize(&self) -> bool {
+        // SAFETY: the same.
+        unsafe { call!(self.view, can_resize) == OK }
+    }
+
+    fn fit(&self, size: [i32; 2]) -> [i32; 2] {
+        let mut r = rect(size);
+        // SAFETY: the same.
+        let yes = unsafe { call!(self.view, check_size, &mut r) } == OK;
+        let fit = [r.right.saturating_sub(r.left), r.bottom.saturating_sub(r.top)];
+        if yes && fit[0] > 0 && fit[1] > 0 { fit } else { size }
+    }
+
+    fn resize(&self, size: [i32; 2]) {
+        // SAFETY: the same.
+        unsafe { call!(self.view, on_size, &mut rect(size)) };
+    }
+
+    fn attach(&self, window: isize, _: &str) -> Result<(), String> {
+        self.around.0.store(window, Ordering::Release);
+        // SAFETY: the same; a window of ours, there until the view is taken away from it.
+        if unsafe { call!(self.view, attached, window as *mut c_void, HWND.as_ptr()) } != OK {
+            return Err("it could not make its window".into());
+        }
+        self.there.set(true);
+        Ok(())
+    }
+
+    fn detach(&self) {
+        self.around.0.store(0, Ordering::Release);
+        // SAFETY: the same.
+        unsafe {
+            call!(self.view, set_frame, std::ptr::null_mut());
+            if self.there.take() {
+                call!(self.view, removed);
+            }
+        }
+    }
+}
+
+impl Drop for Vst3Face {
+    fn drop(&mut self) {
+        self.detach();
     }
 }
 
@@ -402,6 +565,7 @@ struct Vst3Player {
     only: Option<usize>,
     setup: Setup,
     started: bool,
+    hands: Arc<Hands>,
     /// The settings that move, and those that it says do.
     moves: Held<Changes, Moves>,
     told: Held<Changes, Moves>,
@@ -457,21 +621,42 @@ impl Vst3Player {
         };
         // SAFETY: the plug-in active and playing; rooms of `MOST` samples for all the channels it has.
         let done = without_tiny_numbers(|| unsafe { (self.process)(self.processor, &mut data) });
-        if done < 0 { Err("it could not play".into()) } else { Ok(()) }
+        if done < 0 {
+            return Err("it could not play".into());
+        }
+        if self.hands.is_watched() {
+            // Its needles, for the half that shows them.
+            last_moves(&self.told).into_iter().for_each(|(setting, value)| self.hands.show(setting, value));
+        }
+        Ok(())
     }
 }
 
 impl Player for Vst3Player {
-    fn play(&mut self, block: &mut Block, at: usize, n: usize) -> Result<(), String> {
+    fn play(&mut self, block: &mut Block, changes: &[Change], at: usize, n: usize) -> Result<(), String> {
         self.state.check()?;
         self.ins.silence();
         self.outs.silence();
         give(&block.sound, at, n, self.only, &mut self.ins);
-        let here = block.changes.iter().filter(|c| (at..at + n).contains(&(c.at as usize)));
-        set_moves(&self.moves, here.map(|c| (c.setting, (c.at as usize - at) as i32, c.value)));
+        let here = changes.iter().filter(|c| (at..at + n).contains(&(c.at as usize)));
+        // What its window gave comes first: nothing else moves these.
+        let asides = self.hands.asides().into_iter().map(|(setting, value)| (setting, 0, value));
+        set_moves(&self.moves, asides.chain(here.map(|c| (c.setting, (c.at as usize - at) as i32, c.value))));
         self.process(block.start + at as i64, n)?;
         take(&mut self.outs, at, n, self.only, &mut block.sound);
         Ok(())
+    }
+
+    fn idle(&mut self, changes: &[Change]) -> Result<(), String> {
+        let asides = self.hands.asides();
+        if (changes.is_empty() && asides.is_empty()) || self.state.check().is_err() {
+            return Ok(());
+        }
+        self.ins.silence();
+        self.outs.silence();
+        // The half with the sound only takes values with a block: some silence, that nobody hears.
+        set_moves(&self.moves, asides.into_iter().chain(changes.iter().map(|c| (c.setting, c.value))).map(|(setting, value)| (setting, 0, value)));
+        self.process(0, 256)
     }
 
     fn forget(&mut self) -> bool {

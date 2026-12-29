@@ -1195,7 +1195,7 @@ msgstr "FX de audio, aplicados de arriba abajo."
 msgid "Audio bus"
 msgstr "Bus de audio"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio bus · {name}"
 msgstr "Bus de audio · {name}"
 
@@ -1215,7 +1215,7 @@ msgstr "Generador de audio (efecto de sonido)"
 msgid "Audio master"
 msgstr "Maestro de audio"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio master bus"
 msgstr "Bus maestro de audio"
 
@@ -1235,7 +1235,7 @@ msgstr "Pista de audio"
 msgid "Audio track {number}"
 msgstr "Pista de audio {number}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio track {number} · {name}"
 msgstr "Pista de audio {number} · {name}"
 
@@ -2171,7 +2171,7 @@ msgstr "Centro o bordes"
 msgid "Center the view on the cursor"
 msgstr "Centrar la vista en el cursor"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
 msgid "Change"
 msgstr "Cambio"
 
@@ -2668,6 +2668,10 @@ msgstr "Cerrar todas las carpetas de pistas, o abrirlas"
 #: crates/rustyveg-app/src/app.rs
 msgid "Close anyway"
 msgstr "Cerrar de todos modos"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Close its window"
+msgstr "Cerrar su ventana"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Close project"
@@ -4427,7 +4431,7 @@ msgstr "Centro del efecto"
 msgid "Effect point"
 msgstr "Punto del efecto"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Effects"
 msgstr "Efectos"
 
@@ -7205,6 +7209,10 @@ msgstr "Su centro se pone sobre la cruz"
 msgid "Its name"
 msgstr "Su nombre"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Its own buttons and displays, as its maker drew them. What you do there goes into the project, as from here"
+msgstr "Sus propios botones e indicadores, tal como los dibujó su autor. Lo que haces allí entra en el proyecto, igual que desde aquí"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Its own colors"
 msgstr "Sus propios colores"
@@ -7248,6 +7256,10 @@ msgstr "Su transparencia: donde tiene imagen"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
 msgstr "Su volumen recibe los mismos puntos que si se hubieran puesto a mano, para cambiarlos uno a uno. A partir de ahí ya no sigue las voces"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Its window is coming…"
+msgstr "Su ventana está al llegar…"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
@@ -10052,6 +10064,10 @@ msgstr "¿Abrirlo? Adjunto a un informe de error en GitHub, ayuda a corregir el 
 #: crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Open its media in the source viewer"
 msgstr "Abrir su medio en el visor de origen"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Open its window"
+msgstr "Abrir su ventana"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Open now"
@@ -17391,7 +17407,7 @@ msgstr "ya está en «{name}»"
 msgid "an envelope must have at least one point"
 msgstr "una envolvente debe tener al menos un punto"
 
-#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs crates/rveg-plugins/src/seats.rs
 msgid "an unexpected answer"
 msgstr "una respuesta inesperada"
 
@@ -17667,6 +17683,10 @@ msgstr "se ha bloqueado ({code})"
 msgid "it goes no further"
 msgstr "no puede ir más allá"
 
+#: crates/rveg-plugins/src/seats.rs
+msgid "it has no window of its own"
+msgstr "no tiene ventana propia"
+
 #: crates/rveg-plugins/src/client.rs
 msgid "it is made for another kind of computer, or it is not a plug-in"
 msgstr "está hecho para otro tipo de ordenador, o no es un plugin"
@@ -17675,7 +17695,7 @@ msgstr "está hecho para otro tipo de ordenador, o no es un plugin"
 msgid "it is not a file of flares"
 msgstr "no es un archivo de destellos"
 
-#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/seats.rs
 msgid "it no longer answers"
 msgstr "ya no responde"
 
@@ -18507,7 +18527,7 @@ msgstr "{name}: renderizado por software, más lento que la CPU"
 msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
 msgstr "{name}: aquí el objeto está fuera de la vista. Si está, arrástrala sobre él"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
 msgid "{name}: {error}"
 msgstr "{name}: {error}"
 
@@ -19504,6 +19524,10 @@ msgstr "«{name}» es el nombre de otra plantilla"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is the timeline that is open: it cannot be placed inside itself"
 msgstr "«{name}» es la línea de tiempo abierta: no se puede colocar dentro de sí misma"
+
+#: crates/rustyveg-app/src/plugin_windows.rs
+msgid "“{name}” keeps too much for a project: only its settings are saved"
+msgstr "«{name}» guarda demasiado para un proyecto: solo se guardan sus ajustes"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” kept: it is in “Add element”, under “My elements”"

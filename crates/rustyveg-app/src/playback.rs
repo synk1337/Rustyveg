@@ -545,7 +545,7 @@ fn render_loop(shared: &Shared, device_rate: u32) {
     // A plug-in that is late is not waited for.
     rveg_audio::fx::listen();
     let ring = &shared.ring;
-    let mut mixdown = Mixdown::default();
+    let mut mixdown = Mixdown { renderer: AudioRenderer::of_the_editor(), ..Mixdown::default() };
     let mut chunk = vec![0.0f32; CHUNK * ring.channels];
     let mut generation = u64::MAX;
     let (mut pos, mut speed) = (0.0f64, 1.0f64);

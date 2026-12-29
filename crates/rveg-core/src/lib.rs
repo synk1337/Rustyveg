@@ -6,6 +6,7 @@
 //! - [`Curve`]: the six interpolation shapes (linear, fast, slow, smooth, sharp, hold);
 //! - [`Envelope`]: generic envelopes and keyframes, for any animatable parameter;
 //! - [`params`]: declarative plug-in parameters and safe reading of their values;
+//! - [`chunk`]: what a plug-in of others keeps besides its settings;
 //! - [`VelocityMap`]: the velocity envelope (time remapping) and its exact integral;
 //! - [`i18n`]: interface translations (English at the source, gettext catalogs);
 //! - [`window`]: soft windows and their tracked motion (masks of corrections and effects);
@@ -15,6 +16,7 @@
 //! - [`program`]: the programs of our own that run beside the editor, for what may crash.
 
 pub mod attach;
+pub mod chunk;
 pub mod curve;
 pub mod envelope;
 pub mod i18n;
@@ -28,6 +30,7 @@ pub mod velocity;
 pub mod window;
 
 pub use attach::{Attach, Id};
+pub use chunk::Chunk;
 pub use curve::Curve;
 pub use envelope::{Envelope, Keyframe, Lerp, Param};
 pub use params::{ParamKind, ParamSpec, ParamValue, ParamValues, Params, PluginInfo, PluginRef};

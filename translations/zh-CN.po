@@ -1194,7 +1194,7 @@ msgstr "音频特效，从上到下依次应用。"
 msgid "Audio bus"
 msgstr "音频总线"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio bus · {name}"
 msgstr "音频总线 · {name}"
 
@@ -1214,7 +1214,7 @@ msgstr "音频生成器（音效）"
 msgid "Audio master"
 msgstr "音频主控"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio master bus"
 msgstr "音频主总线"
 
@@ -1234,7 +1234,7 @@ msgstr "音频轨道"
 msgid "Audio track {number}"
 msgstr "音频轨道 {number}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio track {number} · {name}"
 msgstr "音频轨道 {number} · {name}"
 
@@ -2170,7 +2170,7 @@ msgstr "中心或边缘"
 msgid "Center the view on the cursor"
 msgstr "将视图以光标为中心"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
 msgid "Change"
 msgstr "更改"
 
@@ -2665,6 +2665,10 @@ msgstr "折叠或展开所有轨道文件夹"
 #: crates/rustyveg-app/src/app.rs
 msgid "Close anyway"
 msgstr "仍然关闭"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Close its window"
+msgstr "关闭它的窗口"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Close project"
@@ -4416,7 +4420,7 @@ msgstr "特效中心"
 msgid "Effect point"
 msgstr "效果点"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Effects"
 msgstr "特效"
 
@@ -7188,6 +7192,10 @@ msgstr "其中心移到十字上"
 msgid "Its name"
 msgstr "名称"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Its own buttons and displays, as its maker drew them. What you do there goes into the project, as from here"
+msgstr "它自己的按钮和显示，保持作者设计的样子。在那里所做的操作会进入项目，与在这里操作一样"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Its own colors"
 msgstr "原本的颜色"
@@ -7231,6 +7239,10 @@ msgstr "透明度：有画面的地方"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
 msgstr "音量会得到与手动放置相同的点，可以逐个更改。之后它不再跟随人声"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Its window is coming…"
+msgstr "它的窗口即将出现…"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
@@ -10019,6 +10031,10 @@ msgstr "要打开它吗？将其附在 GitHub 上的错误报告中，有助于�
 #: crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Open its media in the source viewer"
 msgstr "在源查看器中打开其媒体"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Open its window"
+msgstr "打开它的窗口"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Open now"
@@ -17339,7 +17355,7 @@ msgstr "已包含在“{name}”中"
 msgid "an envelope must have at least one point"
 msgstr "包络线必须至少有一个点"
 
-#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs crates/rveg-plugins/src/seats.rs
 msgid "an unexpected answer"
 msgstr "意外的响应"
 
@@ -17615,6 +17631,10 @@ msgstr "它崩溃了（{code}）"
 msgid "it goes no further"
 msgstr "已到极限"
 
+#: crates/rveg-plugins/src/seats.rs
+msgid "it has no window of its own"
+msgstr "它没有自己的窗口"
+
 #: crates/rveg-plugins/src/client.rs
 msgid "it is made for another kind of computer, or it is not a plug-in"
 msgstr "它是为另一种电脑制作的，或者不是插件"
@@ -17623,7 +17643,7 @@ msgstr "它是为另一种电脑制作的，或者不是插件"
 msgid "it is not a file of flares"
 msgstr "它不是光晕文件"
 
-#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/seats.rs
 msgid "it no longer answers"
 msgstr "它不再响应"
 
@@ -18442,7 +18462,7 @@ msgstr "{name}：软件渲染，比 CPU 还慢"
 msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
 msgstr "{name}：此处看不到对象。如果对象在画面中，请将其拖到对象上"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
 msgid "{name}: {error}"
 msgstr "{name}：{error}"
 
@@ -19332,6 +19352,10 @@ msgstr "“{name}”是另一个模板的名称"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is the timeline that is open: it cannot be placed inside itself"
 msgstr "“{name}”是当前打开的时间线：不能放入它自身"
+
+#: crates/rustyveg-app/src/plugin_windows.rs
+msgid "“{name}” keeps too much for a project: only its settings are saved"
+msgstr "“{name}”保存的内容对项目来说太多了：只保存它的设置"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” kept: it is in “Add element”, under “My elements”"

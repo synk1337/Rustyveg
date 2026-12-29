@@ -2,12 +2,14 @@
 
 use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char, c_void};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use crate::com::{Held, Ours};
+use crate::com::{Com, Held, Ours};
+use crate::hands::Hands;
 use crate::serve::lock;
 use crate::vst3::*;
+use crate::window;
 
 /// The host itself: its name, and the messages that the two halves of a plug-in send each other.
 pub type Host = Held<HostApplication, ()>;
@@ -140,25 +142,120 @@ fn attributes() -> Held<Attributes, Values> {
     Ours::held(&FUNCTIONS, &[ATTRIBUTES], Values::default())
 }
 
-/// What the plug-in tells about itself. True: it asks to be started again.
-pub type Asked = Arc<AtomicBool>;
+/// What the plug-in tells about itself.
+#[derive(Default)]
+pub struct Asked {
+    /// It asks to be started again.
+    pub restart: AtomicBool,
+    /// It is being told values, or given what it keeps: what it says about it is nobody's doing.
+    pub told: AtomicBool,
+    pub hands: Arc<Hands>,
+}
 
-pub fn handler(asked: Asked) -> Held<Handler, Asked> {
-    type Made = Ours<Handler, Asked>;
-    unsafe extern "system" fn begin(_: *mut c_void, _: u32) -> Status {
+/// What the first of them holds: what they are about, and the second one.
+type Both = (Arc<Asked>, Held<Handler2, Arc<Asked>>);
+pub type Told = Held<Handler, Both>;
+
+/// The one it tells what is done in its window, and the same by what its second version added: another
+/// object, on the same things.
+pub fn handler(asked: Arc<Asked>) -> Told {
+    type Made = Ours<Handler, Both>;
+    type More = Ours<Handler2, Arc<Asked>>;
+    unsafe extern "system" fn query(at: *mut c_void, id: *const Tuid, to: *mut *mut c_void) -> Status {
+        unsafe {
+            if id.is_null() || to.is_null() || *id != HANDLER_2 {
+                return (Made::UNKNOWN.query)(at, id, to);
+            }
+            let more = Made::inside(at).1.at();
+            (More::UNKNOWN.query)(more, id, to)
+        }
+    }
+    /// Unless it only repeats what it is told.
+    unsafe fn by_hand<'a>(at: *mut c_void) -> Option<&'a Hands> {
+        let asked: &'a Asked = &unsafe { Made::inside(at) }.0;
+        (!asked.told.load(Ordering::Acquire)).then_some(&asked.hands)
+    }
+    unsafe extern "system" fn begin(at: *mut c_void, setting: u32) -> Status {
+        unsafe { by_hand(at) }.inspect(|h| h.begin(setting));
         OK
     }
-    unsafe extern "system" fn perform(_: *mut c_void, _: u32, _: f64) -> Status {
+    unsafe extern "system" fn perform(at: *mut c_void, setting: u32, value: f64) -> Status {
+        if let Some(hands) = unsafe { by_hand(at) } {
+            hands.value(setting, value);
+            hands.aside(setting, value);
+        }
+        OK
+    }
+    unsafe extern "system" fn end(at: *mut c_void, setting: u32) -> Status {
+        unsafe { by_hand(at) }.inspect(|h| h.end(setting));
         OK
     }
     unsafe extern "system" fn restart(at: *mut c_void, why: i32) -> Status {
         if why & (RELOAD | IO_CHANGED | LATENCY_CHANGED) != 0 {
-            unsafe { Made::inside(at) }.store(true, Ordering::Release);
+            unsafe { Made::inside(at) }.0.restart.store(true, Ordering::Release);
+        }
+        if why & (RELOAD | VALUES_CHANGED) != 0 {
+            unsafe { by_hand(at) }.inspect(|h| h.dirty());
         }
         OK
     }
-    static FUNCTIONS: Handler = Handler { unknown: Made::UNKNOWN, begin_edit: begin, perform_edit: perform, end_edit: begin, restart };
-    Ours::held(&FUNCTIONS, &[HANDLER], asked)
+    unsafe extern "system" fn dirty(at: *mut c_void, yes: u8) -> Status {
+        let asked = unsafe { More::inside(at) };
+        if yes != 0 && !asked.told.load(Ordering::Acquire) {
+            asked.hands.dirty();
+        }
+        OK
+    }
+    unsafe extern "system" fn no_window(_: *mut c_void, _: *const c_char) -> Status {
+        FALSE
+    }
+    unsafe extern "system" fn group(_: *mut c_void) -> Status {
+        OK
+    }
+    static MORE: Handler2 = Handler2 { unknown: More::UNKNOWN, set_dirty: dirty, request_open_editor: no_window, start_group_edit: group, finish_group_edit: group };
+    static FUNCTIONS: Handler = Handler { unknown: Unknown { query, ..Made::UNKNOWN }, begin_edit: begin, perform_edit: perform, end_edit: end, restart };
+    let more = Ours::held(&MORE, &[HANDLER_2], asked.clone());
+    Ours::held(&FUNCTIONS, &[HANDLER], (asked, more))
+}
+
+/// The frame of a window, as the plug-in sees it: our window, none before it is in it, and whether its size is
+/// being changed.
+pub type Around = (AtomicIsize, AtomicBool);
+
+pub fn around() -> Held<PlugFrame, Around> {
+    type Made = Ours<PlugFrame, Around>;
+    unsafe extern "system" fn resize(at: *mut c_void, view: *mut c_void, to: *mut ViewRect) -> Status {
+        if view.is_null() || to.is_null() {
+            return INVALID;
+        }
+        let ((frame, busy), rect) = unsafe { (Made::inside(at), &mut *to) };
+        let frame = frame.load(Ordering::Acquire);
+        if frame == 0 {
+            return FALSE;
+        }
+        if busy.swap(true, Ordering::AcqRel) {
+            return OK;
+        }
+        let done = window::resize(frame, [rect.right - rect.left, rect.bottom - rect.top]);
+        if done {
+            // It expects to be told before this returns.
+            // SAFETY: a view of the plug-in, which has just called.
+            unsafe { ((**view.cast::<*const PlugView>()).on_size)(view, rect) };
+        }
+        busy.store(false, Ordering::Release);
+        if done { OK } else { FALSE }
+    }
+    static FUNCTIONS: PlugFrame = PlugFrame { unknown: Made::UNKNOWN, resize_view: resize };
+    Ours::held(&FUNCTIONS, &[PLUG_FRAME], Around::default())
+}
+
+/// What an object writes when it is asked what it keeps. Nothing: it does not keep anything.
+pub fn kept<V>(object: &Com<V>, ask: unsafe extern "system" fn(*mut c_void, *mut c_void) -> Status) -> Option<Vec<u8>> {
+    let state = stream(Vec::new());
+    // SAFETY: one of its own functions, on the first thread.
+    let yes = unsafe { ask(object.at(), state.at()) } == OK;
+    let bytes = std::mem::take(&mut lock(&state).0);
+    (yes && !bytes.is_empty()).then_some(bytes)
 }
 
 /// Bytes, and where the next ones go or come from.
@@ -310,6 +407,15 @@ pub fn changes() -> Held<Changes, Moves> {
     Ours::held(&FUNCTIONS, &[CHANGES], Mutex::default())
 }
 
+/// The last value of each of the settings that move.
+pub fn last_moves(moves: &Moves) -> Vec<(u32, f64)> {
+    let (all, used) = &*lock(moves);
+    all[..*used].iter().filter_map(|q| {
+        let q = lock(q);
+        q.1.last().map(|p| (q.0, p.1))
+    }).collect()
+}
+
 /// Fills the settings that move.
 pub fn set_moves(moves: &Moves, all: impl Iterator<Item = (u32, i32, f64)>) {
     lock(moves).1 = 0;
@@ -337,7 +443,6 @@ pub fn no_notes() -> Held<EventList, ()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::com::Com;
 
     #[test]
     fn a_message_carries_what_was_put_in_it() {
@@ -363,6 +468,33 @@ mod tests {
             assert_eq!((a.get_string)(list, c"t".as_ptr(), text.as_mut_ptr(), 6), OK);
             assert_eq!((n, std::slice::from_raw_parts(data.cast::<u8>(), size as usize), wide_in(&text)), (-7, &[1u8, 2, 3][..], "hé".into()));
         }
+    }
+
+    #[test]
+    fn what_is_done_by_hand_is_told_and_echoes_are_not() {
+        let asked = Arc::<Asked>::default();
+        asked.hands.watch(true);
+        let h = handler(asked.clone());
+        // SAFETY: the objects above, called as a plug-in does.
+        unsafe {
+            let first = Com::<Handler>::own({
+                ((**h.at().cast::<*const Unknown>()).add_ref)(h.at());
+                h.at()
+            }).unwrap();
+            let more = first.query::<Handler2>(&HANDLER_2).unwrap();
+            assert!(more.at() != first.at() && first.query::<Unknown>(&STREAM).is_none());
+            asked.told.store(true, Ordering::Release);
+            assert_eq!(((first.f().perform_edit)(first.at(), 3, 0.5), (more.f().set_dirty)(more.at(), 1)), (OK, OK));
+            assert!(asked.hands.said().is_empty() && asked.hands.asides().is_empty());
+            asked.told.store(false, Ordering::Release);
+            (first.f().begin_edit)(first.at(), 3);
+            (first.f().perform_edit)(first.at(), 3, 0.5);
+            (first.f().end_edit)(first.at(), 3);
+            (more.f().set_dirty)(more.at(), 1);
+            (first.f().restart)(first.at(), LATENCY_CHANGED);
+        }
+        assert_eq!((asked.hands.said().len(), asked.hands.asides()), (4, vec![(3, 0.5)]));
+        assert!(asked.restart.load(Ordering::Acquire));
     }
 
     #[test]

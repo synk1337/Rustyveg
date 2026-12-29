@@ -123,6 +123,9 @@ pub struct EventHeader {
 }
 
 pub const EVENT_PARAM_VALUE: u16 = 5;
+/// Someone takes a setting in the window, and lets go of it.
+pub const EVENT_GESTURE_BEGIN: u16 = 7;
+pub const EVENT_GESTURE_END: u16 = 8;
 pub const EVENT_TRANSPORT: u16 = 9;
 
 #[repr(C)]
@@ -136,6 +139,14 @@ pub struct ParamValue {
     pub channel: i16,
     pub key: i16,
     pub value: f64,
+}
+
+/// [`EVENT_GESTURE_BEGIN`] and [`EVENT_GESTURE_END`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Gesture {
+    pub header: EventHeader,
+    pub param: u32,
 }
 
 pub const HAS_TEMPO: u32 = 1;
@@ -254,7 +265,69 @@ pub struct HostChanged {
     pub changed: f!((*const Host)),
 }
 
+/// [`HostParams::rescan`]: its values are others.
+pub const RESCAN_VALUES: u32 = 1;
+
 pub const STATE: &CStr = c"clap.state";
+
+#[repr(C)]
+pub struct PluginState {
+    pub save: f!((*const Plugin, *const OutStream) -> Yes),
+    pub load: f!((*const Plugin, *const InStream) -> Yes),
+}
+
+/// What it reads from: how many bytes were read, 0 at the end, -1 when it went wrong.
+#[repr(C)]
+pub struct InStream {
+    pub data: *mut c_void,
+    pub read: f!((*const InStream, *mut c_void, u64) -> i64),
+}
+
+#[repr(C)]
+pub struct OutStream {
+    pub data: *mut c_void,
+    pub write: f!((*const OutStream, *const c_void, u64) -> i64),
+}
+
+pub const GUI: &CStr = c"clap.gui";
+/// The windows of Windows: sizes are in real pixels.
+pub const WIN32: &CStr = c"win32";
+
+#[repr(C)]
+pub struct Window {
+    pub api: *const c_char,
+    pub at: *mut c_void,
+}
+
+#[repr(C)]
+pub struct PluginGui {
+    /// Of which kind, and whether it floats on its own rather than in a window of ours.
+    pub is_api_supported: f!((*const Plugin, *const c_char, Yes) -> Yes),
+    pub get_preferred_api: f!((*const Plugin, *mut *const c_char, *mut Yes) -> Yes),
+    pub create: f!((*const Plugin, *const c_char, Yes) -> Yes),
+    pub destroy: f!((*const Plugin)),
+    pub set_scale: f!((*const Plugin, f64) -> Yes),
+    pub get_size: f!((*const Plugin, *mut u32, *mut u32) -> Yes),
+    pub can_resize: f!((*const Plugin) -> Yes),
+    pub get_resize_hints: f!((*const Plugin, *mut c_void) -> Yes),
+    pub adjust_size: f!((*const Plugin, *mut u32, *mut u32) -> Yes),
+    pub set_size: f!((*const Plugin, u32, u32) -> Yes),
+    pub set_parent: f!((*const Plugin, *const Window) -> Yes),
+    pub set_transient: f!((*const Plugin, *const Window) -> Yes),
+    pub suggest_title: f!((*const Plugin, *const c_char)),
+    pub show: f!((*const Plugin) -> Yes),
+    pub hide: f!((*const Plugin) -> Yes),
+}
+
+#[repr(C)]
+pub struct HostGui {
+    pub resize_hints_changed: f!((*const Host)),
+    pub request_resize: f!((*const Host, u32, u32) -> Yes),
+    pub request_show: f!((*const Host) -> Yes),
+    pub request_hide: f!((*const Host) -> Yes),
+    pub closed: f!((*const Host, Yes)),
+}
+
 pub const TAIL: &CStr = c"clap.tail";
 
 pub const TIMER: &CStr = c"clap.timer-support";
@@ -318,6 +391,10 @@ mod tests {
             (size_of::<Transport>(), 104),
             (size_of::<ParamInfo>(), 1320),
             (size_of::<PortInfo>(), 288),
+            (size_of::<Gesture>(), 20),
+            (size_of::<InStream>(), 16),
+            (size_of::<Window>(), 16),
+            (size_of::<PluginGui>(), 120),
         ];
         assert!(sizes.iter().all(|(a, b)| a == b), "{sizes:?}");
     }

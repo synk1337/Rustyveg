@@ -13,14 +13,15 @@
 use std::path::{Path, PathBuf};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
-use std::sync::{OnceLock, Condvar, Mutex, MutexGuard};
-use std::time::Instant;
+use std::sync::{Arc, OnceLock, Condvar, Mutex, MutexGuard};
+use std::thread::{Scope, Thread};
+use std::time::{Duration, Instant};
 
 use rveg_audio::loud::{Fitted as Leveled, Leveler, Meter};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_media::convert::{self, Fit, Fitted};
-use rveg_media::{EncodeOptions, Encoder, Mix};
+use rveg_media::{EncodeOptions, Encoder, Ender, Mix};
 pub use rveg_media::{Device, VideoCodec, cards};
 use rveg_video::Coding;
 
@@ -442,7 +443,9 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
                 let movie = Draft::new(out, "master", codec.extension());
                 std::fs::rename(&done.0, &movie.0).map_err(|e| e.to_string())?;
                 let size = rveg_media::even(report.size);
-                let maker = cards::encoders(codec, false, size, order.fast).into_iter().next().ok_or_else(|| tr(cards::NO_AV1))?;
+                let maker = cards::encoders(codec, false, size, order.fast, &|| progress.go_on().is_err()).into_iter().next();
+                progress.go_on()?;
+                let maker = maker.ok_or_else(|| tr(cards::NO_AV1))?;
                 let fit = Fit { from: &movie.0, to: &done.0, sound: &sound, limit, size, rate: s.frame_rate, codec, maker };
                 let Fitted { size, rate } = convert::fit(&fit, &mut progress.tell())?;
                 (report.size, report.rate, report.device) = (size, rate, maker.device());
@@ -533,20 +536,29 @@ pub(crate) fn film_of(reel: &Reel, plan: &(dyn Fn(i64) -> Node + Sync), step: &d
     let ahead = (AHEAD / share / coding.bytes(w, h).max(1)).clamp(4, 3 * std::thread::available_parallelism().map_or(8, |n| n.get()).max(2));
     // Beside its sources, a frame takes at least a picture of the size of the output.
     let (room, working) = (Room::new(MAKING / share), w as usize * h as usize * size_of::<rveg_video::Rgba>());
-    let mut encoders = cards::encoders(codec, opts.hdr.is_some(), reel.size, opts.fast).into_iter();
+    let mut encoders = cards::encoders(codec, opts.hdr.is_some(), reel.size, opts.fast, cancel).into_iter();
+    if cancel() {
+        return Err(tr(CANCELLED).to_owned());
+    }
     let mut encoder = encoders.next().ok_or_else(|| tr(cards::NO_AV1))?;
-    loop {
-        let start = || Encoder::start_with(encoder, reel.out, w, h, reel.rate, reel.sound.clone(), opts);
+    let guard = Guard::default();
+    std::thread::scope(|s| loop {
+        let _over = guard.watch(s, cancel);
+        let start = || Encoder::start_with(encoder, reel.out, w, h, reel.rate, reel.sound.clone(), opts).inspect(|e| guard.takes(e.ender()));
         let mut enc = if reel.may_stand { None } else { Some(start()?) };
         // The first picture, as long as those that follow are the same.
         let mut first: Option<Vec<u8>> = None;
         let mut made = 0;
         let make = |i| {
             let pass = room.enter();
+            // Given up: nothing more is begun.
+            if cancel() {
+                return Vec::new();
+            }
             let plan = || {
                 let node = plan(i);
                 pass.weighs(node.weight() + working);
-                node
+                if cancel() { Node::Fill { width: w, height: h, color: rveg_video::Rgba::BLACK } } else { node }
             };
             render(&plan, &coding)
         };
@@ -584,8 +596,47 @@ pub(crate) fn film_of(reel: &Reel, plan: &(dyn Fn(i64) -> Node + Sync), step: &d
         let begun = std::fs::metadata(reel.out).is_ok_and(|m| m.len() > 0);
         let sure = cancel() || begun && made >= SURE;
         let _ = std::fs::remove_file(reel.out);
-        encoder = encoders.next().filter(|_| !sure).ok_or(e)?;
+        let Some(next) = encoders.next().filter(|_| !sure) else { return Err(if cancel() { tr(CANCELLED).to_owned() } else { e }) };
+        encoder = next;
         step(0);
+    })
+}
+
+/// Ends the encoder at work as soon as the movie is given up: it may be a while before it takes another frame, or
+/// before its file is finished.
+#[derive(Default)]
+struct Guard {
+    encoder: Mutex<Option<Ender>>,
+}
+
+/// Whoever watches stops when this is dropped.
+struct Watched(Arc<AtomicBool>, Thread);
+
+impl Guard {
+    fn takes(&self, encoder: Option<Ender>) {
+        *self.encoder.lock().unwrap_or_else(|e| e.into_inner()) = encoder;
+    }
+
+    fn watch<'s>(&'s self, s: &'s Scope<'s, '_>, cancel: &'s (dyn Fn() -> bool + Sync)) -> Watched {
+        const OFTEN: Duration = Duration::from_millis(20);
+        let over = Arc::<AtomicBool>::default();
+        let seen = over.clone();
+        let watch = s.spawn(move || {
+            while !seen.load(Ordering::Acquire) {
+                if cancel() {
+                    self.encoder.lock().unwrap_or_else(|e| e.into_inner()).iter().for_each(Ender::end);
+                }
+                std::thread::park_timeout(OFTEN);
+            }
+        });
+        Watched(over, watch.thread().clone())
+    }
+}
+
+impl Drop for Watched {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+        self.1.unpark();
     }
 }
 
@@ -771,7 +822,7 @@ mod tests {
             (HdrTransfer::Pq, VideoCodec::Av1, true, "pq-av1-fast.mp4", "smpte2084", "yuv420p10le"),
             (HdrTransfer::Hlg, VideoCodec::ProRes, false, "hlg.mov", "arib-std-b67", "yuv422p10le"),
         ] {
-            if cards::encoders(codec, true, (256, 144), fast).is_empty() {
+            if cards::encoders(codec, true, (256, 144), fast, &|| false).is_empty() {
                 eprintln!("{codec:?}: no encoder here");
                 continue;
             }

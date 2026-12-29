@@ -100,10 +100,11 @@ pub(crate) fn grade_of(p: &Project, target: FxTarget) -> Option<&Grade> {
     }
 }
 
-/// Instant of the grade at the cursor (local for a clip).
+/// Instant of the grade, or of the effects, at the cursor (local for a clip).
 pub(crate) fn local_time(st: &State, target: FxTarget) -> Time {
     match target {
         FxTarget::Event(id) => edit::video_event(&st.doc.project, id).map_or(Time::ZERO, |e| (st.cursor - e.start).max(Time::ZERO).min(e.length)),
+        FxTarget::AudioEvent(id) => edit::audio_event(&st.doc.project, id).map_or(Time::ZERO, |e| (st.cursor - e.start).max(Time::ZERO).min(e.length)),
         _ => st.cursor,
     }
 }

@@ -1185,7 +1185,7 @@ msgstr "オーディオ FX（上から順に適用）。"
 msgid "Audio bus"
 msgstr "オーディオバス"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio bus · {name}"
 msgstr "オーディオバス · {name}"
 
@@ -1205,7 +1205,7 @@ msgstr "オーディオジェネレーター（効果音）"
 msgid "Audio master"
 msgstr "オーディオマスター"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio master bus"
 msgstr "オーディオマスターバス"
 
@@ -1225,7 +1225,7 @@ msgstr "オーディオトラック"
 msgid "Audio track {number}"
 msgstr "オーディオトラック {number}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Audio track {number} · {name}"
 msgstr "オーディオトラック {number} · {name}"
 
@@ -2161,7 +2161,7 @@ msgstr "中央か端か"
 msgid "Center the view on the cursor"
 msgstr "カーソルが中央に来るように表示"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
 msgid "Change"
 msgstr "変更"
 
@@ -2656,6 +2656,10 @@ msgstr "すべてのトラックフォルダーを閉じる / 開く"
 #: crates/rustyveg-app/src/app.rs
 msgid "Close anyway"
 msgstr "それでも閉じる"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Close its window"
+msgstr "ウィンドウを閉じる"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Close project"
@@ -4407,7 +4411,7 @@ msgstr "エフェクトの中心"
 msgid "Effect point"
 msgstr "エフェクトのポイント"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Effects"
 msgstr "エフェクト"
 
@@ -7179,6 +7183,10 @@ msgstr "中心が十字に重なります"
 msgid "Its name"
 msgstr "名前"
 
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Its own buttons and displays, as its maker drew them. What you do there goes into the project, as from here"
+msgstr "作者がデザインしたボタンや表示をそのまま使えます。そこで行った操作は、ここでの操作と同じようにプロジェクトに入ります"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Its own colors"
 msgstr "元の色"
@@ -7222,6 +7230,10 @@ msgstr "透明度：画像がある部分"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
 msgstr "手で置いたのと同じポイントがボリュームに付き、ひとつずつ変えられます。その後は声に従いません"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Its window is coming…"
+msgstr "ウィンドウを準備中…"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
@@ -10010,6 +10022,10 @@ msgstr "開きますか？GitHub の不具合報告に添付していただく�
 #: crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Open its media in the source viewer"
 msgstr "元のメディアをソースビューアで開く"
+
+#: crates/rustyveg-app/src/plugins_ui.rs
+msgid "Open its window"
+msgstr "ウィンドウを開く"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Open now"
@@ -17330,7 +17346,7 @@ msgstr "「{name}」に含まれています"
 msgid "an envelope must have at least one point"
 msgstr "エンベロープには少なくとも1つのポイントが必要です"
 
-#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs crates/rveg-plugins/src/seats.rs
 msgid "an unexpected answer"
 msgstr "予期しない応答"
 
@@ -17606,6 +17622,10 @@ msgstr "異常終了しました（{code}）"
 msgid "it goes no further"
 msgstr "これ以上は動きません"
 
+#: crates/rveg-plugins/src/seats.rs
+msgid "it has no window of its own"
+msgstr "専用のウィンドウがありません"
+
 #: crates/rveg-plugins/src/client.rs
 msgid "it is made for another kind of computer, or it is not a plug-in"
 msgstr "別の種類のコンピューター用か、プラグインではありません"
@@ -17614,7 +17634,7 @@ msgstr "別の種類のコンピューター用か、プラグインではあり
 msgid "it is not a file of flares"
 msgstr "フレアのファイルではありません"
 
-#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs
+#: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/seats.rs
 msgid "it no longer answers"
 msgstr "応答がなくなりました"
 
@@ -18433,7 +18453,7 @@ msgstr "{name}：ソフトウェアレンダリング（CPU より低速）"
 msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
 msgstr "{name}：ここでは対象が見えていません。映っている場合は、その上へドラッグしてください"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/record_ui.rs
 msgid "{name}: {error}"
 msgstr "{name}：{error}"
 
@@ -19323,6 +19343,10 @@ msgstr "「{name}」は別のテンプレートの名前です"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is the timeline that is open: it cannot be placed inside itself"
 msgstr "「{name}」は開いているタイムラインです：自分自身の中には配置できません"
+
+#: crates/rustyveg-app/src/plugin_windows.rs
+msgid "“{name}” keeps too much for a project: only its settings are saved"
+msgstr "「{name}」が保持するデータはプロジェクトには大きすぎます：設定だけが保存されます"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” kept: it is in “Add element”, under “My elements”"

@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use rveg_core::program::hidden;
 use rveg_core::tr;
 
+use crate::seats;
 use crate::serve::{FLAG, VERSION, lock};
 use crate::wire::{Answer, Ask, Block, Format, Message, hear, play, say};
 
@@ -64,12 +65,16 @@ struct Post {
 /// The program of a library, running.
 pub struct Program {
     pub format: Format,
+    /// Another one has another.
+    pub serial: u64,
     child: Mutex<Child>,
     to: Mutex<(Option<ChildStdin>, Vec<u8>)>,
     post: Arc<Post>,
     silent: Mutex<Receiver<()>>,
     count: AtomicU64,
     born: Instant,
+    /// It opens windows, which may ask questions first: nothing else is answered meanwhile.
+    busy: AtomicU32,
 }
 
 /// Why Windows does not load a library, in words that say what to do about it.
@@ -96,14 +101,17 @@ impl Program {
         let (first, ready) = channel();
         lock(&post.asked).as_mut().map(|a| a.insert(0, first));
         let (over, silent) = channel();
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let serial = NEXT.fetch_add(1, Ordering::Relaxed);
         // Dropped from here on, it is ended.
-        let mut program = Program { format: Format::Clap, child: Mutex::new(child), to: Mutex::new((to, Vec::new())), post: post.clone(), silent: Mutex::new(silent), count: AtomicU64::new(0), born: Instant::now() };
+        let mut program = Program { format: Format::Clap, serial, child: Mutex::new(child), to: Mutex::new((to, Vec::new())), post: post.clone(), silent: Mutex::new(silent), count: AtomicU64::new(0), born: Instant::now(), busy: AtomicU32::new(0) };
         let thread = |name: &str| std::thread::Builder::new().name(name.into());
         let kept = post.clone();
         thread("plug-in answers").spawn(move || {
             let mut room = Vec::new();
             while let Some(Ok(message)) = answers.as_mut().map(|a| hear::<Answer>(a, &mut room)) {
                 match message {
+                    Message::Words(0, Answer::News(seat, deed)) => seats::hear(seat, deed),
                     Message::Words(number, answer) => {
                         let waiting = lock(&kept.asked).as_mut().and_then(|a| a.remove(&number));
                         if let Some(w) = waiting {
@@ -121,6 +129,7 @@ impl Program {
             // It is over: whoever waits learns it at once.
             *lock(&kept.asked) = None;
             lock(&kept.voices).clear();
+            seats::over(serial);
         }).map_err(fallen)?;
         thread("plug-in errors").spawn(move || {
             for line in errors.into_iter().flat_map(|e| BufReader::new(e).split(b'\n').map_while(Result::ok)) {
@@ -145,14 +154,36 @@ impl Program {
 
     /// Sends a request; its answer comes by what is given back.
     pub fn send(&self, ask: &Ask) -> Result<Receiver<Answer>, Trouble> {
+        self.try_send(ask).ok_or_else(|| self.fall())
+    }
+
+    /// The same. `None`: it is over; to know why takes a moment ([`Program::fall`]).
+    pub fn try_send(&self, ask: &Ask) -> Option<Receiver<Answer>> {
         let number = self.count.fetch_add(1, Ordering::Relaxed) + 1;
         let (tx, rx) = channel();
-        lock(&self.post.asked).as_mut().map(|a| a.insert(number, tx)).ok_or(()).map_err(|()| self.fall())?;
-        let sent = {
-            let (to, room) = &mut *lock(&self.to);
-            to.as_mut().is_some_and(|to| say(to, room, number, ask).is_ok())
-        };
-        if sent { Ok(rx) } else { Err(self.fall()) }
+        lock(&self.post.asked).as_mut()?.insert(number, tx);
+        let (to, room) = &mut *lock(&self.to);
+        to.as_mut().is_some_and(|to| say(to, room, number, ask).is_ok()).then_some(rx)
+    }
+
+    /// Says something that has no answer.
+    pub fn tell(&self, ask: &Ask) {
+        let (to, room) = &mut *lock(&self.to);
+        // A program that is over is seen by those who wait for something.
+        let _ = to.as_mut().map(|to| say(to, room, 0, ask));
+    }
+
+    /// While someone opens a window, the others wait longer.
+    pub fn busy(&self, yes: bool) {
+        if yes { self.busy.fetch_add(1, Ordering::AcqRel) } else { self.busy.fetch_sub(1, Ordering::AcqRel) };
+    }
+
+    pub fn is_busy(&self) -> bool {
+        self.busy.load(Ordering::Acquire) > 0
+    }
+
+    pub fn process(&self) -> u32 {
+        lock(&self.child).id()
     }
 
     /// Waits for an answer. When it takes too long, the program is ended.
@@ -183,7 +214,7 @@ impl Program {
 
     pub fn forget(&self, voice: u32) {
         lock(&self.post.voices).remove(&voice);
-        let _ = self.send(&Ask::End { voice });
+        self.tell(&Ask::End { voice });
     }
 
     pub fn play(&self, block: &Block) -> bool {

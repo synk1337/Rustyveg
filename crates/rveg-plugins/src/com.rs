@@ -14,7 +14,8 @@ impl<V> Com<V> {
     /// # Safety
     /// `at` is null, or an object that has these functions and that nobody else will let go of.
     pub unsafe fn own(at: *mut c_void) -> Option<Com<V>> {
-        (!at.is_null()).then_some(Com(at, PhantomData))
+        // Not `then_some`: one made of nothing would be let go of.
+        (!at.is_null()).then(|| Com(at, PhantomData))
     }
 
     /// The same object by another of its interfaces.
@@ -157,5 +158,7 @@ mod tests {
         assert_eq!(Arc::strong_count(&alive), 2);
         drop(ours);
         assert_eq!(Arc::strong_count(&alive), 1);
+        // SAFETY: nothing is held.
+        assert!(unsafe { Com::<Unknown>::own(std::ptr::null_mut()) }.is_none());
     }
 }

@@ -175,3 +175,57 @@ fn the_command_line_finds_them_and_says_what_is_missing() {
     let said = command_line(&folder, &file, &out);
     assert!(said.contains("“Toy That Falls”"), "{said}");
 }
+
+/// What only the window of a plug-in changes: here half as loud. In the file, then heard.
+#[test]
+fn what_a_plug_in_keeps_goes_through_the_file_and_is_heard() {
+    let folder = begin();
+    let plain = whole(&project());
+    // Its settings, one after the other; the last one is the hidden one.
+    let hidden: Vec<u8> = [0.0f64, 0.0, 0.0, 0.0, 1.0].iter().flat_map(|v| v.to_le_bytes()).collect();
+    let both = [b"vst3".as_slice(), &(hidden.len() as u32).to_le_bytes(), &hidden].concat();
+    for (id, bytes) in [("clap:toy.gain", hidden), (vst3("Toy Gain"), both)] {
+        let mut p = project();
+        let mut fx = toy(id, &[]);
+        fx.state = Some(rveg_core::Chunk::new(bytes));
+        // On two tracks: one with a setting that says another thing than what is kept.
+        p.audio_tracks[0].fx.push(fx.clone());
+        p.audio_tracks[1].fx.push(PluginRef { params: toy(id, &[("Gain", 40.0 / 84.0)]).params, ..fx });
+        let file = folder.join(format!("kept {}.rveg", &id[..4]));
+        document::save(&p, &file).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("\"version\": 9") || text.contains("\"version\":9"), "{}", &text[..200]);
+        let q = document::load(&file).unwrap();
+        assert_eq!(q.audio_tracks, p.audio_tracks);
+        let mut wanted = project();
+        for (t, gain) in wanted.audio_tracks.iter_mut().zip([0.5, 0.05]) {
+            t.volume_db = Envelope::constant(20.0 * f32::log10(gain));
+        }
+        same(&whole(&q), &whole(&wanted), 1.0, id);
+        // One that was damaged is left out, and the project opens.
+        let k = text.find("\"state\"").unwrap() + 12;
+        let mut damaged = text.into_bytes();
+        damaged[k] = b'?';
+        std::fs::write(&file, damaged).unwrap();
+        let q = document::load(&file).unwrap();
+        assert!(q.audio_tracks[0].fx[0].state.is_none() && q.audio_tracks[1].fx[0].state.is_some());
+
+        // Changed while it plays, and taken away: it is not started again.
+        let mut p = project();
+        p.master_fx.push(toy(id, &[]));
+        let (rt, mut live) = (Runtime::for_project(&p), AudioRenderer::new());
+        let mut block = AudioBuffer::new(p.settings.channels, 512);
+        for i in 0..150usize {
+            match i {
+                50 => p.master_fx[0].state = q.audio_tracks[1].fx[0].state.clone(),
+                100 => p.master_fx[0].state = None,
+                _ => {}
+            }
+            live.render(&p, &rt, i as i64 * 512, &mut block);
+            let gain = if (50..100).contains(&i) { 0.5 } else { 1.0 };
+            let off = (0..512).fold(0.0f32, |m, k| m.max((block.channel(0)[k] - plain.channel(0)[i * 512 + k] * gain).abs()));
+            // It has a block or two to come.
+            assert!(off < 1e-3 || [50, 51, 100, 101].contains(&i), "{id}, block {i}: {off}");
+        }
+    }
+}

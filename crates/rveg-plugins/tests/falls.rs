@@ -57,3 +57,45 @@ fn someone_who_listens_never_waits_for_one_that_hangs() {
     assert!(longest < Duration::from_millis(600), "{longest:?}");
     rveg_plugins::forgive(f.info.id);
 }
+
+/// One that falls while its window is open: the window closes, and says why. It opens again.
+#[cfg(windows)]
+#[test]
+fn one_that_falls_in_its_window_closes_it() {
+    use rveg_plugins::seats::{self, News};
+    let _alone = ALONE.lock().unwrap_or_else(|e| e.into_inner());
+    begin();
+    for (k, f) in both("Toy Gain").into_iter().enumerate() {
+        rveg_plugins::forgive(f.info.id);
+        for again in [false, true] {
+            let title = format!("falls {} {again}", f.info.id);
+            let seat = seats::open(k as u64, 0, f.info.id, &Params::new(f.info.params, &ParamValues::default()), Time::ZERO, &title, 0).unwrap();
+            let end = Instant::now() + Duration::from_secs(30);
+            let hand = loop {
+                if let Some(hand) = common::hand::Hand::on(&title) {
+                    break hand;
+                }
+                assert!(Instant::now() < end, "{:?}", seats::news());
+                std::thread::sleep(Duration::from_millis(5));
+            };
+            hand.does(common::hand::FALLS, 0, [0, 0]);
+            let why = loop {
+                if let Some((n, News::Closed(why))) = seats::news().pop() {
+                    assert_eq!(n, seat);
+                    break why.unwrap();
+                }
+                assert!(Instant::now() < end);
+                std::thread::sleep(Duration::from_millis(5));
+            };
+            assert!(why.contains("crashed"), "{why}");
+        }
+        // Twice so close: it is left alone until someone asks.
+        let seat = seats::open(k as u64, 0, f.info.id, &Params::new(f.info.params, &ParamValues::default()), Time::ZERO, "no", 0).unwrap();
+        let end = Instant::now() + Duration::from_secs(30);
+        while !matches!(&seats::news()[..], [(n, News::Closed(Some(_)))] if *n == seat) {
+            assert!(Instant::now() < end);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        rveg_plugins::forgive(f.info.id);
+    }
+}

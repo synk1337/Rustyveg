@@ -1,20 +1,26 @@
 //! Plug-ins made here, for the tests: a library of each kind without any file, whose plug-ins do little, or
 //! do wrong. They go through the same doors as the others. Only with [`TOY`], and for a library named `toy`.
 
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::ffi::{CStr, c_char, c_void};
 use std::path::Path;
-use std::sync::Mutex;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use crate::clap::{self, Descriptor, Entry};
 use crate::com::Ours;
 use crate::serve::lock;
+use crate::toy_panel::{Body, Panel, at_scale};
 use crate::vst3::{self, Tuid, tuid};
 
 /// Set by the tests.
 pub const TOY: &str = "RUSTYVEG_PLUGIN_TOY";
 /// Its value for those who have no time to wait for one that hangs: it does not.
 pub const PATIENT: &str = "none hangs";
+/// The same, and their windows do things by themselves, at random.
+pub const RESTLESS: &str = "none hangs, all are restless";
 
 /// Proof that it was asked for.
 #[derive(Clone, Copy)]
@@ -30,9 +36,9 @@ enum Does {
     Gain,
     /// The same, for a sound of one channel.
     Mono,
-    /// It adds what it hears beside, which must be silence.
+    /// It adds what it hears beside, which must be silence. It has no window.
     Side,
-    /// It answers what is not a number.
+    /// It answers what is not a number. Its window does not know about large screens.
     Nonsense,
     /// It falls after a while.
     Falls,
@@ -69,6 +75,7 @@ const GAIN: u32 = 7;
 const AHEAD: u32 = 11;
 const SHAPE: u32 = 13;
 const MUTED: u32 = 17;
+/// Half as loud when it is 1; only its window changes it.
 const HIDDEN: u32 = 19;
 
 const KNOBS: [Knob; 5] = [
@@ -93,10 +100,42 @@ fn knob(id: u32) -> Option<&'static Knob> {
     KNOBS.iter().find(|k| k.id == id)
 }
 
+/// What its window does all at once.
+const PRESET: [(u32, f64); 3] = [(GAIN, -6.0), (SHAPE, 1.0), (MUTED, 0.0)];
+
+/// Its values, that all threads may read.
+#[derive(Default)]
+struct Values([AtomicU64; KNOBS.len()]);
+
+impl Values {
+    fn set(&self, id: u32, value: f64) -> bool {
+        let Some(i) = KNOBS.iter().position(|k| k.id == id) else { return false };
+        self.0[i].store(value.to_bits(), Ordering::Release);
+        true
+    }
+
+    fn get(&self, id: u32) -> f64 {
+        KNOBS.iter().position(|k| k.id == id).map_or(0.0, |i| f64::from_bits(self.0[i].load(Ordering::Acquire)))
+    }
+
+    /// What it gives to keep.
+    fn bytes(&self) -> Vec<u8> {
+        self.0.iter().flat_map(|v| v.load(Ordering::Acquire).to_le_bytes()).collect()
+    }
+
+    fn take(&self, bytes: &[u8]) -> bool {
+        let whole = bytes.len() == 8 * KNOBS.len();
+        if whole {
+            self.0.iter().zip(bytes.chunks_exact(8)).for_each(|(v, b)| v.store(u64::from_le_bytes(std::array::from_fn(|i| b[i])), Ordering::Release));
+        }
+        whole
+    }
+}
+
 /// A toy at work, whatever its kind.
 struct Core {
     does: Does,
-    values: [f64; KNOBS.len()],
+    values: Arc<Values>,
     /// By how much it was late when it was started.
     late: usize,
     behind: Vec<VecDeque<f32>>,
@@ -108,15 +147,11 @@ impl Core {
         if does == Does::Fragile {
             fall();
         }
-        Core { does, values: [0.0; KNOBS.len()], late: 0, behind: Vec::new(), heard: 0 }
-    }
-
-    fn at(&mut self, id: u32) -> Option<&mut f64> {
-        KNOBS.iter().position(|k| k.id == id).map(|i| &mut self.values[i])
+        Core { does, values: Arc::default(), late: 0, behind: Vec::new(), heard: 0 }
     }
 
     fn get(&self, id: u32) -> f64 {
-        KNOBS.iter().position(|k| k.id == id).map_or(0.0, |i| self.values[i])
+        self.values.get(id)
     }
 
     fn start(&mut self) {
@@ -146,13 +181,13 @@ impl Core {
         if self.heard > 2000 {
             match self.does {
                 Does::Falls => fall(),
-                Does::Hangs if std::env::var_os(TOY).is_none_or(|v| v != PATIENT) => loop {
+                Does::Hangs if std::env::var_os(TOY).is_none_or(|v| v != PATIENT && v != RESTLESS) => loop {
                     std::thread::sleep(std::time::Duration::from_secs(1));
                 },
                 _ => {}
             }
         }
-        let gain = 10f64.powf(self.get(GAIN) / 20.0) as f32 * [1.0, -1.0, 0.0][self.get(SHAPE) as usize % 3] * if self.get(MUTED) > 0.5 { 0.0 } else { 1.0 };
+        let gain = 10f64.powf(self.get(GAIN) / 20.0) as f32 * [1.0, -1.0, 0.0][self.get(SHAPE) as usize % 3] * if self.get(MUTED) > 0.5 { 0.0 } else { 1.0 } * (1.0 - self.get(HIDDEN) as f32 / 2.0);
         for (ch, out) in outs.iter().enumerate() {
             for i in from..to {
                 let x: f32 = ins.iter().skip(ch).step_by(outs.len()).map(|x| unsafe { *x.add(i) }).sum();
@@ -188,7 +223,26 @@ fn write_text(to: &mut [c_char], text: &[u8]) {
 struct Clap {
     plugin: clap::Plugin,
     host: *const clap::Host,
-    core: Core,
+    does: Does,
+    values: Arc<Values>,
+    core: Mutex<Core>,
+    /// What was done in its window, for the thread of the sound to tell.
+    told: Mutex<Vec<Told>>,
+    window: ClapWindow,
+}
+
+enum Told {
+    Begin(u32),
+    Value(u32, f64),
+    End(u32),
+}
+
+/// For the first thread.
+#[derive(Default)]
+struct ClapWindow {
+    scale: Cell<f64>,
+    size: Cell<[i32; 2]>,
+    panel: RefCell<Option<Panel>>,
 }
 
 /// The descriptors, whose pointers are to constants.
@@ -247,8 +301,8 @@ impl Toy {
 
 /// # Safety
 /// `plugin` was made by [`create`].
-unsafe fn made<'a>(plugin: *const clap::Plugin) -> &'a mut Clap {
-    unsafe { &mut *(*plugin).data.cast::<Clap>() }
+unsafe fn made<'a>(plugin: *const clap::Plugin) -> &'a Clap {
+    unsafe { &*(*plugin).data.cast::<Clap>() }
 }
 
 unsafe extern "C" fn create(_: *const clap::Factory, host: *const clap::Host, id: *const c_char) -> *const clap::Plugin {
@@ -260,12 +314,12 @@ unsafe extern "C" fn create(_: *const clap::Factory, host: *const clap::Host, id
         drop(unsafe { Box::from_raw((*plugin).data.cast::<Clap>()) });
     }
     unsafe extern "C" fn activate(plugin: *const clap::Plugin, _: f64, _: u32, _: u32) -> clap::Yes {
-        unsafe { made(plugin) }.core.start();
+        lock(&unsafe { made(plugin) }.core).start();
         1
     }
     unsafe extern "C" fn nothing(_: *const clap::Plugin) {}
     unsafe extern "C" fn reset(plugin: *const clap::Plugin) {
-        unsafe { made(plugin) }.core.forget();
+        lock(&unsafe { made(plugin) }.core).forget();
     }
     let Some(i) = ALL.iter().position(|a| a.1 == unsafe { CStr::from_ptr(id) }) else { return std::ptr::null() };
     let plugin = clap::Plugin {
@@ -282,7 +336,8 @@ unsafe extern "C" fn create(_: *const clap::Factory, host: *const clap::Host, id
         get_extension: Some(extension),
         on_main_thread: Some(nothing),
     };
-    let toy = Box::into_raw(Box::new(Clap { plugin, host, core: Core::new(ALL[i].0) }));
+    let core = Core::new(ALL[i].0);
+    let toy = Box::into_raw(Box::new(Clap { plugin, host, does: ALL[i].0, values: core.values.clone(), core: core.into(), told: Mutex::default(), window: ClapWindow::default() }));
     // SAFETY: just made.
     unsafe {
         (*toy).plugin.data = toy.cast();
@@ -291,8 +346,8 @@ unsafe extern "C" fn create(_: *const clap::Factory, host: *const clap::Host, id
 }
 
 /// The settings that move, up to the sample `at`.
-unsafe fn follow(toy: &mut Clap, events: *const clap::InEvents, next: &mut u32, at: u32) {
-    let was = toy.core.get(AHEAD);
+unsafe fn follow(toy: &Clap, events: *const clap::InEvents, next: &mut u32, at: u32) {
+    let was = toy.values.get(AHEAD);
     unsafe {
         let events = &*events;
         let (Some(size), Some(get)) = (events.size, events.get) else { return };
@@ -303,18 +358,36 @@ unsafe fn follow(toy: &mut Clap, events: *const clap::InEvents, next: &mut u32, 
             }
             if (*e).kind == clap::EVENT_PARAM_VALUE {
                 let e = &*e.cast::<clap::ParamValue>();
-                if let Some(v) = toy.core.at(e.param) {
-                    *v = e.value;
-                }
+                toy.values.set(e.param, e.value);
             }
             *next += 1;
         }
         // Late by another time: it has to be started again.
-        if toy.core.get(AHEAD) != was {
+        if toy.values.get(AHEAD) != was {
             if let Some(restart) = (*toy.host).request_restart {
                 restart(toy.host);
             }
         }
+    }
+}
+
+/// What was done in its window is told.
+unsafe fn tell(toy: &Clap, to: *const clap::OutEvents) {
+    let Some(push) = (unsafe { (*to).try_push }) else { return };
+    for told in lock(&toy.told).drain(..) {
+        let header = |kind, size: usize| clap::EventHeader { size: size as u32, time: 0, space: 0, kind, flags: 0 };
+        let gesture = |kind, param| {
+            let e = clap::Gesture { header: header(kind, size_of::<clap::Gesture>()), param };
+            unsafe { push(to, &e.header) }
+        };
+        match told {
+            Told::Begin(id) => gesture(clap::EVENT_GESTURE_BEGIN, id),
+            Told::End(id) => gesture(clap::EVENT_GESTURE_END, id),
+            Told::Value(param, value) => {
+                let e = clap::ParamValue { header: header(clap::EVENT_PARAM_VALUE, size_of::<clap::ParamValue>()), param, cookie: std::ptr::null_mut(), note: -1, port: -1, channel: -1, key: -1, value };
+                unsafe { push(to, &e.header) }
+            }
+        };
     }
 }
 
@@ -325,16 +398,17 @@ unsafe extern "C" fn clap_process(plugin: *const clap::Plugin, process: *const c
             (0..n as usize).flat_map(|i| (0..(*b.add(i)).channels as usize).map(move |c| *(*b.add(i)).data32.add(c))).collect()
         };
         let (ins, outs) = (channels(p.inputs, p.inputs_count), channels(p.outputs, p.outputs_count));
-        let mut next = 0;
+        let (mut next, mut core) = (0, lock(&toy.core));
+        tell(toy, p.out_events);
         for i in 0..p.frames {
             follow(toy, p.in_events, &mut next, i);
-            toy.core.play(&ins, &outs, i as usize, i as usize + 1);
+            core.play(&ins, &outs, i as usize, i as usize + 1);
         }
     }
     1
 }
 
-unsafe extern "C" fn extension(_: *const clap::Plugin, id: *const c_char) -> *const c_void {
+unsafe extern "C" fn extension(plugin: *const clap::Plugin, id: *const c_char) -> *const c_void {
     unsafe extern "C" fn count(_: *const clap::Plugin) -> u32 {
         KNOBS.len() as u32
     }
@@ -349,7 +423,8 @@ unsafe extern "C" fn extension(_: *const clap::Plugin, id: *const c_char) -> *co
         1
     }
     unsafe extern "C" fn value(plugin: *const clap::Plugin, id: u32, to: *mut f64) -> clap::Yes {
-        unsafe { made(plugin).core.at(id).map(|v| to.write(*v)) }.is_some().into()
+        unsafe { to.write(made(plugin).values.get(id)) };
+        knob(id).is_some().into()
     }
     unsafe extern "C" fn to_text(_: *const clap::Plugin, id: u32, value: f64, to: *mut c_char, size: u32) -> clap::Yes {
         let Some(k) = knob(id) else { return 0 };
@@ -362,23 +437,44 @@ unsafe extern "C" fn extension(_: *const clap::Plugin, id: *const c_char) -> *co
         let number = text.trim_end_matches("dB").trim().parse::<f64>();
         number.map(|n| unsafe { to.write(n) }).is_ok().into()
     }
-    unsafe extern "C" fn flush(plugin: *const clap::Plugin, events: *const clap::InEvents, _: *const clap::OutEvents) {
-        unsafe { follow(made(plugin), events, &mut 0, u32::MAX) };
+    unsafe extern "C" fn flush(plugin: *const clap::Plugin, events: *const clap::InEvents, to: *const clap::OutEvents) {
+        unsafe {
+            follow(made(plugin), events, &mut 0, u32::MAX);
+            tell(made(plugin), to);
+        }
     }
     unsafe extern "C" fn ports(plugin: *const clap::Plugin, input: clap::Yes) -> u32 {
-        unsafe { made(plugin) }.core.sizes(input != 0).len() as u32
+        lock(&unsafe { made(plugin) }.core).sizes(input != 0).len() as u32
     }
     unsafe extern "C" fn port(plugin: *const clap::Plugin, i: u32, input: clap::Yes, to: *mut clap::PortInfo) -> clap::Yes {
         let to = unsafe { &mut *to };
         to.id = i;
-        to.channels = unsafe { made(plugin) }.core.sizes(input != 0)[i as usize] as u32;
+        to.channels = lock(&unsafe { made(plugin) }.core).sizes(input != 0)[i as usize] as u32;
         to.flags = if i == 0 { clap::MAIN_PORT } else { 0 };
         to.in_place = clap::INVALID;
         1
     }
     unsafe extern "C" fn late(plugin: *const clap::Plugin) -> u32 {
-        unsafe { made(plugin) }.core.late as u32
+        lock(&unsafe { made(plugin) }.core).late as u32
     }
+    unsafe extern "C" fn save(plugin: *const clap::Plugin, to: *const clap::OutStream) -> clap::Yes {
+        // In small pieces, as some do.
+        let bytes = unsafe { made(plugin) }.values.bytes();
+        bytes.chunks(7).all(|b| unsafe { (*to).write.is_some_and(|f| f(to, b.as_ptr().cast(), b.len() as u64) == b.len() as i64) }).into()
+    }
+    unsafe extern "C" fn load(plugin: *const clap::Plugin, from: *const clap::InStream) -> clap::Yes {
+        let mut bytes = Vec::new();
+        loop {
+            let mut some = [0u8; 9];
+            match unsafe { (*from).read.map_or(-1, |f| f(from, some.as_mut_ptr().cast(), 9)) } {
+                0 => break,
+                n if n > 0 => bytes.extend(&some[..n as usize]),
+                _ => return 0,
+            }
+        }
+        unsafe { made(plugin) }.values.take(&bytes).into()
+    }
+    static STATE: clap::PluginState = clap::PluginState { save: Some(save), load: Some(load) };
     static PARAMS: clap::PluginParams = clap::PluginParams { count: Some(count), info: Some(info), value: Some(value), to_text: Some(to_text), from_text: Some(from_text), flush: Some(flush) };
     static PORTS: clap::PluginPorts = clap::PluginPorts { count: Some(ports), get: Some(port) };
     static LATE: clap::PluginLatency = clap::PluginLatency { get: Some(late) };
@@ -386,7 +482,154 @@ unsafe extern "C" fn extension(_: *const clap::Plugin, id: *const c_char) -> *co
         id if id == clap::PARAMS => std::ptr::from_ref(&PARAMS).cast(),
         id if id == clap::AUDIO_PORTS => std::ptr::from_ref(&PORTS).cast(),
         id if id == clap::LATENCY => std::ptr::from_ref(&LATE).cast(),
+        id if id == clap::STATE => std::ptr::from_ref(&STATE).cast(),
+        id if id == clap::GUI && unsafe { made(plugin) }.does != Does::Side => std::ptr::from_ref(&CLAP_WINDOW).cast(),
         _ => std::ptr::null(),
+    }
+}
+
+static CLAP_WINDOW: clap::PluginGui = {
+    use clap::{Plugin, Yes};
+    unsafe extern "C" fn can(_: *const Plugin, api: *const c_char, floats: Yes) -> Yes {
+        (floats == 0 && unsafe { CStr::from_ptr(api) } == clap::WIN32).into()
+    }
+    unsafe extern "C" fn create(plugin: *const Plugin, _: *const c_char, _: Yes) -> Yes {
+        let w = &unsafe { made(plugin) }.window;
+        w.scale.set(1.0);
+        w.size.set(at_scale(1.0));
+        1
+    }
+    unsafe extern "C" fn destroy(plugin: *const Plugin) {
+        drop(unsafe { made(plugin) }.window.panel.take());
+    }
+    unsafe extern "C" fn scale(plugin: *const Plugin, scale: f64) -> Yes {
+        let toy = unsafe { made(plugin) };
+        let knows = toy.does != Does::Nonsense;
+        if knows {
+            toy.window.scale.set(scale);
+            toy.window.size.set(at_scale(scale));
+        }
+        knows.into()
+    }
+    unsafe extern "C" fn size(plugin: *const Plugin, w: *mut u32, h: *mut u32) -> Yes {
+        let [a, b] = unsafe { made(plugin) }.window.size.get();
+        unsafe {
+            w.write(a as u32);
+            h.write(b as u32);
+        }
+        1
+    }
+    unsafe extern "C" fn yes(_: *const Plugin) -> Yes {
+        1
+    }
+    /// By steps of 10, and not too small.
+    unsafe extern "C" fn adjust(_: *const Plugin, w: *mut u32, h: *mut u32) -> Yes {
+        unsafe {
+            *w = (*w / 10 * 10).max(100);
+            *h = (*h / 10 * 10).max(50);
+        }
+        1
+    }
+    unsafe extern "C" fn set_size(plugin: *const Plugin, w: u32, h: u32) -> Yes {
+        let window = &unsafe { made(plugin) }.window;
+        window.size.set([w as i32, h as i32]);
+        window.panel.borrow().iter().for_each(|p| p.resize([w as i32, h as i32]));
+        1
+    }
+    unsafe extern "C" fn set_parent(plugin: *const Plugin, parent: *const clap::Window) -> Yes {
+        let toy = unsafe { made(plugin) };
+        let panel = Panel::open(unsafe { (*parent).at } as isize, toy.window.size.get(), Rc::new(ClapBody(plugin)));
+        let yes = panel.is_some();
+        *toy.window.panel.borrow_mut() = panel;
+        yes.into()
+    }
+    clap::PluginGui {
+        is_api_supported: Some(can),
+        get_preferred_api: None,
+        create: Some(create),
+        destroy: Some(destroy),
+        set_scale: Some(scale),
+        get_size: Some(size),
+        can_resize: Some(yes),
+        get_resize_hints: None,
+        adjust_size: Some(adjust),
+        set_size: Some(set_size),
+        set_parent: Some(set_parent),
+        set_transient: None,
+        suggest_title: None,
+        show: Some(yes),
+        hide: Some(yes),
+    }
+};
+
+/// The window, which goes before its plug-in.
+struct ClapBody(*const clap::Plugin);
+
+impl ClapBody {
+    fn tell(&self, told: Told) {
+        let toy = unsafe { made(self.0) };
+        if let Told::Value(id, value) = told {
+            toy.values.set(id, value);
+        }
+        lock(&toy.told).push(told);
+        if let Some(host) = self.host::<clap::HostParams>(clap::PARAMS) {
+            host.request_flush.iter().for_each(|f| unsafe { f(toy.host) });
+        }
+    }
+
+    fn host<T>(&self, id: &CStr) -> Option<&'static T> {
+        unsafe {
+            let host = made(self.0).host;
+            (*host).get_extension.and_then(|f| f(host, id.as_ptr()).cast::<T>().as_ref())
+        }
+    }
+}
+
+impl Body for ClapBody {
+    fn begin(&self) {
+        self.tell(Told::Begin(GAIN));
+    }
+
+    fn moved(&self, to: f64) {
+        self.tell(Told::Value(GAIN, plain(&KNOBS[0], to)));
+    }
+
+    fn end(&self) {
+        self.tell(Told::End(GAIN));
+    }
+
+    fn hidden(&self) {
+        let toy = unsafe { made(self.0) };
+        toy.values.set(HIDDEN, 1.0 - toy.values.get(HIDDEN));
+        if let Some(f) = self.host::<clap::HostChanged>(clap::STATE).and_then(|h| h.changed) {
+            unsafe { f(toy.host) };
+        }
+    }
+
+    fn preset(&self) {
+        let toy = unsafe { made(self.0) };
+        PRESET.iter().for_each(|(id, v)| assert!(toy.values.set(*id, *v)));
+        if let Some(f) = self.host::<clap::HostParams>(clap::PARAMS).and_then(|h| h.rescan) {
+            unsafe { f(toy.host, clap::RESCAN_VALUES) };
+        }
+    }
+
+    fn grow(&self, [w, h]: [i32; 2]) {
+        let toy = unsafe { made(self.0) };
+        if let Some(f) = self.host::<clap::HostGui>(clap::GUI).and_then(|h| h.request_resize) {
+            if unsafe { f(toy.host, w as u32, h as u32) } != 0 {
+                toy.window.size.set([w, h]);
+                toy.window.panel.borrow().iter().for_each(|p| p.resize([w, h]));
+            }
+        }
+    }
+
+    fn level(&self) -> f64 {
+        normal(&KNOBS[0], unsafe { made(self.0) }.values.get(GAIN))
+    }
+
+    fn fall(&self) {
+        fall();
     }
 }
 
@@ -411,6 +654,9 @@ struct Desk {
     values: [f64; KNOBS.len()],
     /// Whom it tells that it has to be started again.
     host: *mut c_void,
+    i: usize,
+    /// Its window, while it is there: it shows the values.
+    view: *mut c_void,
 }
 
 impl Toy {
@@ -451,7 +697,7 @@ impl Toy {
                     return vst3::OK;
                 }
                 if unsafe { *id } == class(i, true) {
-                    let desk = Desk { values: std::array::from_fn(|k| normal(&KNOBS[k], 0.0)), host: std::ptr::null_mut() };
+                    let desk = Desk { values: std::array::from_fn(|k| normal(&KNOBS[k], 0.0)), host: std::ptr::null_mut(), i, view: std::ptr::null_mut() };
                     unsafe { to.write(Ours::held(&CONTROLLER, &[vst3::CONTROLLER, vst3::PLUGIN_BASE], Mutex::new(desk)).give()) };
                     return vst3::OK;
                 }
@@ -479,6 +725,21 @@ unsafe extern "system" fn ok(_: *mut c_void) -> i32 {
 
 unsafe extern "system" fn ok_with(_: *mut c_void, _: *mut c_void) -> i32 {
     vst3::OK
+}
+
+/// All that a stream has.
+unsafe fn read(from: *mut c_void) -> Vec<u8> {
+    let (mut all, mut some, mut n) = (Vec::new(), [0u8; 9], 0);
+    let f = unsafe { &**from.cast::<*const vst3::Stream>() };
+    while unsafe { (f.read)(from, some.as_mut_ptr().cast(), 9, &mut n) } == vst3::OK && n > 0 {
+        all.extend(&some[..n as usize]);
+    }
+    all
+}
+
+unsafe fn write(to: *mut c_void, bytes: &[u8]) -> i32 {
+    let f = unsafe { &**to.cast::<*const vst3::Stream>() };
+    unsafe { (f.write)(to, bytes.as_ptr().cast_mut().cast(), bytes.len() as i32, std::ptr::null_mut()) }
 }
 
 static COMPONENT: vst3::Component = {
@@ -520,6 +781,14 @@ static COMPONENT: vst3::Component = {
         }
         vst3::OK
     }
+    unsafe extern "system" fn set_state(at: *mut c_void, from: *mut c_void) -> i32 {
+        let bytes = unsafe { read(from) };
+        if lock(&unsafe { Sound::inside(at) }.core).values.take(&bytes) { vst3::OK } else { vst3::FALSE }
+    }
+    unsafe extern "system" fn get_state(at: *mut c_void, to: *mut c_void) -> i32 {
+        let bytes = lock(&unsafe { Sound::inside(at) }.core).values.bytes();
+        unsafe { write(to, &bytes) }
+    }
     vst3::Component {
         base: vst3::Base { unknown: vst3::Unknown { query, ..Sound::UNKNOWN }, initialize: ok_with, terminate: ok },
         controller_class: settings,
@@ -529,8 +798,8 @@ static COMPONENT: vst3::Component = {
         routing_info: route,
         activate_bus,
         set_active: active,
-        set_state: ok_with,
-        get_state: ok_with,
+        set_state,
+        get_state,
     }
 };
 
@@ -579,8 +848,8 @@ static PROCESSOR: vst3::Processor = {
             let (ins, outs) = (channels(d.inputs, d.inputs_count), channels(d.outputs, d.outputs_count));
             for i in 0..=d.frames {
                 for (_, id, value) in moves.iter().filter(|m| m.0 == i) {
-                    if let (Some(k), Some(v)) = (knob(*id), core.at(*id)) {
-                        *v = plain(k, *value);
+                    if let Some(k) = knob(*id) {
+                        core.values.set(*id, plain(k, *value));
                     }
                 }
                 if i < d.frames {
@@ -632,8 +901,11 @@ static CONTROLLER: vst3::Controller = {
     unsafe extern "system" fn set(at: *mut c_void, id: u32, value: f64) -> i32 {
         let Some(i) = place(id) else { return vst3::INVALID };
         let mut desk = lock(unsafe { Made::inside(at) });
-        let (was, host) = (std::mem::replace(&mut desk.values[i], value), desk.host);
+        let (was, host, view) = (std::mem::replace(&mut desk.values[i], value), desk.host, desk.view);
         drop(desk);
+        if !view.is_null() {
+            unsafe { View::inside(view) }.panel.borrow().iter().for_each(|p| p.draw());
+        }
         if id == AHEAD && was != value && !host.is_null() {
             unsafe { ((**host.cast::<*const vst3::Handler>()).restart)(host, vst3::LATENCY_CHANGED) };
         }
@@ -643,12 +915,27 @@ static CONTROLLER: vst3::Controller = {
         lock(unsafe { Made::inside(at) }).host = host;
         vst3::OK
     }
-    unsafe extern "system" fn view(_: *mut c_void, _: *const c_char) -> *mut c_void {
-        std::ptr::null_mut()
+    unsafe extern "system" fn view(at: *mut c_void, _: *const c_char) -> *mut c_void {
+        let mut desk = lock(unsafe { Made::inside(at) });
+        if ALL[desk.i].0 == Does::Side {
+            return std::ptr::null_mut();
+        }
+        let window = Vst3Window { desk: at, frame: Cell::new(std::ptr::null_mut()), size: Cell::new(at_scale(1.0)), panel: RefCell::default() };
+        desk.view = View::held(&VIEW, &[vst3::PLUG_VIEW], window).give();
+        desk.view
+    }
+    /// Those of the other half: its own values are the same.
+    unsafe extern "system" fn follow(at: *mut c_void, from: *mut c_void) -> i32 {
+        let values = Values::default();
+        if !values.take(&unsafe { read(from) }) {
+            return vst3::FALSE;
+        }
+        lock(unsafe { Made::inside(at) }).values = std::array::from_fn(|i| normal(&KNOBS[i], values.get(KNOBS[i].id)));
+        vst3::OK
     }
     vst3::Controller {
         base: vst3::Base { unknown: Made::UNKNOWN, initialize: ok_with, terminate: ok },
-        set_component_state: ok_with,
+        set_component_state: follow,
         set_state: ok_with,
         get_state: ok_with,
         count,
@@ -663,6 +950,191 @@ static CONTROLLER: vst3::Controller = {
         create_view: view,
     }
 };
+
+/// Its window, which goes before the half with the settings.
+struct Vst3Window {
+    desk: *mut c_void,
+    frame: Cell<*mut c_void>,
+    size: Cell<[i32; 2]>,
+    panel: RefCell<Option<Panel>>,
+}
+
+type View = Ours<vst3::PlugView, Vst3Window>;
+type Scale = Ours<vst3::ContentScale, ViewAt>;
+
+/// The other interface of a window, on the same one.
+struct ViewAt(*mut c_void);
+
+static VIEW: vst3::PlugView = {
+    use vst3::ViewRect;
+    unsafe extern "system" fn query(at: *mut c_void, id: *const Tuid, to: *mut *mut c_void) -> i32 {
+        unsafe extern "system" fn scale(at: *mut c_void, scale: f32) -> i32 {
+            let w = unsafe { View::inside(Scale::inside(at).0) };
+            if unsafe { w.desk() }.does() == Does::Nonsense {
+                return vst3::FALSE;
+            }
+            w.size.set(at_scale(scale.into()));
+            vst3::OK
+        }
+        static SCALE: vst3::ContentScale = vst3::ContentScale { unknown: Scale::UNKNOWN, set_scale: scale };
+        unsafe {
+            if *id == vst3::CONTENT_SCALE {
+                to.write(Scale::held(&SCALE, &[vst3::CONTENT_SCALE], ViewAt(at)).give());
+                return vst3::OK;
+            }
+            (View::UNKNOWN.query)(at, id, to)
+        }
+    }
+    unsafe extern "system" fn can(_: *mut c_void, place: *const c_char) -> i32 {
+        if unsafe { CStr::from_ptr(place) } == vst3::HWND { vst3::OK } else { vst3::FALSE }
+    }
+    unsafe extern "system" fn attached(at: *mut c_void, parent: *mut c_void, _: *const c_char) -> i32 {
+        let w = unsafe { View::inside(at) };
+        *w.panel.borrow_mut() = Panel::open(parent as isize, w.size.get(), Rc::new(Vst3Body(at)));
+        if w.panel.borrow().is_some() { vst3::OK } else { vst3::FALSE }
+    }
+    unsafe extern "system" fn removed(at: *mut c_void) -> i32 {
+        let w = unsafe { View::inside(at) };
+        drop(w.panel.take());
+        unsafe { w.desk() }.0.view = std::ptr::null_mut();
+        vst3::OK
+    }
+    unsafe extern "system" fn wheel(_: *mut c_void, _: f32) -> i32 {
+        vst3::FALSE
+    }
+    unsafe extern "system" fn key(_: *mut c_void, _: u16, _: i16, _: i16) -> i32 {
+        vst3::FALSE
+    }
+    unsafe extern "system" fn size(at: *mut c_void, to: *mut ViewRect) -> i32 {
+        let [right, bottom] = unsafe { View::inside(at) }.size.get();
+        unsafe { to.write(ViewRect { left: 0, top: 0, right, bottom }) };
+        vst3::OK
+    }
+    unsafe extern "system" fn on_size(at: *mut c_void, to: *mut ViewRect) -> i32 {
+        let (w, r) = unsafe { (View::inside(at), *to) };
+        w.size.set([r.right - r.left, r.bottom - r.top]);
+        w.panel.borrow().iter().for_each(|p| p.resize(w.size.get()));
+        vst3::OK
+    }
+    unsafe extern "system" fn focus(_: *mut c_void, _: u8) -> i32 {
+        vst3::OK
+    }
+    unsafe extern "system" fn frame(at: *mut c_void, frame: *mut c_void) -> i32 {
+        unsafe { View::inside(at) }.frame.set(frame);
+        vst3::OK
+    }
+    /// By steps of 10, and not too small.
+    unsafe extern "system" fn check(_: *mut c_void, to: *mut ViewRect) -> i32 {
+        let r = unsafe { &mut *to };
+        r.right = r.left + ((r.right - r.left) / 10 * 10).max(100);
+        r.bottom = r.top + ((r.bottom - r.top) / 10 * 10).max(50);
+        vst3::OK
+    }
+    vst3::PlugView {
+        unknown: vst3::Unknown { query, ..View::UNKNOWN },
+        is_supported: can,
+        attached,
+        removed,
+        on_wheel: wheel,
+        on_key_down: key,
+        on_key_up: key,
+        size,
+        on_size,
+        on_focus: focus,
+        set_frame: frame,
+        can_resize: ok,
+        check_size: check,
+    }
+};
+
+/// The half with the settings, held for a moment.
+struct AtDesk<'a>(std::sync::MutexGuard<'a, Desk>);
+
+impl AtDesk<'_> {
+    fn does(&self) -> Does {
+        ALL[self.0.i].0
+    }
+}
+
+impl Vst3Window {
+    /// # Safety
+    /// The half with the settings is still there.
+    unsafe fn desk(&self) -> AtDesk<'_> {
+        AtDesk(lock(unsafe { Ours::<vst3::Controller, Mutex<Desk>>::inside(self.desk) }))
+    }
+}
+
+/// What is done in the window at this address.
+struct Vst3Body(*mut c_void);
+
+impl Vst3Body {
+    fn window(&self) -> &Vst3Window {
+        unsafe { View::inside(self.0) }
+    }
+
+    /// Something for the host.
+    fn tell<R>(&self, f: impl FnOnce(&vst3::Handler, *mut c_void) -> R) {
+        let host = unsafe { self.window().desk() }.0.host;
+        if !host.is_null() {
+            f(unsafe { &**host.cast::<*const vst3::Handler>() }, host);
+        }
+    }
+
+    fn change(&self, id: u32, value: f64) {
+        if let Some(i) = KNOBS.iter().position(|k| k.id == id) {
+            unsafe { self.window().desk() }.0.values[i] = value;
+        }
+        self.tell(|f, host| unsafe { (f.perform_edit)(host, id, value) });
+    }
+}
+
+impl Body for Vst3Body {
+    fn begin(&self) {
+        self.tell(|f, host| unsafe { (f.begin_edit)(host, GAIN) });
+    }
+
+    fn moved(&self, to: f64) {
+        self.change(GAIN, to);
+    }
+
+    fn end(&self) {
+        self.tell(|f, host| unsafe { (f.end_edit)(host, GAIN) });
+    }
+
+    fn hidden(&self) {
+        let now = unsafe { self.window().desk() }.0.values[KNOBS.len() - 1];
+        self.change(HIDDEN, 1.0 - now);
+        self.tell(|f, host| unsafe {
+            let mut more = std::ptr::null_mut();
+            if (f.unknown.query)(host, &vst3::HANDLER_2, &mut more) == vst3::OK {
+                let more = crate::com::Com::<vst3::Handler2>::own(more).unwrap();
+                (more.f().set_dirty)(more.at(), 1);
+            }
+        });
+    }
+
+    fn preset(&self) {
+        for (id, value) in PRESET {
+            self.change(id, knob(id).map_or(0.0, |k| normal(k, value)));
+        }
+        self.tell(|f, host| unsafe { (f.restart)(host, vst3::VALUES_CHANGED) });
+    }
+
+    fn grow(&self, [right, bottom]: [i32; 2]) {
+        let frame = self.window().frame.get();
+        if !frame.is_null() {
+            unsafe { ((**frame.cast::<*const vst3::PlugFrame>()).resize_view)(frame, self.0, &mut vst3::ViewRect { left: 0, top: 0, right, bottom }) };
+        }
+    }
+
+    fn level(&self) -> f64 {
+        unsafe { self.window().desk() }.0.values[0]
+    }
+
+    fn fall(&self) {
+        fall();
+    }
+}
 
 #[cfg(test)]
 mod tests {

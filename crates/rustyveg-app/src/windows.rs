@@ -151,6 +151,11 @@ pub fn other_screens(ctx: &Context) -> Vec<(Beside, Screen)> {
     others(&os::screens(), [c.x as i32, c.y as i32])
 }
 
+/// The editor closes: its windows go at once, whatever it still has to end.
+pub fn leave() {
+    os::visible().into_iter().for_each(os::hide);
+}
+
 /// A window of the system, once it is found.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Handle(isize);
@@ -163,6 +168,11 @@ impl Handle {
             Ok(RawWindowHandle::Win32(h)) => Handle(h.hwnd.get()),
             _ => Handle(0),
         }
+    }
+
+    /// Its number for the system; 0: there is none.
+    pub fn raw(self) -> isize {
+        self.0
     }
 
     /// The one just made with this title, that is none of `known`.
@@ -496,6 +506,7 @@ mod os {
         fn GetWindowPlacement(window: Hwnd, placement: *mut Placement) -> i32;
         fn IsIconic(window: Hwnd) -> i32;
         fn IsZoomed(window: Hwnd) -> i32;
+        fn IsWindowVisible(window: Hwnd) -> i32;
         fn CallWindowProcW(proc: isize, window: Hwnd, message: u32, w: usize, l: isize) -> isize;
         fn SetWindowPos(window: Hwnd, after: Hwnd, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
         fn SetForegroundWindow(window: Hwnd) -> i32;
@@ -509,8 +520,8 @@ mod os {
         safe fn GetCurrentThreadId() -> u32;
     }
 
-    /// The windows of the interface with this title.
-    pub fn titled(title: &str) -> Vec<isize> {
+    /// The windows of the interface.
+    fn all() -> Vec<isize> {
         unsafe extern "system" fn each(window: Hwnd, found: isize) -> i32 {
             // SAFETY: `found` is the list given to EnumThreadWindows below.
             unsafe { &mut *(found as *mut Vec<isize>) }.push(window as isize);
@@ -519,6 +530,24 @@ mod os {
         let mut found: Vec<isize> = Vec::new();
         // SAFETY: `found` outlives the enumeration, which calls `each` before returning.
         unsafe { EnumThreadWindows(GetCurrentThreadId(), each, &mut found as *mut _ as isize) };
+        found
+    }
+
+    /// Those that are seen.
+    pub fn visible() -> Vec<isize> {
+        // SAFETY: a window handle given by Windows.
+        all().into_iter().filter(|w| unsafe { IsWindowVisible(*w as Hwnd) } != 0).collect()
+    }
+
+    pub fn hide(window: isize) {
+        const HIDDEN: i32 = 0;
+        // SAFETY: a window that is gone is an error, not a fault.
+        unsafe { ShowWindow(window as Hwnd, HIDDEN) };
+    }
+
+    /// Those with this title.
+    pub fn titled(title: &str) -> Vec<isize> {
+        let mut found = all();
         found.retain(|w| {
             let mut text = [0u16; 256];
             // SAFETY: a window handle given by Windows, and a buffer of the length given.
@@ -639,6 +668,12 @@ mod os {
     pub fn put(_window: isize, _rect: [i32; 4]) {}
 
     pub fn slide(_window: isize, _x: i32, _y: i32) {}
+
+    pub fn visible() -> Vec<isize> {
+        Vec::new()
+    }
+
+    pub fn hide(_window: isize) {}
 
     pub fn raise(_window: isize) {}
 

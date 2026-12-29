@@ -1,16 +1,20 @@
 //! A host of CLAP plug-ins ([`crate::clap`]).
 
 use std::ffi::{CStr, CString, c_char, c_void};
+use std::cell::Cell;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
 use crate::clap::*;
+use crate::hands::Hands;
 use crate::serve::{self, Player, State, lock, without_tiny_numbers};
 use crate::toy::Toy;
-use crate::wire::{Block, Card, Change, Setting, Sound};
+use crate::window::{self, Face, NO_WINDOW};
+use crate::wire::{Block, Card, Change, MOST_KEPT, Setting, Sound};
 use crate::wiring::{MOST, Side, give, take};
 
 pub struct Library {
@@ -60,7 +64,7 @@ unsafe fn card(d: *const Descriptor) -> Option<Card> {
                 false => kinds.push(text(*d.features.add(i))),
             }
         }
-        Some(Card { key: text(d.id), name: text(d.name), vendor: text(d.vendor), version: text(d.plugin_version), kinds, settings: Vec::new() })
+        Some(Card { key: text(d.id), name: text(d.name), vendor: text(d.vendor), version: text(d.plugin_version), kinds, ..Card::default() })
     }
 }
 
@@ -87,6 +91,15 @@ struct Asked {
     callback: AtomicBool,
     timers: Mutex<Vec<Timer>>,
     next_timer: AtomicU32,
+    /// It has values to tell, and no sound to tell them with.
+    flush: AtomicBool,
+    hands: Arc<Hands>,
+    /// The frame of its window, while it is open.
+    frame: AtomicIsize,
+    /// The size that it asked for from another thread.
+    size: Mutex<Option<[i32; 2]>>,
+    /// It closed its window, or asks for it.
+    gone: AtomicBool,
 }
 
 struct Timer {
@@ -105,7 +118,38 @@ unsafe fn asked<'a>(host: *const Host) -> &'a Asked {
 
 unsafe extern "C" fn host_extension(_: *const Host, id: *const c_char) -> *const c_void {
     unsafe extern "C" fn nothing(_: *const Host) {}
-    unsafe extern "C" fn rescan(_: *const Host, _: u32) {}
+    unsafe extern "C" fn rescan(host: *const Host, what: u32) {
+        if what & RESCAN_VALUES != 0 {
+            unsafe { asked(host) }.hands.dirty();
+        }
+    }
+    unsafe extern "C" fn dirty(host: *const Host) {
+        unsafe { asked(host) }.hands.dirty();
+    }
+    unsafe extern "C" fn flush(host: *const Host) {
+        unsafe { asked(host) }.flush.store(true, Ordering::Release);
+    }
+    unsafe extern "C" fn resize(host: *const Host, w: u32, h: u32) -> Yes {
+        let asked = unsafe { asked(host) };
+        let (frame, size) = (asked.frame.load(Ordering::Acquire), [w.min(1 << 20) as i32, h.min(1 << 20) as i32]);
+        if asked.first == std::thread::current().id() {
+            // Before it is in the frame, its size will be asked for.
+            return (frame == 0 || window::resize(frame, size)).into();
+        }
+        *lock(&asked.size) = Some(size);
+        1
+    }
+    unsafe extern "C" fn show(host: *const Host) -> Yes {
+        (unsafe { asked(host) }.frame.load(Ordering::Acquire) != 0).into()
+    }
+    unsafe extern "C" fn hide(host: *const Host) -> Yes {
+        unsafe { asked(host) }.gone.store(true, Ordering::Release);
+        1
+    }
+    unsafe extern "C" fn closed(host: *const Host, _: Yes) {
+        unsafe { asked(host) }.gone.store(true, Ordering::Release);
+    }
+    unsafe extern "C" fn ports_changed(_: *const Host, _: u32) {}
     unsafe extern "C" fn clear(_: *const Host, _: u32, _: u32) {}
     unsafe extern "C" fn no(_: *const Host, _: u32) -> Yes {
         0
@@ -136,10 +180,12 @@ unsafe extern "C" fn host_extension(_: *const Host, id: *const c_char) -> *const
         lock(&unsafe { asked(host) }.timers).retain(|t| t.id != id);
         1
     }
-    static PARAMS_OF_HOST: HostParams = HostParams { rescan: Some(rescan), clear: Some(clear), request_flush: Some(nothing) };
-    static PORTS: HostPorts = HostPorts { is_rescan_supported: Some(no), rescan: Some(rescan) };
+    static PARAMS_OF_HOST: HostParams = HostParams { rescan: Some(rescan), clear: Some(clear), request_flush: Some(flush) };
+    static PORTS: HostPorts = HostPorts { is_rescan_supported: Some(no), rescan: Some(ports_changed) };
     static LATE: HostChanged = HostChanged { changed: Some(restart) };
-    static CHANGED: HostChanged = HostChanged { changed: Some(nothing) };
+    static TAILS: HostChanged = HostChanged { changed: Some(nothing) };
+    static STATES: HostChanged = HostChanged { changed: Some(dirty) };
+    static WINDOWS: HostGui = HostGui { resize_hints_changed: Some(nothing), request_resize: Some(resize), request_show: Some(show), request_hide: Some(hide), closed: Some(closed) };
     static THREADS: HostThreads = HostThreads { is_main: Some(is_first), is_audio: Some(is_playing) };
     static LOGS: HostLog = HostLog { log: Some(log) };
     static TIMERS: HostTimer = HostTimer { register: Some(register), unregister: Some(unregister) };
@@ -154,7 +200,9 @@ unsafe extern "C" fn host_extension(_: *const Host, id: *const c_char) -> *const
         _ if id == PARAMS => at(&PARAMS_OF_HOST),
         _ if id == AUDIO_PORTS => at(&PORTS),
         _ if id == LATENCY => at(&LATE),
-        _ if id == STATE || id == TAIL => at(&CHANGED),
+        _ if id == STATE => at(&STATES),
+        _ if id == TAIL => at(&TAILS),
+        _ if id == GUI => at(&WINDOWS),
         _ if id == THREAD_CHECK => at(&THREADS),
         _ if id == LOG => at(&LOGS),
         _ if id == TIMER => at(&TIMERS),
@@ -208,6 +256,11 @@ impl Plugin {
             callback: AtomicBool::new(false),
             timers: Mutex::default(),
             next_timer: AtomicU32::new(0),
+            flush: AtomicBool::new(false),
+            hands: Arc::default(),
+            frame: AtomicIsize::new(0),
+            size: Mutex::default(),
+            gone: AtomicBool::new(false),
         });
         let host = Box::new(Host {
             version: VERSION,
@@ -253,6 +306,19 @@ impl Plugin {
             let mut info: Box<ParamInfo> = Box::new(std::mem::zeroed());
             ((*params).info?(at, i, &mut *info) != 0).then_some(info)
         })
+    }
+
+    /// Its settings that are for people.
+    fn open_infos(&self) -> impl Iterator<Item = Box<ParamInfo>> + '_ {
+        self.infos().filter(|i| i.flags & (HIDDEN | READ_ONLY | BYPASS) == 0)
+    }
+
+    /// Whether it has a window for a frame of ours, or one of its own (`true`). `None`: it has none.
+    fn floats(&self) -> Option<bool> {
+        let gui: *const PluginGui = self.extension(GUI);
+        // SAFETY: on the first thread; a word that stays.
+        let can = |floats: bool| unsafe { gui.as_ref().and_then(|g| g.is_api_supported).is_some_and(|f| f(self.at.0, WIN32.as_ptr(), floats.into()) != 0) };
+        [false, true].into_iter().find(|floats| can(*floats))
     }
 
     /// The sizes of its inputs and of its outputs, and which ones are the main ones.
@@ -309,7 +375,7 @@ impl serve::Plugin for Plugin {
     fn describe(&self) -> Card {
         // SAFETY: a plug-in keeps its descriptor.
         let mut card = unsafe { card((*self.at.0).descriptor) }.unwrap_or_default();
-        for i in self.infos().filter(|i| i.flags & (HIDDEN | READ_ONLY | BYPASS) == 0) {
+        for i in self.open_infos() {
             let mut value = i.default;
             // What it is worth when nothing is said is what counts, and is not always what it announces.
             // SAFETY: on the first thread; room for a number.
@@ -327,6 +393,7 @@ impl serve::Plugin for Plugin {
                 choices: Vec::new(),
             });
         }
+        card.window = self.floats().is_some();
         card
     }
 
@@ -356,13 +423,16 @@ impl serve::Plugin for Plugin {
 
     fn start(&mut self, sound: Sound, only: Option<usize>, values: &[(u32, f64)]) -> Result<Box<dyn Player>, String> {
         let [ins, outs] = self.sizes.clone().ok_or("it has no sound")?;
+        // The voice before this one left it as it was.
+        self.deactivate();
+        self.state.broken.store(false, Ordering::Release);
         self.rate = Some(sound.rate.into());
         // Its values before its start: it must not go from its own to these at the first moment.
         let events: Vec<ParamValue> = values.iter().map(|&(setting, value)| event(&Change { at: 0, setting, value })).collect();
         // SAFETY: on the first thread, while it is not active.
         unsafe {
             if let Some(flush) = self.params.as_ref().and_then(|p| p.flush) {
-                flush(self.at.0, &in_events(&events), &OUT_EVENTS.0);
+                flush(self.at.0, &in_events(&events), &out_events(&self.asked.hands));
             }
         }
         self.activate()?;
@@ -370,6 +440,7 @@ impl serve::Plugin for Plugin {
         let (ins, outs) = (Side::new(ins.0, ins.1)?, Side::new(outs.0, outs.1)?);
         Ok(Box::new(ClapPlayer {
             at: self.at,
+            params: self.params,
             asked: self.asked.clone(),
             state: self.state.clone(),
             buffers: (buffers(&ins), buffers(&outs)),
@@ -394,30 +465,196 @@ impl serve::Plugin for Plugin {
     }
 
     fn tend(&mut self) -> bool {
-        // SAFETY: on the first thread. A timer may take itself away, or add another: the list is free meanwhile.
-        unsafe {
-            if self.asked.callback.swap(false, Ordering::AcqRel) {
-                call!(self.at, on_main_thread);
-            }
-            let now = Instant::now();
-            let due: Vec<u32> = lock(&self.asked.timers).iter_mut().filter(|t| t.due <= now).map(|t| {
-                t.due = now + t.every;
-                t.id
-            }).collect();
-            if !due.is_empty() {
-                let timers: *const PluginTimer = self.extension(TIMER);
+        self.asked.restart.swap(false, Ordering::AcqRel) && self.rate.is_some()
+    }
+
+    fn chores(&self) -> Option<Box<dyn FnOnce()>> {
+        let now = Instant::now();
+        let due: Vec<u32> = lock(&self.asked.timers).iter_mut().filter(|t| t.due <= now).map(|t| {
+            t.due = now + t.every;
+            t.id
+        }).collect();
+        let (called, size) = (self.asked.callback.swap(false, Ordering::AcqRel), lock(&self.asked.size).take());
+        if due.is_empty() && !called && size.is_none() {
+            return None;
+        }
+        let (at, timers, frame) = (self.at, self.extension::<PluginTimer>(TIMER), self.asked.frame.load(Ordering::Acquire));
+        Some(Box::new(move || {
+            // SAFETY: on the first thread, the plug-in still there. A timer may take itself away, or add
+            // another: the list is free meanwhile.
+            unsafe {
+                if called {
+                    call!(at, on_main_thread);
+                }
                 if let Some(ring) = timers.as_ref().and_then(|t| t.on_timer) {
-                    due.iter().for_each(|id| ring(self.at.0, *id));
+                    due.iter().for_each(|id| ring(at.0, *id));
                 }
             }
-        }
-        self.asked.restart.swap(false, Ordering::AcqRel) && self.rate.is_some()
+            if let Some(size) = size.filter(|_| frame != 0) {
+                window::resize(frame, size);
+            }
+        }))
     }
 
     fn rest(&self) -> Duration {
         // What it asks from another thread is seen soon enough.
         let most = Duration::from_millis(50);
         lock(&self.asked.timers).iter().map(|t| t.due.saturating_duration_since(Instant::now())).min().unwrap_or(most).min(most)
+    }
+
+    fn hands(&self) -> &Arc<Hands> {
+        &self.asked.hands
+    }
+
+    fn values(&self) -> Vec<(u32, f64)> {
+        // SAFETY: on the first thread.
+        let Some(ask) = (unsafe { self.params.as_ref() }).and_then(|p| p.value) else { return Vec::new() };
+        self.open_infos().filter_map(|i| {
+            let mut value = i.default;
+            // SAFETY: the same; room for a number.
+            (unsafe { ask(self.at.0, i.id, &mut value) } != 0 && value.is_finite()).then_some((i.id, value))
+        }).collect()
+    }
+
+    fn save(&self) -> Option<Vec<u8>> {
+        unsafe extern "C" fn write(to: *const OutStream, from: *const c_void, n: u64) -> i64 {
+            // SAFETY: the room of the call below, for as long as it lasts; as many bytes as announced.
+            unsafe {
+                let room = &mut *(*to).data.cast::<Vec<u8>>();
+                // Beyond what a project may keep, one byte more is enough to know.
+                if n > (2 * MOST_KEPT) as u64 || room.len() > MOST_KEPT {
+                    return -1;
+                }
+                room.extend_from_slice(std::slice::from_raw_parts(from.cast::<u8>(), n as usize));
+            }
+            n as i64
+        }
+        let mut room: Vec<u8> = Vec::new();
+        let to = OutStream { data: (&raw mut room).cast(), write: Some(write) };
+        // SAFETY: on the first thread.
+        let yes = unsafe { self.extension::<PluginState>(STATE).as_ref()?.save?(self.at.0, &to) };
+        (yes != 0 || room.len() > MOST_KEPT).then_some(room)
+    }
+
+    fn load(&mut self, state: &[u8]) -> Result<(), String> {
+        unsafe extern "C" fn read(from: *const InStream, to: *mut c_void, n: u64) -> i64 {
+            // SAFETY: what is left of the call below, for as long as it lasts; as much room as announced.
+            unsafe {
+                let left = &mut *(*from).data.cast::<&[u8]>();
+                let n = left.len().min(n as usize);
+                std::ptr::copy_nonoverlapping(left.as_ptr(), to.cast(), n);
+                *left = &left[n..];
+                n as i64
+            }
+        }
+        let mut left = state;
+        let from = InStream { data: (&raw mut left).cast(), read: Some(read) };
+        // SAFETY: on the first thread.
+        let yes = unsafe { self.extension::<PluginState>(STATE).as_ref().and_then(|s| s.load).map(|f| f(self.at.0, &from)) };
+        match yes {
+            Some(yes) if yes != 0 => Ok(()),
+            _ => Err("it does not take back what it gave to keep".into()),
+        }
+    }
+
+    fn face(&self) -> Result<Rc<dyn Face>, String> {
+        let gui: *const PluginGui = self.extension(GUI);
+        let floats = self.floats().ok_or(NO_WINDOW)?;
+        self.asked.gone.store(false, Ordering::Release);
+        let face = ClapFace { at: self.at, gui, asked: self.asked.clone(), floats, made: Cell::new(false) };
+        // SAFETY: on the first thread, once.
+        if unsafe { (*gui).create.is_none_or(|f| f(self.at.0, WIN32.as_ptr(), floats.into()) == 0) } {
+            return Err("it could not make its window".into());
+        }
+        face.made.set(true);
+        Ok(Rc::new(face))
+    }
+}
+
+/// Its window, from its making to its end.
+struct ClapFace {
+    at: At,
+    gui: *const PluginGui,
+    asked: Arc<Asked>,
+    floats: bool,
+    made: Cell<bool>,
+}
+
+/// Calls a function of the window that may not be there. All of them are for the first thread, which has the
+/// only one of these objects.
+macro_rules! gui {
+    ($face:expr, $f:ident $(, $a:expr)*) => {
+        // SAFETY: on the first thread, the window made and not yet destroyed, the plug-in behind it there.
+        unsafe { (*$face.gui).$f.filter(|_| $face.made.get()).map(|f| f($face.at.0 $(, $a)*)) }
+    };
+}
+
+impl Face for ClapFace {
+    fn floats(&self) -> bool {
+        self.floats
+    }
+
+    fn scale(&self, scale: f64) -> bool {
+        gui!(self, set_scale, scale).is_some_and(|yes| yes != 0)
+    }
+
+    fn size(&self) -> Option<[i32; 2]> {
+        let (mut w, mut h) = (0, 0);
+        let yes = gui!(self, get_size, &mut w, &mut h)?;
+        (yes != 0 && w > 0 && h > 0).then_some([w.min(1 << 20) as i32, h.min(1 << 20) as i32])
+    }
+
+    fn can_resize(&self) -> bool {
+        gui!(self, can_resize).is_some_and(|yes| yes != 0)
+    }
+
+    fn fit(&self, [w, h]: [i32; 2]) -> [i32; 2] {
+        let (mut fw, mut fh) = (w.max(1) as u32, h.max(1) as u32);
+        match gui!(self, adjust_size, &mut fw, &mut fh) {
+            Some(yes) if yes != 0 && fw > 0 && fh > 0 => [fw.min(1 << 20) as i32, fh.min(1 << 20) as i32],
+            _ => [w, h],
+        }
+    }
+
+    fn resize(&self, [w, h]: [i32; 2]) {
+        gui!(self, set_size, w.max(1) as u32, h.max(1) as u32);
+    }
+
+    fn attach(&self, window: isize, title: &str) -> Result<(), String> {
+        let place = Window { api: WIN32.as_ptr(), at: window as *mut c_void };
+        if self.floats {
+            gui!(self, set_transient, &place);
+            if let Ok(title) = CString::new(title) {
+                gui!(self, suggest_title, title.as_ptr());
+            }
+        } else {
+            self.asked.frame.store(window, Ordering::Release);
+            if gui!(self, set_parent, &place).is_none_or(|yes| yes == 0) {
+                return Err("it could not make its window".into());
+            }
+        }
+        // Some say no, and are there all the same.
+        gui!(self, show);
+        Ok(())
+    }
+
+    fn detach(&self) {
+        self.asked.frame.store(0, Ordering::Release);
+        gui!(self, hide);
+        gui!(self, destroy);
+        self.made.set(false);
+    }
+
+    fn is_gone(&self) -> bool {
+        self.asked.gone.load(Ordering::Acquire)
+    }
+}
+
+impl Drop for ClapFace {
+    fn drop(&mut self) {
+        if self.made.get() {
+            self.detach();
+        }
     }
 }
 
@@ -455,21 +692,34 @@ fn in_events(events: &Vec<ParamValue>) -> InEvents {
     InEvents { data: std::ptr::from_ref(events).cast_mut().cast(), size: Some(size), get: Some(get) }
 }
 
-/// What the plug-in says while it plays is not for us.
-struct NoEvents(OutEvents);
-
-// SAFETY: it has nothing in it.
-unsafe impl Sync for NoEvents {}
-
-static OUT_EVENTS: NoEvents = {
-    unsafe extern "C" fn push(_: *const OutEvents, _: *const EventHeader) -> Yes {
+/// What the plug-in says while it plays: what is done in its window.
+fn out_events(hands: &Hands) -> OutEvents {
+    unsafe extern "C" fn push(list: *const OutEvents, e: *const EventHeader) -> Yes {
+        // SAFETY: the hands of the plug-in, there as long as it plays; an event has the shape of its kind, and
+        // says how large it is.
+        unsafe {
+            let hands = &*(*list).data.cast::<Hands>();
+            match e.as_ref().filter(|h| h.space == 0).map(|h| (h.kind, h.size as usize)) {
+                Some((EVENT_PARAM_VALUE, n)) if n >= size_of::<ParamValue>() => {
+                    let v = &*e.cast::<ParamValue>();
+                    // Not that of a single note.
+                    if v.key < 0 && v.note < 0 {
+                        hands.value(v.param, v.value);
+                    }
+                }
+                Some((EVENT_GESTURE_BEGIN, n)) if n >= size_of::<Gesture>() => hands.begin((*e.cast::<Gesture>()).param),
+                Some((EVENT_GESTURE_END, n)) if n >= size_of::<Gesture>() => hands.end((*e.cast::<Gesture>()).param),
+                _ => {}
+            }
+        }
         1
     }
-    NoEvents(OutEvents { data: std::ptr::null_mut(), try_push: Some(push) })
-};
+    OutEvents { data: std::ptr::from_ref(hands).cast_mut().cast(), try_push: Some(push) }
+}
 
 struct ClapPlayer {
     at: At,
+    params: *const PluginParams,
     asked: Arc<Asked>,
     state: Arc<State>,
     ins: Side,
@@ -486,7 +736,7 @@ struct ClapPlayer {
 unsafe impl Send for ClapPlayer {}
 
 impl Player for ClapPlayer {
-    fn play(&mut self, block: &mut Block, at: usize, n: usize) -> Result<(), String> {
+    fn play(&mut self, block: &mut Block, changes: &[Change], at: usize, n: usize) -> Result<(), String> {
         self.state.check()?;
         if !self.started {
             *lock(&self.asked.playing) = Some(std::thread::current().id());
@@ -498,7 +748,7 @@ impl Player for ClapPlayer {
         }
         self.events.clear();
         let here = |c: &&Change| (at..at + n).contains(&(c.at as usize));
-        self.events.extend(block.changes.iter().filter(here).map(|c| event(&Change { at: c.at - at as u32, ..*c })));
+        self.events.extend(changes.iter().filter(here).map(|c| event(&Change { at: c.at - at as u32, ..*c })));
         self.ins.silence();
         give(&block.sound, at, n, self.only, &mut self.ins);
         for (side, buffers) in [(&mut self.ins, &mut self.buffers.0), (&mut self.outs, &mut self.buffers.1)] {
@@ -527,7 +777,8 @@ impl Player for ClapPlayer {
             signature_num: 4,
             signature_denom: 4,
         };
-        let events = in_events(&self.events);
+        let (events, said) = (in_events(&self.events), out_events(&self.asked.hands));
+        self.asked.flush.store(false, Ordering::Release);
         let process = Process {
             steady_time: self.steady,
             frames: n as u32,
@@ -537,7 +788,7 @@ impl Player for ClapPlayer {
             inputs_count: self.buffers.0.len() as u32,
             outputs_count: self.buffers.1.len() as u32,
             in_events: &events,
-            out_events: &OUT_EVENTS.0,
+            out_events: &said,
         };
         self.steady += n as i64;
         // SAFETY: on the thread of the sound, started; rooms of `MOST` samples for all the channels it has.
@@ -546,6 +797,24 @@ impl Player for ClapPlayer {
             return Err("it could not play".into());
         }
         take(&mut self.outs, at, n, self.only, &mut block.sound);
+        Ok(())
+    }
+
+    fn idle(&mut self, changes: &[Change]) -> Result<(), String> {
+        let told = self.asked.flush.swap(false, Ordering::AcqRel);
+        if (changes.is_empty() && !told) || self.state.check().is_err() {
+            return Ok(());
+        }
+        self.events.clear();
+        self.events.extend(changes.iter().map(|c| event(&Change { at: 0, ..*c })));
+        *lock(&self.asked.playing) = Some(std::thread::current().id());
+        let params: *const PluginParams = self.params;
+        // SAFETY: on the thread of the sound, the plug-in active, nothing playing meanwhile.
+        unsafe {
+            if let Some(flush) = params.as_ref().and_then(|p| p.flush) {
+                flush(self.at.0, &in_events(&self.events), &out_events(&self.asked.hands));
+            }
+        }
         Ok(())
     }
 

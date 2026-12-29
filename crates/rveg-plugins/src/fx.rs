@@ -14,11 +14,20 @@ use std::time::{Duration, Instant};
 
 use rveg_audio::fx::listened_to;
 use rveg_audio::{AudioBuffer, AudioContext, AudioFx, AudioProcessor};
-use rveg_core::{ParamKind, ParamSpec, ParamValue, Params, PluginInfo, Time, tr};
+use rveg_core::{Chunk, ParamKind, ParamSpec, ParamValue, Params, PluginInfo, Time, tr};
 
 use crate::client::{Door, Program, Trouble, door};
+use crate::seats::{self, Attached, Shown, Spot};
 use crate::serve::lock;
-use crate::wire::{Answer, Ask, Block, Card, Change, Format, Setting, Sound};
+use crate::wire::{Answer, Ask, Block, Card, Change, Format, Kept, Setting, Sound, Start, Whose};
+
+/// What a setting of the project becomes when it is moved in the window of its plug-in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Moved {
+    Number(f32),
+    Choice(u32),
+    On(bool),
+}
 
 /// A plug-in of the computer.
 #[derive(Debug)]
@@ -66,6 +75,36 @@ impl Found {
 
     fn setting(&self, id: &str) -> Option<&Setting> {
         self.places.get(id).map(|i| &self.card.settings[*i])
+    }
+
+    /// The name in the project of the setting that the plug-in calls by this number.
+    pub(crate) fn id_of(&self, setting: u32) -> Option<&'static str> {
+        self.places.iter().find(|(_, i)| self.card.settings[**i].id == setting).map(|(id, _)| *id)
+    }
+
+    /// What a value of the plug-in is in the project.
+    pub(crate) fn moved(&self, setting: u32, value: f64) -> Option<(&'static str, Moved)> {
+        let id = self.id_of(setting)?;
+        let (s, spec) = (self.setting(id)?, self.info.params.iter().find(|p| p.id == id)?);
+        let value = value.clamp(s.min, s.max);
+        Some((id, match spec.kind {
+            ParamKind::Toggle { .. } => Moved::On(value > (s.min + s.max) / 2.0),
+            ParamKind::Choice { .. } => Moved::Choice(((value - s.min) / (s.max - s.min) * f64::from(s.steps)).round() as u32),
+            _ => Moved::Number(value as f32),
+        }))
+    }
+
+    /// The numbers that the plug-in is given for its settings of the project, at an instant.
+    pub(crate) fn values(&self, p: &Params, t: Time) -> Vec<(u32, f64)> {
+        p.values().iter().filter_map(|(id, v)| self.setting(id).and_then(|s| Some((s.id, number(s, v, t)?)))).collect()
+    }
+
+    /// The same, for a plug-in that is given what it keeps: that says other things of the settings that the
+    /// project leaves as they are at first.
+    pub(crate) fn all_values(&self, values: &[(u32, f64)]) -> Vec<(u32, f64)> {
+        let said: std::collections::HashSet<u32> = values.iter().map(|v| v.0).collect();
+        let others = self.card.settings.iter().filter(|s| !said.contains(&s.id)).map(|s| (s.id, s.default));
+        others.chain(values.iter().copied()).collect()
     }
 
     /// The part of the plug-in that a setting belongs to ("Filter/Low"), or nothing.
@@ -182,6 +221,13 @@ pub struct Voice {
     number: u32,
     /// The answers it still owes, and since when.
     owed: Option<(u32, Instant)>,
+    /// What the project has it keep, the last time it was looked at.
+    state: Option<Chunk>,
+    /// Its place in the timeline that is open.
+    place: Option<(u64, usize)>,
+    /// The window that shows its plug-in, and when it was looked for.
+    window: Option<Attached>,
+    looked: Option<u32>,
 }
 
 /// Where it is.
@@ -198,10 +244,15 @@ struct Line {
     program: Arc<Program>,
     voice: u32,
     from: Receiver<Block>,
+    /// The windows know it.
+    known: bool,
 }
 
 impl Drop for Line {
     fn drop(&mut self) {
+        if self.known {
+            seats::left(self.voice);
+        }
         self.program.forget(self.voice);
     }
 }
@@ -220,7 +271,7 @@ impl Voice {
         let door = found.door();
         // It starts while the rest gets ready.
         door.open();
-        Voice { found, door, sound: Sound { rate, channels, live: false }, at: At::Closed, told: HashMap::new(), late: 0, anew: false, number: 0, owed: None }
+        Voice { found, door, sound: Sound { rate, channels, live: false }, at: At::Closed, told: HashMap::new(), late: 0, anew: false, number: 0, owed: None, state: None, place: None, window: None, looked: None }
     }
 
     fn out(&mut self, why: &str) {
@@ -238,9 +289,26 @@ impl Voice {
         (self.late, self.owed) = (0, None);
     }
 
-    /// The values of its settings at an instant.
-    fn values(&self, p: &Params, t: Time) -> Vec<(u32, f64)> {
-        p.values().iter().filter_map(|(id, v)| self.found.setting(id).and_then(|s| Some((s.id, number(s, v, t)?)))).collect()
+    /// Where it is, for the windows. Only the sound that someone listens to is shown.
+    fn spot(&self) -> Option<Spot> {
+        self.place.filter(|_| self.sound.live).map(|(owner, index)| Spot { owner, index, plugin: self.found.info.id })
+    }
+
+    /// Finds the window of its place again when one opened, closed or moved.
+    fn look(&mut self) {
+        let edition = seats::edition();
+        if self.looked == Some(edition) {
+            return;
+        }
+        let (Some(spot), At::Playing(line)) = (self.spot(), &mut self.at) else { return };
+        self.looked = Some(edition);
+        line.known = true;
+        match seats::check(spot, &line.program, line.voice) {
+            Shown::By(window) => self.window = window,
+            Shown::Soon(window) => (self.window, self.looked) = (Some(window), None),
+            // The plug-in of the window is another one: it goes on with that one.
+            Shown::Wrong => (self.at, self.window) = (At::Closed, None),
+        }
     }
 
     /// Brings it as far as it can go: at work, or given up. While someone listens, it does not wait.
@@ -259,11 +327,23 @@ impl Voice {
                     Some(Ok(program)) => {
                         static NEXT: AtomicU32 = AtomicU32::new(1);
                         let voice = NEXT.fetch_add(1, Ordering::Relaxed);
-                        let values = self.values(p, t);
+                        let mut values = self.found.values(p, t);
                         self.told = values.iter().copied().collect();
+                        self.state = p.state().cloned();
+                        if self.state.is_some() {
+                            values = self.found.all_values(&values);
+                        }
                         let from = program.listen(voice);
-                        let line = Line { program, voice, from };
-                        match line.program.send(&Ask::Start { voice, key: self.found.card.key.clone(), format: self.sound, values }) {
+                        let spot = self.spot();
+                        let line = Line { program, voice, from, known: spot.is_some() };
+                        let start = Start { voice, key: self.found.card.key.clone(), format: self.sound, state: self.state.clone(), values, seat: None };
+                        self.looked = None;
+                        let (sent, window) = match spot {
+                            Some(spot) => seats::start(spot, &line.program, start),
+                            None => (line.program.send(&Ask::Start(Box::new(start))), None),
+                        };
+                        self.window = window;
+                        match sent {
                             Ok(answer) => self.at = At::Starting(line, answer),
                             Err(why) => {
                                 self.door.fell(&line.program, &why.to_string());
@@ -282,7 +362,7 @@ impl Voice {
                         }
                         Ok(Answer::Failed(why)) => self.out(&why),
                         Ok(_) => self.out(tr!("an unexpected answer")),
-                        Err(TryRecvError::Empty) if live => return,
+                        Err(TryRecvError::Empty) if live || line.program.is_busy() => return,
                         Err(TryRecvError::Empty) => {
                             line.program.end();
                             self.fell(tr!("it no longer answers"));
@@ -338,8 +418,21 @@ impl Voice {
             }
             (self.owed, self.anew) = (None, true);
         }
-        let changes = self.changes(p, ctx, buf.frames());
+        let mut changes = self.changes(p, ctx, buf.frames());
         let At::Playing(line) = &self.at else { return Went::Late };
+        if self.state.as_ref() != p.state() {
+            self.state = p.state().cloned();
+            // Its window has it already, or is given it by the editor.
+            if self.window.is_none() {
+                let state = self.state.clone().map_or(Kept::Fresh, Kept::This);
+                let values = self.found.all_values(&self.told.iter().map(|(s, v)| (*s, *v)).collect::<Vec<_>>());
+                line.program.tell(&Ask::Load { whose: Whose::Voice(line.voice), state, values });
+                changes.retain(|c| c.at > 0);
+            }
+        }
+        if let Some(w) = &self.window {
+            w.pulse.beat();
+        }
         self.number = self.number.wrapping_add(1);
         let start = ctx.time.to_samples(ctx.sample_rate);
         // The sound itself goes, and comes back: on the way it is nowhere else.
@@ -374,10 +467,18 @@ impl Voice {
 impl AudioProcessor for Voice {
     fn prepare(&mut self, p: &Params, ctx: &AudioContext) {
         self.sound.live = listened_to();
+        self.look();
         self.get_ready(p, ctx.time);
     }
 
+    fn placed(&mut self, owner: u64, index: usize) {
+        if self.place != Some((owner, index)) {
+            (self.place, self.looked) = (Some((owner, index)), None);
+        }
+    }
+
     fn process(&mut self, buf: &mut AudioBuffer, p: &Params, ctx: &AudioContext) {
+        self.look();
         for _ in 0..3 {
             self.get_ready(p, ctx.time);
             if !matches!(self.at, At::Playing(_)) {
@@ -448,6 +549,9 @@ fn write_texts() {
         for ((id, setting), value) in wanted {
             let ask = |f: &'static Found| {
                 let program = f.door().program(START)?.ok()?;
+                while program.is_busy() {
+                    std::thread::sleep(Duration::from_millis(100));
+                }
                 match program.ask(&Ask::Texts { key: f.card.key.clone(), setting, values: vec![value] }, Duration::from_secs(10)) {
                     Ok(Answer::Texts(mut t)) => t.pop(),
                     Err(Trouble::Fallen(why)) => {
@@ -477,6 +581,10 @@ pub fn value(id: &str, setting: &str, text: &str) -> Option<f32> {
     let found = crate::found(id)?;
     let s = found.setting(setting)?;
     let program = found.door().program(Duration::from_secs(1))?.ok()?;
+    // It would not answer now, and must not be ended for it.
+    if program.is_busy() {
+        return None;
+    }
     match program.ask(&Ask::Value { key: found.card.key.clone(), setting: s.id, text: text.to_owned() }, Duration::from_secs(2)) {
         Ok(Answer::Value(v)) => v.map(|v| v.clamp(s.min, s.max) as f32),
         _ => None,

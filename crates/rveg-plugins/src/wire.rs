@@ -4,13 +4,16 @@
 use std::io::{self, Read, Write};
 
 use rveg_audio::AudioBuffer;
+use rveg_core::Chunk;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 /// The first bytes of every message: anything else in the pipe is not one.
 const MAGIC: u32 = u32::from_le_bytes(*b"RVpg");
 /// The most a message may hold: a wrong length must not take all the memory of the computer.
-const MOST: u32 = 64 << 20;
+const MOST: u32 = 192 << 20;
+/// The most a plug-in may keep besides its settings: a project has to stay one that can be opened.
+pub const MOST_KEPT: usize = 96 << 20;
 
 /// The two families of plug-ins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -47,6 +50,9 @@ pub struct Card {
     /// The words it says what it is with.
     pub kinds: Vec<String>,
     pub settings: Vec<Setting>,
+    /// It has a window, as far as it says.
+    #[serde(default)]
+    pub window: bool,
 }
 
 /// A setting of a plug-in.
@@ -73,12 +79,85 @@ pub enum Ask {
     /// One of them, whole.
     Describe { key: String },
     /// One of them at work, under a number.
-    Start { voice: u32, key: String, format: Sound, values: Vec<(u32, f64)> },
+    Start(Box<Start>),
     End { voice: u32 },
+    /// The window of one of them, under a number too: that of `voice` if it is at work, else one of its own.
+    Open(Box<Opening>),
+    Close { seat: u32 },
+    /// Its settings are others in the project, or what it keeps besides them.
+    Load { whose: Whose, state: Kept, values: Vec<(u32, f64)> },
     /// How values of a setting are written.
     Texts { key: String, setting: u32, values: Vec<f64> },
     /// The value that was written.
     Value { key: String, setting: u32, text: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Start {
+    pub voice: u32,
+    pub key: String,
+    pub format: Sound,
+    pub state: Option<Chunk>,
+    pub values: Vec<(u32, f64)>,
+    /// The window that shows it: the plug-in that is there is the one that works.
+    pub seat: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Opening {
+    pub seat: u32,
+    pub key: String,
+    pub voice: Option<u32>,
+    pub state: Option<Chunk>,
+    pub values: Vec<(u32, f64)>,
+    pub title: String,
+    /// The window of the editor, for this one to stay above it.
+    pub main: i64,
+    /// Where it was the last time, on the desktop.
+    pub at: Option<[i32; 2]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Whose {
+    Voice(u32),
+    Seat(u32),
+}
+
+/// What the project keeps of a plug-in besides its settings.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Kept {
+    /// The same as before.
+    Same,
+    /// Nothing: it is as when it was made.
+    Fresh,
+    This(Chunk),
+}
+
+/// What happens in the window of a plug-in, told without being asked.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Deed {
+    /// Someone takes a setting, moves it, lets go of it.
+    Begin(u32),
+    Value(u32, f64),
+    End(u32),
+    /// What it keeps besides its settings is this now. `values`: the settings that it changed itself.
+    /// `acted`: someone did something, and it is not one of the settings above.
+    Kept { state: Option<Chunk>, values: Vec<(u32, f64)>, acted: bool },
+    /// It has too much to keep.
+    TooMuch,
+    /// A key for the editor.
+    Key(Key),
+    /// The window is closed; where it was.
+    Closed { at: Option<[i32; 2]>, why: Option<String> },
+}
+
+/// Those that go through to the editor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Key {
+    Space,
+    Undo,
+    Redo,
+    Save,
 }
 
 /// The sound a plug-in works on.
@@ -100,6 +179,11 @@ pub enum Answer {
     Started(u32),
     Texts(Vec<String>),
     Value(Option<f64>),
+    /// `shared`: with the plug-in of the voice that was asked for.
+    Opened { shared: bool },
+    Closed,
+    /// Not an answer: something happened in a window.
+    News(u32, Deed),
     Failed(String),
 }
 

@@ -129,14 +129,14 @@ pub fn prepare() {
     if let Some(tools) = tools {
         make_files(&tools.ffmpeg, &files);
     }
-    // Its audio plug-ins are made up: some crash.
+    // Its audio plug-ins are made up: some crash, and someone else is at work in their windows.
     let plugins = folder.join("plug-ins");
     let inside = plugins.join("toy.vst3/Contents/x86_64-win");
     let _ = std::fs::create_dir_all(&inside);
     for file in [plugins.join("toy.clap"), inside.join("toy.vst3"), plugins.join("broken.clap")] {
         let _ = std::fs::write(file, "made up");
     }
-    for (name, value) in [(crate::plugins_ui::GIVEN, plugins.as_os_str()), (rveg_plugins::TOY, rveg_plugins::PATIENT.as_ref())] {
+    for (name, value) in [(crate::plugins_ui::GIVEN, plugins.as_os_str()), (rveg_plugins::TOY, rveg_plugins::RESTLESS.as_ref())] {
         // SAFETY: the same.
         unsafe { std::env::set_var(name, value) };
     }

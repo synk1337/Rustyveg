@@ -6,7 +6,8 @@
 //! settings of an export; what answers is kept until Rustyveg closes.
 
 use std::process::Stdio;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, TryLockError};
+use std::time::Duration;
 
 use rveg_core::i18n::n_;
 use rveg_video::color::Hdr;
@@ -70,13 +71,18 @@ fn note(codec: VideoCodec, hdr: bool, device: Device, maker: Option<Maker>) {
     answers.push(((codec, hdr, device), maker));
 }
 
-/// Encodes a few frames for nothing.
-fn try_out(codec: VideoCodec, hdr: bool, maker: Maker) -> bool {
-    let Some(tools) = tools() else { return false };
+/// Whoever waits for an answer gives up when this says so.
+pub type Cancel<'a> = &'a (dyn Fn() -> bool + Sync);
+
+const OFTEN: Duration = Duration::from_millis(10);
+
+/// Encodes a few frames for nothing. `None`: given up before the end.
+fn try_out(codec: VideoCodec, hdr: bool, maker: Maker, cancel: Cancel) -> Option<bool> {
+    let Some(tools) = tools() else { return Some(false) };
     let hdr = hdr.then(Hdr::default);
     let mut cmd = command(&tools.ffmpeg);
     let coding = codec.coding(hdr);
-    let status = cmd
+    let child = cmd
         .env("SVT_LOG", "1")
         .args(["-v", "error", "-nostdin"])
         .args(input_args(maker, hdr.as_ref()))
@@ -86,22 +92,59 @@ fn try_out(codec: VideoCodec, hdr: bool, maker: Maker) -> bool {
         .args(["-f", "null", "-"])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status();
-    status.is_ok_and(|s| s.success())
+        .spawn();
+    let Ok(mut child) = child else { return Some(false) };
+    let done = loop {
+        if cancel() {
+            break None;
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => return Some(status.success()),
+            Ok(None) => std::thread::sleep(OFTEN),
+            Err(_) => break Some(false),
+        }
+    };
+    let _ = child.kill();
+    let _ = child.wait();
+    done
 }
 
-fn ask(codec: VideoCodec, hdr: bool, device: Device) -> Option<Maker> {
+/// `None` too when it was given up: nothing is noted then.
+fn ask(codec: VideoCodec, hdr: bool, device: Device, cancel: Cancel) -> Option<Maker> {
+    // One question at a time to each: the films of an export all want to know at once.
+    static ASKING: [Mutex<()>; 4] = [const { Mutex::new(()) }; 4];
+    let _one = loop {
+        if let Some(known) = answer(codec, hdr, device) {
+            return known;
+        }
+        match ASKING[device as usize].try_lock() {
+            Ok(one) => break one,
+            Err(TryLockError::Poisoned(e)) => break e.into_inner(),
+            Err(TryLockError::WouldBlock) if cancel() => return None,
+            Err(TryLockError::WouldBlock) => std::thread::sleep(OFTEN),
+        }
+    };
     if let Some(known) = answer(codec, hdr, device) {
         return known;
     }
     // The encoders of the processor come with FFmpeg; AV1 is not in every one of them.
     let best = Maker { device, plain: false };
-    let found = match device {
-        Device::Processor if codec != VideoCodec::Av1 => Some(best),
-        Device::Processor => Some(best).filter(|m| try_out(codec, hdr, *m)),
-        _ if codec.is_prores() => None,
-        _ => [best, Maker { plain: true, ..best }].into_iter().find(|m| try_out(codec, hdr, *m)),
+    let tried: &[Maker] = match device {
+        Device::Processor if codec != VideoCodec::Av1 => {
+            note(codec, hdr, device, Some(best));
+            return Some(best);
+        }
+        Device::Processor => &[best],
+        _ if codec.is_prores() => &[],
+        _ => &[best, Maker { plain: true, ..best }],
     };
+    let mut found = None;
+    for m in tried {
+        if try_out(codec, hdr, *m, cancel)? {
+            found = Some(*m);
+            break;
+        }
+    }
     note(codec, hdr, device, found);
     found
 }
@@ -115,8 +158,8 @@ fn wanted(device: Device) -> bool {
 }
 
 /// The cards that encode `codec`; those not yet asked are asked together.
-fn cards(codec: VideoCodec, hdr: bool) -> Vec<Maker> {
-    let answers = std::thread::scope(|s| Device::CARDS.map(|d| s.spawn(move || if wanted(d) { ask(codec, hdr, d) } else { None })).map(|t| t.join().ok().flatten()));
+fn cards(codec: VideoCodec, hdr: bool, cancel: Cancel) -> Vec<Maker> {
+    let answers = std::thread::scope(|s| Device::CARDS.map(|d| s.spawn(move || if wanted(d) { ask(codec, hdr, d, cancel) } else { None })).map(|t| t.join().ok().flatten()));
     answers.into_iter().flatten().collect()
 }
 
@@ -126,14 +169,15 @@ const SMALLEST: u32 = 144;
 
 /// Who can encode a movie of `size` in `codec`, the one to take first: a card if `fast`, the others in
 /// case it refuses this very movie (too large for it, busy elsewhere). Otherwise the processor, and a
-/// card only for what the processor cannot do. The first call for a codec takes a second or two.
-pub fn encoders(codec: VideoCodec, hdr: bool, size: (u32, u32), fast: bool) -> Vec<Maker> {
+/// card only for what the processor cannot do. The first call for a codec takes a second or two, unless it is
+/// given up: who answered by then may be nobody.
+pub fn encoders(codec: VideoCodec, hdr: bool, size: (u32, u32), fast: bool, cancel: Cancel) -> Vec<Maker> {
     let fast = fast && size.0.min(size.1) >= SMALLEST;
-    let processor = || ask(codec, hdr, Device::Processor);
+    let processor = || ask(codec, hdr, Device::Processor, cancel);
     if !fast && let Some(processor) = processor() {
         return vec![processor];
     }
-    let mut all = cards(codec, hdr);
+    let mut all = cards(codec, hdr, cancel);
     all.extend(processor());
     all
 }
@@ -154,8 +198,23 @@ pub fn known(codec: VideoCodec, hdr: bool) -> Option<(Option<Device>, bool)> {
 pub fn look(first: VideoCodec, hdr: bool) {
     for codec in [first].into_iter().chain(VideoCodec::ALL) {
         if !hdr || codec.supports_hdr() {
-            cards(codec, hdr);
-            ask(codec, hdr, Device::Processor);
+            cards(codec, hdr, &|| false);
+            ask(codec, hdr, Device::Processor, &|| false);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_question_given_up_has_no_answer() {
+        let processor = Maker { device: Device::Processor, plain: false };
+        if tools().is_none() {
+            return eprintln!("FFmpeg missing: test skipped");
+        }
+        assert_eq!(try_out(VideoCodec::H264, false, processor, &|| true), None);
+        assert_eq!(try_out(VideoCodec::H264, false, processor, &|| false), Some(true));
     }
 }

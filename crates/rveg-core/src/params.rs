@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::window::Window;
-use crate::{Attach, Envelope, Time};
+use crate::{Attach, Chunk, Envelope, Time};
 
 /// Kind and bounds of a parameter.
 #[derive(Clone, Debug, PartialEq)]
@@ -154,11 +154,21 @@ pub fn defaults(specs: &[ParamSpec]) -> ParamValues {
 pub struct Params<'a> {
     specs: &'a [ParamSpec],
     values: &'a ParamValues,
+    state: Option<&'a Chunk>,
 }
 
 impl<'a> Params<'a> {
     pub fn new(specs: &'a [ParamSpec], values: &'a ParamValues) -> Self {
-        Params { specs, values }
+        Params { specs, values, state: None }
+    }
+
+    /// With what the plug-in keeps besides them ([`PluginRef::state`]).
+    pub fn with(self, state: Option<&'a Chunk>) -> Self {
+        Params { state, ..self }
+    }
+
+    pub fn state(&self) -> Option<&'a Chunk> {
+        self.state
     }
 
     pub fn values(&self) -> &'a ParamValues {
@@ -259,6 +269,10 @@ pub struct PluginRef {
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub params: ParamValues,
+    /// A plug-in of others: what it keeps besides its settings, from the last time something was done in its
+    /// window. The settings above are right when the two do not agree.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::chunk::if_whole")]
+    pub state: Option<Chunk>,
     /// Video effects: the area where the effect shows (its windows add up); empty, the whole
     /// frame.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -279,7 +293,7 @@ fn is_true(v: &bool) -> bool {
 
 impl PluginRef {
     pub fn new(plugin: &str, params: ParamValues) -> Self {
-        PluginRef { plugin: plugin.to_owned(), name: String::new(), enabled: true, params, mask: Vec::new(), attach: BTreeMap::new() }
+        PluginRef { plugin: plugin.to_owned(), name: String::new(), enabled: true, params, state: None, mask: Vec::new(), attach: BTreeMap::new() }
     }
 
     /// Instance with all parameters at their default value.

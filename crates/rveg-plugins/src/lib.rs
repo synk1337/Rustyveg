@@ -11,6 +11,8 @@
 //! - [`wire`]: what goes through the pipe between the editor and the program;
 //! - [`wiring`]: how the channels of the project meet those of a plug-in;
 //! - [`client`]: the programs, started, asked and started again;
+//! - [`window`]: the frame around what a plug-in draws, and [`hands`]: what is moved there by hand;
+//! - [`seats`]: the windows as the editor sees them;
 //! - [`scan`]: the plug-ins of the computer;
 //! - [`fx`]: a plug-in as an effect of the editor;
 //! - [`toy`]: plug-ins that do little or do wrong, for the tests.
@@ -26,22 +28,27 @@ mod clap_host;
 mod client;
 mod com;
 mod fx;
+mod hands;
 mod pump;
 mod scan;
+pub mod seats;
 mod serve;
 mod toy;
+mod toy_panel;
 mod vst3;
 mod vst3_host;
 mod vst3_objects;
+mod window;
 mod wire;
 mod wiring;
 
 pub use client::{Place, set_place, tidy};
-pub use fx::{Event, Found, forgive, given_up_since, text, trouble, troubles_since, value};
+pub use fx::{Event, Found, Moved, forgive, given_up_since, text, trouble, troubles_since, value};
 pub use scan::{Known, Library, Progress, find, format_of, search, usual_folders};
 pub use serve::serve_if_asked;
-pub use toy::{PATIENT, TOY};
-pub use wire::{Card, Format, Setting};
+pub use toy::{PATIENT, RESTLESS, TOY};
+pub use window::UNSEEN;
+pub use wire::{Card, Format, Key, Setting};
 
 use serve::lock;
 
