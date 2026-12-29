@@ -1541,7 +1541,8 @@ impl Robot<'_> {
         if long * p.settings.frame_rate.fps() > 2e5 {
             return;
         }
-        let short = long * p.settings.frame_rate.fps() < 3e3 && long * f64::from(p.settings.width * p.settings.height) < 1.2e5;
+        // Nothing is rendered without FFmpeg, which not every machine that runs the tests has.
+        let short = rveg_media::tools().is_some() && long * p.settings.frame_rate.fps() < 3e3 && long * f64::from(p.settings.width * p.settings.height) < 1.2e5;
         let forms = [(Form::Fcp7, "sent.xml"), (Form::Edl, "sent.edl"), (Form::Fcpx, "sent.fcpxml"), (Form::Otio, "sent.otio"), (Form::CapCut, "sent"), (Form::Clips, "clips")];
         let (form, name) = forms[self.eye.below(if short { 6 } else { 5 })];
         let program = Program::ALL[self.eye.below(Program::ALL.len())];
