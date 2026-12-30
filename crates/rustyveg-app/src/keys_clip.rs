@@ -28,7 +28,7 @@ pub struct Setting {
 enum What {
     Frames(Box<Copied>),
     Settings(Vec<Setting>),
-    /// Of the speed, the opacity, the volume or the pan.
+    /// Of the speed, the opacity, the volume, the pan or the colors.
     Line(curves::What, curves::Value),
 }
 
@@ -129,7 +129,7 @@ pub fn copy_line(st: &mut State, ctx: &egui::Context, which: &Which, times: &[Ti
             let setting = Setting { fx: chain[*fx].clone(), nth, name: name.clone(), keys };
             copy_settings(st, ctx, which.of, vec![setting], whole);
         }
-        (curves::What::Mask { .. }, _) => copy_settings(st, ctx, which.of, Vec::new(), false),
+        (curves::What::Mask { .. } | curves::What::Window { .. }, _) => copy_settings(st, ctx, which.of, Vec::new(), false),
         (what, value) => {
             let kept = value.only(times);
             let n = kept.times().len();

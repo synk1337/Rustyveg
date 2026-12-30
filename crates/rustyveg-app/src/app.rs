@@ -228,6 +228,8 @@ pub struct State {
     pub own_ramps: crate::ramps::OwnRamps,
     pub attributes: crate::attributes_ui::Settings,
     pub own_moves: crate::own_moves_ui::OwnMoves,
+    /// The shapes of a curve the user keeps, and the one copied.
+    pub shapes: crate::shapes::Shapes,
     /// Keyframes copied.
     pub keys_clip: crate::keys_clip::KeysClip,
     /// The camera moves given to clips, and their options.
@@ -367,6 +369,7 @@ impl State {
             own_ramps: Default::default(),
             attributes: Default::default(),
             own_moves: Default::default(),
+            shapes: Default::default(),
             keys_clip: Default::default(),
             moves: Default::default(),
             masks: Default::default(),
@@ -1224,11 +1227,27 @@ impl App {
                             "frame" => What::Frame,
                             "opacity" => What::Opacity,
                             "volume" => What::Volume,
+                            name if name.starts_with("color.") => crate::color_keys::called(&name[6..]).unwrap_or(What::Opacity),
                             name => What::Setting { fx: 0, name: name.to_owned() },
                         };
                         crate::curves_ui::automate(&mut self.st, Which { of, what }, all);
                     }
                 }
+                // colorkeys:SETTING, a setting of its colors goes there and back over the clip; shapekeep:NAME=x1,y1,x2,y2,
+                // a shape of the user's own; pace: how fast the line goes, in the Curves panel.
+                "colorkeys" => {
+                    if let (Some(id), Some(what)) = (self.st.selection.first().copied(), crate::color_keys::called(v)) {
+                        self.st.doc.edit(n_("Keyframes"), |p| crate::color_keys::automate(p, id, &what));
+                    }
+                }
+                "shapekeep" => {
+                    if let Some((name, way)) = v.split_once('=')
+                        && let Ok(way) = <[f64; 4]>::try_from(way.split(',').filter_map(|n| n.parse().ok()).collect::<Vec<f64>>())
+                    {
+                        self.st.shapes.keep(&name.replace('_', " "), crate::shapes::Shape::Way(way));
+                    }
+                }
+                "pace" => self.st.shapes.show_pace(true),
                 "fxzoom" => self.st.fx_keys.capture.1 = v.parse().unwrap_or(1.0),
                 "fxkeys" => {
                     let sel = self.st.selection.clone();
@@ -1628,7 +1647,7 @@ impl App {
         let fx_library = std::mem::take(&mut self.st.fx_library);
         let flares = std::mem::take(&mut self.st.flares);
         let sounds = std::mem::take(&mut self.st.sounds);
-        let (own_ramps, own_moves) = (std::mem::take(&mut self.st.own_ramps), std::mem::take(&mut self.st.own_moves));
+        let (own_ramps, own_moves, shapes) = (std::mem::take(&mut self.st.own_ramps), std::mem::take(&mut self.st.own_moves), std::mem::take(&mut self.st.shapes));
         let attributes = std::mem::take(&mut self.st.attributes);
         let keys_clip = std::mem::take(&mut self.st.keys_clip).elsewhere();
         let audio_library = std::mem::take(&mut self.st.audio_library);
@@ -1648,7 +1667,7 @@ impl App {
         self.st.fx_library = fx_library;
         self.st.flares = flares;
         self.st.sounds = sounds;
-        (self.st.own_ramps, self.st.own_moves) = (own_ramps, own_moves);
+        (self.st.own_ramps, self.st.own_moves, self.st.shapes) = (own_ramps, own_moves, shapes);
         self.st.attributes = attributes;
         self.st.keys_clip = keys_clip;
         (self.st.speech, self.st.text) = (speech, text);

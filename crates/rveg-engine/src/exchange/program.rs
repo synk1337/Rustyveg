@@ -179,6 +179,7 @@ impl Form {
                 steady: (0.1, 100.0),
                 ramps: Some((0.1, 10.0)),
                 crops_move: false,
+                bends: true,
                 flips: true,
                 stretches: true,
                 pans: false,
@@ -227,6 +228,8 @@ pub struct Skills {
     /// Settings that move, in a clip that starts anywhere in its media, at any speed.
     pub moves: bool,
     pub crops_move: bool,
+    /// Handles between the points of what moves.
+    pub bends: bool,
     /// A picture that stays, a clip that goes backward.
     pub frozen: bool,
     pub backward: bool,
@@ -258,6 +261,7 @@ pub const FCP7: Skills = Skills {
     spaces: false,
     moves: true,
     crops_move: true,
+    bends: false,
     frozen: true,
     backward: true,
     steady: (0.0, f64::MAX),

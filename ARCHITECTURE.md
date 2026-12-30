@@ -934,6 +934,14 @@ clip (`speed_height`), a volume goes by decibels. `curves_ui` draws one of them,
 The view moves by itself for what no longer fits, never under the hand. The timeline of the keyframes gave its ruler, its zoom and its bar to
 `time_view`, which both use. A gesture starts again from the line as it was when it was taken, so going back undoes it; it is one step of the
 history. Ctrl+C there keeps the keyframes of a speed, of a volume or of an opacity too (`keys_clip`).
+**Colors** are lines too (`color_keys`): each number of the grade and of its correction layers, how strong a layer is, and its windows. A wheel is
+two numbers and a level, so it goes by the part of the way done, as a frame does. The names, the ranges and the usual values are said once, for this
+panel and for the Color panel. The buses and the master have their volume there.
+**A shape goes from one line to another** (`shapes`): as two handles in parts of the time and of the way, the same from 0 to 100 % in one second and from
+3 to 2 dB in ten. The user's own are kept in `%APPDATA%\Rustyveg\curves.json`, and offered wherever a curve is chosen: in this panel, on the timeline, and on the
+keyframes of the effects and of the Pan/Crop. Where a speed is concerned, only those that never go past their keyframes.
+**How fast it goes** can be drawn under the line, as a hill (`Line::pace`): how much what is seen changes in a second, whichever way. It is taken from
+one side only at each keyframe, so a corner shows as the step it is. A frame counts by how far it moves and grows on screen, a wheel by the way it goes.
 
 An effect's color setting has an **eyedropper**: while it is on, the preview shows the picture
 entering that effect (the green screen, not its key), and a click sets the color. Adding a chroma
@@ -2485,6 +2493,15 @@ Going the other way uses the same description:
 - **What Rustyveg computes becomes plain data.** Attached and tracked things get keyframes (`settled`), a multicam
   clip becomes cuts between the files of its cameras, a loop becomes as many clips as it has turns. Curves are
   reduced to the few points that stay within a tolerance one cannot see.
+- **Handles are found again, not copied** (`bends`). CapCut says how large a picture is, we say what part of it is seen: a zoom
+  drawn by one cubic here is not one there. For what goes to CapCut, the movement is sampled at every picture and at its own
+  keyframes, then the two handles of each part are looked for (the best heights for given instants are a small linear system,
+  the instants a search in two dimensions). A part that no curve says within the tolerance is cut where both sides are best said. What
+  is opened goes through the same search the other way, so a zoom that grows evenly there grows evenly here too. Final Cut Pro's files
+  have no handles: there, the points stay. Measured on a 1080p film exported by CapCut 10.1:
+  the place within a pixel of ours, the size within four, less than one on average.
+- **What grows in CapCut says its width and its height**, with "one size for both" off, even when they are the same. With that box
+  on, CapCut takes the width of each keyframe and leaves the height at 100 %: the picture is stretched.
 - **Clips that overlap** are crossfades in those programs. When they are something else, they go to a track above.
 - **Speeds that change** are written as Final Cut Pro 7 does, by the picture shown at each point.
 - **An EDL holds one video track and two sounds**: each other track has its own list beside the first one. A file of

@@ -126,7 +126,7 @@ msgstr "--save ожидает файл (project.rveg, edit.xml, edit.fcpxml, edi
 msgid "--shape expects 16:9, 9:16, 4:5 or 1:1"
 msgstr "--shape ожидает 16:9, 9:16, 4:5 или 1:1"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "0 = black and white; luminance is preserved"
 msgstr "0 = чёрно-белое; яркость сохраняется"
 
@@ -370,8 +370,8 @@ msgid "A ring of very fine rays that never stop moving"
 msgstr "Кольцо из очень тонких лучей, которые никогда не замирают"
 
 #: crates/rustyveg-app/src/curves_ui.rs
-msgid "A setting of an effect that does not move yet: double-click its line to give it keyframes"
-msgstr "Настройка эффекта, которая пока не меняется: дважды щёлкните её линию, чтобы добавить ключевые кадры"
+msgid "A setting of the colors or of an effect that does not move yet: double-click its line to give it keyframes"
+msgstr "Настройка цвета или эффекта, которая пока не меняется: дважды щёлкните её линию, чтобы добавить ключевые кадры"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "A single file, to give to someone: everything it needs is in it"
@@ -452,7 +452,7 @@ msgstr "Около {seconds} с проекта в качестве просмо�
 msgid "Above 1, the flare looks for the lights of the picture by itself, this many at most, and each gets its own: the lamps of a street, the windows of a tower. The zone says where it looks"
 msgstr "Больше 1: блик сам ищет источники света в кадре, не больше этого числа, и каждый получает свой: фонари на улице, окна башни. Зона задаёт, где он ищет"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Above the high range"
 msgstr "Выше верхнего диапазона"
 
@@ -1093,7 +1093,7 @@ msgstr "Область {number}"
 msgid "Around the picture, itself enlarged and blurred: for a phone video in a wide project"
 msgstr "Вокруг изображения — оно само, увеличенное и размытое: для видео с телефона в широком проекте"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Around the pivot"
 msgstr "Вокруг опорной точки"
 
@@ -1522,10 +1522,14 @@ msgid "Better than MP3 at the same size"
 msgstr "Лучше MP3 при том же размере"
 
 #: crates/rustyveg-app/src/curves_ui.rs
+msgid "Between all the keyframes of this setting"
+msgstr "Между всеми ключевыми кадрами этой настройки"
+
+#: crates/rustyveg-app/src/curves_ui.rs
 msgid "Between the selected keyframes; none selected: at the cursor"
 msgstr "Между выбранными ключевыми кадрами; без выбора: у курсора"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Between the two ranges"
 msgstr "Между двумя диапазонами"
 
@@ -2829,7 +2833,7 @@ msgstr "Цветные точки"
 msgid "Color fringes"
 msgstr "Цветная кайма"
 
-#: crates/rustyveg-app/src/attributes_ui.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/color_keys.rs
 msgid "Color grade"
 msgstr "Цветокоррекция"
 
@@ -2877,7 +2881,7 @@ msgstr "Цвет кадра"
 msgid "Color phase"
 msgstr "Цветовая фаза"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/curves.rs
 msgid "Color setting"
 msgstr "Параметр цвета"
 
@@ -2909,7 +2913,7 @@ msgstr "Разнообразие цветов"
 msgid "Color wheel"
 msgstr "Цветовой круг"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/curves.rs
 msgid "Color wheels"
 msgstr "Цветовые круги"
 
@@ -3049,7 +3053,7 @@ msgstr "Постоянная мощность: идеально между дв�
 msgid "Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."
 msgstr "Постоянное качество по шкале CRF: чем ниже, тем точнее изображение и больше файл. Одно и то же число даёт одинаковое изображение во всех форматах."
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
 msgid "Contrast"
 msgstr "Контраст"
 
@@ -3112,6 +3116,10 @@ msgstr "Копировать выделенные события"
 #: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Copy the selected keyframes (Ctrl+C), or all of them if none is selected"
 msgstr "Копировать выбранные ключевые кадры (Ctrl+C) или все, если ни один не выбран"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Copy the shape"
+msgstr "Копировать форму"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Copy the speed curve"
@@ -3728,6 +3736,10 @@ msgstr "Удалить этот пресет"
 msgid "Delete this ramp"
 msgstr "Удалить эту рампу"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Delete this shape"
+msgstr "Удалить эту форму"
+
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete this track"
 msgid_plural "Delete these {n} tracks"
@@ -4230,6 +4242,10 @@ msgstr "Рисовать пером"
 #: crates/rustyveg-app/src/masks.rs
 msgid "Drawing canceled"
 msgstr "Рисование отменено"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Drawn at the bottom: a hill where it is fast, a step where it jolts"
+msgstr "Рисуется внизу: холм там, где быстро, ступенька там, где рывок"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Draws a shape in the preview by hand, around the subject"
@@ -4951,7 +4967,7 @@ msgstr "Экспортировано: {path}"
 msgid "Export…"
 msgstr "Экспорт…"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Exposure"
 msgstr "Экспозиция"
 
@@ -5888,7 +5904,7 @@ msgstr "Ошибка видеокарты, рендеринг на процес�
 msgid "GPU unavailable: {error}"
 msgstr "Видеокарта недоступна: {error}"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Gain"
 msgstr "Усиление"
 
@@ -5912,7 +5928,7 @@ msgstr "Игры"
 msgid "Gaming montage"
 msgstr "Игровой монтаж"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Gamma"
 msgstr "Гамма"
 
@@ -6143,7 +6159,7 @@ msgstr "Перейти к…"
 msgid "God rays"
 msgstr "Сумеречные лучи"
 
-#: crates/rustyveg-app/src/curves_ui.rs
+#: crates/rustyveg-app/src/shapes.rs
 msgid "Goes a little too far, then comes back"
 msgstr "Заходит чуть дальше, затем возвращается"
 
@@ -6599,7 +6615,7 @@ msgstr "Положение подсветки"
 msgid "Highlighter captions"
 msgstr "Подписи маркером"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/optics.rs
 msgid "Highlights"
 msgstr "Света"
 
@@ -6706,6 +6722,14 @@ msgstr "Насколько широки движения"
 #: crates/rveg-video/src/fx.rs
 msgid "How far through the letters the highlight is: with keyframes, each word lights up when it is said. 0: it goes evenly through the clip"
 msgstr "Докуда дошла подсветка по буквам: с ключами каждое слово загорается, когда его говорят. 0: она идёт равномерно по всему клипу"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "How fast it goes"
+msgstr "Скорость движения"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "How it speeds up and slows down, to give it to another part, of this setting or of any other"
+msgstr "Как она ускоряется и замедляется, чтобы передать другому участку этой или любой другой настройки"
 
 #: crates/rveg-video/src/flare.rs
 msgid "How long every other point is: at 0 %, half as many points"
@@ -6991,7 +7015,7 @@ msgstr "В полутонах: 12 составляют октаву. Длите�
 msgid "In semitones: {values}"
 msgstr "В полутонах: {values}"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "In stops, on real light (before rendering)"
 msgstr "В ступенях экспозиции, по реальному свету (до рендеринга)"
 
@@ -7115,7 +7139,7 @@ msgstr "Инструменты"
 msgid "Intense burn"
 msgstr "Сильный прожиг"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Intensity"
 msgstr "Интенсивность"
 
@@ -7282,6 +7306,10 @@ msgstr "Поворачивается вместе с объектом"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "It was stopped before the end: it goes on from there"
 msgstr "Остановлено до конца: продолжится с этого места"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "It will be here for every clip and every project"
+msgstr "Она будет здесь для всех клипов и всех проектов"
 
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It works, on the processor"
@@ -7483,6 +7511,10 @@ msgstr "Сохранить этот элемент…"
 msgid "Keep this part"
 msgstr "Сохранить этот фрагмент"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Keep this shape…"
+msgstr "Сохранить эту форму…"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Keep this take only"
 msgstr "Оставить только этот дубль"
@@ -7630,7 +7662,7 @@ msgstr "Л {value}"
 msgid "LINEAR WIPE"
 msgstr "LINEAR WIPE"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rustyveg-app/src/color_ui.rs
 msgid "LUT amount"
 msgstr "Сила LUT"
 
@@ -7638,7 +7670,7 @@ msgstr "Сила LUT"
 msgid "LUT exported: {path}"
 msgstr "LUT экспортирован: {path}"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rustyveg-app/src/color_ui.rs
 msgid "LUT intensity"
 msgstr "Интенсивность LUT"
 
@@ -7918,7 +7950,7 @@ msgstr "Уровни"
 msgid "Levels per color"
 msgstr "Уровней на цвет"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Lift"
 msgstr "Подъём"
 
@@ -8377,7 +8409,7 @@ msgstr "Для чего"
 msgid "Magazine print"
 msgstr "Журнальная печать"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Magenta (+) or green (−)"
 msgstr "Пурпурный (+) или зелёный (−)"
 
@@ -8681,7 +8713,7 @@ msgstr "СЧ 2: усиление"
 msgid "Midday sun"
 msgstr "Полуденное солнце"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/creative.rs
 msgid "Midtones"
 msgstr "Средние тона"
 
@@ -8717,7 +8749,7 @@ msgstr "Туманное утро"
 msgid "Mix"
 msgstr "Микс"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Mix with the original image (layers included)"
 msgstr "Смешивание с исходным изображением (включая слои)"
 
@@ -9048,6 +9080,10 @@ msgstr "Мои пресеты"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "My ramps"
 msgstr "Мои рампы"
+
+#: crates/rustyveg-app/src/shapes.rs
+msgid "My shapes"
+msgstr "Мои формы"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "My sounds"
@@ -10139,7 +10175,7 @@ msgstr "Видны только элементы в режиме соло"
 msgid "Only the envelopes change, the events stay locked. Drag a rectangle to select points, then drag one of them to move them all · Delete removes them."
 msgstr "Меняются только огибающие, события заблокированы. Протяните прямоугольник, чтобы выделить точки, затем перетащите одну, чтобы переместить все · Delete удаляет их."
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Only the shadows (below the low range)"
 msgstr "Только тени (ниже нижнего диапазона)"
 
@@ -10163,7 +10199,7 @@ msgstr "Только их общая часть"
 msgid "Only when I ask"
 msgstr "Только по запросу"
 
-#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
 msgstr "Непрозрачность"
 
@@ -10493,7 +10529,7 @@ msgstr "Перекрытие"
 msgid "Overlay"
 msgstr "Перекрытие"
 
-#: crates/rustyveg-app/src/curves_ui.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/shapes.rs crates/rveg-video/src/animate.rs
 msgid "Overshoot"
 msgstr "С перелётом"
 
@@ -10694,6 +10730,10 @@ msgstr "Вставить скопированные ключевые кадры 
 msgid "Paste the keyframes here"
 msgstr "Вставить ключевые кадры здесь"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Paste the shape"
+msgstr "Вставить форму"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Paste the speed curve"
 msgstr "Вставить кривую скорости"
@@ -10850,7 +10890,7 @@ msgstr "Сдвиг высоты тона"
 msgid "Pitch, in semitones: {values}"
 msgstr "Высота тона, в полутонах: {values}"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Pivot"
 msgstr "Опорная точка"
 
@@ -12454,6 +12494,10 @@ msgstr "Справа"
 msgid "Right-click a video in Project media, then “Make a proxy”"
 msgstr "Щёлкните видео правой кнопкой в «Медиафайлах проекта», затем «Создать прокси»"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Right-click to delete it"
+msgstr "Щёлкните правой кнопкой, чтобы удалить"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
 msgstr "Правый щелчок: копировать, сохранить как пресет"
@@ -12608,7 +12652,7 @@ msgstr "Ряд отражений"
 msgid "Rows"
 msgstr "Строки"
 
-#: crates/rustyveg-app/src/curves_ui.rs
+#: crates/rustyveg-app/src/shapes.rs
 msgid "Run-up"
 msgstr "С разбегом"
 
@@ -12747,7 +12791,7 @@ msgstr "Деление частоты дискретизации"
 msgid "Samples"
 msgstr "Образцы"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Saturates mostly the dull colors (skin tones stay natural)"
 msgstr "Насыщает в основном тусклые цвета (оттенки кожи остаются естественными)"
 
@@ -12755,7 +12799,7 @@ msgstr "Насыщает в основном тусклые цвета (отте
 msgid "Saturates the sound: warm, crunchy or fuzzy."
 msgstr "Насыщает звук: тёплый, хрустящий или фуззовый."
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs
 msgid "Saturation"
 msgstr "Насыщенность"
 
@@ -12959,8 +13003,8 @@ msgid "Segments"
 msgstr "Сегменты"
 
 #: crates/rustyveg-app/src/curves_ui.rs
-msgid "Select a clip: its speed, its frame, its opacity, its volume and the settings of its effects show here as lines, with handles that say how they speed up and slow down."
-msgstr "Выберите клип: его скорость, кадр, непрозрачность, громкость и настройки эффектов показаны здесь кривыми, а ручки задают, как они ускоряются и замедляются."
+msgid "Select a clip: its speed, its frame, its opacity, its volume, its colors and the settings of its effects show here as lines, with handles that say how they speed up and slow down."
+msgstr "Выберите клип: его скорость, кадр, непрозрачность, громкость, цвета и настройки эффектов показаны здесь кривыми, а ручки задают, как они ускоряются и замедляются."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select a track (or one of its events) to remove its envelope"
@@ -13232,7 +13276,7 @@ msgstr "Теневая маска"
 msgid "Shadow softness"
 msgstr "Мягкость тени"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/creative.rs
 msgid "Shadows"
 msgstr "Тени"
 
@@ -13256,6 +13300,10 @@ msgstr "Дрожащий текст"
 msgid "Shape"
 msgstr "Форма"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Shape copied: right-click another part, of any setting, to paste it"
+msgstr "Форма скопирована: щёлкните правой кнопкой другой участок любой настройки, чтобы вставить её"
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "Shape drawn: drag its points to adjust it, double-click its edge to add one"
 msgstr "Форма нарисована: перетаскивайте точки, чтобы её подправить, двойной щелчок по краю добавит точку"
@@ -13267,6 +13315,18 @@ msgstr "Фигурная диафрагма"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shape it by hand…"
 msgstr "Настроить форму вручную…"
+
+#: crates/rustyveg-app/src/shapes.rs
+msgid "Shape {n}"
+msgstr "Форма {n}"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Shape “{name}” deleted"
+msgstr "Форма «{name}» удалена"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Shape “{name}” kept"
+msgstr "Форма «{name}» сохранена"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Shapes the tone in six bands: low cut, lows, two mids, highs, high cut."
@@ -13412,7 +13472,7 @@ msgstr "Показывать обратную сторону"
 msgid "Show the folder of the recordings"
 msgstr "Показать папку записей"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Show them in the Curves panel, with handles that say how they speed up and slow down"
 msgstr "Показать на панели «Кривые», где ручки задают ускорение и замедление"
 
@@ -14309,7 +14369,7 @@ msgstr "Крутой спад (24 дБ/октава)"
 msgid "Stencil"
 msgstr "Трафарет"
 
-#: crates/rustyveg-app/src/curves_ui.rs
+#: crates/rustyveg-app/src/shapes.rs
 msgid "Steps back a little before it goes"
 msgstr "Немного отходит назад перед стартом"
 
@@ -14465,7 +14525,7 @@ msgstr "Обводка"
 msgid "Stroke length"
 msgstr "Длина штрихов"
 
-#: crates/rustyveg-app/src/curves_ui.rs
+#: crates/rustyveg-app/src/shapes.rs
 msgid "Strong"
 msgstr "Сильная"
 
@@ -14761,7 +14821,7 @@ msgstr "Телевидение, Европа"
 msgid "Television, United States"
 msgstr "Телевидение, США"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Temperature"
 msgstr "Температура"
 
@@ -14865,7 +14925,7 @@ msgstr "Здесь находятся лучшие моменты длинной
 msgid "The best picture that fits in the size allowed: 20 MB without a subscription."
 msgstr "Лучшая картинка в пределах допустимого размера: 20 МБ без подписки."
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "The blacks (white doesn't move)"
 msgstr "Чёрные (белый не сдвигается)"
 
@@ -15169,7 +15229,7 @@ msgstr "Слой читает то же изображение, что и сло
 msgid "The layer's correction is set below (wheels, settings, curves)."
 msgstr "Коррекция слоя настраивается ниже (круги, параметры, кривые)."
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "The level contrast doesn't move (0.41 = 18% gray)"
 msgstr "Уровень, который контраст не сдвигает (0,41 = серый 18%)"
 
@@ -15265,7 +15325,7 @@ msgstr "Микрофон отключён"
 msgid "The microphone. It is only on while this bar is open"
 msgstr "Микрофон. Он включён, только пока открыта эта панель"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "The midtones (black and white don't move)"
 msgstr "Средние тона (чёрный и белый не сдвигаются)"
 
@@ -15753,7 +15813,7 @@ msgstr "Голос становится выше или ниже и остаёт
 msgid "The volume and its points. In a recording with several sounds, each one goes on the same sound of the other clip"
 msgstr "Громкость и её точки. В записи с несколькими звуками каждый переходит на такой же звук другого клипа"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "The whites (black doesn't move)"
 msgstr "Белые (чёрный не сдвигается)"
 
@@ -15765,7 +15825,7 @@ msgstr "Всё выходит на уровне {level}. Нажмите, что�
 msgid "The whole flare"
 msgstr "Весь блик"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "Всё изображение, в log (как экспозиция и оттенок вместе)"
 
@@ -16052,6 +16112,10 @@ msgstr[2] "Эти плагины не копируются, их нужно ус
 msgid "This plug-in is on this computer as {format}. It takes the place of the missing one everywhere in the project, with the settings that both have"
 msgstr "Этот плагин есть на этом компьютере в формате {format}. Он заменит отсутствующий во всём проекте, с настройками, которые есть у обоих"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "This shape all along"
+msgstr "Эта форма везде"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "This sound cannot be played: {error}"
 msgstr "Не удаётся воспроизвести этот звук: {error}"
@@ -16204,7 +16268,7 @@ msgstr "Таймлайн {n}"
 msgid "Timpani"
 msgstr "Литавры"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Tint"
 msgstr "Оттенок"
 
@@ -16951,7 +17015,7 @@ msgstr "Вертикальная версия…"
 msgid "Vertically"
 msgstr "По вертикали"
 
-#: crates/rustyveg-app/src/curves_ui.rs
+#: crates/rustyveg-app/src/shapes.rs
 msgid "Very gentle at both ends, very fast in between"
 msgstr "Очень плавная на концах, очень быстрая посередине"
 
@@ -16959,7 +17023,7 @@ msgstr "Очень плавная на концах, очень быстрая �
 msgid "Very heavy at this length: draw a render region of a few seconds."
 msgstr "Очень тяжёлый при такой длине: выделите область рендеринга в несколько секунд."
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Vibrance"
 msgstr "Красочность"
 
@@ -17163,7 +17227,7 @@ msgstr "Рация"
 msgid "Warm"
 msgstr "Тёплый"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Warm (+) or cool (−). The eyedropper sets it from a gray"
 msgstr "Тёплый (+) или холодный (−). Пипетка задаёт её по серому"
 
@@ -20368,7 +20432,7 @@ msgctxt "camera"
 msgid "Moves"
 msgstr "Движения"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgctxt "color wheel"
 msgid "Offset"
 msgstr "Смещение"
@@ -20672,6 +20736,11 @@ msgstr "Следует"
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgctxt "unit suffix"
+msgid "/s"
+msgstr "/с"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgctxt "vectorscope"

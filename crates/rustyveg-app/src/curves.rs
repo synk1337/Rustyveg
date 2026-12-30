@@ -11,12 +11,13 @@ use rveg_core::window::Window;
 use rveg_core::{Curve, Envelope, Handles, Keyframe, Lerp, ParamKind, ParamValue, Time, speed_at_height, speed_height, tr};
 use rveg_engine::model::LOUDEST_DB;
 use rveg_engine::{Project, Runtime, edit};
+use rveg_video::color::Wheel;
 use rveg_video::{CropRect, PanCrop};
 
 use crate::app::FxTarget;
-use crate::fx_keys;
 use crate::keys_view::{self, WindowKeys};
 use crate::mixer::TOP_DB;
+use crate::{color_keys, fx_keys};
 
 /// Silence, at the bottom of a volume (dB).
 const SILENCE_DB: f32 = -96.0;
@@ -34,6 +35,12 @@ pub enum What {
     Setting { fx: usize, name: String },
     /// The window number `nth` of the mask of the effect number `fx`.
     Mask { fx: usize, nth: usize },
+    /// A number of the color grade ([`crate::color_keys`]): of the whole, or of its correction layer of this number.
+    Color { layer: Option<usize>, name: &'static str },
+    /// A color wheel.
+    Wheel { layer: Option<usize>, name: &'static str },
+    /// The window number `nth` of a correction layer.
+    Window { layer: usize, nth: usize },
 }
 
 /// The setting of a clip or of a track.
@@ -51,6 +58,7 @@ pub enum Value {
     Number(Envelope<f32>),
     Frame(Box<PanCrop>),
     Mask(Box<Window>),
+    Wheel(Envelope<Wheel>),
 }
 
 /// How the heights of a line are read.
@@ -295,8 +303,15 @@ impl What {
             What::Opacity => n_("Opacity"),
             What::Volume => n_("Volume envelope"),
             What::Pan => n_("Pan envelope"),
-            What::Setting { .. } | What::Mask { .. } => n_("Keyframes"),
+            What::Setting { .. } | What::Mask { .. } | What::Window { .. } => n_("Keyframes"),
+            What::Color { .. } => n_("Color setting"),
+            What::Wheel { .. } => n_("Color wheels"),
         }
+    }
+
+    /// Whether it is of the color grade.
+    pub fn is_color(&self) -> bool {
+        matches!(self, What::Color { .. } | What::Wheel { .. } | What::Window { .. })
     }
 }
 
@@ -341,6 +356,19 @@ impl Value {
                 let ways = keys.windows(2).map(|k| if moves(k[0].0, k[1].0) { 1.0 } else { 0.0 }).collect();
                 climbing(keys, ways)
             }
+            Value::Wheel(env) if env.is_animated() => climbing(keys_view::Keys::keys(env), env.keys().windows(2).map(|k| color_keys::away(&k[0].value, &k[1].value)).collect()),
+            Value::Wheel(_) => Vec::new(),
+        }
+    }
+
+    /// How far it goes between the instants `a` and `b`, as the eye sees it: a number, in what is written of it.
+    fn gone(&self, scale: &Scale, a: Time, b: Time) -> Option<f64> {
+        let far = |a: f64, b: f64| Some((scale.shown(scale.height(b)) - scale.shown(scale.height(a))).abs());
+        match self {
+            Value::Number(env) => far(env.value_at(a).into(), env.value_at(b).into()),
+            Value::Frame(pc) => Some(away(&pc.keyed_at(a), &pc.keyed_at(b))),
+            Value::Wheel(env) => Some(color_keys::away(&env.value_at(a), &env.value_at(b))),
+            Value::Speed(_) | Value::Mask(_) => None,
         }
     }
 
@@ -350,6 +378,7 @@ impl Value {
             Value::Number(env) => Some(Box::new(env)),
             Value::Frame(pc) => Some(Box::new(&mut **pc)),
             Value::Mask(w) => Some(Box::new(WindowKeys(w))),
+            Value::Wheel(env) => Some(Box::new(env)),
         }
     }
 
@@ -371,16 +400,17 @@ impl Value {
         }
     }
 
-    /// The instants of its keyframes, if it is a number.
+    /// The instants of its keyframes, if they can be copied from here.
     pub fn times(&self) -> Vec<Time> {
         match self {
             Value::Speed(env) => env.iter().flat_map(|e| e.keys()).map(|k| k.time).collect(),
             Value::Number(env) if env.is_animated() => env.keys().iter().map(|k| k.time).collect(),
+            Value::Wheel(env) if env.is_animated() => env.keys().iter().map(|k| k.time).collect(),
             _ => Vec::new(),
         }
     }
 
-    /// A number with its keyframes at `times` only: those to copy.
+    /// The same with its keyframes at `times` only: those to copy.
     pub fn only(&self, times: &[Time]) -> Value {
         fn some<T: Lerp>(env: &Envelope<T>, times: &[Time]) -> Option<Envelope<T>> {
             let keys: Vec<_> = env.keys().iter().filter(|k| times.contains(&k.time)).cloned().collect();
@@ -389,6 +419,7 @@ impl Value {
         match self {
             Value::Speed(env) => Value::Speed(env.as_ref().and_then(|e| some(e, times))),
             Value::Number(env) => Value::Number(some(env, times).unwrap_or_else(|| Envelope::constant(env.value_at(Time::ZERO)))),
+            Value::Wheel(env) => Value::Wheel(some(env, times).unwrap_or_else(|| Envelope::constant(env.value_at(Time::ZERO)))),
             other => other.clone(),
         }
     }
@@ -408,6 +439,7 @@ impl Value {
         match (&mut *self, copied) {
             (Value::Speed(own), Value::Speed(Some(copied))) => *own = Some(all(own.as_ref(), copied, by)),
             (Value::Number(own), Value::Number(copied)) => *own = all(Some(&*own).filter(|e| e.is_animated()), copied, by),
+            (Value::Wheel(own), Value::Wheel(copied)) => *own = all(Some(&*own).filter(|e| e.is_animated()), copied, by),
             _ => return Vec::new(),
         }
         times.into_iter().map(|t| t + by).collect()
@@ -422,6 +454,7 @@ impl Value {
             Value::Speed(env @ None) => *env = Some(first(&edit::normal_speed(), t)),
             Value::Speed(Some(env)) => edit::cut_speed(env, t),
             Value::Number(env) if !env.is_animated() => *env = first(env, t),
+            Value::Wheel(env) if !env.is_animated() => *env = first(env, t),
             _ => {
                 if let Some(mut keys) = self.keyed() {
                     keys.cut(t);
@@ -510,6 +543,19 @@ impl Part {
     /// Whether its handles can change nothing: a speed that is the same at both ends, and never goes past them.
     pub fn is_stuck(&self) -> bool {
         self.within && self.a.at == self.b.at
+    }
+
+    /// Whether its two keyframes are as high.
+    pub fn is_level(&self) -> bool {
+        (self.b.at - self.a.at).abs() < 1e-9
+    }
+
+    /// Its two handles, as parts of the time and of the way ([`Part::shaped`]).
+    pub fn way(&self) -> Option<[f64; 4]> {
+        let [(t1, h1), (t2, h2)] = self.held_at().filter(|_| !self.is_level())?;
+        let part = |t: f64, h: f64| [(t - self.a.time.seconds()) / self.span(), (h - self.a.at) / (self.b.at - self.a.at)];
+        let ([x1, y1], [x2, y2]) = (part(t1, h1), part(t2, h2));
+        Some([x1, y1, x2, y2])
     }
 
     /// Where its two handles are: the instant (s) and the height. `None`: it has none, its value is held.
@@ -643,6 +689,42 @@ impl Line {
         points
     }
 
+    /// How fast it goes from `from` to `to` (s), whichever way, a point every `every` seconds or closer: instants, and
+    /// how much a second. Nothing before its first keyframe or after its last one; what jumps has no speed.
+    pub fn pace(&self, from: f64, to: f64, every: f64) -> Vec<(f64, f64)> {
+        let every = every.max(1e-6);
+        let mut points = Vec::new();
+        let mut next = self.keys.partition_point(|k| k.time.seconds() <= from).max(1);
+        while next < self.keys.len() && self.keys[next - 1].time.seconds() < to {
+            // Those closer together than what is drawn (one at each picture, seen from afar) are one part.
+            let first = next - 1;
+            let close = |i: usize| (self.keys[i].time - self.keys[first].time).seconds() <= every;
+            while next + 1 < self.keys.len() && close(next + 1) {
+                next += 1;
+            }
+            let (one, k) = (next == first + 1, &self.keys[first]);
+            let (a, b) = (k.time.seconds(), self.keys[next].time.seconds());
+            next += 1;
+            let (start, end) = (a.max(from), b.min(to));
+            if end <= start {
+                continue;
+            }
+            if one && k.curve == Curve::Hold {
+                points.extend([(start, 0.0), (end, 0.0)]);
+                continue;
+            }
+            // From one side only at each keyframe: a corner is a jump.
+            let half = if one { (every / 2.0).min((b - a) / 4.0) } else { (b - a) / 2.0 };
+            let n = (((end - start) / every).ceil() as usize).clamp(1, 1500);
+            points.extend((0..=n).map(|i| start + (end - start) * i as f64 / n as f64).map(|t| {
+                let (before, after) = (Time::from_seconds((t - half).max(a)), Time::from_seconds((t + half).min(b)));
+                let gone = self.value.gone(&self.scale, before, after).unwrap_or_else(|| 100.0 * (self.at(after) - self.at(before)).abs());
+                (t, gone / (after - before).seconds().max(1e-9))
+            }));
+        }
+        points
+    }
+
     /// How far the keyframes at `times` can move together: they stay between those that do not, `gap` apart, and
     /// within `length`. A speed starts with its clip.
     pub fn room(&self, times: &[Time], gap: Time, length: Time) -> (Time, Time) {
@@ -730,7 +812,10 @@ pub fn read(p: &Project, rt: &Runtime, which: &Which) -> Option<Value> {
             Value::Number(e.volume.clone().map_or_else(|| e.gain_db.into(), Envelope::animated))
         }
         (What::Volume, FxTarget::AudioTrack(id)) => Value::Number(p.audio_tracks.iter().find(|t| t.id == id)?.volume_db.clone()),
+        (What::Volume, FxTarget::Bus(id)) => Value::Number(p.bus(id)?.volume_db.clone()),
+        (What::Volume, FxTarget::Master) => Value::Number(p.master_volume_db.clone()),
         (What::Pan, FxTarget::AudioTrack(id)) => Value::Number(p.audio_tracks.iter().find(|t| t.id == id)?.pan.clone()),
+        (What::Pan, FxTarget::Bus(id)) => Value::Number(p.bus(id)?.pan.clone()),
         (What::Setting { fx, name }, of) => {
             let fx = chain(of)?.get(*fx)?;
             match fx.params.get(name).cloned().or_else(|| fx_keys::spec(&rt.registry, fx, name).map(|s| s.default_value()))? {
@@ -739,6 +824,7 @@ pub fn read(p: &Project, rt: &Runtime, which: &Which) -> Option<Value> {
             }
         }
         (What::Mask { fx, nth }, of) => Value::Mask(Box::new(chain(of)?.get(*fx)?.mask.get(*nth)?.clone())),
+        (what, of) if what.is_color() => color_keys::read(p, of, what)?,
         _ => return None,
     })
 }
@@ -776,6 +862,13 @@ pub fn write(p: &mut Project, which: &Which, value: Value) {
                 *(if *what == What::Volume { &mut t.volume_db } else { &mut t.pan }) = v;
             }
         }
+        (what @ (What::Volume | What::Pan), FxTarget::Bus(id), Value::Number(v)) => {
+            if let Some(b) = p.bus_mut(id) {
+                *(if *what == What::Volume { &mut b.volume_db } else { &mut b.pan }) = v;
+            }
+        }
+        (What::Volume, FxTarget::Master, Value::Number(v)) => p.master_volume_db = v,
+        (what, of, value) if what.is_color() => color_keys::write(p, of, what, value),
         (What::Setting { fx, name }, of, Value::Number(v)) => {
             if let Some(fx) = fx_keys::chain_mut(p, of).and_then(|c| c.get_mut(*fx)) {
                 fx.params.insert(name.clone(), ParamValue::Float(v));
@@ -799,14 +892,17 @@ fn scale_of(rt: &Runtime, p: &Project, of: FxTarget, fx: usize, name: &str) -> O
     (max > min).then_some(Scale::Setting { min, max, step, usual: default, unit: spec.unit, plugin })
 }
 
-/// The settings of the effects of these clips or tracks that do not move: which, its name and that of its effect.
+/// The settings of the colors and of the effects of these clips or tracks that do not move: which, its name and that of
+/// what it belongs to.
 pub fn still(p: &Project, rt: &Runtime, all: &[FxTarget]) -> Vec<(Which, String, String)> {
     let every = |of: FxTarget| fx_keys::moving(&rt.registry, p, of, |_, _| true).into_iter().map(move |(what, name, group)| (Which { of, what }, name, group));
-    all.iter().copied().flat_map(every).filter(|(which, ..)| matches!(which.what, What::Setting { .. }) && !matches!(read(p, rt, which), Some(Value::Number(env)) if env.is_animated())).collect()
+    let of_effects = |of: FxTarget| every(of).filter(|(which, ..)| matches!(which.what, What::Setting { .. }) && !matches!(read(p, rt, which), Some(Value::Number(env)) if env.is_animated()));
+    let of_colors = |of: FxTarget| color_keys::still(p, of).into_iter().map(move |s| (Which { of, what: s.what }, s.name, s.group));
+    all.iter().flat_map(|of| of_effects(*of).chain(of_colors(*of)).collect::<Vec<_>>()).collect()
 }
 
-/// Every line of these clips or tracks: what each always has, then what moves in its effects, and `also` even if it does
-/// not. The panel is about the first one.
+/// Every line of these clips or tracks: what each always has, then what moves in its colors and its effects, and `also`
+/// even if it does not. The panel is about the first one.
 pub fn lines(p: &Project, rt: &Runtime, all: &[FxTarget], also: Option<&Which>) -> Vec<Line> {
     let mut found = Vec::new();
     let start = all.first().and_then(|of| fx_keys::span(p, *of)).map_or(Time::ZERO, |s| s.0);
@@ -820,15 +916,17 @@ pub fn lines(p: &Project, rt: &Runtime, all: &[FxTarget], also: Option<&Which>) 
                 speed.into_iter().chain([(What::Volume, Scale::Volume(LOUDEST_DB), tr!("Volume"))]).collect()
             }
             FxTarget::VideoTrack(_) => vec![(What::Opacity, Scale::Opacity, tr!("Opacity"))],
-            FxTarget::AudioTrack(_) => vec![(What::Volume, Scale::Volume(TOP_DB), tr!("Volume")), (What::Pan, Scale::Pan, tr!("Pan"))],
-            FxTarget::Bus(_) | FxTarget::VideoOutput | FxTarget::Master => Vec::new(),
+            FxTarget::AudioTrack(_) | FxTarget::Bus(_) => vec![(What::Volume, Scale::Volume(TOP_DB), tr!("Volume")), (What::Pan, Scale::Pan, tr!("Pan"))],
+            FxTarget::Master => vec![(What::Volume, Scale::Volume(TOP_DB), tr!("Volume"))],
+            FxTarget::VideoOutput => Vec::new(),
         };
         let asked = |i: usize, setting: &str| also.is_some_and(|w| w.of == of && matches!(&w.what, What::Setting { fx, name } if *fx == i && name == setting));
         let settings = fx_keys::moving(&rt.registry, p, of, asked).into_iter().filter_map(|(what, name, group)| {
             let scale = if let What::Setting { fx, name } = &what { scale_of(rt, p, of, *fx, name)? } else { Scale::Way };
             Some((what, scale, name, group))
         });
-        for (what, scale, name, group) in own.into_iter().map(|(what, scale, name)| (what, scale, name.to_owned(), String::new())).chain(settings) {
+        let colors = color_keys::moving(p, of, also).into_iter().map(|s| (s.what, s.scale, s.name, s.group));
+        for (what, scale, name, group) in own.into_iter().map(|(what, scale, name)| (what, scale, name.to_owned(), String::new())).chain(colors).chain(settings) {
             let which = Which { of, what };
             let Some(value) = read(p, rt, &which) else { continue };
             let keys = value.keys(&scale);
@@ -999,6 +1097,74 @@ mod tests {
             let most = l.scale == Scale::Speed || l.scale == Scale::Opacity;
             assert_eq!(past > 1e-3, !most, "{:?}: {past}", l.scale);
         }
+    }
+
+    #[test]
+    fn a_shape_goes_from_a_part_to_any_other() {
+        use crate::shapes::Shape;
+        for from in some() {
+            for (i, part) in (0..from.keys.len()).filter_map(|i| Some((i, from.part(i)?))) {
+                let Some(shape) = Shape::of(&part) else {
+                    assert!(part.is_level(), "{} {i}", from.name);
+                    continue;
+                };
+                for to in some() {
+                    for (j, other) in (0..to.keys.len()).filter_map(|j| Some((j, to.part(j)?))).filter(|(_, p)| !p.is_level() && shape.fits(&to.scale)) {
+                        let l = changed(&to, &[(other.a.time, shape.on(&other, &to.scale))]);
+                        let new = l.part(j).unwrap();
+                        assert!(shape.is_on(&new, &l.scale));
+                        let (Some(a), Some(b)) = (part.way(), new.way()) else { continue };
+                        // A setting has its bounds, where a handle stops.
+                        let bounds = l.scale.bounds();
+                        let free = [a[1], a[3]].iter().all(|y| (bounds.0..=bounds.1).contains(&(other.a.at + y * (other.b.at - other.a.at))));
+                        assert!(!free || a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1e-3), "{} {i} to {} {j}: {a:?} then {b:?}", from.name, to.name);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_hill_says_how_fast_the_line_goes() {
+        let scale = || Scale::Setting { min: 0.0, max: 100.0, step: 0.0, usual: 0.0, unit: "px", plugin: None };
+        let l = line(scale(), number(&[(1.0, 10.0, Curve::Linear), (3.0, 0.0, Curve::Hold), (4.0, 50.0, Curve::Smooth), (6.0, 90.0, Curve::Linear)]));
+        let at = |t: f64| l.pace(t, t + 0.01, 0.01).first().map(|p| p.1);
+        let near = |t: f64, v: f64| assert!((at(t).unwrap() - v).abs() < 0.2, "{:?} at {t}, not {v}", at(t));
+        // Going down is as fast as going up; what is held does not move, whatever comes after.
+        [(1.0, 5.0), (2.0, 5.0), (3.0, 0.0), (3.9, 0.0), (4.0, 0.0), (5.0, 30.0)].into_iter().for_each(|(t, v)| near(t, v));
+        assert!(at(0.5).is_none() && at(6.5).is_none());
+        // What is under the hill is the way gone.
+        let all = l.pace(0.0, 10.0, 0.01);
+        let way: f64 = all.windows(2).map(|w| (w[0].1 + w[1].1) / 2.0 * (w[1].0 - w[0].0)).sum();
+        assert!((way - 50.0).abs() < 0.2, "{way}");
+        // One keyframe at each picture for ten minutes: only what is drawn is looked at, and it says the same.
+        let long = Envelope::from_keys((0..36_000).map(|i| Keyframe::at(f64::from(i) / 60.0, (i % 6000) as f32 / 60.0, Curve::Linear)));
+        let long = line(scale(), Value::Number(long));
+        let all = long.pace(0.0, 600.0, 1.2);
+        assert!(all.len() < 2500 && all.iter().filter(|p| (p.1 - 1.0).abs() < 1e-2).count() > all.len() - 40, "{} points", all.len());
+        assert!((long.pace(50.0, 50.1, 0.01)[0].1 - 1.0).abs() < 1e-2);
+        // In percents, as they are written.
+        let l = line(Scale::Opacity, number(&[(0.0, 0.0, Curve::Linear), (2.0, 1.0, Curve::Linear)]));
+        assert!((l.pace(1.0, 1.1, 0.1)[0].1 - 50.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_wheel_is_a_way_as_a_frame_is() {
+        let turn = |x: f32, y: f32| Wheel { x, y, master: 0.0 };
+        let keys = [(0.0, turn(0.0, 0.0)), (1.0, turn(0.3, 0.0)), (2.0, turn(0.3, 0.0)), (3.0, turn(0.3, 0.6))];
+        let l = line(Scale::Way, Value::Wheel(Envelope::from_keys(keys.map(|(t, v)| Keyframe::new(s(t), v, Curve::Linear)))));
+        assert_eq!(l.keys.iter().map(|k| (k.at * 100.0).round()).collect::<Vec<_>>(), [0.0, 33.0, 33.0, 100.0]);
+        assert!((l.pace(0.5, 0.6, 0.1)[0].1 - 0.3).abs() < 1e-3 && (l.pace(2.5, 2.6, 0.1)[0].1 - 0.6).abs() < 1e-3);
+        // Its keyframes are copied, moved and taken away like the others.
+        let mut value = l.value.clone();
+        assert_eq!(value.times().len(), 4);
+        let copied = value.only(&[s(1.0), s(3.0)]);
+        assert_eq!(value.paste(&copied, Some(s(5.0))), [s(5.0), s(7.0)]);
+        assert_eq!(value.times().len(), 6);
+        value.remove(&value.times(), s(1.5));
+        assert_eq!(value, Value::Wheel(Envelope::constant(turn(0.3, 0.0))));
+        value.cut(s(2.0));
+        assert_eq!(value.times(), [s(2.0)]);
     }
 
     #[test]

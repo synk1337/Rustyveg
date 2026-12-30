@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use rveg_core::{Curve, Time};
+use rveg_core::{Curve, Handles, Time};
 use serde_json::Value;
 
+use super::bends::piece;
 use super::names::{self, Look};
 use super::report::count;
 use super::write_capcut::{POINT, blend_of, lines_of, look_of};
@@ -227,15 +228,29 @@ impl<'a> Reader<'a> {
     }
 
     /// The points of the setting `name` of `c`, in the time of the clip.
-    fn keys(&self, c: &Value, name: &str, way: &Way) -> Vec<(Time, f64)> {
-        let all = list(c, "common_keyframes").iter().filter(|k| text(k, "property_type") == name);
-        all.flat_map(|k| list(k, "keyframe_list")).map(|k| (way.when(real(&k["time_offset"], 0.0) / 1e6), real(&k["values"][0], 0.0))).collect()
+    fn keys(&self, c: &Value, name: &str, way: &Way) -> Keys<f64> {
+        let mut all: Vec<&Value> = list(c, "common_keyframes").iter().filter(|k| text(k, "property_type") == name).flat_map(|k| list(k, "keyframe_list")).collect();
+        let at = |k: &Value| real(&k["time_offset"], 0.0);
+        all.sort_by(|a, b| at(a).total_cmp(&at(b)));
+        let mut out = Keys::new();
+        for (i, k) in all.iter().enumerate() {
+            let (v, next) = (real(&k["values"][0], 0.0), all.get(i + 1));
+            let own = next.map(|b| bend(k, b, at(b) - at(k), real(&b["values"][0], 0.0) - v));
+            out.push((way.when(at(k) / 1e6), v, own.unwrap_or_default().unwrap_or(Curve::Linear)));
+            // Away and back to where it was: no curve from one value to the same says it.
+            if let (Some(None), Some(b)) = (own, next)
+                && let Some(h) = handles(k, b, at(b) - at(k))
+            {
+                out.extend((1..16).map(|n| f64::from(n) / 16.0).map(|x| (way.when((at(k) + (at(b) - at(k)) * x) / 1e6), h.at(v, v, x), Curve::Linear)));
+            }
+        }
+        out
     }
 
     fn volume(&self, c: &Value, way: &Way) -> Keys<f32> {
         let gain = |v: f64| v.clamp(0.0, 1000.0) as f32;
         let keys = self.keys(c, "KFTypeVolume", way);
-        if keys.is_empty() { vec![(Time::ZERO, gain(real(&c["volume"], 1.0)), Curve::Linear)] } else { keys.into_iter().map(|(t, v)| (t, gain(v), Curve::Linear)).collect() }
+        if keys.is_empty() { vec![(Time::ZERO, gain(real(&c["volume"], 1.0)), Curve::Linear)] } else { keys.into_iter().map(|(t, v, c)| (t, gain(v), c)).collect() }
     }
 
     /// Where the picture of `c` is.
@@ -250,16 +265,17 @@ impl<'a> Reader<'a> {
         let flip = (if own["flip"]["horizontal"] == true { -1.0 } else { 1.0 }, if own["flip"]["vertical"] == true { -1.0 } else { 1.0 });
         let fixed = (real(&own["scale"]["x"], 1.0), real(&own["scale"]["y"], 1.0));
         let (across, down) = (self.keys(c, "KFTypeScaleX", way), self.keys(c, "KFTypeScaleY", way));
-        let down = if down.is_empty() && !across.is_empty() { across.clone() } else { down };
-        let scale = together(&across, &down, fixed).into_iter().map(|(t, v)| (t, (v.0 * flip.0, v.1 * flip.1), Curve::Linear)).collect();
+        // One size for both, unless it says otherwise.
+        let down = if down.is_empty() && c["uniform_scale"]["on"] != false { across.clone() } else { down };
+        let scale = together(&across, &down, fixed).into_iter().map(|(t, v, c)| (t, (v.0 * flip.0, v.1 * flip.1), c)).collect();
         f.scale = usual(scale, (1.0, 1.0));
         let (w, h) = (self.size.0 / 2.0, self.size.1 / 2.0);
         let fixed = (real(&own["transform"]["x"], 0.0), real(&own["transform"]["y"], 0.0));
-        let place = together(&self.keys(c, "KFTypePositionX", way), &self.keys(c, "KFTypePositionY", way), fixed).into_iter().map(|(t, v)| (t, (v.0 * w, -v.1 * h), Curve::Linear)).collect();
+        let place = together(&self.keys(c, "KFTypePositionX", way), &self.keys(c, "KFTypePositionY", way), fixed).into_iter().map(|(t, v, c)| (t, (v.0 * w, -v.1 * h), c)).collect();
         f.place = usual(place, (0.0, 0.0));
-        let one = |name: &str, fixed: f64| -> Vec<(Time, f64)> { Some(self.keys(c, name, way)).filter(|k| !k.is_empty()).unwrap_or_else(|| vec![(Time::ZERO, fixed)]) };
-        f.turn = usual(one("KFTypeRotation", real(&own["rotation"], 0.0)).into_iter().map(|(t, v)| (t, v, Curve::Linear)).collect(), 0.0);
-        clip.opacity = usual(one("KFTypeAlpha", real(&own["alpha"], 1.0)).into_iter().map(|(t, v)| (t, v.clamp(0.0, 1.0) as f32, Curve::Linear)).collect(), 1.0);
+        let one = |name: &str, fixed: f64| -> Keys<f64> { Some(self.keys(c, name, way)).filter(|k| !k.is_empty()).unwrap_or_else(|| vec![(Time::ZERO, fixed, Curve::Linear)]) };
+        f.turn = usual(one("KFTypeRotation", real(&own["rotation"], 0.0)), 0.0);
+        clip.opacity = usual(one("KFTypeAlpha", real(&own["alpha"], 1.0)).into_iter().map(|(t, v, c)| (t, v.clamp(0.0, 1.0) as f32, c)).collect(), 1.0);
     }
 
     fn sound(&mut self, c: &'a Value) -> Option<Clip> {
@@ -339,19 +355,56 @@ impl Way {
     }
 }
 
+/// The handles between the points `a` and `b`, `long` microseconds apart: that of the first after it, that of the second
+/// before it, each as far above its own. `None`: straight.
+fn handles(a: &Value, b: &Value, long: f64) -> Option<Handles> {
+    let of = |v: &Value| (real(&v["x"], 0.0), real(&v["y"], 0.0));
+    let (right, left) = (of(&a["right_control"]), of(&b["left_control"]));
+    (long > 0.0 && (right, left) != ((0.0, 0.0), (0.0, 0.0))).then(|| Handles::new([right.0 / long, right.1], [1.0 + left.0 / long, left.1]))
+}
+
+/// The curve between them, as they are `rise` apart; `None`: it goes away and comes back.
+fn bend(a: &Value, b: &Value, long: f64, rise: f64) -> Option<Curve> {
+    let Some(h) = handles(a, b, long) else { return Some(Curve::Linear) };
+    if h.leave()[1].abs().max(h.arrive()[1].abs()) > 1e3 * rise.abs() {
+        return None;
+    }
+    Some(if rise == 0.0 { Curve::Linear } else { Curve::Free(h.scaled(1.0 / rise)) })
+}
+
 /// The points of two numbers that go together; `fixed`: what they are without.
-fn together(a: &[(Time, f64)], b: &[(Time, f64)], fixed: (f64, f64)) -> Vec<(Time, (f64, f64))> {
+fn together(a: &Keys<f64>, b: &Keys<f64>, fixed: (f64, f64)) -> Keys<(f64, f64)> {
     let mut times: Vec<Time> = a.iter().chain(b).map(|k| k.0).collect();
     times.sort();
     times.dedup();
     if times.is_empty() {
         times.push(Time::ZERO);
     }
-    let of = |keys: &[(Time, f64)], t: Time, fixed: f64| {
-        let keys: Keys<f64> = keys.iter().map(|k| (k.0, k.1, Curve::Linear)).collect();
-        super::build::value(&keys, t, fixed, |a, b, x| a + (b - a) * x)
+    let of = |keys: &Keys<f64>, t: Time, fixed: f64| super::build::value(keys, t, fixed, |a, b, x| a + (b - a) * x);
+    let both = |t: Time| (of(a, t, fixed.0), of(b, t, fixed.1));
+    // How a number goes between two of these instants.
+    let way = |keys: &Keys<f64>, from: Time, to: Time| {
+        let i = keys.partition_point(|k| k.0 <= from).checked_sub(1)?;
+        let (a, b) = (&keys[i], keys.get(i + 1)?);
+        let part = |t: Time| (t - a.0).0 as f64 / (b.0 - a.0).0.max(1) as f64;
+        (a.1 != b.1).then(|| piece(a.2, part(from), part(to)))
     };
-    times.into_iter().map(|t| (t, (of(a, t, fixed.0), of(b, t, fixed.1)))).collect()
+    let near = |a: Curve, b: Curve| (1..8).map(|k| f64::from(k) / 8.0).all(|x| (a.shape(x) - b.shape(x)).abs() < 2e-3);
+    let mut out = Keys::new();
+    for (i, t) in times.iter().enumerate() {
+        let curve = match times.get(i + 1).map(|next| (way(a, *t, *next), way(b, *t, *next))) {
+            Some((Some(a), Some(b))) if !near(a, b) => None,
+            Some((Some(c), _) | (None, Some(c))) => Some(c),
+            _ => Some(Curve::Linear),
+        };
+        out.push((*t, both(*t), curve.unwrap_or(Curve::Linear)));
+        // Each has a way of its own.
+        if curve.is_none() {
+            let long = times[i + 1] - *t;
+            out.extend((1..24).map(|k| *t + long.scale(f64::from(k) / 24.0)).map(|t| (t, both(t), Curve::Linear)));
+        }
+    }
+    out
 }
 
 /// `keys`, or none when they say nothing.

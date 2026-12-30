@@ -649,9 +649,9 @@ impl Robot {
     }
 }
 
-/// Where its window goes: past every screen, without taking the keyboard from the user.
+/// Where its window goes, and that of an automated capture: past every screen, without taking the keyboard from the user.
 pub fn hidden(window: egui::ViewportBuilder) -> egui::ViewportBuilder {
-    if is_on() { window.with_position(pos2(-20_000.0, 200.0)).with_active(false).with_taskbar(false) } else { window }
+    if is_on() || std::env::var_os("RUSTYVEG_CAPTURE").is_some() { window.with_position(pos2(-20_000.0, 200.0)).with_active(false).with_taskbar(false) } else { window }
 }
 
 /// What the interface asked of the system at the end of a frame (text to the clipboard, links to

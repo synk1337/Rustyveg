@@ -229,6 +229,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
     let (rt, rate, cursor) = (st.rt.clone(), st.doc.project.settings.frame_rate, st.cursor);
     let Some((start, length)) = span(&st.doc.project, target) else { return };
     let Some(mut chain) = chain_mut(&mut st.doc.project, target).cloned() else { return };
+    st.shapes.load();
     let find = |c: &mut Chain| lanes(&rt.registry, c).iter().map(|l| (l.id, l.keys.keys())).collect::<Vec<_>>();
     let rows = find(&mut chain);
     let whats: Vec<(egui::Id, What)> = lanes(&rt.registry, &mut chain).into_iter().filter(|l| l.steps.names.is_empty()).map(|l| (l.id, l.what)).collect();
@@ -239,7 +240,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
     let last = rows.iter().flat_map(|r| &r.1).map(|k| k.0).max().unwrap_or(Time::ZERO);
     let length = if is_clip(target) { length } else { length.max(last) };
     let local = (cursor - start).max(Time::ZERO).min(length);
-    let of = Timed { owner: owner(target), value: &chain, lanes: &|c| lanes(&rt.registry, c), head: HEAD_W, most, length, local, rate, free: is_sound(target), clip: is_clip(target), paste: st.keys_clip.holds(false) };
+    let of = Timed { owner: owner(target), value: &chain, lanes: &|c| lanes(&rt.registry, c), head: HEAD_W, most, length, local, rate, free: is_sound(target), clip: is_clip(target), paste: st.keys_clip.holds(false), shapes: st.shapes.own() };
     ui.add_space(4.0);
     let mut out = st.fx_keys.show(ui, &of, &mut |ui, spot, out| {
         if spot.key.is_none() && ui.button(tr!("Stop animating this setting")).on_hover_text(tr!("Its keyframes go away; it keeps the value it has at the cursor")).clicked() {

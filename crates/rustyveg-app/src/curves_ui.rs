@@ -7,6 +7,8 @@
 //! along one direction, a flat handle). Dragging the line between two keyframes raises or lowers both.
 //! A double-click adds a keyframe without changing the line, on a keyframe it gives the usual value back.
 //! The time is that of the keyframes' timeline ([`crate::time_view`]); Ctrl and the wheel: the heights.
+//!
+//! How fast it goes can be drawn at the bottom, as a hill: a corner of the line is a step there.
 
 use eframe::egui::{self, Align2, Color32, PointerButton, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2};
 use rveg_core::i18n::n_;
@@ -18,6 +20,7 @@ use crate::curves::{self, Line, Scale, Side, What, Which};
 use crate::dock::Tab;
 use crate::keys_clip::Place;
 use crate::keys_view::{copy_label, delete_label, zoom_out_label};
+use crate::shapes::{self, Shape, Shapes};
 use crate::time_view::{self, Along, BAR_H, RULER_H, TimeView};
 use crate::timeline::snap_to_frame;
 use crate::{fx_keys, grip, icons, theme};
@@ -34,13 +37,6 @@ const NEAR_LINE: f32 = 6.0;
 /// Up to so many parts in sight, all their handles show, if they are at least so wide (px).
 const FEW: usize = 6;
 const WIDE: f32 = 44.0;
-
-/// Shapes with handles, besides those of [`Curve::ALL`]: name, what it does, parts of the time and of the way.
-const DRAWN: [(&str, &str, [f64; 4]); 3] = [
-    (n_("Strong"), n_("Very gentle at both ends, very fast in between"), [0.8, 0.0, 0.2, 1.0]),
-    (n_("Overshoot"), n_("Goes a little too far, then comes back"), [0.34, 1.56, 0.64, 1.0]),
-    (n_("Run-up"), n_("Steps back a little before it goes"), [0.36, 0.0, 0.66, -0.56]),
-];
 
 /// What is under the mouse.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -126,6 +122,8 @@ struct Outcome {
     /// These keyframes, to copy.
     copy: Option<Vec<Time>>,
     paste: Option<Place>,
+    /// To say at the bottom of the window.
+    status: Option<String>,
 }
 
 /// Opens the panel on the setting `which`.
@@ -176,7 +174,7 @@ fn colors(lines: &[Line]) -> Vec<Color32> {
             What::Volume => Color32::from_rgb(236, 247, 255),
             What::Pan => Color32::from_rgb(255, 130, 90),
             What::Frame => theme::MARK,
-            What::Setting { .. } | What::Mask { .. } => {
+            What::Setting { .. } | What::Mask { .. } | What::Color { .. } | What::Wheel { .. } | What::Window { .. } => {
                 n += 1;
                 OTHERS[(n - 1) % OTHERS.len()]
             }
@@ -193,7 +191,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     let all = targets(st);
     let lines = curves::lines(&st.doc.project, &st.rt, &all, st.curves.asked.as_ref().or(st.curves.chosen.as_ref()));
     let Some(over) = all.first().and_then(|of| over(st, *of, &lines)) else {
-        theme::empty(ui, icons::CURVE, tr!("Select a clip: its speed, its frame, its opacity, its volume and the settings of its effects show here as lines, with handles that say how they speed up and slow down."));
+        theme::empty(ui, icons::CURVE, tr!("Select a clip: its speed, its frame, its opacity, its volume, its colors and the settings of its effects show here as lines, with handles that say how they speed up and slow down."));
         return;
     };
     let Some(active) = st.curves.settle(all[0], &lines) else {
@@ -201,14 +199,18 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         return;
     };
     let names: Vec<_> = all.iter().map(|of| (*of, name(st, *of))).collect();
-    let mut c = std::mem::take(&mut st.curves);
+    let (mut c, mut shapes) = (std::mem::take(&mut st.curves), std::mem::take(&mut st.shapes));
+    shapes.load();
     let still = || curves::still(&st.doc.project, &st.rt, &all);
-    let out = theme::scroll(ui, "curves", |ui| c.draw(ui, &lines, active, &names, &still, &over));
-    st.curves = c;
+    let out = theme::scroll(ui, "curves", |ui| c.draw(ui, &lines, active, &names, &still, &over, &mut shapes));
+    (st.curves, st.shapes) = (c, shapes);
     let line = &lines[active];
     if let Some(value) = out.value {
         curves::write(&mut st.doc.project, &line.which, value);
         st.live(line.which.what.undo_label());
+    }
+    if let Some(status) = out.status {
+        st.status = status;
     }
     if let Some(t) = out.cursor {
         st.set_cursor(snap_to_frame(over.start + t, over.rate));
@@ -297,57 +299,6 @@ fn shape_button(ui: &mut egui::Ui, enabled: bool, on: bool, way: impl Fn(f64) ->
     resp.on_hover_text(tip)
 }
 
-/// A shape: one of [`Curve::ALL`], or one of [`DRAWN`].
-#[derive(Clone, Copy)]
-enum Shape {
-    Ready(Curve),
-    Drawn(usize),
-}
-
-impl Shape {
-    fn all() -> impl Iterator<Item = Shape> {
-        Curve::ALL.into_iter().map(Shape::Ready).chain((0..DRAWN.len()).map(Shape::Drawn))
-    }
-
-    fn name(self) -> &'static str {
-        match self {
-            Shape::Ready(c) => c.label(),
-            Shape::Drawn(n) => rveg_core::i18n::tr(DRAWN[n].0),
-        }
-    }
-
-    /// On this part of a line.
-    fn on(self, part: &curves::Part, scale: &Scale) -> Curve {
-        match self {
-            Shape::Ready(c) => c,
-            Shape::Drawn(n) => part.shaped(scale, DRAWN[n].2),
-        }
-    }
-
-    /// Whether this part has it. Where nothing changes, all of them look the same: the one it was given.
-    fn is_on(self, part: &curves::Part, scale: &Scale) -> bool {
-        match self {
-            Shape::Ready(c) => part.a.curve == c,
-            Shape::Drawn(_) => part.is_like(self.on(part, scale)),
-        }
-    }
-
-    fn way(self, x: f64) -> f64 {
-        match self {
-            Shape::Ready(c) => c.shape(x),
-            Shape::Drawn(n) => {
-                let [x1, y1, x2, y2] = DRAWN[n].2;
-                Curve::Free(rveg_core::Handles::new([x1, y1], [x2, y2 - 1.0])).shape(x)
-            }
-        }
-    }
-
-    /// Those that go past a keyframe say nothing of a speed, that never does.
-    fn fits(self, scale: &Scale) -> bool {
-        *scale != Scale::Speed || !matches!(self, Shape::Drawn(1 | 2))
-    }
-}
-
 /// The heights that show all of `line` over `length`, with room around.
 fn fit(line: &Line, length: Time) -> (f64, f64) {
     let (low, high) = line.scale.bounds();
@@ -431,10 +382,11 @@ impl Curves {
         value
     }
 
-    fn draw(&mut self, ui: &mut egui::Ui, lines: &[Line], active: usize, names: &[(FxTarget, (&'static str, String))], still: Still, over: &Over) -> Outcome {
+    #[allow(clippy::too_many_arguments)]
+    fn draw(&mut self, ui: &mut egui::Ui, lines: &[Line], active: usize, names: &[(FxTarget, (&'static str, String))], still: Still, over: &Over, shapes: &mut Shapes) -> Outcome {
         self.drawn_at = Some(std::time::Instant::now());
         let mut out = Outcome::default();
-        self.tools(ui, &lines[active], over, &mut out);
+        self.tools(ui, &lines[active], over, shapes, &mut out);
         ui.add_space(4.0);
         let colors = colors(lines);
         let room = ui.available_size();
@@ -443,27 +395,25 @@ impl Curves {
         let list = Rect::from_min_max(area.min, pos2(area.left() + width, area.bottom()));
         let hovered = self.list(ui, list, lines, active, &colors, names, still);
         let graph = Rect::from_min_max(pos2(list.right() + 1.0, area.top()), area.max);
-        self.graph(ui, graph, lines, active, hovered, &colors, over, &mut out);
+        self.graph(ui, graph, lines, active, hovered, &colors, over, shapes, &mut out);
         out
     }
 
     /// The buttons: the shapes, what is said of the keyframes selected, then as under the keyframes' timeline.
-    fn tools(&mut self, ui: &mut egui::Ui, line: &Line, over: &Over, out: &mut Outcome) {
+    fn tools(&mut self, ui: &mut egui::Ui, line: &Line, over: &Over, shapes: &mut Shapes, out: &mut Outcome) {
         let local = over.local - line.after;
         let parts = self.chosen_parts(line, local);
+        let on = |shape: Shape| !parts.is_empty() && parts.iter().filter_map(|i| line.part(*i)).all(|p| shape.is_on(&p, &line.scale));
+        let here = parts.first().and_then(|i| Shape::of(&line.part(*i)?));
         // Each group stays whole: under the others where it has no room.
         let group = |ui: &mut egui::Ui, width: f32| if ui.available_size_before_wrap().x < width { ui.end_row() };
         theme::flow(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                for shape in Shape::all() {
-                    let on = !parts.is_empty() && parts.iter().filter_map(|i| line.part(*i)).all(|p| shape.is_on(&p, &line.scale));
-                    let what = match shape {
-                        Shape::Ready(_) => String::new(),
-                        Shape::Drawn(n) => format!("\n{}", rveg_core::i18n::tr(DRAWN[n].1)),
-                    };
-                    let tip = format!("{}{what}\n{}", shape.name(), tr!("Between the selected keyframes; none selected: at the cursor"));
-                    if shape_button(ui, !parts.is_empty() && shape.fits(&line.scale), on, |x| shape.way(x), tip).clicked() {
+                for (shape, name, about) in Shape::all() {
+                    let about = if about.is_empty() { String::new() } else { format!("\n{about}") };
+                    let tip = format!("{name}{about}\n{}", tr!("Between the selected keyframes; none selected: at the cursor"));
+                    if shape_button(ui, !parts.is_empty() && shape.fits(&line.scale), on(shape), |x| shape.way(x), tip).clicked() {
                         out.value = Some(self.given(line, &parts, shape));
                     }
                 }
@@ -471,7 +421,17 @@ impl Curves {
                 if theme::tool_if(ui, line.keys.len() > 1, icons::SMOOTH, false, tip).clicked() {
                     out.value = Some(self.smoothed(line, &if self.picked.is_empty() { line.keys.iter().map(|k| k.time).collect() } else { self.picked.clone() }));
                 }
+                let new = here.filter(|s| shapes.is_new(*s));
+                let keep = theme::tool_if(ui, new.is_some(), icons::STAR_OUTLINE, false, format!("{}\n{}", tr!("Keep this shape…"), tr!("It will be here for every clip and every project")));
+                if let Some(shape) = new {
+                    egui::Popup::menu(&keep).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+                        if let Some(name) = shapes.keep_menu(ui, shape) {
+                            out.status = Some(tr!("Shape “{name}” kept", name = name));
+                        }
+                    });
+                }
             });
+            self.own_shapes(ui, line, &parts, shapes, out);
             // Of the first keyframe selected, else at the cursor: always there, so that nothing moves by itself.
             let key = line.keys.iter().find(|k| self.picked.contains(&k.time));
             group(ui, 164.0);
@@ -494,7 +454,7 @@ impl Curves {
                     out.value = Some(value);
                 }
             });
-            group(ui, 7.0 * 26.0 + 8.0);
+            group(ui, 8.0 * 26.0 + 8.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let picked = !self.picked.is_empty();
@@ -509,6 +469,10 @@ impl Curves {
                     out.value = Some(self.without(line, local));
                 }
                 ui.add_space(8.0);
+                let tip = format!("{}\n{}", tr!("How fast it goes"), tr!("Drawn at the bottom: a hill where it is fast, a step where it jolts"));
+                if theme::tool_if(ui, line.scale != Scale::Speed, icons::SPEED, shapes.pace(), tip).clicked() {
+                    shapes.show_pace(!shapes.pace());
+                }
                 if theme::tool(ui, icons::MINUS, tr!("Zoom out")).clicked() {
                     self.view.zoom_by(1.0 / 1.6, over.local.seconds());
                 }
@@ -522,6 +486,39 @@ impl Curves {
                 theme::help(ui, tr!("Drag a keyframe or a handle; Shift: along one direction only; Alt: this handle alone, or new handles pulled out of a keyframe\nDrag the line: both keyframes around it\nDouble-click: a keyframe that does not change the line; on a keyframe: its usual value\nWheel: zoom (Shift: scroll, Ctrl: zoom in height)"));
             });
         });
+    }
+
+    /// The user's own shapes, a button each.
+    fn own_shapes(&self, ui: &mut egui::Ui, line: &Line, parts: &[usize], shapes: &mut Shapes, out: &mut Outcome) {
+        let mut gone = None;
+        for some in shapes.own().chunks(9) {
+            if ui.available_size_before_wrap().x < some.len() as f32 * 29.0 {
+                ui.end_row();
+            }
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for own in some {
+                    let (shape, on) = (own.shape, !parts.is_empty() && parts.iter().filter_map(|i| line.part(*i)).all(|p| own.shape.is_on(&p, &line.scale)));
+                    let tip = format!("{}\n{}\n{}", own.name, tr!("Between the selected keyframes; none selected: at the cursor"), tr!("Right-click to delete it"));
+                    // Out of reach, it can still be deleted.
+                    let button = shape_button(ui, !parts.is_empty() && shape.fits(&line.scale), on, |x| shape.way(x), tip).interact(Sense::click());
+                    if button.clicked() && !parts.is_empty() && shape.fits(&line.scale) {
+                        out.value = Some(self.given(line, parts, shape));
+                    }
+                    button.context_menu(|ui| {
+                        ui.label(theme::note(&own.name));
+                        if ui.button(tr!("Delete this shape")).clicked() {
+                            gone = Some(own.name.clone());
+                            ui.close();
+                        }
+                    });
+                }
+            });
+        }
+        if let Some(name) = gone {
+            shapes.remove(&name);
+            out.status = Some(tr!("Shape “{name}” deleted", name = name));
+        }
     }
 
     fn without(&mut self, line: &Line, local: Time) -> curves::Value {
@@ -633,11 +630,11 @@ impl Curves {
                 }
             });
         });
-        button.response.on_hover_text(tr!("A setting of an effect that does not move yet: double-click its line to give it keyframes"));
+        button.response.on_hover_text(tr!("A setting of the colors or of an effect that does not move yet: double-click its line to give it keyframes"));
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn graph(&mut self, ui: &mut egui::Ui, area: Rect, lines: &[Line], active: usize, hovered: Option<usize>, colors: &[Color32], over: &Over, out: &mut Outcome) {
+    fn graph(&mut self, ui: &mut egui::Ui, area: Rect, lines: &[Line], active: usize, hovered: Option<usize>, colors: &[Color32], over: &Over, shapes: &mut Shapes, out: &mut Outcome) {
         let (line, color, rate) = (&lines[active], colors[active], over.rate);
         let ruler = Rect::from_min_max(pos2(area.left() + AXIS_W, area.top()), pos2(area.right(), area.top() + RULER_H));
         let plot = Rect::from_min_max(ruler.left_bottom(), pos2(area.right(), area.bottom() - BAR_H));
@@ -703,6 +700,10 @@ impl Curves {
             let (from, to) = (at.seconds(plot.left()).max(0.0) - view.after, at.seconds(plot.right()).min(over.length.seconds()) - view.after);
             if to > from { line.trace(from, to, every).into_iter().map(|p| view.pos(p)).collect() } else { Vec::new() }
         };
+        let paced = shapes.pace() && line.moves() && line.scale != Scale::Speed;
+        if paced {
+            hill(&pp, line, &view, color);
+        }
         for (i, other) in lines.iter().enumerate().filter(|(i, l)| *i != active && (self.behind.contains(&l.which) || hovered == Some(*i) && l.moves())) {
             // Each on its own heights: what they share is the time.
             let (low, high) = fit(other, over.length);
@@ -832,7 +833,13 @@ impl Curves {
                 pp.circle(p, 3.5, theme::CURSOR, Stroke::new(1.0, theme::BG));
             }
             if !grabbed && !over.beyond {
-                let text = theme::cut(&pp, &line.scale.text(value), theme::digits(theme::SMALL), theme::BRIGHT, 90.0);
+                let mut text = line.scale.text(value);
+                if paced && line.scale != Scale::Way {
+                    let t = cursor.seconds();
+                    let fast = line.pace(t, t + 1e-3, 1e-3).first().map_or(0.0, |p| p.1);
+                    text += &format!(" · {}{}{}", rveg_core::i18n::decimal(fast, line.scale.decimals()), line.scale.unit(), rveg_core::i18n::trc("unit suffix", "/s"));
+                }
+                let text = theme::cut(&pp, &text, theme::digits(theme::SMALL), theme::BRIGHT, 170.0);
                 let size = text.size() + vec2(10.0, 4.0);
                 let left = if x + 10.0 + size.x < plot.right() { x + 9.0 } else { x - 9.0 - size.x };
                 let chip = Rect::from_min_size(pos2(left, (p.y - size.y - 6.0).clamp(plot.top() + 2.0, (plot.bottom() - size.y - 2.0).max(plot.top() + 2.0))), size);
@@ -846,7 +853,7 @@ impl Curves {
         self.tip(ui, line, &view, over);
         self.view.bar(ui, ui.scope_id().with("curves bar"), bar, &at);
         painter.rect_filled(Rect::from_min_max(pos2(area.left(), plot.bottom()), bar.left_bottom()), 0.0, theme::BG);
-        self.menu(&resp, line, over, out);
+        self.menu(&resp, line, over, shapes, out);
     }
 
     /// The mouse takes what it pressed.
@@ -1044,7 +1051,7 @@ impl Curves {
     }
 
     /// Right-click: on a keyframe, those selected; elsewhere, the part of the line there.
-    fn menu(&mut self, resp: &egui::Response, line: &Line, over: &Over, out: &mut Outcome) {
+    fn menu(&mut self, resp: &egui::Response, line: &Line, over: &Over, shapes: &mut Shapes, out: &mut Outcome) {
         let Some(spot) = self.menu_at else { return };
         resp.context_menu(|ui| {
             ui.set_min_width(200.0);
@@ -1075,13 +1082,43 @@ impl Curves {
             if !parts.is_empty() {
                 ui.separator();
                 let falling = parts.first().and_then(|i| line.part(*i)).is_some_and(|p| p.b.at < p.a.at);
-                for shape in Shape::all().filter(|s| s.fits(scale)) {
-                    let on = parts.iter().filter_map(|i| line.part(*i)).all(|p| shape.is_on(&p, scale));
-                    let row = crate::timeline::shape_row(ui, |x| shape.way(x), shape.name(), on, falling);
-                    if row.clicked() {
-                        out.value = Some(self.given(line, &parts, shape));
-                        done = true;
+                let on = |shape: Shape| parts.iter().filter_map(|i| line.part(*i)).all(|p| shape.is_on(&p, scale));
+                let mut chosen = None;
+                for (shape, name, _) in Shape::all().filter(|s| s.0.fits(scale)) {
+                    if crate::timeline::shape_row(ui, |x| shape.way(x), name, on(shape), falling).clicked() {
+                        chosen = Some(shape);
                     }
+                }
+                chosen = shapes::rows(ui, shapes.own(), *scale != Scale::Speed, falling, on).or(chosen);
+                ui.separator();
+                let here = parts.first().and_then(|i| Shape::of(&line.part(*i)?));
+                if ui.add_enabled(here.is_some(), egui::Button::new(tr!("Copy the shape"))).on_hover_text(tr!("How it speeds up and slows down, to give it to another part, of this setting or of any other")).clicked() {
+                    shapes.copied = here;
+                    out.status = Some(tr!("Shape copied: right-click another part, of any setting, to paste it").to_owned());
+                    done = true;
+                }
+                if let Some(copied) = shapes.copied.filter(|s| s.fits(scale))
+                    && ui.button(tr!("Paste the shape")).clicked()
+                {
+                    chosen = Some(copied);
+                }
+                if let Some(shape) = chosen {
+                    out.value = Some(self.given(line, &parts, shape));
+                    done = true;
+                }
+                if let Some(here) = here.filter(|_| line.keys.len() > 2)
+                    && ui.button(tr!("This shape all along")).on_hover_text(tr!("Between all the keyframes of this setting")).clicked()
+                {
+                    out.value = Some(self.given(line, &(0..line.keys.len() - 1).collect::<Vec<_>>(), here));
+                    done = true;
+                }
+                if let Some(new) = here.filter(|s| shapes.is_new(*s)) {
+                    ui.menu_button(tr!("Keep this shape…"), |ui| {
+                        if let Some(name) = shapes.keep_menu(ui, new) {
+                            out.status = Some(tr!("Shape “{name}” kept", name = name));
+                            done = true;
+                        }
+                    });
                 }
             }
             if spot.key.is_some() {
@@ -1133,6 +1170,43 @@ impl Curves {
             }
         });
     }
+}
+
+/// How fast `line` goes, as a hill at the bottom of the panel: as high as the fastest it goes, or as a few times its
+/// usual speed where it is nearly a jump.
+fn hill(painter: &egui::Painter, line: &Line, view: &Shown, color: Color32) {
+    let (plot, zoom) = (view.plot, f64::from(view.at.zoom()));
+    let ends = [line.keys.first(), line.keys.last()].map(|k| k.map_or(0.0, |k| k.time.seconds()));
+    // The whole of it, wherever the panel looks.
+    let every = (ends[1] - ends[0]) / 500.0;
+    let all = line.pace(ends[0], ends[1], every);
+    let (mut most, mut gone, mut time) = (0.0f64, 0.0, 0.0);
+    for w in all.windows(2).filter(|w| w[1].0 > w[0].0 && w[0].1.max(w[1].1) > 0.0) {
+        most = most.max(w[0].1).max(w[1].1);
+        gone += (w[0].1 + w[1].1) / 2.0 * (w[1].0 - w[0].0);
+        time += w[1].0 - w[0].0;
+    }
+    if gone <= 0.0 {
+        return;
+    }
+    let most = most.min(6.0 * gone / time);
+    let high = (plot.height() * 0.3).clamp(18.0, 90.0);
+    let from = (view.at.seconds(plot.left()) - view.after).max(ends[0]);
+    let to = (view.at.seconds(plot.right()) - view.after).min(ends[1]);
+    let top: Vec<Pos2> = line.pace(from, to, 2.0 / zoom).into_iter().map(|(t, v)| pos2(view.x(t), plot.bottom() - (v / most).min(1.0) as f32 * high)).collect();
+    let mut mesh = egui::Mesh::default();
+    let shade = theme::faded(color, 0.16);
+    for (i, p) in top.iter().enumerate() {
+        mesh.colored_vertex(*p, shade);
+        mesh.colored_vertex(pos2(p.x, plot.bottom()), shade);
+        if i > 0 {
+            let k = 2 * i as u32;
+            mesh.add_triangle(k - 2, k - 1, k);
+            mesh.add_triangle(k - 1, k + 1, k);
+        }
+    }
+    painter.add(egui::Shape::mesh(mesh));
+    painter.add(egui::Shape::line(top, Stroke::new(1.0, theme::faded(color, 0.5))));
 }
 
 /// Where the instants of a line and its heights are on the screen.
@@ -1430,6 +1504,56 @@ mod tests {
         let p = h.view().pos((1.0, h.line().at(s(1.0))));
         h.double(p);
         assert_eq!(h.line().keys.len(), 1);
+    }
+
+    #[test]
+    fn a_color_never_touched_gets_keyframes_and_the_clip_its_grade() {
+        let mut h = Hand::new(3, What::Color { layer: None, name: "exposure" });
+        let FxTarget::Event(id) = h.which.of else { panic!() };
+        edit::video_event_mut(&mut h.st.doc.project, id).unwrap().grade = None;
+        h.still();
+        assert!(!h.line().moves());
+        let view = h.view();
+        h.double(pos2(view.x(1.0), view.y(0.0)));
+        h.double(pos2(view.x(3.0), view.y(0.0)));
+        let grade = |h: &Hand| edit::video_event(&h.st.doc.project, id).unwrap().grade.clone();
+        assert_eq!(grade(&h).unwrap().exposure.keys().len(), 2);
+        let up = h.key(1);
+        h.drag(up, up - vec2(0.0, 40.0));
+        assert!(grade(&h).unwrap().exposure.value_at(s(3.0)) > 0.3);
+        // One step back at a time, to a clip without a grade.
+        while h.st.doc.undo().is_some() && grade(&h).is_some() {}
+        assert!(grade(&h).is_none());
+    }
+
+    #[test]
+    fn a_shape_kept_is_a_button_for_every_clip() {
+        let mut h = saturation();
+        let way = [0.9, 0.0, 0.1, 1.0];
+        h.st.shapes.keep("Snap", Shape::Way(way));
+        h.st.curves.picked = h.line().keys.iter().map(|k| k.time).take(2).collect();
+        h.still();
+        // On the first row, after the others.
+        let find = |h: &mut Hand| {
+            let before = h.line().keys[0].curve;
+            for x in (300..616).step_by(6) {
+                for y in [14.0, 42.0] {
+                    h.to(pos2(x as f32, y));
+                    h.frame(vec![]);
+                    for pressed in [true, false] {
+                        h.button(pos2(x as f32, y), pressed);
+                    }
+                    h.still();
+                    if Shape::Way(way).is_on(&h.line().part(0).unwrap(), &h.line().scale) {
+                        return before;
+                    }
+                    h.st.curves.picked = h.line().keys.iter().map(|k| k.time).take(2).collect();
+                }
+            }
+            panic!("no button for it");
+        };
+        find(&mut h);
+        assert!(!h.st.shapes.is_new(Shape::of(&h.line().part(0).unwrap()).unwrap()));
     }
 
     #[test]

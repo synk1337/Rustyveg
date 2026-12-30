@@ -1080,7 +1080,63 @@ macro_rules! each_envelope {
     };
 }
 
+/// The envelope of `g` a setting is called by its name (`&` or `&mut`).
+macro_rules! number {
+    ($g:ident, $name:ident, $lut:expr, $($m:tt)+) => {
+        match $name {
+            "exposure" => Some($($m)+ $g.exposure),
+            "temperature" => Some($($m)+ $g.temperature),
+            "tint" => Some($($m)+ $g.tint),
+            "contrast" => Some($($m)+ $g.contrast),
+            "pivot" => Some($($m)+ $g.pivot),
+            "saturation" => Some($($m)+ $g.saturation),
+            "vibrance" => Some($($m)+ $g.vibrance),
+            "intensity" => Some($($m)+ $g.intensity),
+            "lut" => $lut.map(|l| $($m)+ l.intensity),
+            _ => None,
+        }
+    };
+}
+
+macro_rules! wheel {
+    ($g:ident, $name:ident, $($m:tt)+) => {
+        match $name {
+            "lift" => Some($($m)+ $g.lift),
+            "gamma" => Some($($m)+ $g.gamma),
+            "gain" => Some($($m)+ $g.gain),
+            "offset" => Some($($m)+ $g.offset),
+            "shadows" => Some($($m)+ $g.shadows),
+            "midtones" => Some($($m)+ $g.midtones),
+            "highlights" => Some($($m)+ $g.highlights),
+            _ => None,
+        }
+    };
+}
+
 impl Grade {
+    /// The numbers that keyframes can move, by the name of their field; the last one is how much of the LUT.
+    pub const NUMBERS: [&'static str; 9] = ["exposure", "temperature", "tint", "contrast", "pivot", "saturation", "vibrance", "intensity", "lut"];
+    /// The wheels, by the name of their field.
+    pub const WHEELS: [&'static str; 7] = ["lift", "gamma", "gain", "offset", "shadows", "midtones", "highlights"];
+
+    /// One of [`Grade::NUMBERS`]; `None`: no such one, or no LUT.
+    pub fn number(&self, name: &str) -> Option<&Envelope<f32>> {
+        number!(self, name, self.lut.as_ref(), &)
+    }
+
+    pub fn number_mut(&mut self, name: &str) -> Option<&mut Envelope<f32>> {
+        number!(self, name, self.lut.as_mut(), &mut)
+    }
+
+    /// One of [`Grade::WHEELS`].
+    pub fn wheel(&self, name: &str) -> Option<&Envelope<Wheel>> {
+        wheel!(self, name, &)
+    }
+
+    pub fn wheel_mut(&mut self, name: &str) -> Option<&mut Envelope<Wheel>> {
+        wheel!(self, name, &mut)
+    }
+
     /// Only the source's interpretation (before / after comparison).
     pub fn input_only(&self) -> Grade {
         Grade { input: self.input, data_levels: self.data_levels, rendering: self.rendering, ..Grade::default() }
@@ -2115,6 +2171,26 @@ mod tests {
         let s = g.shifted(Time::from_seconds(-1.0));
         assert!((s.exposure.value_at(Time::ZERO) - 1.0).abs() < 1e-4);
         assert!(!Grade::default().is_animated() && Grade::default().is_neutral());
+    }
+
+    #[test]
+    fn every_setting_has_its_name() {
+        let moving = |g: &Grade| {
+            let numbers = Grade::NUMBERS.iter().filter(|n| g.number(n).is_some_and(|e| !e.is_constant()));
+            numbers.chain(Grade::WHEELS.iter().filter(|n| g.wheel(n).is_some_and(|e| !e.is_constant()))).copied().collect::<Vec<_>>()
+        };
+        let whole = Grade { lut: Some(LutRef { path: String::new(), intensity: Envelope::constant(1.0), stage: LutStage::Output }), ..Grade::default() };
+        for name in Grade::NUMBERS {
+            let mut g = whole.clone();
+            g.number_mut(name).unwrap().insert(rveg_core::Keyframe::new(Time::from_seconds(1.0), 0.3, rveg_core::Curve::Linear));
+            assert_eq!((moving(&g), g.is_animated()), (vec![name], true));
+        }
+        for name in Grade::WHEELS {
+            let mut g = whole.clone();
+            g.wheel_mut(name).unwrap().insert(rveg_core::Keyframe::new(Time::from_seconds(1.0), Wheel::ZERO, rveg_core::Curve::Linear));
+            assert_eq!((moving(&g), g.is_animated()), (vec![name], true));
+        }
+        assert!(Grade::default().number("lut").is_none() && whole.number("lift").is_none() && whole.wheel("tint").is_none());
     }
 }
 

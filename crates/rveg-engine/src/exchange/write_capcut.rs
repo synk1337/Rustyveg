@@ -14,10 +14,11 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rveg_core::{Envelope, FrameRate, Keyframe, ParamValue, PluginRef, Time, VelocityMap, tr};
+use rveg_core::{Envelope, FrameRate, Handles, Keyframe, ParamValue, PluginRef, Time, VelocityMap, tr};
 use rveg_video::font::Face;
 use serde_json::{Map, Value, json};
 
+use super::bends::bent;
 use super::describe::{Described, points};
 use super::laid::{Cut, apart, cuts, frame, heard, rate_of, told};
 use super::names::{self, Look};
@@ -689,37 +690,55 @@ impl<'a> Writer<'a> {
         let times: Vec<Time> = (0..cut.end - cut.start).map(|k| begin + self.rate.time_of_frame(k)).collect();
         let f = &c.framing;
         let moves = f.scale.len() > 1 || f.place.len() > 1 || f.turn.len() > 1;
+        // Through a speed that changes, the time of its points does not go as ours: straight lines, close enough.
+        let along = |moves: bool| if moves { &times[..] } else { &times[..1] };
         let gone = |a: [f64; 5], b: [f64; 5]| ((a[0] - b[0]).abs() + (a[1] - b[1]).abs()) * 700.0 + (a[2] - b[2]).hypot(a[3] - b[3]) * 1400.0 + (a[4] - b[4]).abs() * 12.0;
-        let keys = points(if moves { &times } else { &times[..1] }, &at, gone);
+        let keys = if way.curve.is_none() { bent(along(moves), &c.stops.place, &at, gone) } else { points(along(moves), &at, gone).into_iter().map(|(t, v)| (t, v, None)).collect() };
         let first = keys[0].1;
         let fade = |t: Time| opacity(cut, t);
         let fades = c.opacity.len() > 1 || cut.fade_in.is_some() || cut.fade_out.is_some();
-        let seen = points(if fades { &times } else { &times[..1] }, |t| [fade(t)], |a, b| (a[0] - b[0]).abs() / 0.01);
+        // Where a fade ends, it is a corner too.
+        let ends = [cut.fade_in.map(|p| p.length), cut.fade_out.map(|p| c.length - p.length)].into_iter().flatten();
+        let stops: Vec<Time> = c.stops.level.iter().copied().chain(ends).collect();
+        let near = |a: [f64; 1], b: [f64; 1]| (a[0] - b[0]).abs() / 0.01;
+        let seen = if way.curve.is_none() { bent(along(fades), &stops, |t| [fade(t)], near) } else { points(along(fades), |t| [fade(t)], near).into_iter().map(|(t, v)| (t, v, None)).collect() };
         placed(s, (first[0], first[1]), (first[2], first[3]), first[4], seen[0].1[0], flip);
-        // A text that grows says how wide and how high it is: the width alone would stretch it.
-        let text = matches!(c.source, Source::Titles(_));
-        if text && keys.iter().any(|k| (k.1[0] - first[0]).abs() > 1e-6) {
+        let still = |n: usize| keys.iter().all(|k| (k.1[n] - first[n]).abs() < 1e-6);
+        // What grows says how wide and how high it is: with one of them alone, or one size for both, it is stretched.
+        let grows = !still(0) || !still(1);
+        if grows {
             s["uniform_scale"] = json!({ "on": false, "value": 1.0 });
         }
         let mut all = Vec::new();
         if keys.len() > 1 {
-            let even = !text && keys.iter().all(|k| (k.1[0] - k.1[1]).abs() < 1e-4 * k.1[0].max(1e-3));
             for (n, name) in ["KFTypeScaleX", "KFTypeScaleY", "KFTypePositionX", "KFTypePositionY", "KFTypeRotation"].into_iter().enumerate() {
-                let still = keys.iter().all(|k| (k.1[n] - first[n]).abs() < 1e-6);
-                if !still && !(n == 1 && even) {
-                    all.push(self.keys(name, keys.iter().map(|k| (way.when(k.0 - begin), k.1[n]))));
+                if !still(n) || (n < 2 && grows) {
+                    all.push(self.keys(name, keys.iter().map(|k| (way.when(k.0 - begin), k.1[n], k.2.map(|h| h[n])))));
                 }
             }
         }
         if seen.len() > 1 {
-            all.push(self.keys("KFTypeAlpha", seen.iter().map(|k| (way.when(k.0 - begin), k.1[0]))));
+            all.push(self.keys("KFTypeAlpha", seen.iter().map(|k| (way.when(k.0 - begin), k.1[0], k.2.map(|h| h[0])))));
         }
         s["common_keyframes"] = Value::Array(all);
     }
 
-    fn keys(&mut self, name: &str, keys: impl Iterator<Item = (i64, f64)>) -> Value {
+    /// The points of a setting: when, its value, and the handles of what goes to the next. There, a handle is how long
+    /// after its point (before it: below 0), and how much above it.
+    fn keys(&mut self, name: &str, keys: impl Iterator<Item = (i64, f64, Option<Handles>)>) -> Value {
+        let keys: Vec<_> = keys.collect();
+        let flat = json!({ "x": 0.0, "y": 0.0 });
         let list: Vec<Value> = keys
-            .map(|(at, v)| json!({ "curveType": "Line", "graphID": "", "id": self.ids.next(), "left_control": { "x": 0.0, "y": 0.0 }, "right_control": { "x": 0.0, "y": 0.0 }, "string_value": "", "time_offset": at, "values": [v] }))
+            .iter()
+            .enumerate()
+            .map(|(i, (at, v, own))| {
+                let before = i.checked_sub(1).and_then(|b| Some((keys[b].2?.arrive(), at - keys[b].0)));
+                let after = keys.get(i + 1).and_then(|next| Some((own.as_ref()?.leave(), next.0 - at)));
+                let left = before.map_or(flat.clone(), |([x, y], long)| json!({ "x": (x - 1.0) * long as f64, "y": y }));
+                let right = after.map_or(flat.clone(), |([x, y], long)| json!({ "x": x * long as f64, "y": y }));
+                let curve = if before.is_some() || after.is_some() { "FreeCurveInOut" } else { "Line" };
+                json!({ "curveType": curve, "graphID": "", "id": self.ids.next(), "left_control": left, "right_control": right, "string_value": "", "time_offset": at, "values": [v] })
+            })
             .collect();
         json!({ "id": self.ids.next(), "keyframe_list": list, "material_id": "", "property_type": name })
     }
@@ -753,7 +772,17 @@ impl<'a> Writer<'a> {
         if c.gain.len() > 1 {
             let last = self.rate.time_of_frame(cut.end - cut.start);
             let keys = build::within(&c.gain.iter().map(|k| (k.0 - begin, k.1, k.2)).collect(), last, 1.0, |a: f32, b: f32, x| a + (b - a) * x as f32);
-            s["common_keyframes"] = json!([self.keys("KFTypeVolume", keys.iter().map(|k| (way.when(k.0), f64::from(k.1))))]);
+            let mut points: Vec<(Time, f64, Option<Handles>)> = keys.iter().map(|k| (k.0, f64::from(k.1), None)).collect();
+            if way.curve.is_none() {
+                let times: Vec<Time> = (0..=cut.end - cut.start).map(|k| self.rate.time_of_frame(k)).collect();
+                let stops: Vec<Time> = c.stops.level.iter().map(|t| *t - begin).collect();
+                let level = |t: Time| [f64::from(build::value(&keys, t, 1.0, |a: f32, b: f32, x| a + (b - a) * x as f32))];
+                let bent = bent(&times, &stops, level, |a, b| (a[0] - b[0]).abs() / (0.03 * a[0].max(b[0]) + 0.003));
+                if bent.len() < points.len() {
+                    points = bent.into_iter().map(|(t, [v], h)| (t, v, h.map(|h| h[0]))).collect();
+                }
+            }
+            s["common_keyframes"] = json!([self.keys("KFTypeVolume", points.iter().map(|k| (way.when(k.0), k.1, k.2)))]);
         }
         Some(s)
     }
@@ -913,6 +942,7 @@ fn whole_crop([left, top, right, bottom]: [f64; 4]) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rveg_video::{CropRect, PanCrop};
     use crate::exchange::program::{Form, Program};
     use crate::exchange::send::{Sending, send};
     use crate::model::{MediaSource, Project, ProjectSettings, VideoEvent};
@@ -1008,6 +1038,70 @@ mod tests {
                 (ParamValue::Float(a), ParamValue::Float(b)) => assert!((a.value_at(Time::ZERO) - b.value_at(Time::ZERO)).abs() < 0.05, "{name}: {a:?}"),
                 (a, b) => assert_eq!(*a, b),
             }
+        }
+    }
+
+    #[test]
+    fn a_curve_drawn_by_hand_goes_there_and_comes_back() {
+        let dir = Folder::new("capcut-curves");
+        let mut p = project([0.0, 0.5, 1.0, 1.0]);
+        let drawn = |rise: f64, [x1, y1, x2, y2]: [f64; 4]| Curve::Free(Handles::new([x1, y1 * rise], [x2, (y2 - 1.0) * rise]));
+        let whole = CropRect::full(1080, 1920);
+        let near_it = CropRect { center_x: 400.0, center_y: 800.0, width: 540.0, height: 960.0, rotation: 0.0 };
+        let stops = [0.51, 2.0, 3.4].map(s);
+        let overshoot = [0.34, 1.56, 0.64, 1.0];
+        let clip = &mut p.video_tracks[0].events[0];
+        clip.pan_crop = Some(PanCrop::new(Envelope::from_keys([
+            Keyframe::new(stops[0], whole, drawn(1.0, overshoot)),
+            Keyframe::new(stops[1], near_it, drawn(1.0, [0.8, 0.0, 0.2, 1.0])),
+            Keyframe::new(stops[2], whole, Curve::Linear),
+        ])));
+        clip.opacity = Param::from_keys([Keyframe::new(s(1.0), 1.0, drawn(-0.8, [0.9, 0.0, 0.5, 1.0])), Keyframe::new(s(3.0), 0.2, Curve::Linear)]);
+        let clip = clip.clone();
+        let j = dir.sent(&p, "one");
+        let keys = &j["tracks"][0]["segments"][0]["common_keyframes"];
+        assert_eq!(j["tracks"][0]["segments"][0]["uniform_scale"]["on"], false);
+        // What the other program draws: between two points, a curve that goes toward their handles.
+        let there = |name: &str, t: f64| {
+            let of = |v: &Value| v.as_f64().unwrap();
+            let list = keys.as_array().unwrap().iter().find(|k| k["property_type"] == name).unwrap()["keyframe_list"].as_array().unwrap();
+            let i = list.partition_point(|k| of(&k["time_offset"]) <= t).max(1) - 1;
+            let (a, b) = (&list[i], &list[(i + 1).min(list.len() - 1)]);
+            let (from, to, low, high) = (of(&a["time_offset"]), of(&b["time_offset"]), of(&a["values"][0]), of(&b["values"][0]));
+            if a["curveType"] == "Line" || b["curveType"] == "Line" || to <= from {
+                return low + (high - low) * ((t - from) / (to - from).max(1.0)).clamp(0.0, 1.0);
+            }
+            let cubic = |a: f64, b: f64, c: f64, d: f64, s: f64| (1.0 - s).powi(3) * a + 3.0 * (1.0 - s).powi(2) * s * b + 3.0 * (1.0 - s) * s * s * c + s.powi(3) * d;
+            let (x, y) = ([from + of(&a["right_control"]["x"]), to + of(&b["left_control"]["x"])], [low + of(&a["right_control"]["y"]), high + of(&b["left_control"]["y"])]);
+            let (mut low_s, mut high_s) = (0.0, 1.0);
+            for _ in 0..50 {
+                let s = (low_s + high_s) / 2.0;
+                if cubic(from, x[0], x[1], to, s) < t { low_s = s } else { high_s = s }
+            }
+            cubic(low, y[0], y[1], high, low_s)
+        };
+        let points = |name: &str| keys.as_array().unwrap().iter().find(|k| k["property_type"] == name).unwrap()["keyframe_list"].as_array().unwrap().len();
+        assert!(points("KFTypeScaleX") <= 6 && points("KFTypeAlpha") <= 3, "{} and {}", points("KFTypeScaleX"), points("KFTypeAlpha"));
+        for k in 0..240 {
+            let (t, at) = (f64::from(k) * 1e6 / 60.0, s(f64::from(k) / 60.0));
+            let r = clip.pan_crop.as_ref().unwrap().keyed_at(at);
+            let scale = 1080.0 / r.width;
+            // As high as it is wide: with its width alone, it is stretched there.
+            for side in ["KFTypeScaleX", "KFTypeScaleY"] {
+                assert!((there(side, t) - scale).abs() < 0.005, "{t}: {side} {} for {scale}", there(side, t));
+            }
+            assert!((there("KFTypePositionX", t) - (540.0 - r.center_x) * scale / 540.0).abs() < 0.004, "{t}");
+            assert!((there("KFTypeAlpha", t) - f64::from(clip.opacity.value_at(at))).abs() < 0.02, "{t}");
+        }
+        // Opened here, it is the same movement, with as few keyframes.
+        let back = super::super::build::open(&dir.0.join("one").join(CONTENT), &[], &|_, _| {}).unwrap();
+        let again = &back.project.video_tracks[0].events[0];
+        let (frame, opacity) = (again.pan_crop.as_ref().unwrap(), &again.opacity);
+        assert!(frame.frame.keys().len() <= 6 && opacity.keys().len() <= 3, "{frame:?} {opacity:?}");
+        for t in (0..240).map(|k| s(f64::from(k) / 60.0)) {
+            let (is, was) = (frame.keyed_at(t), clip.pan_crop.as_ref().unwrap().keyed_at(t));
+            assert!((is.width - was.width).abs() < 8.0 && (is.center_x - was.center_x).abs() < 8.0, "{t:?}: {is:?} for {was:?}");
+            assert!((opacity.value_at(t) - clip.opacity.value_at(t)).abs() < 0.03, "{t:?}");
         }
     }
 

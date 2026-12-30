@@ -101,7 +101,7 @@ impl Handles {
     }
 
     /// Where along the curve the part `x` of the time has gone by.
-    pub(crate) fn when(&self, x: f64) -> f64 {
+    pub fn when(&self, x: f64) -> f64 {
         solve(self.leave[0].into(), self.arrive[0].into(), x)
     }
 

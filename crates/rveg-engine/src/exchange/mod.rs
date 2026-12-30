@@ -11,6 +11,7 @@
 //! an XML or as a list ([`write`]).
 
 mod bake;
+mod bends;
 pub mod build;
 mod capcut;
 mod clips;
@@ -232,6 +233,15 @@ impl Framing {
     }
 }
 
+/// The instants of the keyframes a clip has here: where a program with handles puts its points.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Stops {
+    /// Of what moves its picture.
+    pub place: Vec<Time>,
+    /// Of how much of it is seen, or heard.
+    pub level: Vec<Time>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Clip {
     pub name: String,
@@ -248,6 +258,7 @@ pub struct Clip {
     pub into: Option<Passage>,
     pub off: bool,
     pub framing: Framing,
+    pub stops: Stops,
     /// Cut off its left, top, right and bottom, in percent.
     pub crop: [Keys<f32>; 4],
     pub fx: Vec<PluginRef>,
@@ -283,6 +294,7 @@ impl Clip {
             into: None,
             off: false,
             framing: Framing::new(Basis::Fit),
+            stops: Stops::default(),
             crop: [const { Vec::new() }; 4],
             fx: Vec::new(),
             opacity: Vec::new(),

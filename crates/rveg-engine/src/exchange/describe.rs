@@ -17,7 +17,7 @@ use super::build::{Facts, within};
 use super::names;
 use super::program::Skills;
 use super::report::{Left, count};
-use super::{Basis, Clip, Edit, Framing, Keys, Media, Pace, Passage, Sequence, Source, Title, Track, Unit};
+use super::{Basis, Clip, Edit, Framing, Keys, Media, Pace, Passage, Sequence, Source, Stops, Title, Track, Unit};
 use crate::model::{AudioEvent, AudioTrack, BlendMode, Bus, Fade, Id, Marker, MediaSource, Project, VideoEvent, VideoTrack};
 use crate::subtitles::TITLE;
 use crate::{Registry, buses, duck};
@@ -418,6 +418,21 @@ impl<'a> Describer<'a> {
         (0..n).map(|k| rate.time_of_frame(k)).chain([length]).collect()
     }
 
+    /// How near what moves is said, for one that is near enough: closer when curves are to be found from it, that its own
+    /// small corners would hide.
+    fn near(&self) -> f64 {
+        if self.can.bends { 0.1 } else { 1.0 }
+    }
+
+    /// These instants and those of the keyframes between them: a corner is where it is.
+    fn finer(times: &[Time], stops: &[Time]) -> Vec<Time> {
+        let end = times[times.len() - 1];
+        let mut all: Vec<Time> = times.iter().chain(stops.iter().filter(|t| (Time::ZERO..end).contains(t))).copied().collect();
+        all.sort();
+        all.dedup();
+        all
+    }
+
     /// What picture `e` shows; `None`: nothing that can be said.
     fn shown(&mut self, e: &VideoEvent, times: &[Time]) -> Option<Shown<'a>> {
         let item = self.p.media_item(e.media)?;
@@ -517,11 +532,14 @@ impl<'a> Describer<'a> {
             *self.out.left.blends.entry(i18n::tr(clip.blend.label()).to_owned()).or_default() += 1;
             clip.blend = BlendMode::SourceAlpha;
         }
+        clip.stops = stops_of(e, track);
+        let (fine, shades) = (Self::finer(&times, &clip.stops.place), Self::finer(&times, &clip.stops.level));
+        let near = self.near();
         let inner = shown.camera.map_or(1.0, |c| c.0.opacity.value_at(Time::ZERO));
         let seen = |t: Time| f64::from((e.opacity.value_at(t) * track.opacity.value_at(e.start + t) * inner).clamp(0.0, 1.0));
         let moves = !e.opacity.is_constant() || !track.opacity.is_constant();
         let opacity = |alpha: f32| -> Keys<f32> {
-            let points = points(if moves { &times } else { &times[..1] }, |t| [seen(t) * f64::from(alpha)], |a, b| (a[0] - b[0]).abs() / 0.012);
+            let points = points(if moves { &shades } else { &shades[..1] }, |t| [seen(t) * f64::from(alpha)], |a, b| (a[0] - b[0]).abs() / (0.012 * near));
             if points.iter().all(|p| p.1[0] >= 1.0) { Vec::new() } else { points.into_iter().map(|(t, [v])| (t, v as f32, Curve::Linear)).collect() }
         };
         let passage = |fade: Fade, look: &Option<PluginRef>| (!fade.is_none()).then(|| Passage { length: fade.length.min(e.length), look: look.clone().filter(|r| r.enabled), curve: fade.curve });
@@ -532,7 +550,7 @@ impl<'a> Describer<'a> {
         let place = |t: Time| placed(e, &shown, t, out);
         let framed = |e: &VideoEvent| e.pan_crop.as_ref().is_some_and(|pc| !pc.is_still());
         let travels = framed(e) || shown.camera.is_some_and(|c| framed(c.0));
-        let over = if travels { &times[..] } else { &times[..1] };
+        let over = if travels { &fine[..] } else { &fine[..1] };
         self.texts(e, &clip, over, &times, &place, &opacity(1.0), out, titles);
         if shown.alpha <= 0.0 {
             return;
@@ -550,7 +568,7 @@ impl<'a> Describer<'a> {
                 let name = self.name_of("rveg.flip_picture");
                 count(&mut self.out.left.effects, &name);
             }
-            let far = 0.35 * f64::from(out.1) / 1080.0;
+            let far = 0.35 * f64::from(out.1) / 1080.0 * near;
             let half = 0.5 * size.0.hypot(size.1);
             let mut last = upright.turn();
             let spots: HashMap<Time, [f64; 5]> = over
@@ -633,8 +651,12 @@ impl<'a> Describer<'a> {
                 let (x, y) = m.at(sw * (0.5 + f64::from(v.float("center_x", t)) / 100.0), sh * (0.5 + f64::from(v.float("center_y", t)) / 100.0));
                 [f64::from(v.float("size", t)) / 100.0 * sh * m.scale().1 / h, m.scale().1, x / w - 0.5, y / h - 0.5, m.turn() + f64::from(v.float("angle", t))]
             };
-            let moving = over.len() > 1 || ["center_x", "center_y", "size", "angle"].iter().any(|n| v.is_animated(n));
-            let points = points(if moving { times } else { &times[..1] }, spot, |a, b| ((a[0] - b[0]).abs() + (a[2] - b[2]).hypot(a[3] - b[3])) * 2500.0 + (a[4] - b[4]).abs() * 5.0);
+            const PLACE: [&str; 4] = ["center_x", "center_y", "size", "angle"];
+            let moving = over.len() > 1 || PLACE.iter().any(|n| v.is_animated(n));
+            let own = PLACE.iter().filter_map(|n| if let Some(ParamValue::Float(env)) = r.params.get(*n) { Some(env.keys().iter().map(|k| k.time)) } else { None });
+            let stops = Stops { place: clip.stops.place.iter().copied().chain(own.flatten()).collect(), level: clip.stops.level.clone() };
+            let (fine, near) = (Self::finer(times, &stops.place), self.near());
+            let points = points(if moving { &fine } else { &fine[..1] }, spot, |a, b| ((a[0] - b[0]).abs() + (a[2] - b[2]).hypot(a[3] - b[3])) * 2500.0 / near + (a[4] - b[4]).abs() * 5.0 / near);
             let first = points[0].1;
             let size = points.iter().map(|p| p.1[0]).fold(0.0, f64::max).max(1e-4);
             let simple = points.len() == 1 && first[4].abs() < 0.01;
@@ -650,7 +672,7 @@ impl<'a> Describer<'a> {
                 color: { let [r, g, b, _] = v.color("color"); [r, g, b, 1.0] },
                 place: if simple { ((100.0 * first[2]) as f32, (100.0 * first[3]) as f32) } else { (0.0, 0.0) },
                 by_line: false,
-            }]), pace: Pace::Steady(1.0), opacity: opacity.clone(), ..clip.clone() };
+            }]), pace: Pace::Steady(1.0), opacity: opacity.clone(), stops, ..clip.clone() };
             if !simple {
                 let keys: Vec<(Time, [f64; 5])> = points.iter().map(|(t, p)| (*t, [p[0] / size, p[0] / size, p[2] * w, p[3] * h, p[4]])).collect();
                 c.framing = framing(&keys, (w, h));
@@ -721,7 +743,10 @@ impl<'a> Describer<'a> {
             gain(e.volume_at(t), &through, e.start + t) * inner
         };
         let moves = e.volume.as_ref().is_some_and(|v| !v.is_constant()) || through.iter().any(|v| !v.is_constant());
-        let levels = points(if moves { &times } else { &times[..1] }, |t| [level(t)], |a, b| (a[0] - b[0]).abs() / (0.03 * a[0].max(b[0]) + 0.003));
+        let turns = |v: &Param, from: Time| -> Vec<Time> { if v.is_constant() { Vec::new() } else { v.keys().iter().map(|k| k.time - from).collect() } };
+        clip.stops.level = e.volume.iter().flat_map(|v| turns(v, Time::ZERO)).chain(through.iter().flat_map(|v| turns(v, e.start))).filter(|t| (Time::ZERO..e.length).contains(t)).collect();
+        let (fine, near) = (Self::finer(&times, &clip.stops.level), self.near());
+        let levels = points(if moves { &fine } else { &fine[..1] }, |t| [level(t)], |a, b| (a[0] - b[0]).abs() / ((0.03 * a[0].max(b[0]) + 0.003) * near));
         self.out.left.loud += usize::from(levels.iter().any(|k| k.1[0] > self.can.loudest * 1.001));
         if levels.iter().any(|k| (k.1[0] - 1.0).abs() > 1e-4) {
             clip.gain = levels.into_iter().map(|(t, [v])| (t, v.min(self.can.loudest) as f32, Curve::Linear)).collect();
@@ -839,6 +864,8 @@ fn part(clip: &Clip, from: Time, to: Time) -> Clip {
     if let Pace::Changing(keys) = &clip.pace {
         c.pace = Pace::of(within(&moved(keys, from), length, 1.0, real));
     }
+    let within_it = |stops: &[Time]| stops.iter().map(|t| *t - from).filter(|t| (Time::ZERO..=length).contains(t)).collect();
+    c.stops = Stops { place: within_it(&clip.stops.place), level: within_it(&clip.stops.level) };
     c.opacity = within(&moved(&clip.opacity, from), length, 1.0, one);
     c.gain = within(&moved(&clip.gain, from), length, 1.0, one);
     c.crop = [0, 1, 2, 3].map(|side| within(&moved(&clip.crop[side], from), length, 0.0, one));
@@ -901,6 +928,14 @@ fn with_off(mut layers: Vec<Vec<Clip>>, off: Vec<Clip>, rate: FrameRate) -> Vec<
         layers[at].insert(place, c);
     }
     layers
+}
+
+/// The instants of the keyframes of `e` that move its picture or say how much of it is seen, in its time.
+fn stops_of(e: &VideoEvent, track: &VideoTrack) -> Stops {
+    let framed = e.pan_crop.iter().filter(|pc| !pc.is_still()).flat_map(|pc| pc.frame.keys().iter().map(|k| k.time));
+    let seen = |v: &Param, from: Time| -> Vec<Time> { if v.is_constant() { Vec::new() } else { v.keys().iter().map(|k| k.time - from).collect() } };
+    let there = |t: &Time| (Time::ZERO..e.length).contains(t);
+    Stops { place: framed.filter(there).collect(), level: seen(&e.opacity, Time::ZERO).into_iter().chain(seen(&track.opacity, e.start)).filter(there).collect() }
 }
 
 /// As few of the points of `f` at `times` as it takes for the straight lines between them to stay

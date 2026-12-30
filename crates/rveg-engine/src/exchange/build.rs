@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, MAX_VELOCITY, MIN_VELOCITY, Param, ParamValue, PluginRef, Time, tr};
 use rveg_video::{CropRect, PanCrop};
 
+use super::bends::{bent, follow, piece};
 use super::files::Beside;
 use super::report::{Report, count};
 use super::{Basis, Clip, Edit, Framing, Keys, Media, Pace, Passage, Source, Title, Track, Unit, edl, fcp7};
@@ -497,9 +498,19 @@ pub(super) fn within<T: Copy + PartialEq>(keys: &Keys<T>, length: Time, usual: T
     let mut keys = keys.clone();
     keys.sort_by_key(|k| k.0);
     keys.dedup_by_key(|k| k.0);
-    let before = keys.iter().rev().find(|k| k.0 < Time::ZERO).map(|k| k.2);
+    let mut cut: Vec<(Time, Curve)> = Vec::new();
+    // What is left of a curve that starts before, or ends after.
+    let ends: Vec<Time> = keys.iter().map(|k| k.0).collect();
+    for (k, to) in keys.iter_mut().zip(ends.into_iter().skip(1)) {
+        let part = |t: Time| (t - k.0).0 as f64 / (to - k.0).0.max(1) as f64;
+        if k.0 < length && to > Time::ZERO && (k.0 < Time::ZERO || to > length) {
+            cut.push((k.0, piece(k.2, part(Time::ZERO), part(length))));
+        }
+    }
+    let left = |t: Time, usual: Curve| cut.iter().find(|c| c.0 == t).map_or(usual, |c| c.1);
+    let before = keys.iter().rev().find(|k| k.0 < Time::ZERO).map(|k| left(k.0, k.2));
     let (moves_in, moves_out) = (before.is_some() && keys.iter().any(|k| k.0 > Time::ZERO), keys.iter().any(|k| k.0 > length) && keys.iter().any(|k| k.0 < length));
-    let mut out: Keys<T> = keys.iter().copied().filter(|k| (Time::ZERO..=length).contains(&k.0)).collect();
+    let mut out: Keys<T> = keys.iter().copied().filter(|k| (Time::ZERO..=length).contains(&k.0)).map(|k| (k.0, k.1, left(k.0, k.2))).collect();
     if moves_in && out.first().is_none_or(|k| k.0 > Time::ZERO) {
         out.insert(0, (Time::ZERO, value(&keys, Time::ZERO, usual, between), before.unwrap_or_default()));
     }
@@ -526,7 +537,10 @@ fn envelope(keys: &Keys<f32>, length: Time, usual: f32, bound: impl Fn(f32) -> f
     if keys.is_empty() {
         return Param::constant(usual);
     }
-    Param::from_keys(keys.into_iter().map(|(t, v, c)| Keyframe::new(t, bound(v), c)))
+    // Here, a handle is so much above its keyframe.
+    let rise = |i: usize| keys.get(i + 1).map_or(0.0, |k| f64::from(bound(k.1) - bound(keys[i].1)));
+    let own = |i: usize, c: Curve| if let Curve::Free(h) = c { Curve::Free(h.scaled(rise(i))) } else { c };
+    Param::from_keys(keys.iter().enumerate().map(|(i, (t, v, c))| Keyframe::new(*t, bound(*v), own(i, *c))))
 }
 
 /// The bounds of a volume, in dB.
@@ -563,8 +577,18 @@ fn volume(levels: &Keys<f32>, length: Time) -> (f32, Option<Param>, (Option<Time
     }
     let mut out = Vec::new();
     for (k, a) in keys.iter().enumerate() {
+        let next = keys.get(k + 1);
+        // Its curve is one of levels: the one that says it in decibels.
+        if let (Curve::Free(_), Some(b)) = (a.2, next) {
+            let times: Vec<Time> = (0..=60).map(|n| a.0 + (b.0 - a.0).scale(f64::from(n) / 60.0)).collect();
+            let level = |t: Time| [f64::from(decibels((mixed(a.1, b.1, a.2.shape((t - a.0).0 as f64 / (b.0 - a.0).0.max(1) as f64))).max(NONE)))];
+            let points = bent(&times, &[], level, |a, b| (a[0] - b[0]).abs() / 0.25);
+            let last = points.len() - usize::from(points.len() > 1);
+            out.extend(points.into_iter().take(last).map(|(t, [v], h)| Keyframe::new(t, v as f32, h.map_or(Curve::Linear, |h| Curve::Free(h[0])))));
+            continue;
+        }
         out.push(Keyframe::new(a.0, decibels(a.1), a.2));
-        let Some(b) = keys.get(k + 1).filter(|_| a.2 != Curve::Hold) else { continue };
+        let Some(b) = next.filter(|_| a.2 != Curve::Hold) else { continue };
         // They move the level evenly, not its decibels: a point each time it is halved, or doubled.
         let (low, high) = (a.1.min(b.1), a.1.max(b.1));
         let mut points: Vec<f32> = (1..=7).map(|n| high / 2f32.powi(n)).take_while(|v| *v > low * 1.4 && *v > NONE).collect();
@@ -582,6 +606,8 @@ fn volume(levels: &Keys<f32>, length: Time) -> (f32, Option<Param>, (Option<Time
 /// The frame of a picture of `src` pixels placed as `f` says in an output of `out`; `None`: whole,
 /// in the middle, as a clip is without one.
 fn framed(f: &Framing, src: (u32, u32), out: (u32, u32), length: Time) -> Option<PanCrop> {
+    // As close as pictures ever are to look at a movement.
+    let frame = Time::from_seconds(1.0 / 60.0);
     let (w, h) = (f64::from(out.0), f64::from(out.1));
     let (sw, sh) = (f64::from(src.0), f64::from(src.1));
     let two = |a: (f64, f64), b: (f64, f64), x: f64| (a.0 + (b.0 - a.0) * x, a.1 + (b.1 - a.1) * x);
@@ -595,9 +621,9 @@ fn framed(f: &Framing, src: (u32, u32), out: (u32, u32), length: Time) -> Option
     if times.is_empty() {
         times.push((Time::ZERO, Curve::Linear));
     }
-    let mut stretched = false;
-    let mut flips = (false, false);
-    let mut rect = |t: Time| {
+    let seen = std::cell::Cell::new((false, false, false));
+    let rect = |t: Time| {
+        let (mut stretched, mut flips) = (seen.get().0, (seen.get().1, seen.get().2));
         let [l, u, r, d] = value(&part, t, [0.0, 0.0, 1.0, 1.0], four);
         let (pw, ph) = (((r - l) * sw).abs().max(1.0), ((d - u) * sh).abs().max(1.0));
         let base = match f.basis {
@@ -609,6 +635,7 @@ fn framed(f: &Framing, src: (u32, u32), out: (u32, u32), length: Time) -> Option
         flips = (flips.0 || sx < 0.0, flips.1 || sy < 0.0);
         (sx, sy) = (sx.abs().max(1e-4), sy.abs().max(1e-4));
         stretched |= (sx - sy).abs() > 1e-4 * sx.max(sy);
+        seen.set((stretched, flips.0, flips.1));
         // Pixels of the output for one of the source.
         let own = w / base.0;
         let (kx, ky) = (own * sx, own * sy);
@@ -624,7 +651,15 @@ fn framed(f: &Framing, src: (u32, u32), out: (u32, u32), length: Time) -> Option
         let (mx, my) = (sw * (l + r) / 2.0, sh * (u + d) / 2.0);
         CropRect { center_x: mx + ax - bx / kx, center_y: my + ay - by / ky, width: base.0 / sx, height: base.1 / sy, rotation: -angle }
     };
-    let keys: Vec<Keyframe<CropRect>> = times.iter().map(|(t, c)| Keyframe::new(*t, rect(*t), *c)).collect();
+    // A picture that grows evenly is not a frame that shrinks evenly: between two points, what the other program showed.
+    let mut found = Vec::new();
+    for k in times.windows(2) {
+        follow((k[0].0, rect(k[0].0)), (k[1].0, rect(k[1].0)), k[0].1, frame, &rect, &mut found);
+    }
+    let last = times[times.len() - 1];
+    found.push((last.0, rect(last.0), last.1));
+    let (stretched, flips) = (seen.get().0, (seen.get().1, seen.get().2));
+    let keys: Vec<Keyframe<CropRect>> = found.into_iter().map(|(t, r, c)| Keyframe::new(t, r, c)).collect();
     let whole = CropRect::fit(src.0, src.1, w / h);
     let near = |a: f64, b: f64| (a - b).abs() < 0.02 + 1e-4 * b.abs();
     let same = |r: &CropRect| near(r.center_x, whole.center_x) && near(r.center_y, whole.center_y) && near(r.width, whole.width) && near(r.height, whole.height) && r.rotation == 0.0;

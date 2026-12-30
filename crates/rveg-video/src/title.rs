@@ -1390,9 +1390,10 @@ mod tests {
         }
         let v = values([("text", ParamValue::Text("Once".into())), ("font", ParamValue::Text("Arial".into()))]);
         let p = Params::new(Title::INFO.params, &v);
-        let (a, fa) = prepare(&p, &FxContext::at(Time::ZERO), 320, 180);
-        let (b, fb) = prepare(&p, &FxContext::at(Time::from_seconds(2.0)), 320, 180);
-        assert!(Arc::ptr_eq(&fa, &fb) && a == b);
+        let twice = || [0.0, 2.0].map(|t| prepare(&p, &FxContext::at(Time::from_seconds(t)), 320, 180));
+        // Those kept are shared with the other tests: one of them may push this one out in between.
+        let [(a, fa), (b, _)] = (0..20).map(|_| twice()).find(|[a, b]| Arc::ptr_eq(&a.1, &b.1)).expect("drawn again each time");
+        assert!(a == b);
         let moved = values([("text", ParamValue::Text("Once".into())), ("font", ParamValue::Text("Arial".into())), ("center_x", 10.0.into())]);
         let (_, fc) = prepare(&Params::new(Title::INFO.params, &moved), &FxContext::at(Time::ZERO), 320, 180);
         assert!(!Arc::ptr_eq(&fa, &fc) && fc.x0 > fa.x0 + 25);

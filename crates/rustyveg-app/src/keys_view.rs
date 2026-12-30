@@ -19,6 +19,7 @@ use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, ParamSpec, ParamValu
 use rveg_video::PanCrop;
 
 use crate::curves::What;
+use crate::shapes::{self, Own, Shape};
 use crate::time_view::{self, BAR_H, RULER_H, TimeView};
 use crate::timeline::{BG, CURSOR, DIM, HEADER_BG, LANE_A, TEXT, by_hand_row, curve_row, snap_to_frame};
 use crate::{icons, theme};
@@ -37,6 +38,10 @@ pub trait Keys {
         self.add(t);
     }
     fn set_curve(&mut self, times: &[Time], curve: Curve);
+    /// The parts that start at these keys take this shape.
+    fn set_shape(&mut self, times: &[Time], shape: Shape) {
+        self.set_curve(times, shape.between((0.0, 1.0)));
+    }
     fn shift(&mut self, times: &[Time], by: Time);
     /// Without the keys at `times`; none left: a fixed value, the one at `local`.
     fn remove(&mut self, times: &[Time], local: Time);
@@ -65,6 +70,10 @@ impl<K: Keys + ?Sized> Keys for &mut K {
 
     fn set_curve(&mut self, times: &[Time], curve: Curve) {
         (**self).set_curve(times, curve);
+    }
+
+    fn set_shape(&mut self, times: &[Time], shape: Shape) {
+        (**self).set_shape(times, shape);
     }
 
     fn shift(&mut self, times: &[Time], by: Time) {
@@ -105,6 +114,17 @@ impl<T: Lerp> Keys for Envelope<T> {
         for i in 0..Envelope::keys(self).len() {
             if times.contains(&Envelope::keys(self)[i].time) {
                 Envelope::set_curve(self, i, curve);
+            }
+        }
+    }
+
+    fn set_shape(&mut self, times: &[Time], shape: Shape) {
+        for i in 0..Envelope::keys(self).len() {
+            let keys = Envelope::keys(self);
+            if times.contains(&keys[i].time) {
+                // Of the last one, that nothing follows yet, the way.
+                let ends = keys.get(i + 1).and_then(|next| keys[i].value.height().zip(next.value.height()));
+                Envelope::set_curve(self, i, shape.between(ends.unwrap_or((0.0, 1.0))));
             }
         }
     }
@@ -285,6 +305,8 @@ pub struct Timed<'a, D> {
     pub clip: bool,
     /// Keyframes copied can be pasted here.
     pub paste: bool,
+    /// The user's own shapes, with the ready-made curves.
+    pub shapes: &'a [Own],
 }
 
 impl<D: Clone> Timed<'_, D> {
@@ -849,6 +871,10 @@ impl<D: Clone> KeysView<D> {
                         out.value = Some(of.with(of.value, |lane| lane.keys.set_curve(&on(&picked, lane.id), c)));
                         ui.close();
                     }
+                }
+                if let Some(shape) = (!curves.is_empty()).then_some(of.shapes).and_then(|own| shapes::rows(ui, own, true, false, |_| false)) {
+                    out.value = Some(of.with(of.value, |lane| lane.keys.set_shape(&on(&picked, lane.id), shape)));
+                    ui.close();
                 }
                 if !curves.is_empty() && by_hand_row(ui, curves.iter().all(|c| matches!(c, Curve::Free(_)))) {
                     out.curves = rows.iter().find(|r| r.id == spot.lane).map(|r| r.what.clone());

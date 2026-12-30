@@ -133,7 +133,7 @@ msgstr "--save 需要一个文件（project.rveg、edit.xml、edit.fcpxml、edit
 msgid "--shape expects 16:9, 9:16, 4:5 or 1:1"
 msgstr "--shape 需要 16:9、9:16、4:5 或 1:1"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "0 = black and white; luminance is preserved"
 msgstr "0 = 黑白；亮度保持不变"
 
@@ -375,8 +375,8 @@ msgid "A ring of very fine rays that never stop moving"
 msgstr "由极细光线组成、不停闪动的光环"
 
 #: crates/rustyveg-app/src/curves_ui.rs
-msgid "A setting of an effect that does not move yet: double-click its line to give it keyframes"
-msgstr "尚未变化的效果设置：双击它的线条即可添加关键帧"
+msgid "A setting of the colors or of an effect that does not move yet: double-click its line to give it keyframes"
+msgstr "尚未变化的颜色或效果设置：双击它的线条即可添加关键帧"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "A single file, to give to someone: everything it needs is in it"
@@ -455,7 +455,7 @@ msgstr "按预览质量（{quality}）约为项目的 {seconds} 秒"
 msgid "Above 1, the flare looks for the lights of the picture by itself, this many at most, and each gets its own: the lamps of a street, the windows of a tower. The zone says where it looks"
 msgstr "大于 1 时，光晕会自己在画面中寻找光源（最多这么多个），每个光源都有自己的光晕：街上的路灯、大楼的窗户。在哪里寻找由区域决定"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Above the high range"
 msgstr "高于高范围"
 
@@ -1090,7 +1090,7 @@ msgstr "区域 {number}"
 msgid "Around the picture, itself enlarged and blurred: for a phone video in a wide project"
 msgstr "在画面四周显示放大并模糊的同一画面：适合横向项目中的手机视频"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Around the pivot"
 msgstr "围绕轴心"
 
@@ -1519,10 +1519,14 @@ msgid "Better than MP3 at the same size"
 msgstr "相同大小下优于 MP3"
 
 #: crates/rustyveg-app/src/curves_ui.rs
+msgid "Between all the keyframes of this setting"
+msgstr "应用于此设置的所有关键帧之间"
+
+#: crates/rustyveg-app/src/curves_ui.rs
 msgid "Between the selected keyframes; none selected: at the cursor"
 msgstr "应用于所选关键帧之间；未选择时应用于光标处"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Between the two ranges"
 msgstr "两个范围之间"
 
@@ -2822,7 +2826,7 @@ msgstr "彩色网点"
 msgid "Color fringes"
 msgstr "彩色镶边"
 
-#: crates/rustyveg-app/src/attributes_ui.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/color_keys.rs
 msgid "Color grade"
 msgstr "调色"
 
@@ -2870,7 +2874,7 @@ msgstr "画面的颜色"
 msgid "Color phase"
 msgstr "色彩相位"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/curves.rs
 msgid "Color setting"
 msgstr "颜色设置"
 
@@ -2902,7 +2906,7 @@ msgstr "颜色多样性"
 msgid "Color wheel"
 msgstr "色轮"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/curves.rs
 msgid "Color wheels"
 msgstr "色轮"
 
@@ -3042,7 +3046,7 @@ msgstr "恒定功率：适合两段不同的声音之间（默认）"
 msgid "Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."
 msgstr "恒定质量，采用 CRF 标度：数值越低，画面越忠实，文件越大。同一数值在所有格式中画质相同。"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
 msgid "Contrast"
 msgstr "对比度"
 
@@ -3105,6 +3109,10 @@ msgstr "复制所选事件"
 #: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Copy the selected keyframes (Ctrl+C), or all of them if none is selected"
 msgstr "复制所选关键帧（Ctrl+C）；如果未选择任何关键帧，则复制全部"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Copy the shape"
+msgstr "复制形状"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Copy the speed curve"
@@ -3711,6 +3719,10 @@ msgstr "删除此预设"
 msgid "Delete this ramp"
 msgstr "删除此渐变"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Delete this shape"
+msgstr "删除此形状"
+
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete this track"
 msgid_plural "Delete these {n} tracks"
@@ -4207,6 +4219,10 @@ msgstr "用钢笔绘制"
 #: crates/rustyveg-app/src/masks.rs
 msgid "Drawing canceled"
 msgstr "已取消绘制"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Drawn at the bottom: a hill where it is fast, a step where it jolts"
+msgstr "显示在底部：快的地方是山丘，突变的地方是台阶"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Draws a shape in the preview by hand, around the subject"
@@ -4928,7 +4944,7 @@ msgstr "已导出：{path}"
 msgid "Export…"
 msgstr "导出…"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Exposure"
 msgstr "曝光"
 
@@ -5859,7 +5875,7 @@ msgstr "GPU 出错，改用 CPU 渲染：{error}"
 msgid "GPU unavailable: {error}"
 msgstr "GPU 不可用：{error}"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Gain"
 msgstr "增益"
 
@@ -5883,7 +5899,7 @@ msgstr "游戏"
 msgid "Gaming montage"
 msgstr "游戏集锦"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Gamma"
 msgstr "伽马"
 
@@ -6112,7 +6128,7 @@ msgstr "转到…"
 msgid "God rays"
 msgstr "丁达尔光线"
 
-#: crates/rustyveg-app/src/curves_ui.rs
+#: crates/rustyveg-app/src/shapes.rs
 msgid "Goes a little too far, then comes back"
 msgstr "稍微超过一点，然后回来"
 
@@ -6564,7 +6580,7 @@ msgstr "高亮位置"
 msgid "Highlighter captions"
 msgstr "荧光笔字幕"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/optics.rs
 msgid "Highlights"
 msgstr "高光"
 
@@ -6671,6 +6687,14 @@ msgstr "运镜的幅度"
 #: crates/rveg-video/src/fx.rs
 msgid "How far through the letters the highlight is: with keyframes, each word lights up when it is said. 0: it goes evenly through the clip"
 msgstr "高亮在字母中走到哪里：有关键帧时，每个词在说到时亮起。0：在整个剪辑中匀速前进"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "How fast it goes"
+msgstr "运动的速度"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "How it speeds up and slows down, to give it to another part, of this setting or of any other"
+msgstr "它加速和减速的方式，可用于此设置或任何其他设置的其他部分"
 
 #: crates/rveg-video/src/flare.rs
 msgid "How long every other point is: at 0 %, half as many points"
@@ -6956,7 +6980,7 @@ msgstr "以半音为单位：12 个为一个八度。时长不变。"
 msgid "In semitones: {values}"
 msgstr "半音数：{values}"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "In stops, on real light (before rendering)"
 msgstr "以挡为单位，作用于真实光线（渲染前）"
 
@@ -7080,7 +7104,7 @@ msgstr "乐器"
 msgid "Intense burn"
 msgstr "强烈烧灼"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Intensity"
 msgstr "强度"
 
@@ -7247,6 +7271,10 @@ msgstr "随对象一起旋转"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "It was stopped before the end: it goes on from there"
 msgstr "在结束前已停止：将从那里继续"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "It will be here for every clip and every project"
+msgstr "所有片段和所有项目都可以使用它"
 
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It works, on the processor"
@@ -7448,6 +7476,10 @@ msgstr "保留此元素…"
 msgid "Keep this part"
 msgstr "保留此选段"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Keep this shape…"
+msgstr "保留此形状…"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Keep this take only"
 msgstr "只保留此版本"
@@ -7593,7 +7625,7 @@ msgstr "左 {value}"
 msgid "LINEAR WIPE"
 msgstr "LINEAR WIPE"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rustyveg-app/src/color_ui.rs
 msgid "LUT amount"
 msgstr "LUT 混合量"
 
@@ -7601,7 +7633,7 @@ msgstr "LUT 混合量"
 msgid "LUT exported: {path}"
 msgstr "LUT 已导出：{path}"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rustyveg-app/src/color_ui.rs
 msgid "LUT intensity"
 msgstr "LUT 强度"
 
@@ -7881,7 +7913,7 @@ msgstr "色阶"
 msgid "Levels per color"
 msgstr "每色级数"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Lift"
 msgstr "提升"
 
@@ -8338,7 +8370,7 @@ msgstr "用途"
 msgid "Magazine print"
 msgstr "杂志印刷"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Magenta (+) or green (−)"
 msgstr "洋红（+）或绿色（−）"
 
@@ -8634,7 +8666,7 @@ msgstr "中频 2：增益"
 msgid "Midday sun"
 msgstr "正午阳光"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/creative.rs
 msgid "Midtones"
 msgstr "中间调"
 
@@ -8670,7 +8702,7 @@ msgstr "雾晨"
 msgid "Mix"
 msgstr "混合"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Mix with the original image (layers included)"
 msgstr "与原始图像混合（包括图层）"
 
@@ -9001,6 +9033,10 @@ msgstr "我的预设"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "My ramps"
 msgstr "我的渐变"
+
+#: crates/rustyveg-app/src/shapes.rs
+msgid "My shapes"
+msgstr "我的形状"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "My sounds"
@@ -10072,7 +10108,7 @@ msgstr "仅显示独奏的元素"
 msgid "Only the envelopes change, the events stay locked. Drag a rectangle to select points, then drag one of them to move them all · Delete removes them."
 msgstr "只修改包络线，事件保持锁定。拖动矩形选择点，再拖动其中一个即可全部移动 · Delete 删除。"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Only the shadows (below the low range)"
 msgstr "仅阴影（低于低范围）"
 
@@ -10096,7 +10132,7 @@ msgstr "仅保留重叠部分"
 msgid "Only when I ask"
 msgstr "仅在我要求时"
 
-#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
 msgstr "不透明度"
 
@@ -10422,7 +10458,7 @@ msgstr "重叠"
 msgid "Overlay"
 msgstr "叠加"
 
-#: crates/rustyveg-app/src/curves_ui.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/shapes.rs crates/rveg-video/src/animate.rs
 msgid "Overshoot"
 msgstr "回弹"
 
@@ -10617,6 +10653,10 @@ msgstr "粘贴已复制的关键帧（Ctrl+V）"
 msgid "Paste the keyframes here"
 msgstr "在此处粘贴关键帧"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Paste the shape"
+msgstr "粘贴形状"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Paste the speed curve"
 msgstr "粘贴速度曲线"
@@ -10773,7 +10813,7 @@ msgstr "变调"
 msgid "Pitch, in semitones: {values}"
 msgstr "音高（半音数）：{values}"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Pivot"
 msgstr "轴心"
 
@@ -12365,6 +12405,10 @@ msgstr "右"
 msgid "Right-click a video in Project media, then “Make a proxy”"
 msgstr "在项目媒体中右键单击视频，然后选择“制作代理”"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Right-click to delete it"
+msgstr "右键单击可删除"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
 msgstr "右键：复制、另存为预设"
@@ -12519,7 +12563,7 @@ msgstr "鬼影串"
 msgid "Rows"
 msgstr "行"
 
-#: crates/rustyveg-app/src/curves_ui.rs
+#: crates/rustyveg-app/src/shapes.rs
 msgid "Run-up"
 msgstr "助跑"
 
@@ -12656,7 +12700,7 @@ msgstr "采样率分频"
 msgid "Samples"
 msgstr "示例"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Saturates mostly the dull colors (skin tones stay natural)"
 msgstr "主要提高暗淡色彩的饱和度（肤色保持自然）"
 
@@ -12664,7 +12708,7 @@ msgstr "主要提高暗淡色彩的饱和度（肤色保持自然）"
 msgid "Saturates the sound: warm, crunchy or fuzzy."
 msgstr "让声音饱和：温暖、颗粒感或法兹。"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs
 msgid "Saturation"
 msgstr "饱和度"
 
@@ -12866,8 +12910,8 @@ msgid "Segments"
 msgstr "分段"
 
 #: crates/rustyveg-app/src/curves_ui.rs
-msgid "Select a clip: its speed, its frame, its opacity, its volume and the settings of its effects show here as lines, with handles that say how they speed up and slow down."
-msgstr "请选择一个片段：它的速度、画面框、不透明度、音量和效果设置会以曲线显示在这里，用手柄决定如何加速和减速。"
+msgid "Select a clip: its speed, its frame, its opacity, its volume, its colors and the settings of its effects show here as lines, with handles that say how they speed up and slow down."
+msgstr "请选择一个片段：它的速度、画面框、不透明度、音量、颜色和效果设置会以曲线显示在这里，用手柄决定如何加速和减速。"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select a track (or one of its events) to remove its envelope"
@@ -13135,7 +13179,7 @@ msgstr "荫罩"
 msgid "Shadow softness"
 msgstr "阴影柔和度"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/creative.rs
 msgid "Shadows"
 msgstr "阴影"
 
@@ -13159,6 +13203,10 @@ msgstr "颤抖文字"
 msgid "Shape"
 msgstr "形状"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Shape copied: right-click another part, of any setting, to paste it"
+msgstr "形状已复制：右键单击任何设置的其他部分即可粘贴"
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "Shape drawn: drag its points to adjust it, double-click its edge to add one"
 msgstr "形状已绘制：拖动点进行调整，双击边缘可添加点"
@@ -13170,6 +13218,18 @@ msgstr "形状光圈"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shape it by hand…"
 msgstr "手动调整形状…"
+
+#: crates/rustyveg-app/src/shapes.rs
+msgid "Shape {n}"
+msgstr "形状 {n}"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Shape “{name}” deleted"
+msgstr "形状“{name}”已删除"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Shape “{name}” kept"
+msgstr "形状“{name}”已保留"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Shapes the tone in six bands: low cut, lows, two mids, highs, high cut."
@@ -13315,7 +13375,7 @@ msgstr "显示背面"
 msgid "Show the folder of the recordings"
 msgstr "显示录音文件夹"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Show them in the Curves panel, with handles that say how they speed up and slow down"
 msgstr "在“曲线”面板中显示，用手柄决定如何加速和减速"
 
@@ -14206,7 +14266,7 @@ msgstr "陡峭斜率（24 dB/倍频程）"
 msgid "Stencil"
 msgstr "模板印刷"
 
-#: crates/rustyveg-app/src/curves_ui.rs
+#: crates/rustyveg-app/src/shapes.rs
 msgid "Steps back a little before it goes"
 msgstr "出发前先后退一点"
 
@@ -14362,7 +14422,7 @@ msgstr "描边"
 msgid "Stroke length"
 msgstr "线条长度"
 
-#: crates/rustyveg-app/src/curves_ui.rs
+#: crates/rustyveg-app/src/shapes.rs
 msgid "Strong"
 msgstr "强烈"
 
@@ -14658,7 +14718,7 @@ msgstr "电视（欧洲）"
 msgid "Television, United States"
 msgstr "电视（美国）"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Temperature"
 msgstr "色温"
 
@@ -14762,7 +14822,7 @@ msgstr "在这里查找长录像的精彩时刻：击杀、枪声、喊叫、笑
 msgid "The best picture that fits in the size allowed: 20 MB without a subscription."
 msgstr "在允许的大小内获得最佳画面：无订阅时为 20 MB。"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "The blacks (white doesn't move)"
 msgstr "黑色（白色不变）"
 
@@ -15066,7 +15126,7 @@ msgstr "该图层读取与上方图层相同的图像，两者的校正效果叠
 msgid "The layer's correction is set below (wheels, settings, curves)."
 msgstr "图层的校正在下方设置（色轮、设置、曲线）。"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "The level contrast doesn't move (0.41 = 18% gray)"
 msgstr "对比度不变的电平（0.41 = 18% 灰）"
 
@@ -15162,7 +15222,7 @@ msgstr "麦克风已被拔出"
 msgid "The microphone. It is only on while this bar is open"
 msgstr "麦克风。只在此栏打开时开启"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "The midtones (black and white don't move)"
 msgstr "中间调（黑色和白色不变）"
 
@@ -15642,7 +15702,7 @@ msgstr "人声升高或降低后仍是同一个人的声音，既不像老鼠也
 msgid "The volume and its points. In a recording with several sounds, each one goes on the same sound of the other clip"
 msgstr "音量及其控制点。在有多路声音的录像中，每一路对应另一个片段的同一路声音"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "The whites (black doesn't move)"
 msgstr "白色（黑色不变）"
 
@@ -15654,7 +15714,7 @@ msgstr "整体以 {level} 输出。点击查看设置"
 msgid "The whole flare"
 msgstr "整个光晕"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "整个图像，在 log 空间中调整（相当于曝光和色调的组合）"
 
@@ -15939,6 +15999,10 @@ msgstr[0] "以下插件不会被复制，需要在另一台电脑上安装：{na
 msgid "This plug-in is on this computer as {format}. It takes the place of the missing one everywhere in the project, with the settings that both have"
 msgstr "这台电脑上有这个插件的 {format} 版本。它会在整个项目中取代缺少的插件，并沿用两者共有的设置"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "This shape all along"
+msgstr "全部使用此形状"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "This sound cannot be played: {error}"
 msgstr "无法播放此声音：{error}"
@@ -16091,7 +16155,7 @@ msgstr "时间线 {n}"
 msgid "Timpani"
 msgstr "定音鼓"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/color_keys.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Tint"
 msgstr "色调"
 
@@ -16836,7 +16900,7 @@ msgstr "竖屏版本…"
 msgid "Vertically"
 msgstr "垂直"
 
-#: crates/rustyveg-app/src/curves_ui.rs
+#: crates/rustyveg-app/src/shapes.rs
 msgid "Very gentle at both ends, very fast in between"
 msgstr "两端非常柔和，中间非常快"
 
@@ -16844,7 +16908,7 @@ msgstr "两端非常柔和，中间非常快"
 msgid "Very heavy at this length: draw a render region of a few seconds."
 msgstr "此长度下文件非常大：请绘制几秒钟的渲染区域。"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Vibrance"
 msgstr "自然饱和度"
 
@@ -17048,7 +17112,7 @@ msgstr "对讲机"
 msgid "Warm"
 msgstr "暖色调"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgid "Warm (+) or cool (−). The eyedropper sets it from a gray"
 msgstr "暖（+）或冷（−）。吸管可根据灰色区域设置"
 
@@ -19993,7 +20057,7 @@ msgctxt "camera"
 msgid "Moves"
 msgstr "运镜"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_keys.rs
 msgctxt "color wheel"
 msgid "Offset"
 msgstr "偏移"
@@ -20297,6 +20361,11 @@ msgstr "跟随"
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgctxt "unit suffix"
+msgid "/s"
+msgstr "/秒"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgctxt "vectorscope"

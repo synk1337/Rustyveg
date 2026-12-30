@@ -50,6 +50,7 @@ use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke,
 
 use crate::app::{Aimed, FxTarget, Payload, State};
 use crate::curves::{What, Which};
+use crate::shapes::Shapes;
 use crate::dock::Tab;
 use crate::edge_view::{self, Held};
 use crate::file_drop::FileDrag;
@@ -4241,7 +4242,7 @@ enum Shaped {
 
 /// The curves of the part of `env` that starts at its point `i`, to choose from. Nothing without a
 /// point after it.
-fn curve_rows<T: rveg_core::Lerp + PartialOrd>(ui: &mut egui::Ui, env: &Envelope<T>, i: usize) -> Option<Shaped> {
+fn curve_rows<T: rveg_core::Lerp + PartialOrd>(ui: &mut egui::Ui, env: &Envelope<T>, i: usize, shapes: &mut Shapes) -> Option<Shaped> {
     let (key, next) = (env.keys().get(i)?, env.keys().get(i + 1)?);
     let falling = next.value < key.value;
     let mut chosen = None;
@@ -4249,6 +4250,11 @@ fn curve_rows<T: rveg_core::Lerp + PartialOrd>(ui: &mut egui::Ui, env: &Envelope
         if curve_row(ui, c, key.curve == c, falling).clicked() {
             chosen = Some(Shaped::With(c));
         }
+    }
+    shapes.load();
+    let ends = key.value.height().zip(next.value.height()).unwrap_or((0.0, 1.0));
+    if let Some(shape) = crate::shapes::rows(ui, shapes.own(), T::PAST, falling, |shape| shape.is(key.curve, ends)) {
+        chosen = Some(Shaped::With(shape.between(ends)));
     }
     if by_hand_row(ui, matches!(key.curve, Curve::Free(_))) {
         chosen = Some(Shaped::ByHand);
@@ -4464,7 +4470,7 @@ fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (t
     if index + 1 < env.keys().len() {
         ui.separator();
         ui.weak(tr!("Curve to next point"));
-        match curve_rows(ui, &env, index) {
+        match curve_rows(ui, &env, index, &mut st.shapes) {
             Some(Shaped::With(c)) => change = Some(Box::new(move |env| edit::set_speed_curve(env, index, c))),
             Some(Shaped::ByHand) => shape_by_hand(ui, st, id, What::Speed),
             None => {}
@@ -4496,7 +4502,7 @@ fn velocity_line_menu(ui: &mut egui::Ui, st: &mut State, (id, t): (Id, Time)) {
     ui.label(egui::RichText::new(format!("{} · {what}", tr!("Velocity"))).strong());
     if let Some(i) = part {
         ui.weak(tr!("Curve between these two points"));
-        match curve_rows(ui, &env, i) {
+        match curve_rows(ui, &env, i, &mut st.shapes) {
             Some(Shaped::With(c)) => {
                 st.doc.edit(n_("Velocity curve"), |p| {
                     if let Some(Some(env)) = edit::velocity_mut(p, id) {
@@ -5365,7 +5371,7 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
             ui.separator();
             if i + 1 < e.keys().len() {
                 ui.label(egui::RichText::new(tr!("Curve to next point")).weak());
-                match curve_rows(ui, &e, i) {
+                match curve_rows(ui, &e, i, &mut st.shapes) {
                     Some(Shaped::With(cv)) => change = Some(Box::new(move |env| env.set_curve(i, cv))),
                     Some(Shaped::ByHand) => shape_by_hand(ui, st, c.track, c.env.what()),
                     None => {}
@@ -5400,7 +5406,7 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
             ui.label(egui::RichText::new(format!("{} {}", c.env.name(), c.env.text(e.value_at(c.t - origin)))).strong());
             if let Some(i) = part_at(&e, c.t - origin) {
                 ui.weak(tr!("Curve between these two points"));
-                match curve_rows(ui, &e, i) {
+                match curve_rows(ui, &e, i, &mut st.shapes) {
                     Some(Shaped::With(cv)) => change = Some(Box::new(move |env| env.set_curve(i, cv))),
                     Some(Shaped::ByHand) => shape_by_hand(ui, st, c.track, c.env.what()),
                     None => {}

@@ -314,7 +314,8 @@ impl PanCropEditor {
         // ---- Keyframes ----
         ui.add_space(4.0);
         let holds = st.keys_clip.holds(true);
-        self.timeline(ui, id, e, &pc, local, rate, holds, &mut ch);
+        st.shapes.load();
+        self.timeline(ui, id, e, &pc, local, rate, (holds, st.shapes.own()), &mut ch);
         let rule = trn!("{n} keyframe · changing the frame creates a key at the cursor", "{n} keyframes · changing the frame creates a key at the cursor", keys.len());
         let row = theme::flow(ui, |ui| {
             let mut animated = !pc.is_still();
@@ -810,8 +811,8 @@ impl PanCropEditor {
 
     /// The clip's keyframes on a timeline of their own ([`crate::keys_view`]): the "Position" lane.
     #[allow(clippy::too_many_arguments)]
-    fn timeline(&mut self, ui: &mut egui::Ui, id: Id, e: &VideoEvent, pc: &PanCrop, local: Time, rate: FrameRate, paste: bool, ch: &mut Change) {
-        let of = Timed { owner: owner(id), value: pc, lanes: &position, head: HEAD_W, most: 1, length: e.length, local, rate, free: false, clip: true, paste };
+    fn timeline(&mut self, ui: &mut egui::Ui, id: Id, e: &VideoEvent, pc: &PanCrop, local: Time, rate: FrameRate, (paste, shapes): (bool, &[crate::shapes::Own]), ch: &mut Change) {
+        let of = Timed { owner: owner(id), value: pc, lanes: &position, head: HEAD_W, most: 1, length: e.length, local, rate, free: false, clip: true, paste, shapes };
         let mut reset = false;
         let out = self.keys.show(ui, &of, &mut |ui, spot, out| {
             if spot.key.is_some() {

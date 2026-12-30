@@ -21,7 +21,7 @@ use crate::app::{FxTarget, State};
 use crate::hand::Grip;
 use crate::inspector::{half_frame, set_at};
 use crate::layers_ui;
-use crate::{icons, theme};
+use crate::{color_keys, icons, theme};
 
 /// What the next click in the preview must measure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,9 +157,6 @@ pub(crate) fn key_buttons<T: Lerp>(ui: &mut egui::Ui, env: &mut Envelope<T>, t: 
     }
     changed
 }
-
-/// Setting: name, tooltip, envelope, range, neutral value, decimals.
-type Row<'a> = (&'a str, &'a str, &'a mut Envelope<f32>, RangeInclusive<f32>, f32, usize);
 
 /// Slider showing `digits` decimals without rounding the value itself (`fixed_decimals`
 /// would rewrite it rounded at every display: false edit, precision lost).
@@ -517,7 +514,7 @@ impl ColorPanel {
             }
             // The modes by their names, or by their icons alone where all this would not fit.
             let names = [icons::with(icons::COMPARE, tr!("Before / after")), icons::with(icons::ZEBRA, tr!("Zebras"))];
-            let named = names.iter().map(|n| theme::button_width(ui, n) + 6.0).sum::<f32>() + 5.0 * 26.0 + 8.0 <= ui.available_width();
+            let named = names.iter().map(|n| theme::button_width(ui, n) + 6.0).sum::<f32>() + 6.0 * 26.0 + 8.0 <= ui.available_width();
             let mode = |ui: &mut egui::Ui, icon: &str, name: &str, on: bool, tip: &str| if named { theme::switch(ui, icon, name, on).on_hover_text(tip) } else { theme::toggle(ui, icon, on, format!("{name}\n{tip}")) };
             let compare = st.compare.is_some() && st.compare_ref.is_none();
             if mode(ui, icons::COMPARE, tr!("Before / after"), compare, tr!("Splits the preview: left without the grade, right with it. Drag the divider.")).clicked() {
@@ -535,6 +532,11 @@ impl ColorPanel {
             }
             if theme::tool_if(ui, st.grade_clipboard.is_some(), icons::PASTE, false, tr!("Paste grade")).clicked() {
                 step = Some((n_("Paste grade"), st.grade_clipboard.clone()));
+            }
+            if theme::tool_if(ui, g.is_animated(), icons::CURVE, false, tr!("Show them in the Curves panel, with handles that say how they speed up and slow down")).clicked()
+                && let Some(first) = color_keys::moving(&st.doc.project, target, None).into_iter().next()
+            {
+                crate::curves_ui::open(st, crate::curves::Which { of: target, what: first.what });
             }
             if theme::tool_if(ui, existing.is_some(), icons::RESET, false, tr!("Remove the whole grade")).clicked() {
                 step = Some((n_("Reset grade"), None));
@@ -622,27 +624,14 @@ impl ColorPanel {
             let across = if ui.available_width() >= 420.0 { 4 } else { 2 };
             let gap = 12.0;
             let size = ((ui.available_width() - gap * (across - 1) as f32) / across as f32).floor().clamp(90.0, 150.0);
-            let wheels: [(&str, &str, &str, &mut Envelope<Wheel>); 4] = if self.log_wheels {
-                [
-                    ("ombres", tr!("Shadows"), tr!("Only the shadows (below the low range)"), &mut c.shadows),
-                    ("moyens", tr!("Midtones"), tr!("Between the two ranges"), &mut c.midtones),
-                    ("hautes", tr!("Highlights"), tr!("Above the high range"), &mut c.highlights),
-                    ("offset", rveg_core::i18n::trc("color wheel", "Offset"), tr!("The whole image, in log (like exposure and tint combined)"), &mut c.offset),
-                ]
-            } else {
-                [
-                    ("lift", tr!("Lift"), tr!("The blacks (white doesn't move)"), &mut c.lift),
-                    ("gamma", tr!("Gamma"), tr!("The midtones (black and white don't move)"), &mut c.gamma),
-                    ("gain", tr!("Gain"), tr!("The whites (black doesn't move)"), &mut c.gain),
-                    ("offset", rveg_core::i18n::trc("color wheel", "Offset"), tr!("The whole image, in log (like exposure and tint combined)"), &mut c.offset),
-                ]
-            };
+            let wheels = if self.log_wheels { ["shadows", "midtones", "highlights", "offset"] } else { ["lift", "gamma", "gain", "offset"] };
             let mut wheels = wheels.into_iter();
             for _ in 0..4 / across {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = gap;
-                    for (_, label, tip, env) in wheels.by_ref().take(across) {
-                        if wheel_ui(ui, label, tip, env, t, rate, size) {
+                    for id in wheels.by_ref().take(across) {
+                        let (label, tip) = color_keys::wheel_name(id);
+                        if c.wheel_mut(id).is_some_and(|env| wheel_ui(ui, label, tip, env, t, rate, size)) {
                             live = Some(n_("Color wheels"));
                         }
                     }
@@ -662,29 +651,9 @@ impl ColorPanel {
         if theme::fold(ui, "color settings", tr!("Settings"), None, true) {
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
-                let rows: [Row; 4] = [
-                    (tr!("Exposure"), tr!("In stops, on real light (before rendering)"), &mut c.exposure, -4.0..=4.0, 0.0, 2),
-                    (tr!("Temperature"), tr!("Warm (+) or cool (−). The eyedropper sets it from a gray"), &mut c.temperature, -2.0..=2.0, 0.0, 2),
-                    (tr!("Tint"), tr!("Magenta (+) or green (−)"), &mut c.tint, -2.0..=2.0, 0.0, 2),
-                    (tr!("Contrast"), tr!("Around the pivot"), &mut c.contrast, 0.0..=2.0, 1.0, 2),
-                ];
-                for (label, tip, env, range, neutral, digits) in rows {
-                    if float_row(ui, label, tip, env, range, neutral, t, rate, digits) {
-                        live = Some(n_("Color setting"));
-                    }
-                }
-                let rows: [Row; 4] = [
-                    (tr!("Pivot"), tr!("The level contrast doesn't move (0.41 = 18% gray)"), &mut c.pivot, 0.2..=0.65, color::GREY_CCT, 3),
-                    (tr!("Saturation"), tr!("0 = black and white; luminance is preserved"), &mut c.saturation, 0.0..=2.0, 1.0, 2),
-                    (tr!("Vibrance"), tr!("Saturates mostly the dull colors (skin tones stay natural)"), &mut c.vibrance, -1.0..=1.0, 0.0, 2),
-                    (tr!("Intensity"), tr!("Mix with the original image (layers included)"), &mut c.intensity, 0.0..=1.0, 1.0, 2),
-                ];
-                for (label, tip, env, range, neutral, digits) in rows {
-                    // A layer is dosed by its opacity.
-                    if layer.is_some() && label == tr!("Intensity") {
-                        continue;
-                    }
-                    if float_row(ui, label, tip, env, range, neutral, t, rate, digits) {
+                // A layer is dosed by its opacity; how much of the LUT is with the LUT.
+                for d in color_keys::DIALS.iter().filter(|d| d.id != "lut" && (layer.is_none() || d.id != "intensity")) {
+                    if c.number_mut(d.id).is_some_and(|env| float_row(ui, d.name(), d.about(), env, d.min..=d.max, d.usual, t, rate, d.digits)) {
                         live = Some(n_("Color setting"));
                     }
                 }
