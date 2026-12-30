@@ -651,10 +651,13 @@ pub fn follow_pictures(p: &mut Project) {
 
 /// Sounds from before they could follow their picture: those that play at their own speed, like
 /// their picture if they have one, take what a new clip has. Nothing sounds different; a speed
-/// given from now on is heard. To be called on a project just read.
+/// given from now on is heard. To be called on a project just read; one that knows about it already
+/// ([`Project::sounds_follow`]) keeps what was chosen for each.
 pub(crate) fn adopt_sounds(p: &mut Project) {
+    if std::mem::replace(&mut p.sounds_follow, true) {
+        return;
+    }
     let own = |v: Id| video_event(p, v).is_some_and(VideoEvent::at_own_speed);
-    // A sound set to its own speed has its pitch kept: both at once only come from old files.
     let old = |e: &&AudioEvent| !e.follows && e.pitch == Pitch::Tape && e.at_own_speed() && linked_picture(p, e).is_none_or(own);
     let ids: Vec<Id> = p.audio_tracks.iter().flat_map(|t| &t.events).filter(old).map(|e| e.id).collect();
     for id in ids {
@@ -2997,10 +3000,17 @@ pub(crate) mod tests {
             let group = video_event(&p, v).unwrap().group;
             let e = audio_event_mut(&mut p, a).unwrap();
             (e.group, e.velocity, e.follows, e.pitch) = (group, None, false, Pitch::Tape);
+            p.sounds_follow = false;
             adopt_sounds(&mut p);
             let e = audio_event(&p, a).unwrap();
             assert_eq!((e.follows, e.pitch == Pitch::Kept, e.at_own_speed()), (ready, ready, true));
         }
+        // In a project of today, the same settings were chosen: they stay.
+        (video_event_mut(&mut p, v).unwrap().velocity, audio_event_mut(&mut p, a).unwrap().pitch) = (None, Pitch::Tape);
+        let mut again: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        adopt_sounds(&mut again);
+        assert_eq!(again, p);
+        assert!(!audio_event(&again, a).unwrap().follows);
         // And a new one comes back from its file as it was.
         let new = audio_event(&p, a).unwrap();
         assert_eq!(&serde_json::from_str::<AudioEvent>(&serde_json::to_string(new).unwrap()).unwrap(), new);

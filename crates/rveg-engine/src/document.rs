@@ -212,10 +212,14 @@ pub fn from_json(text: &str) -> Result<Project, String> {
 
 /// File text → project and view (region, cursor).
 pub fn from_json_with_view(text: &str) -> Result<(Project, View), String> {
-    read(text).map(|(project, view, _)| (project, view))
+    read(text).map(|(mut project, view, _)| {
+        crate::edit::adopt_sounds(&mut project);
+        (project, view)
+    })
 }
 
-/// The same, with the number of damaged things that were put right ([`Project::repair`]).
+/// The same as it is in the file, sounds too, with the number of damaged things that were put right
+/// ([`Project::repair`]).
 fn read(text: &str) -> Result<(Project, View, usize), String> {
     let header: FileHeader = serde_json::from_str(text).map_err(|e| tr!("unreadable file: {error}", error = e))?;
     if header.format != FORMAT {
@@ -677,7 +681,6 @@ impl Document {
     pub fn recover(file: &Path) -> Result<Document, String> {
         let text = text_of(file)?;
         let (mut project, view) = from_json_with_view(&text)?;
-        crate::edit::adopt_sounds(&mut project);
         let of = autosave_in(&text);
         if let Some(mut d) = of.as_ref().and_then(Autosave::of).and_then(|p| Document::open(p).ok()) {
             let before = std::mem::replace(&mut d.project, project);
@@ -1103,6 +1106,7 @@ mod tests {
             for e in p.audio_tracks.iter_mut().flat_map(|t| &mut t.events) {
                 (e.follows, e.pitch) = (false, Pitch::Tape);
             }
+            p.sounds_follow = false;
         });
         d.edit("Rename", |p| p.settings.width += 2);
         d.save_as(&path).unwrap();

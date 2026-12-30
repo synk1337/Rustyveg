@@ -1229,6 +1229,10 @@ pub struct Project {
     /// The other timelines, in no particular order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub timelines: Vec<Shared<Timeline>>,
+    /// Its sounds say whether they follow the speed of their picture. Absent from the file: it may be from
+    /// before they could, and [`edit::adopt_sounds`](crate::edit::adopt_sounds) makes them ready to.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sounds_follow: bool,
         /// Next free identifier.
     pub next_id: u64,
 }
@@ -1257,6 +1261,7 @@ impl Project {
             folders: Vec::new(),
             open_timeline: None,
             timelines: Vec::new(),
+            sounds_follow: true,
             next_id: 1,
         }
     }
