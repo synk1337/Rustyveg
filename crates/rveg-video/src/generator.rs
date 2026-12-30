@@ -25,6 +25,11 @@ pub trait VideoSource: Debug + Send + Sync {
     fn is_still(&self) -> bool {
         false
     }
+    /// Its color, when it is the same all over and at every instant: nothing has to be read, and no picture of
+    /// it to be kept, to know what it looks like.
+    fn plain(&self) -> Option<Rgba> {
+        None
+    }
     /// Frame number `index`, without depending on the previous frames.
     fn frame(&self, index: i64) -> Frame;
     /// Frame number `index`, about to be reduced to `size`: a decoder can read it smaller than
@@ -89,6 +94,9 @@ impl VideoSource for SolidColor {
     }
     fn any_size(&self) -> bool {
         true
+    }
+    fn plain(&self) -> Option<Rgba> {
+        Some(self.color)
     }
     fn frame_for(&self, _: i64, (width, height): (u32, u32), _: bool) -> Frame {
         Frame::filled(width, height, self.color)

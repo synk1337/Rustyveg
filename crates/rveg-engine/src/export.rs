@@ -184,7 +184,16 @@ pub fn frame_range(project: &Project, range: Option<(Time, Time)>) -> std::ops::
 /// Exports the whole project to `out`, or only `range` (the render region drawn on the
 /// timeline). On failure or cancellation, nothing is left, and a file already there stays.
 pub fn export(project: &Project, rt: &Runtime, out: &Path, order: &Order, range: Option<(Time, Time)>, progress: &Progress) -> Result<Report, String> {
-    export_with(project, rt, out, order, range, progress, &|plan, coding| coding.code(&run(plan())))
+    export_with(project, rt, out, order, range, progress, &render_coded)
+}
+
+/// The graph made by `plan`, computed on the processor as an encoder takes it. All those computed at the same
+/// time, for one movie or for several, share a certain memory.
+pub fn render_coded(plan: &dyn Fn() -> Node, coding: &Coding) -> Vec<u8> {
+    static ROOM: Room = Room::new(WORKING);
+    let node = plan();
+    let _pass = ROOM.enter_with(node.working());
+    coding.code(&run(node))
 }
 
 /// Renders the graph of a frame in the coding of an encoder. The graph is made on demand: an engine
@@ -197,6 +206,10 @@ const AHEAD: usize = 512 << 20;
 /// Memory of the frames being made at the same time (bytes).
 const MAKING: usize = 1 << 30;
 
+/// Memory of what is computed on the processor at the same time, beside what these frames are made of (bytes). Enough
+/// for four of them in 4K: fewer would leave some of it idle.
+const WORKING: usize = 3 << 30;
+
 /// Lets in as many frames as fit in a certain memory. What one weighs is only known once its graph is
 /// made: until then it counts for as much as the last ones, and the very first goes alone. One is
 /// always let in, whatever it weighs.
@@ -206,7 +219,6 @@ struct Room {
     freed: Condvar,
 }
 
-#[derive(Default)]
 struct Inside {
     frames: usize,
     weight: usize,
@@ -220,15 +232,26 @@ struct Pass<'a> {
 }
 
 impl Room {
-    fn new(size: usize) -> Room {
-        Room { size, state: Mutex::default(), freed: Condvar::new() }
+    const fn new(size: usize) -> Room {
+        Room { size, state: Mutex::new(Inside { frames: 0, weight: 0, expected: None }), freed: Condvar::new() }
     }
 
     fn lock(&self) -> MutexGuard<'_, Inside> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Waits for room.
+    /// Waits for room for a frame of this weight.
+    fn enter_with(&self, weight: usize) -> Pass<'_> {
+        let mut s = self.lock();
+        while s.frames > 0 && s.weight + weight > self.size {
+            s = self.freed.wait(s).unwrap_or_else(|e| e.into_inner());
+        }
+        s.frames += 1;
+        s.weight += weight;
+        Pass { room: self, weight: weight.into() }
+    }
+
+    /// Waits for room for a frame as heavy as the last ones.
     fn enter(&self) -> Pass<'_> {
         let mut s = self.lock();
         while s.frames > 0 && s.expected.is_none_or(|e| s.weight + e > self.size) {
@@ -682,6 +705,18 @@ mod tests {
         assert_eq!(inside(), (3, 65, Some(27)));
         drop((first, second, third));
         assert_eq!(inside(), (0, 0, Some(27)));
+        // One whose weight is known waits for as much.
+        let known = Room::new(100);
+        let heavy = known.enter_with(250);
+        std::thread::scope(|s| {
+            let light = s.spawn(|| drop(known.enter_with(60)));
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            assert!(!light.is_finished());
+            drop(heavy);
+        });
+        let (a, b) = (known.enter_with(60), known.enter_with(40));
+        assert_eq!(known.lock().weight, 100);
+        drop((a, b));
         // Never more than fits, but one always gets in; and a frame that panics leaves its place.
         let most = Mutex::new(0);
         let make = |i: i64| {
@@ -940,7 +975,7 @@ mod tests {
         let order = Order { limit: Some(400_000), ..Default::default() };
         let render = |plan: &dyn Fn() -> Node, coding: &Coding| {
             progress.cancel.store(true, Ordering::Relaxed);
-            coding.code(&run(plan()))
+            render_coded(plan, coding)
         };
         assert_eq!(export_with(&p, &rt, &out, &order, None, &progress, &render), Err(CANCELLED.into()));
         assert_eq!(std::fs::read(&out).unwrap(), b"yesterday");
@@ -987,8 +1022,7 @@ mod tests {
             let (rt, total, out) = (Runtime::for_project(&p), 2 * still, dir.join("small.mp4"));
             let opts = EncodeOptions { fast: true, ..Default::default() };
             let reel = Reel { out: &out, size: (width, height), rate, opts, total, sound: None, may_stand, shared: false };
-            let render = |plan: &dyn Fn() -> Node, coding: &Coding| coding.code(&run(plan()));
-            let made = film_of(&reel, &|i| plan_frame(&p, &rt, i, Quality::FULL), &|_| {}, &|| false, &render);
+            let made = film_of(&reel, &|i| plan_frame(&p, &rt, i, Quality::FULL), &|_| {}, &|| false, &render_coded);
             assert!(matches!(made, Ok(Some(_))), "{width} x {height}: {made:?}");
             assert_eq!(rveg_media::probe(&out).unwrap().video.unwrap().frame_count(), total);
         }

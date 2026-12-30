@@ -1935,7 +1935,7 @@ impl Shared {
         {
             return data;
         }
-        coding.code(&rveg_engine::run(plan()))
+        rveg_engine::export::render_coded(plan, coding)
     }
 
     /// The graph made by `plan`, for the screen.

@@ -253,9 +253,7 @@ mod tests {
         }
     }
 
-    fn render(plan: &dyn Fn() -> crate::Node, coding: &rveg_video::Coding) -> Vec<u8> {
-        coding.code(&run(plan()))
-    }
+    use crate::export::render_coded as render;
 
     fn text(words: &str, y: f32) -> PluginRef {
         PluginRef::new(TITLE, values([("text", ParamValue::Text(words.into())), ("size", 12.0.into()), ("center_y", y.into())]))

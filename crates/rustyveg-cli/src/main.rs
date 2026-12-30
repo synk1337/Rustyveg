@@ -245,7 +245,7 @@ fn save_edit(project_path: Option<&Path>, project: &Project, to: &Sending) -> Re
     let rt = open(project_path, project);
     let progress = Progress::default();
     let written = std::thread::scope(|s| {
-        let work = s.spawn(|| exchange::send(project, &rt, to, &progress, &|_, _| {}, &|plan, coding| coding.code(&rveg_engine::run(plan()))));
+        let work = s.spawn(|| exchange::send(project, &rt, to, &progress, &|_, _| {}, &rveg_engine::export::render_coded));
         while !work.is_finished() {
             std::thread::sleep(std::time::Duration::from_millis(100));
             if progress.total.load(Ordering::Relaxed) > 0 {

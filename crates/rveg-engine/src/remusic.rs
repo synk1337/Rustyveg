@@ -244,7 +244,7 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
         if let Some(strikes) = strikes {
             let start = map.at(e.start + strikes) - strikes;
             if start < Time::ZERO {
-                let cut = (Time::ZERO - start).min(e.length.scale(0.9));
+                let cut = (Time::ZERO - start).min(e.length.scale(0.9)).min(e.length - Time(1));
                 e.take_offset = e.source_time(cut);
                 e.length -= cut;
             }
@@ -315,7 +315,9 @@ pub fn change(p: &mut Project, rt: &Runtime, old: Id, new: Id, from: Time) -> Op
     let mut short = false;
     for t in &mut p.audio_tracks {
         for e in t.events.iter_mut().filter(|e| e.media == old) {
-            let (was, mut at, end) = (e.start, map.at(e.start), map.at(e.end()));
+            let (was, mut at) = (e.start, map.at(e.start));
+            // The shortest of slivers still lasts.
+            let end = map.at(e.end()).max(at + Time(1));
             // The montage may start before the song does.
             let before = -(under + at.seconds());
             if before > 0.0 {
@@ -444,6 +446,20 @@ mod tests {
         let e = b.video(clips[0]);
         assert!((e.length.seconds() - 1.333).abs() < 0.02 && e.playback_rate < 0.84, "{} {}", e.length.seconds(), e.playback_rate);
         assert!(slots::played(e).1 <= 1.1 + 1e-6);
+    }
+
+    /// Found by the robot: laid closer together, their two ends fell on the same instant.
+    #[test]
+    fn a_sliver_of_the_music_still_lasts() {
+        let (mut b, old, _) = montage();
+        for i in 0..40 {
+            let id = b.p.new_id();
+            b.p.audio_tracks[0].add(AudioEvent::new(id, old, s(8.5) + Time(1_000_003 * i), Time(1)));
+        }
+        let new = song(&mut b, "new", 60.0, Some(steady(150.0, 0.0, 0)));
+        change(&mut b.p, &b.rt, old, new, Time::ZERO).unwrap();
+        assert_eq!(b.p.audio_tracks[0].events.len(), 41);
+        assert!(b.p.audio_tracks[0].events.iter().all(|e| e.media == new && e.length > Time::ZERO));
     }
 
     #[test]

@@ -2210,6 +2210,10 @@ instant of a motion blur, and it is read reduced 2, 4 or 8 times when no more sh
 uploads of a frame follow one another in the same buffers and count in what the graphics card is given.
 Before that, a 24-megapixel photo in a Full HD project took more than 10 GB within a second and the
 export could end the program; it now takes 2.1 GB, window included, and 2.3 s for 3 s of movie.
+What is computed on the processor has its own share, 3 GB, for all the movies made at once (`export::render_coded`,
+`Node::working`): the effects work at the size of the source, however small the result. And a plain color, the
+background of every title, is no picture at all (`VideoSource::plain`): it was one of 33 MB for each instant of a motion
+blur and each frame made at once, 14 GB for one edit with titles sent to another program, 1.3 GB now, in half the time.
 
 The preview does the same (`preview.rs`). The frames it keeps ready around the cursor hold in a
 sixteenth of the computer's memory (512 MB to 2 GB), and those it renders at the same time in an

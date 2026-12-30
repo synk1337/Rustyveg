@@ -183,7 +183,7 @@ impl Node {
     pub fn weight(&self) -> usize {
         // Where it is, how many hold it beside the graph, its size.
         let mut pictures: Vec<(usize, usize, usize)> = Vec::new();
-        self.each_source(&mut |node| {
+        self.each(&mut |node| {
             let (at, holders, bytes) = match node {
                 Node::Image(f) => (f.shared().0, f.shared().1, std::mem::size_of_val(f.pixels())),
                 // Those of a decoder leave its memory at any time.
@@ -198,25 +198,42 @@ impl Node {
         pictures.iter().filter(|p| p.1 == 0).map(|p| p.2).sum()
     }
 
-    /// Calls `f` on every node that has none beneath.
-    fn each_source(&self, f: &mut dyn FnMut(&Node)) {
+    /// Memory it takes to compute the graph on the processor, beside its sources (bytes): a few pictures as large as
+    /// the largest one, where the effects work.
+    pub fn working(&self) -> usize {
+        let mut largest = 0;
+        self.each(&mut |node| {
+            let (w, h) = match node {
+                Node::Image(f) => f.size(),
+                Node::Planes(p) => p.size(),
+                Node::Fill { width, height, .. } | Node::Downscale { width, height, .. } | Node::Place { width, height, .. } | Node::Backdrop { width, height } | Node::Stack { width, height, .. } => (*width, *height),
+                _ => return,
+            };
+            largest = largest.max(w as usize * h as usize);
+        });
+        5 * largest * std::mem::size_of::<Rgba>()
+    }
+
+    /// Calls `f` on every node.
+    fn each(&self, f: &mut dyn FnMut(&Node)) {
+        f(self);
         match self {
-            Node::Image(_) | Node::Planes(_) | Node::Fill { .. } | Node::Backdrop { .. } => f(self),
+            Node::Image(_) | Node::Planes(_) | Node::Fill { .. } | Node::Backdrop { .. } => {}
             Node::Downscale { input, .. }
             | Node::Grade { input, .. }
             | Node::Fx { input, .. }
             | Node::Stabilize { input, .. }
             | Node::Place { input, .. }
             | Node::Gain { input, .. }
-            | Node::Blend { input, .. } => input.each_source(f),
-            Node::Transition { a, b, .. } | Node::Between { a, b, .. } | Node::Expose { a, b, .. } => [a, b].into_iter().for_each(|n| n.each_source(f)),
-            Node::Matte { input: a, matte: b, .. } | Node::Mixed { before: a, after: b, .. } | Node::Split { before: a, after: b, .. } => [a, b].into_iter().for_each(|n| n.each_source(f)),
-            Node::Echo { layers, .. } => layers.iter().for_each(|l| l.0.each_source(f)),
-            Node::Stack { layers, .. } => layers.iter().for_each(|l| l.0.each_source(f)),
-            Node::Wall { layers: nodes, .. } | Node::Average(nodes) => nodes.iter().for_each(|n| n.each_source(f)),
+            | Node::Blend { input, .. } => input.each(f),
+            Node::Transition { a, b, .. } | Node::Between { a, b, .. } | Node::Expose { a, b, .. } => [a, b].into_iter().for_each(|n| n.each(f)),
+            Node::Matte { input: a, matte: b, .. } | Node::Mixed { before: a, after: b, .. } | Node::Split { before: a, after: b, .. } => [a, b].into_iter().for_each(|n| n.each(f)),
+            Node::Echo { layers, .. } => layers.iter().for_each(|l| l.0.each(f)),
+            Node::Stack { layers, .. } => layers.iter().for_each(|l| l.0.each(f)),
+            Node::Wall { layers: nodes, .. } | Node::Average(nodes) => nodes.iter().for_each(|n| n.each(f)),
             Node::Repair { now, others, .. } => {
-                now.each_source(f);
-                others.iter().for_each(|n| n.each_source(f));
+                now.each(f);
+                others.iter().for_each(|n| n.each(f));
             }
         }
     }
@@ -1216,6 +1233,9 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64, 
     let mut node = blurred.unwrap_or_else(|| match pick(src.as_ref(), e, local, whole) {
         // Not one of its frames: what is on it at that very instant.
         _ if nested.is_some() => nested.map_or_else(|| Node::Backdrop { width: size.0, height: size.1 }, |n| nested_source(c, n, e, local, size)),
+        // The background of a title, a plain color: made where it is needed. One picture for each instant of a motion
+        // blur, for each frame made at once, took gigabytes.
+        Pick::One(_) if c.reading.is_none() && src.plain().is_some() => Node::Fill { width: size.0, height: size.1, color: src.plain().unwrap_or(Rgba::TRANSPARENT) },
         Pick::One(i) => shrink(read(i)),
         // Both neighbors go into the graph and the frame between them is made on the engine that
         // renders (the GPU too).
@@ -1631,6 +1651,15 @@ mod tests {
     }
 
     #[test]
+    fn a_small_picture_made_of_large_ones_takes_what_the_large_ones_need() {
+        let place = |n: Node| Node::Place { input: n.boxed(), rect: CropRect::full(400, 300), trail: None, bars: None, fit: Fit::default(), width: 40, height: 30 };
+        let small = Node::Stack { width: 40, height: 30, layers: vec![(place(Node::Image(Frame::new(400, 300))), 1.0, BlendMode::SourceAlpha)], clear: false };
+        assert_eq!(small.working(), 5 * 16 * 400 * 300);
+        // One after the other: no more for several instants.
+        assert_eq!(Node::Average(vec![small, place(Node::Fill { width: 8, height: 8, color: Rgba::WHITE })]).working(), 5 * 16 * 400 * 300);
+    }
+
+    #[test]
     fn optical_flow_resampling_finds_the_frame_between() {
         let mut p = Project::new(ProjectSettings { width: 96, height: 54, ..settings() });
         let m = p.add_media("drift", MediaSource::VideoGenerator { generator: PluginRef::new("test.drift", Default::default()), width: 96, height: 54 });
@@ -1851,6 +1880,25 @@ mod tests {
         // Without a delay, every screen shows the same instant.
         p.video_tracks[0].events[0].fx[0].params.insert("delay".into(), 0.0.into());
         assert_eq!(screens(&p, 20), [20.0, 20.0]);
+    }
+
+    /// The background of a title that moves, with a motion blur: one large picture for each instant, all the same.
+    #[test]
+    fn a_plain_color_costs_no_picture() {
+        let mut p = Project::new(ProjectSettings { motion_blur: Some(MotionBlur::new(0.5)), ..settings() });
+        let generator = PluginRef::new("rveg.gen.solid", values([("color", [0.2, 0.4, 0.6, 1.0].into())]));
+        let color = p.add_media("solid", MediaSource::VideoGenerator { generator, width: 1920, height: 1080 });
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        let mut e = VideoEvent::new(eid, color, Time::ZERO, s(2.0));
+        e.pan_crop = Some(PanCrop::new(Envelope::from_keys([(0.0, 1920), (1.0, 960)].map(|(t, w)| Keyframe::new(s(t), CropRect::full(w, w * 9 / 16), Curve::Linear)))));
+        track.add(e);
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let node = plan_frame(&p, &rt, 10, Quality::FULL);
+        assert_eq!((node.weight(), node.working()), (0, 5 * 16 * 1920 * 1080));
+        let c = run(node).get(16, 9);
+        assert!((c.r - 0.2).abs() < 1e-4 && (c.g - 0.4).abs() < 1e-4 && (c.b - 0.6).abs() < 1e-4, "{c:?}");
     }
 
     /// An adjustment clip's effects apply to what lies beneath it, for its length, with its
