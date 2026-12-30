@@ -143,9 +143,9 @@ impl<'a> Line<'a> {
     }
 }
 
-/// Whether a track goes down itself while others speak, or its bus does.
+/// Whether a track goes down itself while others speak, or a bus it goes through does.
 pub fn is_lowered(track: &AudioTrack, buses: &[Bus]) -> bool {
-    is_on(&track.duck) || buses::of(buses, track).is_some_and(|b| is_on(&b.duck))
+    is_on(&track.duck) || buses::path(buses, track.bus).any(|b| is_on(&b.duck))
 }
 
 /// Whether anything goes down on one of the timelines of `p`.
@@ -159,9 +159,9 @@ pub(crate) fn is_used(p: &Project) -> bool {
 }
 
 /// The tracks that could lower the track or the bus `own`: neither itself nor those that go down too, or
-/// two musics would lower each other.
+/// two musics would lower each other. One that is only sent to a bus does: its reverb goes down while it speaks.
 pub fn others<'a>(tracks: &'a [AudioTrack], buses: &'a [Bus], own: Id) -> impl Iterator<Item = &'a AudioTrack> {
-    tracks.iter().filter(move |t| t.id != own && t.bus != Some(own) && !is_lowered(t, buses))
+    tracks.iter().filter(move |t| t.id != own && buses::path(buses, t.bus).all(|b| b.id != own) && !is_lowered(t, buses))
 }
 
 /// When someone speaks in a clip, in the time of its timeline.
@@ -204,8 +204,7 @@ fn played(e: &AudioEvent, parts: &[(Time, Time)]) -> Spans {
 
 /// When someone speaks on a track and is heard.
 fn on_track(p: &Project, l: Line, track: &AudioTrack, depth: usize) -> Spans {
-    let bus = buses::of(l.buses, track);
-    let volume = |at: Time| volume_of(&track.volume_db, at) + bus.map_or(0.0, |b| volume_of(&b.volume_db, at));
+    let volume = |at: Time| volume_of(&track.volume_db, at) + buses::path(l.buses, track.bus).map(|b| volume_of(&b.volume_db, at)).sum::<f32>();
     let mut out = Vec::new();
     for e in track.on() {
         let loud = |(a, b): &(Time, Time)| [*a, Time((a.0 + b.0) / 2), *b].iter().any(|t| e.volume_at(*t - e.start) + volume(*t) > HEARD);
@@ -305,7 +304,10 @@ fn print(p: &Project, l: Line, depth: usize, h: &mut Print) {
         d.ignored.iter().for_each(|i| h.add(i.0));
     }
     let heard = buses::heard(l.tracks, l.buses);
-    l.buses.iter().for_each(|b| h.volume(&b.volume_db));
+    for b in l.buses {
+        h.add(b.id.0 << 1 ^ b.bus.map_or(1, |b| b.0));
+        h.volume(&b.volume_db);
+    }
     for t in l.tracks {
         h.add(t.id.0);
         if !heard(t) || is_lowered(t, l.buses) {
@@ -429,13 +431,25 @@ pub fn turn(p: &mut Project, id: Id, on: bool) {
 /// there was something to lower.
 pub fn to_points(p: &mut Project, id: Id) -> bool {
     let Some((_, lowered)) = lowered(p, open(p)).lines.into_iter().find(|l| l.0 == id) else { return false };
-    if let Some(t) = p.audio_tracks.iter_mut().find(|t| t.id == id) {
-        (t.volume_db, t.show_volume) = (both(&t.volume_db, &lowered), true);
-    } else if let Some(b) = p.bus_mut(id) {
-        b.volume_db = both(&b.volume_db, &lowered);
-    }
+    lay(p, id, &lowered);
     turn(p, id, false);
     true
+}
+
+fn lay(p: &mut Project, id: Id, lowered: &Envelope<f32>) {
+    if let Some(t) = p.audio_tracks.iter_mut().find(|t| t.id == id) {
+        (t.volume_db, t.show_volume) = (both(&t.volume_db, lowered), true);
+    } else if let Some(b) = p.bus_mut(id) {
+        (b.volume_db, b.show_volume) = (both(&b.volume_db, lowered), true);
+    }
+}
+
+/// [`to_points`] for all that goes down on the timeline that is open: nothing does by itself any more.
+pub(crate) fn all_to_points(p: &mut Project) {
+    for (id, lowered) in lowered(p, open(p)).lines {
+        lay(p, id, &lowered);
+    }
+    p.audio_tracks.iter_mut().map(|t| &mut t.duck).chain(p.buses.iter_mut().map(|b| &mut b.duck)).for_each(|d| *d = None);
 }
 
 /// Whether a voice that lowers the track or the bus `own` between two instants is not in one of the clips
@@ -700,6 +714,16 @@ mod tests {
         }), 0.0);
         assert_eq!(others(&p.audio_tracks, &p.buses, music).map(|t| t.id).collect::<Vec<_>>(), [voice]);
         assert_eq!(others(&p.audio_tracks, &p.buses, voice).count(), 0);
+        // The reverb of a voice goes down while it speaks; the group that the voice goes to, through another, does not.
+        let mut q = p.clone();
+        let room = crate::buses::make(&mut q, &[], "Room");
+        crate::buses::send(&mut q, &[voice], room);
+        let voices = crate::buses::make(&mut q, &[voice], "Voices");
+        let all = crate::buses::make(&mut q, &[voices], "All");
+        assert_eq!(others(&q.audio_tracks, &q.buses, room).map(|t| t.id).collect::<Vec<_>>(), [voice]);
+        assert_eq!(others(&q.audio_tracks, &q.buses, all).count(), 0);
+        turn(&mut q, all, true);
+        assert!(is_lowered(q.audio_tracks.iter().find(|t| t.id == voice).unwrap(), &q.buses));
         let mut kept = Lowered::default();
         kept.follow(&p);
         assert_eq!((kept.spoken(voice), kept.spoken(music)), (&spans(&[(2.0, 3.0), (6.0, 7.0)])[..], &[][..]));

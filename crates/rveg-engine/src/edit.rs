@@ -1471,7 +1471,7 @@ fn ripple_envelope<T: rveg_core::Lerp>(env: &mut Envelope<T>, at: Time, dt: Time
     }
 }
 
-/// Envelopes of the affected tracks and, in "all" mode, markers: whatever is at or after `at`
+/// Envelopes of the affected tracks and, in "all" mode, of the buses, and markers: whatever is at or after `at`
 /// shifts by `dt`.
 fn shift_lanes(p: &mut Project, mode: Ripple, tracks: &[(Kind, usize)], at: Time, dt: Time, close: bool) {
     for (ti, t) in p.video_tracks.iter_mut().enumerate() {
@@ -1483,9 +1483,14 @@ fn shift_lanes(p: &mut Project, mode: Ripple, tracks: &[(Kind, usize)], at: Time
         if in_scope(mode, tracks, Kind::Audio, ti) {
             ripple_envelope(&mut t.volume_db, at, dt, close);
             ripple_envelope(&mut t.pan, at, dt, close);
+            t.sends.iter_mut().for_each(|s| ripple_envelope(&mut s.level_db, at, dt, close));
         }
     }
     if mode == Ripple::All {
+        for b in &mut p.buses {
+            [&mut b.volume_db, &mut b.pan].into_iter().chain(b.sends.iter_mut().map(|s| &mut s.level_db)).for_each(|e| ripple_envelope(e, at, dt, close));
+        }
+        ripple_envelope(&mut p.master_volume_db, at, dt, close);
         for m in &mut p.markers {
             if m.time >= at {
                 m.time = (m.time + dt).max(Time::ZERO);

@@ -67,8 +67,14 @@ pub struct Edit {
     /// The sequence to open first.
     pub main: usize,
     pub media: Vec<Media>,
+    /// Where it comes from, a sound in mono is heard lower by [`MIDDLE_DB`].
+    pub mono_low: bool,
     pub report: Report,
 }
+
+/// What a sound in mono loses in some programs once it is on both sides (dB): it is meant to be as strong as if
+/// it came from the middle. Here it comes out as it is.
+const MIDDLE_DB: f32 = 3.0103;
 
 /// A file of the edit.
 #[derive(Clone, Debug, Default, PartialEq)]

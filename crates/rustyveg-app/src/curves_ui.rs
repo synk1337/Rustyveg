@@ -173,6 +173,7 @@ fn colors(lines: &[Line]) -> Vec<Color32> {
             What::Opacity => Color32::from_rgb(90, 170, 255),
             What::Volume => Color32::from_rgb(236, 247, 255),
             What::Pan => Color32::from_rgb(255, 130, 90),
+            What::Send(_) => Color32::from_rgb(110, 214, 160),
             What::Frame => theme::MARK,
             What::Setting { .. } | What::Mask { .. } | What::Color { .. } | What::Wheel { .. } | What::Window { .. } => {
                 n += 1;

@@ -341,7 +341,7 @@ mod tests {
         track(&mut p, "Two", vec![two]);
         let video_tracks = std::mem::take(&mut p.video_tracks);
         let camera = video_tracks[1].id;
-        p.timelines.push(Shared::new(Timeline { media: inside, width: 1920, height: 1080, motion_blur: None, video_tracks, audio_tracks: Vec::new(), buses: Vec::new(), video_output_fx: Vec::new(), video_output_grade: None, master_fx: Vec::new(), master_volume_db: Envelope::constant(0.0), loudness: None, markers: Vec::new(), folders: Vec::new() }));
+        p.timelines.push(Shared::new(Timeline { media: inside, width: 1920, height: 1080, motion_blur: None, video_tracks, audio_tracks: Vec::new(), buses: Vec::new(), video_output_fx: Vec::new(), video_output_grade: None, master_fx: Vec::new(), master_volume_db: Envelope::constant(0.0), show_master: false, loudness: None, markers: Vec::new(), folders: Vec::new() }));
         let whole = clip(&mut p, inside, 0.0, 4.0, 1.0);
         let shot = VideoEvent { camera: Some(camera), ..clip(&mut p, inside, 4.0, 3.0, 5.0) };
         // The camera had not started yet: it stays a timeline.

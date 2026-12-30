@@ -48,6 +48,7 @@ fn has(all: &[Has]) -> String {
         Has::Mute => tr!("Mute"),
         Has::Solo => tr!("Solo"),
         Has::Bus => tr!("Output"),
+        Has::Sends => tr!("Parts sent to buses"),
         Has::Ducking => tr!("Goes down while someone speaks"),
         Has::Folder => tr!("Folder"),
         Has::Loudness => tr!("Loudness"),

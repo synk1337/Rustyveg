@@ -19,7 +19,7 @@ use rveg_core::params::values;
 use rveg_core::{PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::plugins::{called, fresh, name_of};
-use rveg_engine::{AudioEvent, Id, MediaSource, Project, ProjectSettings, Runtime};
+use rveg_engine::{AudioEvent, Id, MediaSource, Project, ProjectSettings, Runtime, buses};
 
 use crate::{icons, plugins_ui, theme};
 use crate::app::{FxTarget, Payload, State};
@@ -152,7 +152,14 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
         Target::Bus(_) => n_("Add bus effect"),
         Target::Master => n_("Add master effect"),
     };
-    st.doc.edit(label, |p| add_to(p, target, &pick.chain));
+    let (rt, mut made) = (st.rt.clone(), false);
+    st.doc.edit(label, |p| {
+        let before = if let Target::Bus(id) = target { p.bus(*id).map_or(0, |b| b.fx.len()) } else { 0 };
+        add_to(p, target, &pick.chain);
+        if let Target::Bus(id) = target {
+            made = crate::buses_ui::settle_added(p, *id, before, &rt.registry);
+        }
+    });
     let name = &pick.name;
     st.status = match target {
         Target::Clips(ids) if ids.len() == 1 => {
@@ -166,7 +173,7 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
         }
         Target::Bus(id) => {
             st.fx_target = Some(FxTarget::Bus(*id));
-            tr!("“{name}” added to the bus", name = name)
+            if made { tr!("“{name}” added to the bus: it gives only what it adds, the sounds are heard already", name = name) } else { tr!("“{name}” added to the bus", name = name) }
         }
         Target::Master => {
             st.fx_target = Some(FxTarget::Master);
@@ -212,8 +219,13 @@ pub fn audition(p: &Project, target: &Target, chain: &[PluginRef], cursor: Time)
             (cursor, cursor + listen)
         }
         Target::Bus(id) => {
-            q.audio_tracks.retain(|t| t.bus == Some(*id));
-            q.audio_tracks.iter_mut().for_each(|t| t.solo = false);
+            // All that comes to it, straight or through other buses. A bus that only gets parts: with the sounds they
+            // are parts of, for how much of it there is.
+            let heard: Vec<Id> = if buses::is_aside(p, *id) { buses::senders(p, *id) } else { vec![*id] };
+            q.audio_tracks.iter_mut().for_each(|t| t.solo = heard.contains(&t.id));
+            q.buses.iter_mut().for_each(|b| b.solo = heard.contains(&b.id));
+            let plays = q.heard();
+            q.audio_tracks.retain(|t| plays(t));
             add_to(&mut q, target, chain);
             (cursor, cursor + listen)
         }
@@ -246,7 +258,14 @@ fn listen(st: &mut State, key: &str, target: &Target, pick: &Pick) {
     if st.audition.take().is_some_and(|a| a.key == key) {
         return;
     }
-    let (project, rt, from, until) = match audition(&st.doc.project, target, &pick.chain, st.cursor) {
+    let heard = audition(&st.doc.project, target, &pick.chain, st.cursor).map(|(mut q, from, until)| {
+        if let Target::Bus(id) = target {
+            let before = st.doc.project.bus(*id).map_or(0, |b| b.fx.len());
+            crate::buses_ui::settle_added(&mut q, *id, before, &st.rt.registry);
+        }
+        (q, from, until)
+    });
+    let (project, rt, from, until) = match heard {
         Some((q, from, until)) => (q, None, from, until),
         None => {
             let (q, rt) = demo(&pick.chain);
@@ -595,6 +614,18 @@ mod tests {
         crate::buses_ui::toggle(&mut st, bus, false, false);
         let (q, ..) = audition(&st.doc.project, &Target::Bus(bus), &robot(), s(1.5)).expect("heard");
         assert_eq!((q.audio_tracks.len(), q.buses[0].fx.len(), q.buses[0].muted), (2, 2, false));
+        // One that the first bus goes to, then one that only gets a part of it: all that comes to them.
+        crate::buses_ui::send(&mut st, &[bus], crate::buses_ui::To::New);
+        let group = st.selected_bus.unwrap();
+        crate::buses_ui::part(&mut st, &[first], crate::buses_ui::Part::New);
+        let aside = st.selected_bus.unwrap();
+        let (q, ..) = audition(&st.doc.project, &Target::Bus(group), &robot(), s(1.5)).expect("heard");
+        assert_eq!((q.audio_tracks.len(), q.bus(group).unwrap().fx.len()), (2, 2));
+        let (q, ..) = audition(&st.doc.project, &Target::Bus(aside), &robot(), s(1.5)).expect("heard");
+        assert_eq!((q.audio_tracks.iter().map(|t| t.id).collect::<Vec<_>>(), q.heard_buses().len()), (vec![first], 3), "the sound with its reverb");
+        for id in [aside, group] {
+            crate::buses_ui::remove(&mut st, id);
+        }
         crate::buses_ui::remove(&mut st, bus);
         st.cursor = s(1.5);
         assert_eq!(target(&st), Target::Clips(vec![a]));

@@ -102,12 +102,12 @@ fn line<'a>(p: &'a Project, lowered: &'a HashMap<Option<Id>, Vec<(Id, Param)>>, 
     Some(Line { size: (t.width, t.height), video: &t.video_tracks, audio: &t.audio_tracks, buses: &t.buses, markers: &t.markers, volume: &t.master_volume_db, lowered, fx: [&t.video_output_fx, &t.master_fx], grade: t.video_output_grade.as_ref() })
 }
 
-/// The volumes that the sound of a track goes through: its own, that of its bus, that of its timeline, and
+/// The volumes that the sound of a track goes through: its own, those of its buses, that of its timeline, and
 /// what lowers it while someone speaks.
 fn volumes<'a>(l: Line<'a>, track: &'a AudioTrack) -> Vec<&'a Param> {
-    let bus = buses::of(l.buses, track);
-    let lowered = l.lowered.iter().filter(|(id, _)| *id == track.id || bus.is_some_and(|b| b.id == *id)).map(|(_, v)| v);
-    [Some(&track.volume_db), bus.map(|b| &b.volume_db), Some(l.volume)].into_iter().flatten().chain(lowered).collect()
+    let path = || buses::path(l.buses, track.bus);
+    let lowered = l.lowered.iter().filter(|(id, _)| *id == track.id || path().any(|b| b.id == *id)).map(|(_, v)| v);
+    [&track.volume_db].into_iter().chain(path().map(|b| &b.volume_db)).chain([l.volume]).chain(lowered).collect()
 }
 
 /// How a clip goes through its media.
@@ -266,8 +266,8 @@ impl<'a> Describer<'a> {
             let heard = buses::heard(l.audio, l.buses);
             for t in l.audio {
                 self.effects(&t.fx, true);
-                let through = buses::of(l.buses, t);
-                let aside = [Some(&t.pan), through.map(|b| &b.pan)].into_iter().flatten().any(|p| !p.is_constant() || p.value_at(Time::ZERO) != 0.0);
+                let through = || buses::path(l.buses, t.bus);
+                let aside = [&t.pan].into_iter().chain(through().map(|b| &b.pan)).any(|p| !p.is_constant() || p.value_at(Time::ZERO) != 0.0);
                 let (mut clips, mut off) = (Vec::new(), Vec::new());
                 for e in &t.events {
                     if e.off {
@@ -280,7 +280,8 @@ impl<'a> Describer<'a> {
                         self.out.poor.sounds.insert(e.id);
                     }
                 }
-                if heard(t) && t.on().next().is_some() && [Some(&t.fx), through.map(|b| &b.fx)].into_iter().flatten().flatten().any(|r| r.enabled) {
+                let changed = || [&t.fx].into_iter().chain(through().map(|b| &b.fx)).flatten().any(|r| r.enabled) || buses::is_sent(l.audio, l.buses, t);
+                if heard(t) && t.on().next().is_some() && changed() {
                     self.out.poor.tracks.insert(t.id);
                 }
                 let pan = t.pan.value_at(Time::ZERO).clamp(-1.0, 1.0);
@@ -769,10 +770,10 @@ impl<'a> Describer<'a> {
         let (e, track) = there.next().filter(|_| there.next().is_none())?;
         let file = matches!(self.p.media_item(e.media)?.source, MediaSource::File { .. });
         let whole = e.start + e.fade_in.length <= from + near && e.end() - e.fade_out.length + near >= to;
-        let bus = buses::of(l.buses, track);
+        let path = || buses::path(l.buses, track.bus);
         let centered = |p: &Param| p.is_constant() && p.value_at(Time::ZERO) == 0.0;
-        let plain = e.volume.is_none() && volumes(l, track).iter().all(|v| v.is_constant()) && centered(&track.pan) && bus.is_none_or(|b| centered(&b.pan));
-        let bare = [&e.fx[..], &track.fx, l.fx[1], bus.map_or(&[][..], |b| &b.fx)].iter().all(|fx| !fx.iter().any(|r| r.enabled)) && e.semitones == 0.0;
+        let plain = e.volume.is_none() && volumes(l, track).iter().all(|v| v.is_constant()) && centered(&track.pan) && path().all(|b| centered(&b.pan)) && !buses::is_sent(l.audio, l.buses, track);
+        let bare = [&e.fx[..], &track.fx, l.fx[1]].into_iter().chain(path().map(|b| &b.fx[..])).all(|fx| !fx.iter().any(|r| r.enabled)) && e.semitones == 0.0;
         (file && whole && plain && bare && Run::of_sound(e).steady().is_some_and(|s| s > 0.0)).then_some((e, track))
     }
 

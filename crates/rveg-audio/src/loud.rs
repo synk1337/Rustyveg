@@ -177,11 +177,15 @@ pub struct Meter {
     /// The sample the next peak is that of: they are known late.
     at: i64,
     peaks: Vec<f32>,
+    /// The highest of them all.
+    top: f32,
+    /// The first cells that are no longer kept ([`Live`]).
+    gone: usize,
 }
 
 impl Meter {
     pub fn new(sample_rate: u32, channels: usize) -> Meter {
-        Meter { cell: cell(sample_rate), ear: Ear::new(sample_rate, channels), between: Between::new(sample_rate, channels), heard: Heard::default(), sum: 0.0, n: 0, at: -(SIDE as i64), peaks: Vec::new() }
+        Meter { cell: cell(sample_rate), ear: Ear::new(sample_rate, channels), between: Between::new(sample_rate, channels), heard: Heard::default(), sum: 0.0, n: 0, at: -(SIDE as i64), peaks: Vec::new(), top: 0.0, gone: 0 }
     }
 
     pub fn push(&mut self, block: &AudioBuffer) {
@@ -213,7 +217,8 @@ impl Meter {
         }
         for p in &self.peaks {
             if self.at >= 0 {
-                let k = self.at as usize / self.cell;
+                let k = (self.at as usize / self.cell).saturating_sub(self.gone);
+                self.top = self.top.max(*p);
                 if self.heard.peaks.len() <= k {
                     self.heard.peaks.resize(k + 1, 0.0);
                 }
@@ -233,6 +238,77 @@ impl Meter {
         let n = self.heard.energies.len();
         self.heard.peaks.resize(n, 0.0);
         self.heard
+    }
+}
+
+/// How loud a sound is while it plays, from where it started.
+pub struct Live {
+    meter: Meter,
+    /// Each tenth of a second of the last three.
+    tenths: VecDeque<f64>,
+    /// Each four tenths of a second, one every tenth, since the start.
+    stretches: Vec<f64>,
+    moment: Moment,
+}
+
+/// What a [`Live`] knows at an instant (LUFS; −∞: there was nothing to hear).
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct Moment {
+    /// Right now: over four tenths of a second.
+    pub now: f32,
+    /// Over the last three seconds.
+    pub lately: f32,
+    /// Since the start, silences and the much quieter passages left out.
+    pub whole: f32,
+    /// The highest true peak since the start (dBTP).
+    pub peak: f32,
+    /// How long it has been listening (seconds).
+    pub seconds: f32,
+}
+
+impl Live {
+    pub fn new(sample_rate: u32, channels: usize) -> Live {
+        let nothing = f32::NEG_INFINITY;
+        Live { meter: Meter::new(sample_rate, channels), tenths: VecDeque::new(), stretches: Vec::new(), moment: Moment { now: nothing, lately: nothing, whole: nothing, peak: nothing, seconds: 0.0 } }
+    }
+
+    /// Whether it is made for a sound of this rate and with as many channels.
+    pub fn fits(&self, sample_rate: u32, channels: usize) -> bool {
+        (self.meter.cell, self.meter.ear.state.len()) == (cell(sample_rate), channels)
+    }
+
+    pub fn push(&mut self, block: &AudioBuffer) -> Moment {
+        self.meter.push(block);
+        self.moment.peak = if self.meter.top > 0.0 { 20.0 * self.meter.top.log10() } else { f32::NEG_INFINITY };
+        // The last cell stays: its highest peak may still be on its way.
+        let mut new = false;
+        while self.meter.heard.energies.len() > TENTH {
+            let heard = &mut self.meter.heard;
+            self.tenths.push_back(tenths(&heard.energies[..TENTH])[0]);
+            heard.energies.drain(..TENTH);
+            heard.peaks.drain(..TENTH.min(heard.peaks.len()));
+            self.meter.gone += TENTH;
+            if self.tenths.len() > 30 {
+                self.tenths.pop_front();
+            }
+            self.stretches.push(self.last(4));
+            new = true;
+        }
+        if new {
+            self.moment.seconds = self.stretches.len() as f32 / 10.0;
+            self.moment.now = lufs(self.last(4)) as f32;
+            self.moment.lately = lufs(self.last(30)) as f32;
+            // The first ones are shorter: they only count while there is nothing else.
+            let whole = if self.stretches.len() > 3 { &self.stretches[3..] } else { &self.stretches[self.stretches.len() - 1..] };
+            self.moment.whole = gated(whole, GATE).map_or(f64::NEG_INFINITY, |(mean, _)| lufs(mean)) as f32;
+        }
+        self.moment
+    }
+
+    /// The mean square of the last `n` tenths of a second.
+    fn last(&self, n: usize) -> f64 {
+        let n = n.min(self.tenths.len());
+        self.tenths.iter().rev().take(n).sum::<f64>() / n.max(1) as f64
     }
 }
 
@@ -621,6 +697,35 @@ mod tests {
 
     fn part(x: &AudioBuffer, at: usize, n: usize) -> AudioBuffer {
         AudioBuffer::from_channels((0..x.channels()).map(|ch| x.channel(ch)[at..at + n].to_vec()).collect())
+    }
+
+    #[test]
+    fn while_it_plays_it_says_the_same_as_once_it_is_over() {
+        // Loud, quiet, silent, then loud again: 26 s, more than what is kept of each tenth.
+        let x = tones(SR, 997.0, 2, &[(6.0, &[-20.0]), (9.0, &[-34.0]), (4.0, &[-120.0]), (7.0, &[-14.0, -17.0])]);
+        let mut live = Live::new(SR, 2);
+        assert!(live.fits(SR, 2) && !live.fits(44_100, 2) && !live.fits(SR, 1));
+        let mut at = 0;
+        let mut said = Vec::new();
+        while at < x.frames() {
+            let n = 512.min(x.frames() - at);
+            said.push(live.push(&part(&x, at, n)));
+            at += n;
+            if said.len() % 500 == 0 {
+                let whole = hear(SR, &part(&x, 0, at)).reading();
+                let m = said.last().unwrap();
+                assert!((m.whole - whole.loudness).abs() < 0.12, "{m:?} for {whole:?}");
+                // Cut there, a tone goes a little higher than it does when it goes on.
+                assert!((-0.7..0.01).contains(&(m.peak - whole.peak)), "{m:?} for {whole:?}");
+            }
+        }
+        let after = |s: f32| said[(s * SR as f32 / 512.0) as usize];
+        // A tone of −20 dBFS in both channels: −20 LUFS.
+        assert!((after(3.5).now + 20.0).abs() < 0.1 && (after(3.5).lately + 20.0).abs() < 0.1, "{:?}", after(3.5));
+        assert!((after(3.5).seconds - 3.5).abs() < 0.11);
+        assert!(after(18.9).now < -70.0 && after(18.9).lately < -70.0 && after(18.9).whole > -22.0, "{:?}", after(18.9));
+        // What is kept does not grow with each millisecond.
+        assert!(live.meter.heard.energies.len() <= TENTH + 11 && live.meter.heard.peaks.len() <= TENTH + 11 && live.tenths.len() == 30);
     }
 
     /// `x` through a leveler, in blocks of `size`, in its place.

@@ -29,6 +29,7 @@ use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use rveg_audio::AudioBuffer;
+use rveg_audio::loud::Live;
 use rveg_core::{Time, tr, trn};
 use rveg_engine::render_audio::BLOCK;
 use rveg_engine::{AudioRenderer, Levels, Project, Runtime};
@@ -572,6 +573,7 @@ fn render_loop(shared: &Shared, device_rate: u32) {
         let step = speed * project.settings.sample_rate as f64 / device_rate as f64;
         let start = pos;
         let mut levels = Levels::default();
+        mixdown.measured = speed == 1.0;
         mixdown.chunk(&project, &rt, &mut pos, step, speed.abs() <= MAX_AUDIBLE_SPEED, &mut chunk, ring.channels, &mut levels);
         if let Ok(mut l) = shared.levels.lock() {
             l.merge(&levels);
@@ -589,6 +591,9 @@ struct Mixdown {
     blocks: Vec<(i64, AudioBuffer)>,
     /// Last rendered block: is the next one contiguous (effects without a cut)?
     last: Option<i64>,
+    /// How loud it is since playback started; `measured`: it plays at its speed, forward.
+    live: Option<Live>,
+    measured: bool,
 }
 
 impl Mixdown {
@@ -597,6 +602,7 @@ impl Mixdown {
     fn forget(&mut self) {
         self.blocks.clear();
         self.last = None;
+        self.live = None;
     }
 
     /// Sample `i` of channel `ch` of the mix (silence before the start).
@@ -615,6 +621,11 @@ impl Mixdown {
                 let mut buf = if self.blocks.len() >= 3 { self.blocks.remove(0).1 } else { AudioBuffer::new(project.settings.channels, BLOCK) };
                 self.renderer.render(project, rt, start, &mut buf);
                 levels.merge(&self.renderer.take_levels());
+                if self.measured {
+                    let (rate, channels) = (project.settings.sample_rate, buf.channels());
+                    let live = self.live.take().filter(|l| l.fits(rate, channels)).unwrap_or_else(|| Live::new(rate, channels));
+                    levels.loud = Some(self.live.insert(live).push(&buf));
+                }
                 self.last = Some(start);
                 self.blocks.push((start, buf));
                 self.blocks.len() - 1
@@ -791,5 +802,36 @@ mod tests {
         // Before the start of the project: silence.
         let (before, _) = run(-300.0, 1.0, true);
         assert!(before[..ch * 200].iter().all(|v| *v == 0.0));
+    }
+
+    #[test]
+    fn how_loud_it_is_is_measured_from_where_playback_started() {
+        let mut p = Project::new(Default::default());
+        let tone = p.add_media("beep", rveg_engine::MediaSource::AudioGenerator { generator: rveg_core::PluginRef::new("rveg.gen.tone", rveg_core::params::values([("level", (-12.0).into()), ("length", 20.0.into())])) });
+        let id = p.new_id();
+        p.add_audio_track("A1").add(rveg_engine::AudioEvent::new(id, tone, Time::ZERO, Time::from_seconds(20.0)));
+        let rt = Runtime::for_project(&p);
+        let mut m = Mixdown::default();
+        let play = |m: &mut Mixdown, from: f64, seconds: f64, speed: f64| {
+            let (mut pos, mut loud) = (from * 48_000.0, None);
+            let mut out = vec![0.0; CHUNK * 2];
+            m.measured = speed == 1.0;
+            for _ in 0..(seconds * 48_000.0) as usize / CHUNK {
+                let mut levels = Levels::default();
+                m.chunk(&p, &rt, &mut pos, speed, true, &mut out, 2, &mut levels);
+                loud = levels.loud.or(loud);
+            }
+            loud
+        };
+        let heard = play(&mut m, 0.0, 4.0, 1.0).expect("measured");
+        assert!((heard.seconds - 4.0).abs() < 0.15 && (heard.lately - heard.whole).abs() < 0.2, "{heard:?}");
+        // The same as listening to those seconds.
+        let whole = rveg_engine::loud::listen(&p, &rt, Time::ZERO, Time::from_seconds(4.0), &|_| true).unwrap().reading();
+        assert!((heard.whole - whole.loudness).abs() < 0.2, "{heard:?}, {whole:?}");
+        // Started again: from there. Faster or backward: not measured.
+        m.forget();
+        assert!((play(&mut m, 9.0, 1.0, 1.0).unwrap().seconds - 1.0).abs() < 0.15);
+        m.forget();
+        assert_eq!((play(&mut m, 9.0, 1.0, 2.0), play(&mut m, 9.0, 1.0, -1.0)), (None, None));
     }
 }

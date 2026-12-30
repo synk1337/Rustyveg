@@ -930,9 +930,36 @@ pub struct AudioTrack {
     /// The bus it goes to ([`crate::buses`]); `None`: straight to the master bus.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bus: Option<Id>,
+    /// What other buses get of it besides.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sends: Vec<Sent>,
     /// It goes down while someone speaks on the others ([`crate::duck`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duck: Option<Duck>,
+}
+
+/// A part of the sound of a track or of a bus, that a bus gets besides where it all goes: as much of each voice
+/// as one likes in the same reverb.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Sent {
+    /// The bus that gets it.
+    pub to: Id,
+    /// How much of it (dB).
+    pub level_db: Param,
+    /// Taken before the volume and the pan of what it comes from: they change nothing to it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub before: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub off: bool,
+    /// Its level drawn on the timeline (display only).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show: bool,
+}
+
+impl Sent {
+    pub fn new(to: Id, level_db: f32) -> Sent {
+        Sent { to, level_db: level_db.into(), before: false, off: false, show: false }
+    }
 }
 
 /// Audio tracks that sound together, under one volume and the same effects ([`crate::buses`]).
@@ -950,6 +977,17 @@ pub struct Bus {
     /// Solo: only the tracks that go to it are heard, with those soloed themselves.
     #[serde(default, skip_serializing_if = "is_false")]
     pub solo: bool,
+    /// Volume and pan envelopes drawn on the timeline (display only).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_volume: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_pan: bool,
+    /// The bus it goes to in its turn; `None`: straight to the master bus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bus: Option<Id>,
+    /// What other buses get of it besides.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sends: Vec<Sent>,
     /// It goes down while someone speaks on the tracks that do not go to it ([`crate::duck`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duck: Option<Duck>,
@@ -957,13 +995,13 @@ pub struct Bus {
 
 impl Bus {
     pub fn new(id: Id, name: &str) -> Bus {
-        Bus { id, name: name.to_owned(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, duck: None }
+        Bus { id, name: name.to_owned(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, bus: None, sends: Vec::new(), duck: None }
     }
 }
 
 impl AudioTrack {
     pub fn new(id: Id, name: &str) -> AudioTrack {
-        AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, folder: None, bus: None, duck: None }
+        AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, folder: None, bus: None, sends: Vec::new(), duck: None }
     }
 
     /// The clips that are not off.
@@ -1118,6 +1156,9 @@ pub struct Timeline {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub master_fx: Vec<PluginRef>,
     pub master_volume_db: Param,
+    /// The master volume drawn on the timeline (display only).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_master: bool,
     /// How loud it comes out in the end ([`crate::loud`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loudness: Option<Loudness>,
@@ -1215,6 +1256,9 @@ pub struct Project {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub master_fx: Vec<PluginRef>,
     pub master_volume_db: Param,
+    /// The master volume drawn on the timeline (display only).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show_master: bool,
     /// How loud it comes out in the end ([`crate::loud`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loudness: Option<Loudness>,
@@ -1256,6 +1300,7 @@ impl Project {
             video_output_grade: None,
             master_fx: Vec::new(),
             master_volume_db: 0.0.into(),
+            show_master: false,
             loudness: None,
             markers: Vec::new(),
             folders: Vec::new(),

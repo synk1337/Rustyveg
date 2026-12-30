@@ -73,7 +73,7 @@ pub fn read(root: &Value) -> Edit {
     let canvas = &root["canvas_config"];
     let side = |name: &str, usual: f64| real(&canvas[name], usual).clamp(1.0, 20_000.0).round();
     let size = (side("width", 1920.0), side("height", 1080.0));
-    let mut r = Reader { materials, size, media_at: HashMap::new(), links: 0, seen: 0, edit: Edit::default() };
+    let mut r = Reader { materials, size, media_at: HashMap::new(), links: 0, seen: 0, edit: Edit { mono_low: true, ..Edit::default() } };
     let mut s = Sequence { name: text(root, "name").to_owned(), size: Some((size.0 as u32, size.1 as u32)), rate: super::otio::rate_near(real(&root["fps"], 30.0)), ..Sequence::default() };
     let mut sounds = Vec::new();
     for t in list(root, "tracks") {

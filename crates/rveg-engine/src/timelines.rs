@@ -15,7 +15,7 @@ use rveg_core::{Envelope, Time, tr};
 use crate::duck::{self, Duck};
 use crate::{buses, cameras};
 use crate::edit::{self, Kind};
-use crate::model::{AudioEvent, AudioTrack, BlendMode, Bus, Id, MediaItem, MediaSource, Project, Shared, Takes, Timeline, VideoEvent, VideoTrack};
+use crate::model::{AudioEvent, AudioTrack, BlendMode, Bus, Id, MediaItem, MediaSource, Project, Sent, Shared, Takes, Timeline, VideoEvent, VideoTrack};
 use crate::runtime::Runtime;
 use crate::takes;
 
@@ -220,6 +220,7 @@ impl Project {
             video_output_grade: take(&mut self.video_output_grade),
             master_fx: take(&mut self.master_fx),
             master_volume_db: replace(&mut self.master_volume_db, 0.0.into()),
+            show_master: take(&mut self.show_master),
             loudness: self.loudness.take(),
             markers: take(&mut self.markers),
             folders: take(&mut self.folders),
@@ -227,12 +228,12 @@ impl Project {
     }
 
     fn put_back(&mut self, t: Timeline) {
-        let Timeline { media, width, height, motion_blur, video_tracks, audio_tracks, buses, video_output_fx, video_output_grade, master_fx, master_volume_db, loudness, markers, folders } = t;
+        let Timeline { media, width, height, motion_blur, video_tracks, audio_tracks, buses, video_output_fx, video_output_grade, master_fx, master_volume_db, show_master, loudness, markers, folders } = t;
         (self.settings.width, self.settings.height, self.settings.motion_blur) = (width, height, motion_blur);
         (self.video_tracks, self.audio_tracks, self.markers, self.folders) = (video_tracks, audio_tracks, markers, folders);
         self.buses = buses;
         (self.video_output_fx, self.video_output_grade) = (video_output_fx, video_output_grade);
-        (self.master_fx, self.master_volume_db, self.loudness) = (master_fx, master_volume_db, loudness);
+        (self.master_fx, self.master_volume_db, self.show_master, self.loudness) = (master_fx, master_volume_db, show_master, loudness);
         self.open_timeline = Some(media);
     }
 
@@ -307,6 +308,7 @@ pub fn add(p: &mut Project, name: &str) -> Id {
         video_output_grade: None,
         master_fx: Vec::new(),
         master_volume_db: 0.0.into(),
+        show_master: false,
         loudness: None,
         markers: Vec::new(),
         folders: Vec::new(),
@@ -330,10 +332,13 @@ fn renumbered(p: &mut Project, video: &mut [VideoTrack], audio: &mut [AudioTrack
             e.group.iter_mut().for_each(&mut own);
         }
     }
-    buses.iter_mut().for_each(|b| own(&mut b.id));
+    for b in buses.iter_mut() {
+        own(&mut b.id);
+        b.bus.iter_mut().chain(b.sends.iter_mut().map(|s| &mut s.to)).for_each(&mut own);
+    }
     for t in audio.iter_mut() {
         own(&mut t.id);
-        t.bus.iter_mut().for_each(&mut own);
+        t.bus.iter_mut().chain(t.sends.iter_mut().map(|s| &mut s.to)).for_each(&mut own);
         for e in &mut t.events {
             own(&mut e.id);
             e.group.iter_mut().for_each(&mut own);
@@ -520,6 +525,42 @@ fn plain_audio(t: &AudioTrack, alone: bool) -> bool {
     t.fx.is_empty() && is(&t.volume_db, 0.0) && is(&t.pan, 0.0) && !t.muted && !t.solo && (alone || !t.duck.as_ref().is_some_and(|d| d.on))
 }
 
+/// Where the sounds of the tracks `on` go together. The bus that the clip which takes their place goes to; what is
+/// sent of it; and the buses that are between them and that one, which go inside with them.
+fn together(p: &Project, on: &[usize]) -> (Option<Id>, Vec<Sent>, Vec<Id>) {
+    let tracks = || on.iter().map(|i| &p.audio_tracks[*i]);
+    let Some(first) = tracks().next() else { return Default::default() };
+    // The same ways for all: they stay outside. What is taken before the volume of a track must not find it changed.
+    let bare = |t: &AudioTrack| is(&t.volume_db, 0.0) && is(&t.pan, 0.0) && !t.duck.as_ref().is_some_and(|d| d.on);
+    if tracks().all(|t| t.bus == first.bus && t.sends == first.sends && (bare(t) || t.sends.iter().all(|s| !s.before))) {
+        return (first.bus, first.sends.clone(), Vec::new());
+    }
+    // All that they go through before `end`; `None`: something of them does not go to it as a whole.
+    let before = |end: Option<Id>| {
+        let (mut seen, mut todo): (Vec<Id>, Vec<Id>) = (Vec::new(), Vec::new());
+        let out = |bus: Option<Id>, sends: &[Sent], todo: &mut Vec<Id>| {
+            todo.extend(bus.filter(|b| Some(*b) != end).into_iter().chain(sends.iter().map(|s| s.to)));
+            bus.is_some() || end.is_none()
+        };
+        for t in tracks() {
+            out(t.bus, &t.sends, &mut todo).then_some(())?;
+        }
+        while let Some(id) = todo.pop() {
+            if Some(id) == end {
+                return None;
+            }
+            if let Some(b) = p.bus(id).filter(|_| !seen.contains(&id)) {
+                seen.push(id);
+                out(b.bus, &b.sends, &mut todo).then_some(())?;
+            }
+        }
+        Some(seen)
+    };
+    let end = buses::path(&p.buses, first.bus).map(|b| b.id).find_map(|id| Some((Some(id), before(Some(id))?)));
+    let (end, inside) = end.unwrap_or_else(|| (None, before(None).unwrap_or_default()));
+    (end, Vec::new(), inside)
+}
+
 /// Whether a clip from `start` to `end` can take its place among `events`: it may only cross, at
 /// each end, one that goes on beyond.
 fn fits<'a>(events: impl Iterator<Item = (Time, Time)> + 'a, start: Time, end: Time) -> bool {
@@ -579,12 +620,9 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
         }
     };
     let mut there: HashMap<Id, Id> = HashMap::new();
-    // All of one bus: what is made of them goes to it. Of several: each goes through a copy of its own, inside.
-    let bus_of = |p: &Project, i: usize| buses::of(&p.buses, &p.audio_tracks[i]).map(|b| b.id);
-    let mut through: Vec<Option<Id>> = on_audio.iter().map(|i| bus_of(p, *i)).collect();
-    through.dedup();
-    let shared = if let [one] = through[..] { one } else { None };
-    let mut inside: HashMap<Id, Bus> = HashMap::new();
+    // What they all go through stays outside; before that, each goes through a copy of its own buses, inside.
+    let (shared, sent, between) = together(p, &on_audio);
+    let copies: HashMap<Id, Id> = between.iter().map(|id| (*id, p.new_id())).collect();
     let mut renamed: HashMap<Id, Id> = HashMap::new();
     let (mut video, mut audio) = (Vec::new(), Vec::new());
     let from_there = |e: &Envelope<f32>| if e.is_constant() { e.clone() } else { e.split_at(start).1 };
@@ -602,26 +640,30 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
         // The matte came too, or the track shows without it.
         t.matte = t.matte.and_then(|m| Some(crate::model::Matte { track: *renamed.get(&m.track)?, ..m }));
     }
+    let ways = |bus: Option<Id>, sends: &[Sent]| {
+        let sends = sends.iter().filter_map(|s| Some(Sent { to: *copies.get(&s.to)?, level_db: from_there(&s.level_db), ..s.clone() })).collect::<Vec<_>>();
+        (bus.and_then(|b| copies.get(&b)).copied(), sends)
+    };
+    let mut inside: Vec<Bus> = Vec::new();
+    for mut b in p.buses.iter().filter(|b| copies.contains_key(&b.id)).cloned().collect::<Vec<_>>() {
+        by_points(p, b.id, (&mut b.volume_db, &mut b.duck));
+        let (bus, sends) = ways(b.bus, &b.sends);
+        inside.push(Bus { id: copies[&b.id], fx: edit::params_from(&b.fx, start), volume_db: from_there(&b.volume_db), pan: from_there(&b.pan), solo: false, bus, sends, ..b });
+    }
     for i in &on_audio {
         let id = p.new_id();
-        let bus = bus_of(p, *i).filter(|_| shared.is_none());
-        if let Some(mut b) = bus.filter(|b| !inside.contains_key(b)).and_then(|b| p.bus(b)).cloned() {
-            by_points(p, b.id, (&mut b.volume_db, &mut b.duck));
-            let there = b.id;
-            inside.insert(there, Bus { id: p.new_id(), fx: edit::params_from(&b.fx, start), volume_db: from_there(&b.volume_db), pan: from_there(&b.pan), solo: false, ..b });
-        }
-        let bus = bus.and_then(|b| inside.get(&b)).map(|b| b.id);
+        let (bus, sends) = ways(p.audio_tracks[*i].bus, &p.audio_tracks[*i].sends);
         let (mut volume, mut duck) = (p.audio_tracks[*i].volume_db.clone(), p.audio_tracks[*i].duck.clone().filter(|_| !alone));
         by_points(p, p.audio_tracks[*i].id, (&mut volume, &mut duck));
         let old = &mut p.audio_tracks[*i];
         there.insert(old.id, id);
         let (moved, stay): (Vec<AudioEvent>, Vec<AudioEvent>) = std::mem::take(&mut old.events).into_iter().partition(|e| ids.contains(&e.id));
         old.events = stay;
-        let mut new = AudioTrack { id, events: moved, fx: edit::params_from(&old.fx, start), volume_db: from_there(&volume), pan: from_there(&old.pan), solo: false, folder: None, bus, duck, ..old.clone() };
+        let mut new = AudioTrack { id, events: moved, fx: edit::params_from(&old.fx, start), volume_db: from_there(&volume), pan: from_there(&old.pan), solo: false, folder: None, bus, sends, duck, ..old.clone() };
         new.events.iter_mut().for_each(|e| e.start -= start);
         audio.push(new);
     }
-    let ducks = audio.iter_mut().map(|t| &mut t.duck).chain(inside.values_mut().map(|b| &mut b.duck));
+    let ducks = audio.iter_mut().map(|t| &mut t.duck).chain(inside.iter_mut().map(|b| &mut b.duck));
     ducks.flatten().for_each(|d| d.ignored = d.ignored.iter().filter_map(|id| there.get(id)).copied().collect());
 
     let length = end - start;
@@ -667,7 +709,7 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
     }
     if !audio.is_empty() {
         let room = |i: &usize| fits(p.audio_tracks[*i].events.iter().map(|e| (e.start, e.end())), start, end);
-        let track = on_audio.iter().copied().filter(|i| quiet && bus_of(p, *i) == shared).find(room);
+        let track = on_audio.iter().copied().filter(|i| quiet && (p.audio_tracks[*i].bus, &p.audio_tracks[*i].sends) == (shared, &sent)).find(room);
         let id = p.new_id();
         let clip = AudioEvent { group, ..AudioEvent::new(id, timeline, start, length) };
         match track {
@@ -677,7 +719,7 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
             None => {
                 let new = p.new_id();
                 let duck = p.audio_tracks[on_audio[0]].duck.clone().filter(|_| alone);
-                let mut t = AudioTrack { bus: shared, duck, ..AudioTrack::new(new, name) };
+                let mut t = AudioTrack { bus: shared, sends: sent, duck, ..AudioTrack::new(new, name) };
                 t.add(clip);
                 p.audio_tracks.insert(on_audio[0], t);
                 // None of them counted: neither does what they are now.
@@ -696,8 +738,7 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
         if !audio.is_empty() {
             t.audio_tracks = audio;
         }
-        t.buses = inside.into_values().collect();
-        t.buses.sort_by_key(|b| b.id);
+        t.buses = inside;
     }
     Some(Nested { timeline, clips })
 }
@@ -742,16 +783,44 @@ pub fn unnest_check(p: &Project, id: Id) -> Option<Result<(), Kept>> {
             return Some(Err(Kept::Changed));
         }
         let t = p.timelines.iter().find(|t| t.media == media)?;
-        // Its sounds would go to one bus only: that of this clip, or their own.
-        let bus = edit::locate(p, id).filter(|l| l.kind == Kind::Audio).and_then(|l| buses::of(&p.buses, &p.audio_tracks[l.track]));
-        if bus.is_some() && t.audio_tracks.iter().any(|t2| !t2.events.is_empty() && buses::of(&t.buses, t2).is_some_and(|b| !buses::is_plain(b))) {
-            return Some(Err(Kept::Changed));
-        }
         if (t.width, t.height) != (p.settings.width, p.settings.height) || !t.video_output_fx.is_empty() || t.video_output_grade.is_some() || !t.master_fx.is_empty() || !is(&t.master_volume_db, 0.0) {
             return Some(Err(if (t.width, t.height) != (p.settings.width, p.settings.height) { Kept::OtherSize } else { Kept::Changed }));
         }
     }
     Some(Ok(()))
+}
+
+/// Where a sound goes once it is out of its timeline, whose buses are `lines`: to those buses, brought into `p`, or
+/// where the clip of the timeline went, `ends`.
+fn outside(p: &mut Project, lines: &[Bus], ends: &(Option<Id>, Vec<Sent>), brought: &mut HashMap<Id, Id>, (bus, sends): (Option<Id>, &[Sent])) -> (Option<Id>, Vec<Sent>) {
+    let mut bring = |id: Id| {
+        if let Some(there) = brought.get(&id) {
+            return Some(*there);
+        }
+        let own = lines.iter().find(|b| b.id == id)?;
+        let (bus, sends) = outside(p, lines, ends, brought, (own.bus, &own.sends));
+        let own = Bus { bus, sends, ..own.clone() };
+        // One just like it is there already: the one it was copied from, most often.
+        let same = p.buses.iter().find(|b| Bus { id: own.id, show_volume: own.show_volume, show_pan: own.show_pan, ..(*b).clone() } == own).map(|b| b.id);
+        let there = same.unwrap_or(own.id);
+        if same.is_none() {
+            p.buses.push(own);
+        }
+        brought.insert(id, there);
+        Some(there)
+    };
+    let mut out: Vec<Sent> = sends.iter().filter_map(|s| Some(Sent { to: bring(s.to)?, ..s.clone() })).collect();
+    let bus = match bus.and_then(bring) {
+        Some(bus) => Some(bus),
+        None => {
+            out.extend(ends.1.iter().filter(|s| Some(s.to) != ends.0).cloned());
+            ends.0
+        }
+    };
+    // Twice to the same one, or there where all of it goes: once is enough.
+    let mut seen: HashSet<Id> = bus.into_iter().collect();
+    out.retain(|s| seen.insert(s.to));
+    (bus, out)
 }
 
 /// The clips of a timeline take the place of its clip `id`, and of its sound; only those that are seen
@@ -816,7 +885,8 @@ pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
         let clip = p.audio_tracks[at.track].events.remove(at.index);
         let (from, to, shift) = (clip.take_offset, clip.take_offset + clip.length, clip.start - clip.take_offset);
         let mut below = at.track + 1;
-        let bus = buses::of(&p.buses, &p.audio_tracks[at.track]).map(|b| b.id);
+        // Where the clip went: what went to the end of its timeline goes there now.
+        let ends = (p.audio_tracks[at.track].bus, p.audio_tracks[at.track].sends.clone());
         let (track, duck) = (p.audio_tracks[at.track].id, p.audio_tracks[at.track].duck.clone());
         for d in ducks_of(p).filter(|d| d.ignored.contains(&track)) {
             d.ignored.extend(audio.iter().map(|t| t.id));
@@ -824,21 +894,15 @@ pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
         for b in &mut lines {
             edit::shift_params(&mut b.fx, shift);
             (b.volume_db, b.pan) = (b.volume_db.shifted(shift), b.pan.shifted(shift));
+            b.sends.iter_mut().for_each(|s| s.level_db = s.level_db.shifted(shift));
         }
+        let mut brought = HashMap::new();
         let mut joined = None;
         for (i, mut t) in audio.into_iter().enumerate() {
-            t.bus = match (bus, buses::of(&lines, &t)) {
-                (Some(bus), _) => Some(bus),
-                // One just like it is there already: the one it was copied from, most often.
-                (None, Some(own)) if !t.events.is_empty() => Some(match p.buses.iter().find(|b| Bus { id: own.id, ..(*b).clone() } == *own) {
-                    Some(same) => same.id,
-                    None => {
-                        p.buses.push(own.clone());
-                        own.id
-                    }
-                }),
-                _ => None,
-            };
+            t.sends.iter_mut().for_each(|s| s.level_db = s.level_db.shifted(shift));
+            if !t.events.is_empty() {
+                (t.bus, t.sends) = outside(p, &lines, &ends, &mut brought, (t.bus, &t.sends));
+            }
             let events = std::mem::take(&mut t.events);
             let mut events: Vec<AudioEvent> = events.into_iter().filter(|e| e.start < to && e.end() > from).map(|mut e| {
                 let (a, b, id) = (from.max(e.start), to.min(e.end()), e.id);
@@ -846,7 +910,7 @@ pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
             }).collect();
             events.iter_mut().for_each(|e| (e.start, e.off) = (e.start + shift, e.off || clip.off));
             out.extend(events.iter().map(|e| e.id));
-            if i == 0 && plain_audio(&t, false) && t.bus == bus {
+            if i == 0 && plain_audio(&t, false) && (t.bus, &t.sends) == (ends.0, &ends.1) {
                 p.audio_tracks[at.track].events.extend(events);
                 p.audio_tracks[at.track].sort();
                 joined = Some(t.id);
@@ -1054,12 +1118,71 @@ mod tests {
         let t = p.timelines.iter_mut().find(|t| t.media == made.timeline).unwrap().make_mut();
         t.buses.push(Bus::new(Id(5000), "Inside"));
         t.audio_tracks[0].bus = Some(Id(5000));
-        assert_eq!(unnest_check(&p, made.clips[0]), Some(Ok(())), "that one does nothing");
-        let mut q = p.clone();
-        unnest(&mut q, &synced(&p), made.clips[0]);
-        assert!(q.buses.len() == 1 && q.audio_tracks.iter().filter(|t| !t.events.is_empty()).all(|t| t.bus == Some(bus)));
-        p.timelines.iter_mut().find(|t| t.media == made.timeline).unwrap().make_mut().buses[0].volume_db = (-6.0).into();
-        assert_eq!(unnest_check(&p, made.clips[0]), Some(Err(Kept::Changed)));
+        t.buses[0].volume_db = (-6.0).into();
+        let room = buses::make(&mut p, &[], "Room");
+        assert_eq!(buses::send(&mut p, &[outside], room), 1);
+        let heard = sound(&p, &synced(&p));
+        assert_eq!(unnest_check(&p, made.clips[0]), Some(Ok(())));
+        let rt = synced(&p);
+        unnest(&mut p, &rt, made.clips[0]);
+        p.validate().unwrap();
+        // The one inside goes to the one outside, and what was sent of the whole is sent of each at its end.
+        let inside = p.buses.iter().find(|b| b.name == "Inside").unwrap();
+        assert_eq!((p.buses.len(), inside.bus, inside.sends.len()), (3, Some(bus), 1));
+        assert!(p.audio_tracks.iter().filter(|t| !t.events.is_empty()).all(|t| if t.bus == Some(inside.id) { t.sends.is_empty() } else { t.bus == Some(bus) && t.sends.len() == 1 }));
+        let d = heard_apart(&heard, &sound(&p, &synced(&p)));
+        assert!(d < 1e-4, "{d}");
+    }
+
+    #[test]
+    fn what_is_sent_and_what_goes_through_buses_in_a_row_sounds_the_same_nested() {
+        let gain = |db: f32| rveg_core::PluginRef::new("rveg.gain", rveg_core::params::values([("gain", db.into())]));
+        let moving = Envelope::ramp(s(1.0), -2.0f32, s(9.0), -14.0, rveg_core::Curve::Smooth);
+        // What goes inside: nothing when both have the same ways, or go through a last one together.
+        for (how, kept, out) in [("the same", 0, "First"), ("one room each goes to", 3, "All"), ("a room beside", 4, ""), ("sent to the last", 4, "")] {
+            let mut before = crate::demo::build();
+            let [music, sfx] = [0, 1].map(|i| before.audio_tracks[i].id);
+            let first = buses::make(&mut before, &[music, sfx], "First");
+            let second = buses::make(&mut before, &if how == "the same" { vec![] } else { vec![sfx] }, "Second");
+            let room = buses::make(&mut before, &[], "Room");
+            let all = buses::make(&mut before, &[first, second], "All");
+            assert_eq!(buses::send(&mut before, &[music, sfx], room), 2);
+            for id in [music, sfx] {
+                before.sends_mut(id).unwrap()[0].level_db = moving.clone();
+            }
+            if how != "the same" {
+                before.sends_mut(sfx).unwrap()[0].before = true;
+                before.audio_tracks[1].volume_db = (-3.0).into();
+                buses::send(&mut before, &[first], room);
+            }
+            if how == "one room each goes to" {
+                buses::route(&mut before, &[room], Some(all));
+            }
+            if how == "sent to the last" {
+                buses::route(&mut before, &[room], Some(second));
+                buses::send(&mut before, &[music], all);
+            }
+            for (id, db) in [(first, -3.0), (second, 2.0), (room, -5.0), (all, -1.0)] {
+                before.bus_mut(id).unwrap().fx = vec![gain(db)];
+            }
+            before.bus_mut(all).unwrap().volume_db = moving.clone();
+            before.validate().unwrap();
+            let heard = sound(&before, &synced(&before));
+            let mut p = before.clone();
+            let made = nest(&mut p, &all_clips(&before), "Part").unwrap();
+            p.validate().unwrap();
+            let t = p.timelines.iter().find(|t| t.media == made.timeline).unwrap();
+            let at = edit::locate(&p, *made.clips.last().unwrap()).unwrap();
+            let end = p.audio_tracks[at.track].bus.map_or("", |b| &p.bus(b).unwrap().name);
+            assert_eq!((t.buses.len(), end, p.audio_tracks[at.track].sends.len()), (kept, out, usize::from(how == "the same")), "{how}");
+            let rt = synced(&p);
+            let d = heard_apart(&heard, &sound(&p, &rt));
+            assert!(d < 1e-4, "{how}: {d}");
+            unnest(&mut p, &rt, made.clips[0]);
+            p.validate().unwrap();
+            let d = heard_apart(&heard, &sound(&p, &synced(&p)));
+            assert!(d < 1e-4, "back, {how}: {d}");
+        }
     }
 
     #[test]

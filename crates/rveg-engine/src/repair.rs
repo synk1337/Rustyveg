@@ -321,12 +321,14 @@ impl Project {
         for t in &mut self.audio_tracks {
             r.values(&mut t.volume_db, |v| v.min(LOUD));
             r.values(&mut t.pan, |v| v.clamp(-1.0, 1.0));
+            t.sends.iter_mut().for_each(|s| r.values(&mut s.level_db, |v| v.min(LOUD)));
             r.keep(&mut t.events, |e| e.length > Time::ZERO);
             t.sort();
         }
         for b in &mut self.buses {
             r.values(&mut b.volume_db, |v| v.min(LOUD));
             r.values(&mut b.pan, |v| v.clamp(-1.0, 1.0));
+            b.sends.iter_mut().for_each(|s| r.values(&mut s.level_db, |v| v.min(LOUD)));
         }
         r.values(&mut self.master_volume_db, |v| v.min(LOUD));
         r.0 += usize::from(self.loudness.as_mut().is_some_and(crate::loud::Loudness::tidy));
@@ -386,6 +388,10 @@ fn settings(r: &mut Repair, s: &mut ProjectSettings) {
     if let Some(b) = &mut s.motion_blur {
         r.set(&mut b.shutter, |v| v.clamp(0.0, 1.0));
     }
+    // Between white itself and the most that HDR says.
+    if let Some(h) = &mut s.hdr {
+        r.set(&mut h.peak, |v| v.clamp(rveg_video::color::REFERENCE_WHITE, 10_000.0));
+    }
 }
 
 #[cfg(test)]
@@ -407,7 +413,7 @@ mod tests {
         let mut p = crate::demo::build();
         let clips = p.video_tracks.iter().map(|t| t.events.len()).sum::<usize>();
         p.settings.width = 0;
-        p.settings.frame_rate = FrameRate { num: 0, den: 0 };
+        p.settings.hdr = Some(rveg_video::color::Hdr { peak: -1.0, ..Default::default() });
         let e = &mut p.video_tracks[0].events[0];
         (e.start, e.playback_rate, e.media) = (Time::ZERO - Time::from_seconds(3.0), 0.0, Id(777_777));
         e.velocity = Some(Envelope::constant(-70_000.0));
@@ -417,6 +423,7 @@ mod tests {
         let back = from_json(&to_json(&p)).unwrap();
         assert_eq!(back.validate(), Ok(()));
         assert_eq!((back.settings.width, back.settings.frame_rate), (1920, FrameRate::FPS_30));
+        assert_eq!(back.settings.hdr.map(|h| h.peak), Some(rveg_video::color::REFERENCE_WHITE));
         assert_eq!(back.video_tracks.iter().map(|t| t.events.len()).sum::<usize>(), clips);
         assert_eq!(back.master_volume_db.value_at(Time::ZERO), LOUD);
         assert!(back.video_tracks[0].events.iter().any(|e| e.velocity == Some(Envelope::constant(-MAX_RATE))));

@@ -1729,6 +1729,7 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                 crate::buses_ui::send(st, &[id], to);
                 return None;
             }
+            changed = crate::buses_ui::parts(ui, st, id).or(changed);
             changed = crate::duck_ui::settings(ui, st, id).or(changed);
             let tr = &st.doc.project.audio_tracks[track];
             if fx_section(ui, "track effects", tr!("Track FX (audio)"), &rt.registry, &tr.fx) {
@@ -2090,8 +2091,16 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
         start,
         framed_from,
     };
+    let before = chain.len();
     let changed = fx_chain(ui, &rt.registry, chain, kind, t, rate, salt, tools);
+    let more = chain.len() > before;
     let still = chain.iter().any(|f| f.params.values().any(|v| matches!(v, ParamValue::Float(_)))) && !chain.iter().any(crate::fx_keys::is_animated);
+    if let FxTarget::Bus(bus) = target
+        && more
+        && crate::buses_ui::settle_added(p, bus, before, &rt.registry)
+    {
+        st.status = tr!("This bus only gets parts of the sounds: the effect gives only what it adds").into();
+    }
     if changed {
         st.live(n_("Effects"));
     }

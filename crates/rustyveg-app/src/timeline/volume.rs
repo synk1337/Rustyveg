@@ -24,10 +24,11 @@ pub(super) struct Held {
     pub whole: bool,
 }
 
-/// By how much the audio track `track` goes down while someone speaks, all along: by itself, with its bus.
+/// By how much the audio track `track` goes down while someone speaks, all along: by itself, with the buses it goes
+/// through.
 pub(super) fn lowerings(st: &State, track: usize) -> Vec<&Envelope<f32>> {
     let t = &st.doc.project.audio_tracks[track];
-    std::iter::once(t.id).chain(buses::of(&st.doc.project.buses, t).map(|b| b.id)).filter_map(|id| st.ducking.lowered.of(id)).collect()
+    std::iter::once(t.id).chain(routes::path(&st.doc.project.buses, t.bus).map(|b| b.id)).filter_map(|id| st.ducking.lowered.of(id)).collect()
 }
 
 /// All of them together, at the instant `t` of the timeline (dB).
@@ -60,8 +61,15 @@ impl Timeline {
 
     /// How much lower the clip `e` is while someone speaks: from the line of its volume down to where it is
     /// then.
-    pub(super) fn paint_lowered(&self, painter: &egui::Painter, row: &Row, e: &AudioEvent, (x0, x1): (f32, f32), lowered: &[&Envelope<f32>]) {
-        let Some((top, bottom)) = self.volume_band(row).filter(|_| !lowered.is_empty()) else { return };
+    pub(super) fn paint_lowered(&self, painter: &egui::Painter, row: &Row, lane_left: f32, e: &AudioEvent, (x0, x1): (f32, f32), lowered: &[&Envelope<f32>]) {
+        if let Some(band) = self.volume_band(row).filter(|_| !lowered.is_empty()) {
+            self.paint_fall(painter, band, (x0, x1), lane_left, &|t| e.volume_at(t - e.start), lowered);
+        }
+    }
+
+    /// From a volume `own` (dB, at an instant of the timeline) down to where `lowered` takes it, between two places of
+    /// the screen.
+    pub(super) fn paint_fall(&self, painter: &egui::Painter, (top, bottom): (f32, f32), (x0, x1): (f32, f32), lane_left: f32, own: &dyn Fn(Time) -> f32, lowered: &[&Envelope<f32>]) {
         let clip = painter.clip_rect();
         let (a, b) = (x0.max(clip.left()), x1.min(clip.right()));
         let y = |v: f32| env_y(TrackEnv::Clip, v, top, bottom);
@@ -75,8 +83,8 @@ impl Timeline {
         };
         for i in 0..=((b - a).max(0.0) / 2.0) as usize {
             let x = a + 2.0 * i as f32;
-            let local = Time::from_seconds(((x - x0) / self.px_per_sec) as f64);
-            let (own, by) = (e.volume_at(local), sum(lowered, e.start + local));
+            let t = Time::from_seconds(self.t_of(lane_left, x));
+            let (own, by) = (own(t), sum(lowered, t));
             if by > -0.05 {
                 draw(&mut line);
                 continue;
@@ -175,7 +183,7 @@ impl Timeline {
     /// `base` with the line taken as `held` now at height `y`, and the volume it has there. `fine`:
     /// it moves four times less than the mouse.
     pub(super) fn volume_dragged(&self, base: &Project, rows: &[Row], held: &Held, y: f32, fine: bool) -> Option<(Project, f32)> {
-        let (top, bottom) = env_band(&env_row(base, rows, TrackEnv::Clip, held.id)?);
+        let (top, bottom) = env_band(&self.env_row(base, rows, TrackEnv::Clip, held.id)?);
         let down = (y - held.y0) / (bottom - top) * if fine { 0.25 } else { 1.0 };
         let near = self.pull.y / (bottom - top);
         let moved = |v: f32| TrackEnv::Clip.moved(v, down, near);
@@ -265,7 +273,7 @@ mod tests {
         let (t, mut p, rows, id) = sound();
         edit::audio_event_mut(&mut p, id).unwrap().set_gain(-12.0);
         let e = audio(&p, id).clone();
-        let row = env_row(&p, &rows, TrackEnv::Clip, id).unwrap();
+        let row = t.env_row(&p, &rows, TrackEnv::Clip, id).unwrap();
         let (top, bottom) = env_band(&row);
         let x = t.x_of(0.0, secs(e.start) + 0.5 * secs(e.length));
         let at = |v: f32| pos2(x, env_y(TrackEnv::Clip, v, top, bottom));
@@ -284,7 +292,7 @@ mod tests {
         let (start, length) = (audio(&p, id).start, audio(&p, id).length);
         let points = [0.2, 0.4, 0.6].map(|u| rveg_core::Keyframe::new(length.scale(u), 0.0f32, Curve::Linear));
         edit::audio_event_mut(&mut p, id).unwrap().volume = Some(Envelope::from_keys(points));
-        let row = env_row(&p, &rows, TrackEnv::Clip, id).unwrap();
+        let row = t.env_row(&p, &rows, TrackEnv::Clip, id).unwrap();
         let (top, bottom) = env_band(&row);
         let y = |v: f32| env_y(TrackEnv::Clip, v, top, bottom);
         let drag = |u: f64, whole: bool| {
@@ -304,7 +312,7 @@ mod tests {
         let (t, mut p, rows, id) = sound();
         let other = p.audio_tracks.iter().flat_map(|t| &t.events).map(|e| e.id).find(|e| *e != id).unwrap();
         edit::audio_event_mut(&mut p, other).unwrap().set_gain(-6.0);
-        let row = env_row(&p, &rows, TrackEnv::Clip, id).unwrap();
+        let row = t.env_row(&p, &rows, TrackEnv::Clip, id).unwrap();
         let (top, bottom) = env_band(&row);
         let y = |v: f32| env_y(TrackEnv::Clip, v, top, bottom);
         edit::audio_event_mut(&mut p, id).unwrap().set_gain(0.0);

@@ -346,6 +346,7 @@ const SPARE: &[(Chord, Cmd)] = &[
     (k(Key::F).ctrl().alt(), Find),
     (k(Key::F).ctrl().alt(), FolderTracks),
     (k(Key::E).alt().shift(), ToggleEnvelopes),
+    (k(Key::B).alt(), ToggleBuses),
 ];
 
 /// The profile, and what was changed in each.

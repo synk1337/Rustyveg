@@ -534,6 +534,7 @@ commands! {
     ToggleEventButtons,
     ToggleWaveforms,
     ToggleEnvelopes,
+    ToggleBuses,
     ZoomIn,
     ZoomOut,
     ZoomInLarge,
@@ -768,7 +769,7 @@ impl Cmd {
         match self {
             NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | ExportEdit | GatherProject | EarlierVersions | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help => Section::File,
             ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowMarkers | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
-            ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | FullScreen | OtherScreen | SavePhoto | CopyPhoto | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
+            ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ToggleBuses | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | FullScreen | OtherScreen | SavePhoto | CopyPhoto | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
             GoTo | Find | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | FiveFramesLeft | FiveFramesRight | SecondLeft | SecondRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect | RegionOnClips | RegionClear => Section::Cursor,
             Cut | Copy | Paste | PasteInsert | PasteSettings | RemoveSettings | TurnOff | Undo | Redo | Delete | RippleDelete | Duplicate | SelectAll | SelectNone | SelectUnderCursor | SelectForward | SelectForwardAll | Split | SplitAll | CutBefore | CutAfter | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | NextTake | PrevTake | Marker | NextTool | PrevTool | NormalTool | ToolShuffle | ToolSlip | ToolSlide | ToolStretch | ToolRazor | ToolEnvelope | ToolSelection | ToolZoom => Section::Edit,
             EdgeStart | EdgeEnd | EdgeNearest | EdgeToCursor | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgeFiveLeft | NudgeFiveRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | PitchOctaveUp | PitchOctaveDown | PitchReset => Section::Events,
@@ -823,6 +824,7 @@ impl Cmd {
             ToggleEventButtons => n_("Show / hide event buttons"),
             ToggleWaveforms => n_("Show / hide waveforms"),
             ToggleEnvelopes => n_("Show / hide envelopes"),
+            ToggleBuses => n_("Show / hide the buses under the tracks, with their envelopes"),
             ZoomIn => n_("Zoom in"),
             ZoomOut => n_("Zoom out"),
             ZoomInLarge => n_("Fast zoom in, or zoom to the region"),
@@ -1144,6 +1146,7 @@ const VEGAS: &[(Chord, Cmd)] = &[
     (k(Key::C).ctrl().shift(), Cmd::ToggleEventButtons),
     (k(Key::W).ctrl().shift(), Cmd::ToggleWaveforms),
     (k(Key::E).ctrl().shift(), Cmd::ToggleEnvelopes),
+    (k(Key::B), Cmd::ToggleBuses),
     (k(Key::F5).shift(), Cmd::RebuildPeaks),
     // Windows
     (k(Key::Num3).alt(), Cmd::ShowMixer),

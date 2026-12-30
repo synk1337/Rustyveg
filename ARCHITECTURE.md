@@ -88,7 +88,8 @@ Audio chain (stateful, in blocks of 512 samples):
 
 ```
 events (playback rate, gain, fades, automatic crossfades) ─▶ track FX ─▶ track volume/pan
-      ─▶ (bus of the track: bus FX ─▶ bus volume/pan) ─▶ master bus ─▶ master FX ─▶ master volume ─▶ loudness
+      ─▶ (its bus: bus FX ─▶ bus volume/pan ─▶ the bus of that one…) ─▶ master bus ─▶ master FX ─▶ master volume ─▶ loudness
+         a track or a bus may also give a part of itself to other buses, before or after its volume
 ```
 
 Foundational choices that matter for what comes next:
@@ -314,25 +315,38 @@ right-click = curve, round values, deletion.
 
 **Buses** (`rveg_engine::buses`, `buses_ui`). Tracks that sound together, all the voices or all the sounds of
 the game, go through one volume, one pan and the same effects before the master bus. A track names its bus
-(`AudioTrack::bus`), and goes straight to the master without one; a bus goes to the master only. Each timeline
-has its own (`Project::buses`, `Timeline::buses`).
-- **Who is heard** (`buses::heard`, the one rule for the mix, the exports to other programs, the timeline and
-  the search for a voice): neither the track nor its bus is muted, and, as soon as something is soloed, one of
-  the two is.
-- **In the mix**, a bus is one more link between its tracks and the master: what answers late on it asks its
-  tracks for their sound ahead, as everywhere else. Its volume and pan are read at the instant that comes out.
+(`AudioTrack::bus`), and goes straight to the master without one; a bus goes to another one in the same way (`Bus::bus`).
+Each timeline has its own (`Project::buses`, `Timeline::buses`).
+- **Sends** (`Sent`): a track or a bus also gives a part of itself to other buses, at a level that has its envelope. One reverb
+  serves all the voices, each with its own dose. It is taken after the volume and the pan, or before both. No sound comes
+  back to where it was: `can_go` follows every way, those that are off included, so that turning one on never closes a circle, and
+  `tidy` cuts what a damaged file would close.
+- **Who is heard** (`buses::playing`, the one rule for the mix, the exports to other programs, the timeline and
+  the search for a voice): what is muted lets nothing in and nothing out. As soon as something is soloed, a sound is heard only on
+  the ways to the master where something is: a voice alone keeps its reverb without that of the others, and a reverb alone is heard
+  without the voices themselves.
+- **In the mix**, tracks and buses are the same thing, a node: what answers late on one asks those before it for
+  their sound ahead, as everywhere else. A node that goes to several places may be asked for the same instant at different moments, as one of
+  these places may have an effect that asks ahead: its effects work once, and what came out of them is kept for as long as someone may
+  still ask for it (`Kept`). Its volume and pan are read at the instant that comes out.
   Without a bus, the sound is the one of before, to the last bit. A track sent elsewhere while it plays: the
-  effects of the bus it leaves and of the one it joins listen again from just before, otherwise what they had
+  effects of the buses it leaves and of those it joins listen again from just before, otherwise what they had
   already heard ahead would play twice, or not at all.
-- **Nested timelines** (§ 5.5): when all that is nested goes to one bus, the nested clip goes to it; when
-  there are several, each has a copy inside, and nothing changes to the ear. Taking it out again gives the
-  buses back. One case is refused, as it would sound different: a bus that does something inside, and
-  another outside.
+- **Nested timelines** (§ 5.5): what all that is nested goes through stays outside; the buses before that have a copy inside, with
+  what is sent between them, and nothing changes to the ear. Taking it out again gives the buses back, and brings those that are not
+  there.
+- **Exports to other programs** know no bus: a volume and a pan go with each clip, and what is sent, or goes through effects, becomes a
+  sound file of its own.
 - **In the interface**, the buses stay beside the master in the mixer while the tracks scroll. Each track shows
   where it goes there, on its header in the timeline and in the Properties panel; the same menu sends all the
-  chosen tracks elsewhere. A new bus takes the chosen tracks and the name of their folder, if they have one.
+  chosen tracks elsewhere. The name of a track is dragged onto a bus to send it there (Ctrl: a part of it), and that of a bus between two
+  others to change their order. A new bus takes the chosen tracks and the name of their folder, if they have one.
   Everything that acts on a track (effects, presets, listening to an effect before it is applied, keyframes,
-  Z and X, Delete) acts on the bus chosen.
+  Z and X, Delete) acts on the bus chosen. An effect that lands on a bus which only gets parts (`is_aside`) gives only what it adds, as the
+  sounds are heard already.
+- **On the timeline** (`timeline::buses`), the buses and the master are rows at its foot, under the tracks and always in sight, with their
+  volume, their pan and what they send. They have no clips. Their points, gestures and menus are those of the envelopes of the tracks, which find a
+  row by its number. They take half of the height at most, and scroll on their own.
 
 **A track or a bus goes down while someone speaks** (`rveg_engine::duck`, `duck_ui`). The music under a voice, without a
 point to lay by hand, and without the pumping of a compressor that listens to another track.
@@ -365,6 +379,10 @@ podcast, −23 and −24 for the television in Europe and in the United States, 
 - **The gain is found without hearing it again.** The measure keeps, for each millisecond, its energy and its true peak
   (`Heard`): 8 bytes, enough to know what any gain and any ceiling would give, the holding of the peaks included. The settings answer while
   they are dragged, 35 ms for 17 minutes of sound.
+- **How loud it is while it plays** (`Live`): over four tenths of a second, over three seconds, and since playback started, with the
+  highest true peak. The thread that mixes measures the blocks it has just made, only at normal speed, and starts again at each jump. It
+  keeps one number for each tenth of a second, so an hour of playback weighs nothing, and the tests ask that it says what the whole measure
+  says. The mixer shows it on the master, against the level asked for.
 - **What was found is in the project** (`Loudness::found`) with a print of all that makes the sound: opened again, nothing is measured
   again, and playback starts at the right level. When the sound changes, it is listened to again in the background, once nothing has moved for
   a second. What changes no sound (a title, a marker, these settings) does not start it again. It is no step of the history.
@@ -521,7 +539,7 @@ Both libraries, audio and video, keep them with the same code (`shelf`), in
 **To do.**
 - Out-of-process **CLAP** and **VST3** hosting (the VST3 SDK moved to the MIT license with
   version 3.8 in late 2025 — to be confirmed at integration time).
-- Sends, a bus that goes into another one, resampling (`rubato`), a learned noise profile ("learn from a selection").
+- Resampling (`rubato`), a learned noise profile ("learn from a selection").
 - A pitch that changes along the clip (an envelope of semitones).
 - Online sound banks in the sound effects library.
 
@@ -2525,6 +2543,9 @@ Going the other way uses the same description:
   the place within a pixel of ours, the size within four, less than one on average.
 - **What grows in CapCut says its width and its height**, with "one size for both" off, even when they are the same. With that box
   on, CapCut takes the width of each keyframe and leaves the height at 100 %: the picture is stretched.
+- **A sound in mono is turned up by 3 dB for CapCut**, and down when one of its projects is opened (`MIDDLE_DB`). It gives each side 0.707 of it,
+  as the resampler of FFmpeg that it comes with does; here, it is heard as it is. Measured on a film exported by CapCut 10.1: 3.03 dB. Premiere Pro is
+  said to do the same: not measured, so not made up for.
 - **Clips that overlap** are crossfades in those programs. When they are something else, they go to a track above.
 - **Speeds that change** are written as Final Cut Pro 7 does, by the picture shown at each point.
 - **An EDL holds one video track and two sounds**: each other track has its own list beside the first one. A file of
@@ -2960,7 +2981,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), and as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated; otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated, as version 10 when a clip is off, and as version 11 when a bus goes to another one or gets a part of something (§ 4.2); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older
@@ -3256,7 +3277,7 @@ ruler ticks, Ctrl+G), region (I, O, Backspace = 5 previous regions, Ctrl+T), eve
 trimming (numpad 7 / 9, `[` / `]`, F3 / F9), tracks (Z / X mute and solo, exclusive with Shift,
 Ctrl+Q, level and pan from the keyboard, Shift+V / Shift+P), view (Ctrl+Shift+C / W / E, heights, ²,
 mouse wheel as in Vegas), windows (Alt+3…9, Ctrl+Alt+1…5, Alt+G, Alt+D then D). The features Vegas
-has and Rustyveg does not (the envelopes of the buses on the timeline…) have no
+has and Rustyveg does not have no
 key. **Edit tools** (`tools` module: toolbar, menu, help and mouse cursors; gestures in `timeline`;
 the operations are pure functions of `edit`, tested): Vegas's Normal, Envelope, Selection and Zoom
 tools, picked from a small toolbar under the track headers, from Edit → Edit tool, or with D /

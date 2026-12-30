@@ -43,6 +43,7 @@ pub enum Has {
     Mute,
     Solo,
     Bus,
+    Sends,
     Ducking,
     Folder,
     Loudness,
@@ -666,6 +667,7 @@ impl Reader {
                 (differs(&was.muted, &now.muted), Has::Mute),
                 (differs(&was.solo, &now.solo), Has::Solo),
                 (differs(&was.bus, &now.bus), Has::Bus),
+                (differs(&sent(&was.sends), &sent(&now.sends)), Has::Sends),
                 (differs(&was.duck, &now.duck), Has::Ducking),
                 (differs(&was.folder, &now.folder), Has::Folder),
             ];
@@ -685,6 +687,8 @@ impl Reader {
                 (differs(&was.pan, &now.pan), Has::Balance),
                 (differs(&was.muted, &now.muted), Has::Mute),
                 (differs(&was.solo, &now.solo), Has::Solo),
+                (differs(&was.bus, &now.bus), Has::Bus),
+                (differs(&sent(&was.sends), &sent(&now.sends)), Has::Sends),
                 (differs(&was.duck, &now.duck), Has::Ducking),
             ];
             self.has(on, &has, |has| What::Bus { name: now.name.clone(), has });
@@ -737,6 +741,11 @@ pub fn same(a: &Project, b: &Project) -> bool {
     };
     let kept = !differs(&own(a), &own(b)) && !differs(&a.media, &b.media) && !differs(&a.media_folders, &b.media_folders);
     kept && left.len() == right.len() && left.iter().all(|s| right.iter().any(|t| s.media == t.media && !differs(s, t)))
+}
+
+/// What is sent, drawn on the timeline or not.
+fn sent(sends: &[Sent]) -> Vec<Sent> {
+    sends.iter().map(|s| Sent { show: false, ..s.clone() }).collect()
 }
 
 /// Whether two things differ: a number read back from a file may not be the very one that was

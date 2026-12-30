@@ -41,9 +41,9 @@ use rveg_audio::outline::CELL;
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::pace::Pace;
 use rveg_engine::pieces;
-use rveg_engine::{buses, sounds, streams};
+use rveg_engine::{buses as routes, sounds, streams};
 use rveg_engine::transitions::{self, Overlap, overlap_of};
-use rveg_engine::{AudioEvent, Fade, Id, Project, VideoEvent};
+use rveg_engine::{AudioEvent, Fade, Id, Project, Sent, VideoEvent};
 use rveg_video::animate::Motion;
 use rveg_video::VideoSource;
 use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
@@ -59,6 +59,8 @@ use crate::thumbs::Thumbs;
 use crate::tools::{self, Glyph, Mode, Tool};
 use crate::{icons, theme, transition_ui};
 
+mod buses;
+pub use buses::{buses_shown, envelopes_menu, show_buses};
 mod flags;
 pub(crate) mod tracks;
 mod volume;
@@ -607,6 +609,8 @@ pub struct Timeline {
     to_open: Vec<Id>,
     /// The lines of the folders, at the last frame.
     heads: Vec<tracks::Head>,
+    /// The buses on the timeline ([`buses`]).
+    buses: buses::Pane,
     /// Tracks held by their headers, and the name of a track or a folder being typed.
     held: Option<tracks::Held>,
     naming: tracks::Naming,
@@ -696,6 +700,7 @@ impl Default for Timeline {
             closed: Default::default(),
             to_open: Vec::new(),
             heads: Vec::new(),
+            buses: Default::default(),
             held: None,
             naming: None,
             view_h: 300.0,
@@ -1006,7 +1011,7 @@ impl Timeline {
     /// All the tracks taller (`factor` > 1) or shorter.
     pub fn scale_heights(&mut self, project: &Project, factor: f32) {
         self.saved_heights = None;
-        for r in self.rows(project, 0.0) {
+        for r in self.rows(project, 0.0).iter().chain(self.buses.rows()).copied().collect::<Vec<_>>() {
             self.heights.insert(r.id, (r.height * factor).clamp(MIN_TRACK_H, MAX_TRACK_H).round());
         }
     }
@@ -1018,7 +1023,7 @@ impl Timeline {
             return false;
         }
         self.saved_heights = Some(self.heights.clone());
-        for r in self.rows(project, 0.0) {
+        for r in self.rows(project, 0.0).iter().chain(self.buses.rows()).copied().collect::<Vec<_>>() {
             self.heights.insert(r.id, MIN_TRACK_H);
         }
         true
@@ -1041,6 +1046,11 @@ impl Timeline {
         }
     }
 
+    /// Whether `p` is over the tracks, or over the buses under them.
+    fn over(&self, lanes: Rect, p: Pos2) -> bool {
+        lanes.contains(p) || self.buses.holds(p) && lanes.x_range().contains(p.x)
+    }
+
     /// The tracks in sight ([`Timeline::layout`]).
     fn rows(&self, project: &Project, top: f32) -> Vec<Row> {
         self.layout(project, top).0
@@ -1054,10 +1064,14 @@ impl Timeline {
 
     /// Whether it is close enough to the playhead to take it, were nothing beneath.
     fn by_playhead(&self, st: &State, lane_left: f32, lanes: Rect, p: Pos2) -> bool {
-        st.tool == Tool::Normal && lanes.contains(p) && (p.x - self.x_of(lane_left, secs(st.cursor))).abs() <= CURSOR_GRAB
+        st.tool == Tool::Normal && self.over(lanes, p) && (p.x - self.x_of(lane_left, secs(st.cursor))).abs() <= CURSOR_GRAB
     }
 
     fn hit(&self, rt: &rveg_engine::Runtime, project: &Project, rows: &[Row], lane_left: f32, p: Pos2) -> Option<Hit> {
+        if self.buses.holds(p) {
+            let row = self.buses.row_at(p.y)?;
+            return self.env_zone(project, row, lane_left, p).map(|zone| Hit { id: row.id, kind: row.kind, zone });
+        }
         let row = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height)?;
         // Track envelopes shown: over the events.
         if let Some(zone) = self.env_zone(project, row, lane_left, p) {
@@ -1307,14 +1321,19 @@ impl Timeline {
         if st.live.as_ref().is_some_and(|l| l.track.is_none()) {
             rows_height += AUDIO_H;
         }
-        let hidden = (rows_height + BELOW_TRACKS - (full.height() - REGION_H - RULER_H - BOTTOM_H)).max(0.0);
+        let room = full.height() - REGION_H - RULER_H - BOTTOM_H;
+        let pane = self.lay_buses(st, room);
+        let hidden = (rows_height + BELOW_TRACKS - (room - pane)).max(0.0);
         let rect = if hidden > 0.0 { full.with_max_x(full.right() - TRACKS_BAR_W) } else { full };
         let lane_left = rect.left() + HEADER_W;
         self.lanes_width = (rect.right() - lane_left).max(50.0);
         let region_bar = Rect::from_min_max(pos2(lane_left, rect.top()), pos2(rect.right(), rect.top() + REGION_H));
         let ruler = Rect::from_min_max(pos2(lane_left, region_bar.bottom()), pos2(rect.right(), region_bar.bottom() + RULER_H));
-        let tracks_area = Rect::from_min_max(pos2(rect.left(), ruler.bottom()), pos2(rect.right(), rect.bottom() - BOTTOM_H));
+        let tracks_area = Rect::from_min_max(pos2(rect.left(), ruler.bottom()), pos2(rect.right(), rect.bottom() - BOTTOM_H - pane));
+        self.place_buses(Rect::from_min_max(tracks_area.left_bottom(), pos2(rect.right(), rect.bottom() - BOTTOM_H)));
         let lanes = Rect::from_min_max(pos2(lane_left, tracks_area.top()), tracks_area.max);
+        // Down to the foot of the buses.
+        let deep = lanes.with_max_y(rect.bottom() - BOTTOM_H);
         let rate = st.doc.project.settings.frame_rate;
 
         // ---- Wheel ------------------------------------------------------------------------
@@ -1342,9 +1361,11 @@ impl Timeline {
                             let step = if modifiers.alt { frame } else { (5.0 * self.pixel()).max(frame) };
                             st.set_cursor(snap_to_frame(Time::from_seconds((secs(st.cursor) + step * notches).max(0.0)), rate));
                         }
+                    } else if (ctrl || hover.x < lane_left) && self.buses.holds(hover) {
+                        self.buses.wheel(d * TRACKS_NOTCH);
                     } else if ctrl || hover.x < lane_left || hover.x > rect.right() {
                         self.scroll_y -= d * TRACKS_NOTCH;
-                    } else if modifiers.shift || hover.y > tracks_area.bottom() {
+                    } else if modifiers.shift || hover.y > deep.bottom() {
                         self.scroll -= d as f64 * 80.0 / self.px_per_sec as f64;
                     } else {
                         let around = self.t_of(lane_left, hover.x);
@@ -1419,7 +1440,7 @@ impl Timeline {
         painter.rect_filled(Rect::from_min_max(pos2(lane_left - 1.0, rect.top()), pos2(lane_left, rect.bottom())), 0.0, theme::BG);
 
         // ---- Events -------------------------------------------------------------------------
-        let hover_hit = resp.hover_pos().filter(|p| lanes.contains(*p)).and_then(|p| self.hit(&st.rt, &st.doc.project, &rows, lane_left, p));
+        let hover_hit = resp.hover_pos().filter(|p| self.over(lanes, *p)).and_then(|p| self.hit(&st.rt, &st.doc.project, &rows, lane_left, p));
         // The playhead under the mouse comes before the event beneath it: then only it lights up.
         let modifiers = ui.input(|i| i.modifiers);
         let playhead_hover = matches!(self.drag, Drag::None) && resp.hover_pos().is_some_and(|p| self.on_playhead(st, lane_left, lanes, p, hover_hit.map(|h| h.zone), modifiers));
@@ -1458,11 +1479,13 @@ impl Timeline {
             self.paint_beat_lines(&lane_painter, &st.doc.project, lane_left, lanes);
         }
 
+        self.show_buses(ui, st, &painter, lane_left, shown_hit);
+
         // ---- Render region, ruler, markers, cursor -------------------------------------------
         let pointer = resp.hover_pos();
         self.paint_ruler(&painter, ruler, rate);
-        self.paint_flags(&painter, st, ruler, lanes, pointer);
-        self.paint_region(&painter, st, lane_left, region_bar, Rect::from_min_max(ruler.min, lanes.max), pointer);
+        self.paint_flags(&painter, st, ruler, deep, pointer);
+        self.paint_region(&painter, st, lane_left, region_bar, Rect::from_min_max(ruler.min, deep.max), pointer);
         let cx = self.x_of(lane_left, secs(st.cursor));
         // Playhead highlighted when the mouse can grab it: in the ruler, or anywhere along it over
         // the tracks, events included (see `playhead_first`).
@@ -1475,7 +1498,7 @@ impl Timeline {
                 drag => matches!(drag, Drag::Trim { .. } | Drag::SlipTrim { .. } | Drag::Fade { .. }),
             };
             let behind = edge && pointer.is_some_and(|p| self.by_playhead(st, lane_left, lanes, p));
-            theme::playhead(&painter, cx, (ruler.top()..=tracks_area.bottom()).into(), hot, behind.then_some(lanes.top()));
+            theme::playhead(&painter, cx, (ruler.top()..=deep.bottom()).into(), hot, behind.then_some(lanes.top()));
         }
         if grab {
             ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
@@ -1577,6 +1600,7 @@ impl Timeline {
                 let list = if let Payload::Media(list) = &*payload { list.as_slice() } else { &[] };
                 let pieces: Vec<pieces::Piece> = list.iter().map(|(_, piece)| *piece).collect();
                 match self.onto_with(st, p, keys, list) {
+                    _ if self.buses.holds(p) => self.drop_on_bus(st, p, &payload),
                     Some(Onto::Place(slot)) => drop(crate::spots_ui::replace(st, slot.clips[0], &pieces)),
                     Some(Onto::Take(id)) => crate::takes_ui::add(st, id, &pieces),
                     None => self.drop_payload(st, &rows, lane_left, p, snapping, &payload),
@@ -1660,7 +1684,7 @@ impl Timeline {
                     let (volume, v) = (format!("{:+.1}", t.volume_db.value_at(st.cursor)), t.pan.value_at(st.cursor));
                     let centered = v.abs() < 0.005;
                     // The bus it goes to takes the room of the words.
-                    match (buses::of(&st.doc.project.buses, t).is_some(), centered) {
+                    match (routes::of(&st.doc.project.buses, t).is_some(), centered) {
                         (true, true) => tr!("{volume} dB", volume = volume),
                         (true, false) => tr!("{volume} dB   {pan}", volume = volume, pan = crate::mixer::balance_text(v)),
                         _ => tr!("{volume} dB   pan {pan}", volume = volume, pan = if centered { tr!("center").to_owned() } else { crate::mixer::balance_text(v) }),
@@ -1679,7 +1703,7 @@ impl Timeline {
                     end += 18.0;
                 }
                 // The bus it goes to, at the end of the line, in the room that is left.
-                let to = (row.kind == Kind::Audio).then(|| buses::of(&st.doc.project.buses, &st.doc.project.audio_tracks[row.track])).flatten();
+                let to = (row.kind == Kind::Audio).then(|| routes::of(&st.doc.project.buses, &st.doc.project.audio_tracks[row.track])).flatten();
                 if let Some(b) = to {
                     let left = end + 10.0;
                     let text = theme::cut(painter, &icons::with(icons::ARROW_RIGHT, &b.name), theme::font(theme::SMALL), theme::BUS, r.right() - 6.0 - left);
@@ -1785,7 +1809,6 @@ impl Timeline {
             } else if hresp.clicked() {
                 self.click_header(st, rows, row, ui.input(|i| i.modifiers));
             }
-            let shown = env_shown(&st.doc.project, row.kind, row.id);
             let mut env_toggle: Option<(TrackEnv, bool)> = None;
             // Video track: the pan of its sound is set on its linked audio tracks.
             let linked = if row.kind == Kind::Video { linked_audio_tracks(&st.doc.project, &video_track_groups(&st.doc.project, row.track)) } else { Vec::new() };
@@ -1793,13 +1816,7 @@ impl Timeline {
             let mut linked_toggle = false;
             hresp.context_menu(|ui| {
                 // The track's envelopes (drawn on the timeline).
-                for &env in TrackEnv::of(row.kind) {
-                    let mut on = shown.contains(&env);
-                    if ui.checkbox(&mut on, env.menu_label()).clicked() {
-                        env_toggle = Some((env, on));
-                        ui.close();
-                    }
-                }
+                env_toggle = env_entries(ui, &st.doc.project, row.kind, row.id);
                 if !linked.is_empty() {
                     let mut on = linked_on;
                     if ui.checkbox(&mut on, crate::theme::entry(tr!("Pan of the video's audio\tP"))).on_hover_text(tr!("Shown on the audio track that carries this video's audio")).clicked() {
@@ -1959,7 +1976,7 @@ impl Timeline {
                 }
                 Kind::Audio => {
                     let t = &project.audio_tracks[row.track];
-                    let muted = t.muted || buses::of(&project.buses, t).is_some_and(|b| b.muted);
+                    let muted = t.muted || routes::path(&project.buses, t.bus).any(|b| b.muted);
                     (!heard(t)).then_some(if muted { tr!("Muted") } else { tr!("Not soloed") })
                 }
             };
@@ -2265,7 +2282,7 @@ impl Timeline {
                         if let Some(fx) = fx_icon {
                             icon_fx(painter, fx, !e.fx.is_empty(), zone_of(e.id) == Some(Zone::FxIcon));
                         }
-                        self.paint_lowered(painter, row, e, (x0, x1), &lowered);
+                        self.paint_lowered(painter, row, lane_left, e, (x0, x1), &lowered);
                         self.paint_spoken(painter, r, lane_left, st.ducking.lowered.spoken(row.id));
                         self.paint_volume(painter, row, e, (x0, x1), sel, zone_of(e.id));
                         outline_clip(painter, r, st, e.id, sel);
@@ -2717,7 +2734,7 @@ impl Timeline {
         });
         let mut tool_cursor: Option<(Glyph, Option<Glyph>)> = None;
         let near_playhead = resp.hover_pos().is_some_and(|p| (p.x - self.x_of(lane_left, secs(st.cursor))).abs() <= CURSOR_GRAB);
-        if grabbed.is_none() && matches!(self.drag, Drag::None) && resp.hover_pos().is_some_and(|p| lanes.contains(p)) {
+        if grabbed.is_none() && matches!(self.drag, Drag::None) && resp.hover_pos().is_some_and(|p| self.over(lanes, p)) {
             tool_cursor = match st.tool {
                 Tool::Normal => (st.mode != Mode::Normal && !near_playhead).then_some((Glyph::Arrow, Some(st.mode.glyph()))),
                 Tool::Envelope => Some((Glyph::Arrow, Some(Glyph::Envelope))),
@@ -2770,7 +2787,7 @@ impl Timeline {
                 (Zone::EnvKey(env, i), Drag::None) => {
                     ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
                     if let Some(k) = track_env(&st.doc.project, h.kind, h.id, env).and_then(|e| e.keys().get(i)) {
-                        resp.clone().on_hover_text_at_pointer(format!("{} {} · {}\n{}", env.name(), env.text(k.value), rate.timecode(k.time), tr!("Drag: move · right-click: curve, delete")));
+                        resp.clone().on_hover_text_at_pointer(format!("{} {} · {}\n{}", env.called(&st.doc.project), env.text(k.value), rate.timecode(k.time), tr!("Drag: move · right-click: curve, delete")));
                     }
                 }
                 (Zone::EnvLine(env), Drag::None) => {
@@ -2779,7 +2796,7 @@ impl Timeline {
                     if let Some(v) = v {
                         let several = env == TrackEnv::Clip && track_env(&st.doc.project, h.kind, h.id, env).is_some_and(|e| e.keys().len() > 1);
                         let how = if several { tr!("Drag: this part, up / down (Ctrl: all of it) · double-click: add point") } else { tr!("Drag: up / down · double-click: add point") };
-                        resp.clone().on_hover_text_at_pointer(format!("{} {}\n{how}", env.name(), env.text(v)));
+                        resp.clone().on_hover_text_at_pointer(format!("{} {}\n{how}", env.called(&st.doc.project), env.text(v)));
                     }
                 }
                 (Zone::Transition | Zone::TransitionEnd { .. }, Drag::None) => {
@@ -2849,10 +2866,10 @@ impl Timeline {
                     }
                 } else if ruler.contains(p) || region_bar.contains(p) {
                     st.set_cursor(snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), rate));
-                } else if lanes.contains(p) && st.tool == Tool::Zoom {
+                } else if self.over(lanes, p) && st.tool == Tool::Zoom {
                     // Zoom tool: a click zooms in around it (Alt: out).
                     self.zoom(if modifiers.alt { 0.5 } else { 2.0 }, Some(self.t_of(lane_left, p.x)));
-                } else if lanes.contains(p) {
+                } else if self.over(lanes, p) {
                     let mut icon = false;
                     let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
                     let ctrl = modifiers.ctrl || modifiers.command;
@@ -2940,6 +2957,8 @@ impl Timeline {
                             st.selected_track = None;
                             st.selected_media = None;
                         }
+                        // A bus: chosen, as with its header.
+                        None if self.buses.holds(p) => self.buses.row_at(p.y).into_iter().for_each(|r| buses::choose(st, r.id)),
                         None => {
                             st.selection.clear();
                             st.transitions.ids.clear();
@@ -2959,7 +2978,7 @@ impl Timeline {
             if st.region.take().is_some() {
                 st.status = tr!("Render region removed").into();
             }
-        } else if let Some(h) = resp.interact_pointer_pos().filter(|_| resp.double_clicked()).and_then(|p| self.heads.iter().find(|h| p.y >= h.top && p.y < h.top + tracks::HEAD_H).copied()) {
+        } else if let Some(h) = resp.interact_pointer_pos().filter(|p| resp.double_clicked() && !self.buses.holds(*p)).and_then(|p| self.heads.iter().find(|h| p.y >= h.top && p.y < h.top + tracks::HEAD_H).copied()) {
             self.answer(st, tracks::Asked::Close(vec![h.folder], !h.closed));
         } else if resp.double_clicked() && st.tool != Tool::Zoom {
             let pointer = resp.interact_pointer_pos();
@@ -3026,7 +3045,7 @@ impl Timeline {
         if !matches!(self.drag, Drag::Rect { .. }) && !resp.secondary_clicked() && !ui.input(|i| i.pointer.secondary_down()) {
             self.menu_blocked = false;
         }
-        let zoom_out = st.tool == Tool::Zoom && resp.secondary_clicked() && resp.interact_pointer_pos().is_some_and(|p| lanes.contains(p));
+        let zoom_out = st.tool == Tool::Zoom && resp.secondary_clicked() && resp.interact_pointer_pos().is_some_and(|p| self.over(lanes, p));
         if let Some(p) = resp.interact_pointer_pos().filter(|_| zoom_out) {
             self.zoom(0.5, Some(self.t_of(lane_left, p.x)));
         }
@@ -3068,6 +3087,7 @@ impl Timeline {
                 self.context_fade = Some(FadeSpot::Cross { outgoing: o.outgoing, incoming: o.incoming, kind: Kind::Video, length: o.length() });
             }
             self.context = hit.map(|h| h.id);
+            self.buses.menu = resp.interact_pointer_pos().filter(|p| self.context_env.is_none() && self.buses.holds(*p)).and_then(|p| self.buses.row_at(p.y)).map(|r| r.id);
             if let Some(FadeSpot::Cross { incoming, kind: Kind::Video, .. }) = self.context_fade {
                 // The menu is about the transition, and those picked with it.
                 if !st.transitions.ids.contains(&incoming) {
@@ -3096,6 +3116,7 @@ impl Timeline {
             _ if context_ruler == Some(true) => crate::markers_ui::menu(ui, st, crate::markers_ui::Place::Ruler),
             _ if context_ruler == Some(false) => flags::ruler_menu(ui, st, context_time),
             _ if context_env.is_some() => env_menu(ui, st, context_env.expect("envelope")),
+            _ if self.buses.menu.is_some() => self.bus_menu(ui, st, self.buses.menu.expect("a bus")),
             _ if context_speed.is_some() => velocity_line_menu(ui, st, context_speed.expect("velocity line")),
             (_, Some((id, index)), _) => velocity_key_menu(ui, st, id, index, &mut self.vel_entry),
             (_, None, Some(spot)) => fade_menu(ui, st, spot),
@@ -3165,7 +3186,7 @@ impl Timeline {
                     };
                 } else if ruler.contains(p) {
                     self.drag = Drag::Scrub;
-                } else if lanes.contains(p) && st.tool != Tool::Normal {
+                } else if self.over(lanes, p) && st.tool != Tool::Normal {
                     self.drag = if modifiers.shift && (modifiers.ctrl || modifiers.command) {
                         Drag::Region { anchor: self.region_time(st, t, st.snapping) }
                     } else {
@@ -3182,7 +3203,7 @@ impl Timeline {
                         Zone::EnvLine(env) => Drag::EnvLine { kind: h.kind, track: h.id, env, t0: t, y0: p.y },
                         _ => Drag::None,
                     };
-                } else if lanes.contains(p) && modifiers.shift && (modifiers.ctrl || modifiers.command) {
+                } else if self.over(lanes, p) && modifiers.shift && (modifiers.ctrl || modifiers.command) {
                     // Ctrl + Shift + drag, even on an event: region (time selection).
                     self.drag = Drag::Region { anchor: self.region_time(st, t, st.snapping) };
                 } else if let Some((h, overlap)) = self
@@ -3239,7 +3260,7 @@ impl Timeline {
                         Zone::Motion { index, out } => Drag::Motion { id: h.id, index, out },
                         Zone::Transition | Zone::TransitionEnd { .. } => Drag::None,
                     };
-                } else if lanes.contains(p) {
+                } else if self.over(lanes, p) {
                     // In the empty space of the tracks: draw the render region (like Vegas's time
                     // selection).
                     self.drag = Drag::Region { anchor: self.region_time(st, t, snapping) };
@@ -3533,7 +3554,7 @@ impl Timeline {
                         }
                     }
                     for (kind, track, env, indices) in &groups {
-                        let (Some(row), env) = (env_row(&base, rows, *env, *track), *env) else { continue };
+                        let (Some(row), env) = (self.env_row(&base, rows, *env, *track), *env) else { continue };
                         let (top, bottom) = env_band(&row);
                         let (df, near) = ((p.y - y0) / (bottom - top), self.pull.y / (bottom - top));
                         if let Some(e) = track_env_mut(&mut project, *kind, *track, env) {
@@ -3610,7 +3631,7 @@ impl Timeline {
                     let (kind, track, env, index) = (*kind, *track, *env, *index);
                     let base = st.doc.baseline().clone();
                     let mut project = base.clone();
-                    let (row, origin) = (env_row(&base, rows, env, track), env_origin(&base, env, track));
+                    let (row, origin) = (self.env_row(&base, rows, env, track), env_origin(&base, env, track));
                     // The points of a clip stay on it.
                     let end = if env == TrackEnv::Clip { edit::audio_event(&base, track).map(|e| e.length) } else { None };
                     if let (Some(row), Some(e)) = (row, track_env_mut(&mut project, kind, track, env)) {
@@ -3632,7 +3653,7 @@ impl Timeline {
                             }
                             let v = env.moved(keys[index].value, down / (bottom - top), self.pull.y / (bottom - top));
                             e.move_key(index, t, v);
-                            drag_tip(ui, p, format!("{} {}  ·  {}", env.name(), env.text(v), paced_text(rate, pace, t)), env.color());
+                            drag_tip(ui, p, format!("{} {}  ·  {}", env.called(&base), env.text(v), paced_text(rate, pace, t)), env.color());
                         }
                     }
                     st.set_live_project(project);
@@ -3645,8 +3666,9 @@ impl Timeline {
                 }
                 Drag::EnvLine { kind, track, env, t0, y0 } => {
                     let (kind, track, env, t0, y0) = (*kind, *track, *env, *t0, *y0);
-                    let mut project = st.doc.baseline().clone();
-                    let row = rows.iter().find(|r| r.id == track).copied();
+                    let base = st.doc.baseline().clone();
+                    let mut project = base.clone();
+                    let row = self.env_row(&base, rows, env, track);
                     if let (Some(row), Some(e)) = (row, track_env_mut(&mut project, kind, track, env)) {
                         let (top, bottom) = env_band(&row);
                         // The two points that frame the grabbed segment rise or fall
@@ -3664,7 +3686,7 @@ impl Timeline {
                             shown.get_or_insert(v);
                         }
                         if let Some(v) = shown {
-                            drag_tip(ui, p, format!("{} {}", env.name(), env.text(v)), env.color());
+                            drag_tip(ui, p, format!("{} {}", env.called(&base), env.text(v)), env.color());
                         }
                     }
                     st.set_live_project(project);
@@ -3784,7 +3806,7 @@ impl Timeline {
         if ruler.contains(p) {
             return Some(Taken::Point);
         }
-        if !lanes.contains(p) {
+        if !self.over(lanes, p) {
             return None;
         }
         let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
@@ -3911,7 +3933,8 @@ impl Timeline {
         let (events, points) = (events.clone(), points.clone());
         let Some(p) = pos else { return };
         self.autoscroll(ui, lanes, p);
-        if axis != Axis::Time {
+        // From the buses, which stay where they are, the tracks have no reason to move.
+        if axis != Axis::Time && y0 - self.scroll_y < lanes.bottom() {
             self.autoscroll_tracks(ui, lanes, p);
         }
         // What it covers: a time range (s) and a height on the screen.
@@ -3919,12 +3942,14 @@ impl Timeline {
         let (ta, tb) = if axis == Axis::Tracks { (f64::NEG_INFINITY, f64::INFINITY) } else { (t0.min(t1), t0.max(t1)) };
         let y_start = y0 - self.scroll_y;
         let (ya, yb) = if axis == Axis::Time { (f32::NEG_INFINITY, f32::INFINITY) } else { (y_start.min(p.y), y_start.max(p.y)) };
-        let covered: Vec<Row> = rows.iter().filter(|r| r.top < yb && r.top + r.height > ya).copied().collect();
+        let seen = yb.min(lanes.bottom());
+        let covered: Vec<Row> = rows.iter().filter(|r| r.top < seen && r.top + r.height > ya).copied().collect();
+        let deep = self.buses.foot(lanes);
         let area = Rect::from_min_max(
             pos2(if axis == Axis::Tracks { lanes.left() } else { self.x_of(lane_left, ta) }, ya.max(lanes.top() - 2.0)),
-            pos2(if axis == Axis::Tracks { lanes.right() } else { self.x_of(lane_left, tb) }, yb.min(lanes.bottom() + 2.0)),
+            pos2(if axis == Axis::Tracks { lanes.right() } else { self.x_of(lane_left, tb) }, yb.min(deep.bottom() + 2.0)),
         );
-        let painter = ui.painter().with_clip_rect(lanes);
+        let painter = ui.painter().with_clip_rect(deep);
         let color = sweep.color();
         painter.rect_filled(area, 0.0, color.gamma_multiply(0.12));
         let corners = [area.left_top(), area.right_top(), area.right_bottom(), area.left_bottom(), area.left_top()];
@@ -3954,9 +3979,10 @@ impl Timeline {
             }
             Sweep::Envelope => {
                 let mut selection = if add { points } else { Vec::new() };
-                for r in covered.iter().filter(|_| self.show_envs) {
+                let under = self.buses.rows().iter().filter(|r| r.top < yb && r.top + r.height > ya);
+                for r in covered.iter().chain(under).filter(|_| self.show_envs) {
                     let (top, bottom) = env_band(r);
-                    for (id, env) in envs_on(&st.doc.project, r.kind, r.track) {
+                    for (id, env) in envs_on(&st.doc.project, r.kind, r.id) {
                         let Some(e) = track_env(&st.doc.project, r.kind, id, env) else { continue };
                         let origin = env_origin(&st.doc.project, env, id);
                         for (index, k) in e.keys().iter().enumerate() {
@@ -4024,9 +4050,9 @@ impl Timeline {
     pub fn select_all_env_points(&mut self, st: &mut State) {
         let p = &st.doc.project;
         self.env_sel.clear();
-        let tracks = (0..p.video_tracks.len()).map(|t| (Kind::Video, t)).chain((0..p.audio_tracks.len()).map(|t| (Kind::Audio, t)));
-        for (kind, index) in tracks.filter(|_| self.show_envs) {
-            for (track, env) in envs_on(p, kind, index) {
+        let tracks = p.video_tracks.iter().map(|t| (Kind::Video, t.id)).chain(p.audio_tracks.iter().map(|t| (Kind::Audio, t.id)));
+        for (kind, id) in tracks.chain(self.buses.rows().iter().map(|r| (r.kind, r.id))).filter(|_| self.show_envs) {
+            for (track, env) in envs_on(p, kind, id) {
                 let n = track_env(p, kind, track, env).map_or(0, |e| e.keys().len());
                 self.env_sel.extend((0..n).map(|index| EnvPoint { kind, track, env, index }));
             }
@@ -4395,6 +4421,10 @@ fn shape_by_hand(ui: &mut egui::Ui, st: &mut State, id: Id, what: What) {
         FxTarget::AudioEvent(id)
     } else if p.video_tracks.iter().any(|t| t.id == id) {
         FxTarget::VideoTrack(id)
+    } else if id == buses::MASTER {
+        FxTarget::Master
+    } else if p.bus(id).is_some() {
+        FxTarget::Bus(id)
     } else {
         FxTarget::AudioTrack(id)
     };
@@ -4950,12 +4980,13 @@ fn icon_fx(painter: &egui::Painter, r: Rect, on: bool, hot: bool) {
 
 // ---- Track envelopes -------------------------------------------------------------------------
 
-/// Envelope drawn on the timeline: volume and pan of a track (audio), opacity (video), and the
-/// volume of a sound clip, which stands for the track wherever one is asked for.
+/// Envelope drawn on the timeline: volume and pan of a track (audio) or of a bus, what it sends to a bus,
+/// opacity (video), and the volume of a sound clip, which stands for the track wherever one is asked for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum TrackEnv {
     Volume,
     Pan,
+    Send(Id),
     Opacity,
     Clip,
 }
@@ -4975,8 +5006,17 @@ impl TrackEnv {
         tr(match self {
             TrackEnv::Volume | TrackEnv::Clip => n_("Volume"),
             TrackEnv::Pan => n_("Pan"),
+            TrackEnv::Send(_) => n_("Part sent"),
             TrackEnv::Opacity => n_("Opacity"),
         })
+    }
+
+    /// Its name, with that of the bus that gets what is sent.
+    fn called(self, p: &Project) -> String {
+        match self {
+            TrackEnv::Send(to) => tr!("Part to “{name}”", name = p.bus(to).map_or("", |b| b.name.as_str())),
+            _ => self.name().to_owned(),
+        }
     }
 
     /// History label (saved in English: translate it with `tr` where it is shown).
@@ -4984,6 +5024,7 @@ impl TrackEnv {
         match self {
             TrackEnv::Volume => n_("Volume envelope"),
             TrackEnv::Pan => n_("Pan envelope"),
+            TrackEnv::Send(_) => n_("Level of a send"),
             TrackEnv::Opacity => n_("Opacity envelope"),
             TrackEnv::Clip => n_("Clip volume"),
         }
@@ -4993,6 +5034,7 @@ impl TrackEnv {
         tr(match self {
             TrackEnv::Volume | TrackEnv::Clip => n_("Volume envelope\tV"),
             TrackEnv::Pan => n_("Pan envelope\tP"),
+            TrackEnv::Send(_) => n_("Part sent"),
             TrackEnv::Opacity => n_("Opacity envelope\tV"),
         })
     }
@@ -5001,6 +5043,7 @@ impl TrackEnv {
         match self {
             TrackEnv::Volume | TrackEnv::Opacity => Color32::from_rgb(90, 170, 255),
             TrackEnv::Pan => Color32::from_rgb(255, 130, 90),
+            TrackEnv::Send(_) => Color32::from_rgb(110, 214, 160),
             TrackEnv::Clip => volume::COLOR,
         }
     }
@@ -5010,13 +5053,14 @@ impl TrackEnv {
         match self {
             TrackEnv::Volume | TrackEnv::Clip => What::Volume,
             TrackEnv::Pan => What::Pan,
+            TrackEnv::Send(to) => What::Send(to),
             TrackEnv::Opacity => What::Opacity,
         }
     }
 
     fn default_value(self) -> f32 {
         match self {
-            TrackEnv::Volume | TrackEnv::Pan | TrackEnv::Clip => 0.0,
+            TrackEnv::Volume | TrackEnv::Pan | TrackEnv::Send(_) | TrackEnv::Clip => 0.0,
             TrackEnv::Opacity => 1.0,
         }
     }
@@ -5025,7 +5069,7 @@ impl TrackEnv {
     /// mixer's faders; pan: left at the top, like Vegas.
     fn frac(self, v: f32) -> f32 {
         match self {
-            TrackEnv::Volume | TrackEnv::Clip => crate::mixer::pos_of(v),
+            TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip => crate::mixer::pos_of(v),
             TrackEnv::Pan => 1.0 - (v.clamp(-1.0, 1.0) + 1.0) / 2.0,
             TrackEnv::Opacity => v.clamp(0.0, 1.0),
         }
@@ -5042,7 +5086,7 @@ impl TrackEnv {
         let f = f.clamp(0.0, 1.0);
         let caught = |v: f32| (self.frac(v) - f).abs() <= near;
         match self {
-            TrackEnv::Volume | TrackEnv::Clip => {
+            TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip => {
                 if f <= 0.005 {
                     return SILENCE_DB;
                 }
@@ -5067,8 +5111,8 @@ impl TrackEnv {
 
     fn text(self, v: f32) -> String {
         match self {
-            TrackEnv::Volume | TrackEnv::Clip if v <= -60.0 => "−∞ dB".to_owned(),
-            TrackEnv::Volume | TrackEnv::Clip => format!("{v:+.1} dB").replace('-', "−"),
+            TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip if v <= -60.0 => "−∞ dB".to_owned(),
+            TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip => format!("{v:+.1} dB").replace('-', "−"),
             TrackEnv::Pan if v.abs() < 0.005 => tr!("center").to_owned(),
             TrackEnv::Pan if v < 0.0 => tr!("{value}% left", value = format!("{:.0}", -v * 100.0)),
             TrackEnv::Pan => tr!("{value}% right", value = format!("{:.0}", v * 100.0)),
@@ -5088,8 +5132,11 @@ struct EnvContext {
 }
 
 /// Vertical band of the track envelopes: below the events' title bar (which stays free
-/// for moving them and for their icons) down to the bottom of the track.
+/// for moving them and for their icons) down to the bottom of the track. All the row of a bus.
 fn env_band(row: &Row) -> (f32, f32) {
+    if row.is_bus() {
+        return (row.top + 5.0, row.top + row.height - 6.0);
+    }
     (row.top + STRIP_H + 4.0, row.top + row.height - 6.0)
 }
 
@@ -5100,8 +5147,10 @@ fn env_y(env: TrackEnv, v: f32, top: f32, bottom: f32) -> f32 {
 fn track_env(p: &Project, kind: Kind, track: Id, env: TrackEnv) -> Option<&Envelope<f32>> {
     match (kind, env) {
         (Kind::Video, TrackEnv::Opacity) => p.video_tracks.iter().find(|t| t.id == track).map(|t| &t.opacity),
-        (Kind::Audio, TrackEnv::Volume) => p.audio_tracks.iter().find(|t| t.id == track).map(|t| &t.volume_db),
-        (Kind::Audio, TrackEnv::Pan) => p.audio_tracks.iter().find(|t| t.id == track).map(|t| &t.pan),
+        (Kind::Audio, TrackEnv::Volume) if track == buses::MASTER => Some(&p.master_volume_db),
+        (Kind::Audio, TrackEnv::Volume) => p.audio_tracks.iter().find(|t| t.id == track).map(|t| &t.volume_db).or_else(|| p.bus(track).map(|b| &b.volume_db)),
+        (Kind::Audio, TrackEnv::Pan) => p.audio_tracks.iter().find(|t| t.id == track).map(|t| &t.pan).or_else(|| p.bus(track).map(|b| &b.pan)),
+        (Kind::Audio, TrackEnv::Send(to)) => crate::buses_ui::sent(p, track, to).map(|s| &s.level_db),
         (Kind::Audio, TrackEnv::Clip) => edit::audio_event(p, track)?.volume.as_ref(),
         _ => None,
     }
@@ -5110,8 +5159,15 @@ fn track_env(p: &Project, kind: Kind, track: Id, env: TrackEnv) -> Option<&Envel
 fn track_env_mut(p: &mut Project, kind: Kind, track: Id, env: TrackEnv) -> Option<&mut Envelope<f32>> {
     match (kind, env) {
         (Kind::Video, TrackEnv::Opacity) => p.video_tracks.iter_mut().find(|t| t.id == track).map(|t| &mut t.opacity),
-        (Kind::Audio, TrackEnv::Volume) => p.audio_tracks.iter_mut().find(|t| t.id == track).map(|t| &mut t.volume_db),
-        (Kind::Audio, TrackEnv::Pan) => p.audio_tracks.iter_mut().find(|t| t.id == track).map(|t| &mut t.pan),
+        (Kind::Audio, TrackEnv::Volume) if track == buses::MASTER => Some(&mut p.master_volume_db),
+        (Kind::Audio, TrackEnv::Volume | TrackEnv::Pan) => {
+            let (volume, pan) = match p.audio_tracks.iter_mut().find(|t| t.id == track) {
+                Some(t) => (&mut t.volume_db, &mut t.pan),
+                None => p.buses.iter_mut().find(|b| b.id == track).map(|b| (&mut b.volume_db, &mut b.pan))?,
+            };
+            Some(if env == TrackEnv::Pan { pan } else { volume })
+        }
+        (Kind::Audio, TrackEnv::Send(to)) => crate::buses_ui::sent_mut(p, track, to).map(|s| &mut s.level_db),
         (Kind::Audio, TrackEnv::Clip) => edit::audio_event_mut(p, track).map(AudioEvent::volume_mut),
         _ => None,
     }
@@ -5128,12 +5184,6 @@ fn env_value(p: &Project, kind: Kind, track: Id, env: TrackEnv, t: Time) -> Opti
 /// Where the time of an envelope starts: at its clip, else with the project.
 fn env_origin(p: &Project, env: TrackEnv, track: Id) -> Time {
     if env == TrackEnv::Clip { edit::audio_event(p, track).map_or(Time::ZERO, |e| e.start) } else { Time::ZERO }
-}
-
-/// The row an envelope is drawn on.
-fn env_row(p: &Project, rows: &[Row], env: TrackEnv, track: Id) -> Option<Row> {
-    let track = if env == TrackEnv::Clip { edit::locate(p, track).map(|l| track_id(p, l.kind, l.track))? } else { track };
-    rows.iter().find(|r| r.id == track).copied()
 }
 
 fn track_id(p: &Project, kind: Kind, track: usize) -> Id {
@@ -5155,28 +5205,30 @@ fn outline_clip(painter: &egui::Painter, r: Rect, st: &State, id: Id, sel: bool)
     painter.rect_stroke(r, 3.0, line, StrokeKind::Inside);
 }
 
-/// The envelopes with points drawn on the track `index`: its own, then those of its clips.
-fn envs_on(p: &Project, kind: Kind, index: usize) -> Vec<(Id, TrackEnv)> {
-    let id = track_id(p, kind, index);
+/// The envelopes with points drawn on the track or the bus `id`: its own, then those of its clips.
+fn envs_on(p: &Project, kind: Kind, id: Id) -> Vec<(Id, TrackEnv)> {
     let own = env_shown(p, kind, id).into_iter().map(|env| (id, env));
-    let clips = if kind == Kind::Audio { &p.audio_tracks[index].events[..] } else { &[] };
+    let clips = p.audio_tracks.iter().find(|t| t.id == id).map_or(&[][..], |t| &t.events);
     own.chain(clips.iter().filter(|e| e.volume.is_some()).map(|e| (e.id, TrackEnv::Clip))).collect()
 }
 
-/// Envelopes shown on a track.
+/// Envelopes shown on a track or a bus.
 fn env_shown(p: &Project, kind: Kind, track: Id) -> Vec<TrackEnv> {
     match kind {
         Kind::Video => p.video_tracks.iter().find(|t| t.id == track).filter(|t| t.show_opacity).map(|_| vec![TrackEnv::Opacity]).unwrap_or_default(),
-        Kind::Audio => p.audio_tracks.iter().find(|t| t.id == track).map_or(Vec::new(), |t| {
-            let mut v = Vec::new();
-            if t.show_volume {
-                v.push(TrackEnv::Volume);
+        Kind::Audio => {
+            let list = |volume: bool, pan: bool, sends: &[Sent]| -> Vec<TrackEnv> {
+                let own = [(volume, TrackEnv::Volume), (pan, TrackEnv::Pan)].into_iter().filter(|e| e.0).map(|e| e.1);
+                own.chain(sends.iter().filter(|s| s.show).map(|s| TrackEnv::Send(s.to))).collect()
+            };
+            if let Some(t) = p.audio_tracks.iter().find(|t| t.id == track) {
+                list(t.show_volume, t.show_pan, &t.sends)
+            } else if let Some(b) = p.bus(track) {
+                list(b.show_volume, b.show_pan, &b.sends)
+            } else {
+                list(track == buses::MASTER && p.show_master, false, &[])
             }
-            if t.show_pan {
-                v.push(TrackEnv::Pan);
-            }
-            v
-        }),
+        }
     }
 }
 
@@ -5187,21 +5239,42 @@ fn set_env_shown(st: &mut State, kind: Kind, track: Id, env: TrackEnv, on: bool)
 
 /// Same for several tracks of the same type, in a single history step.
 fn set_envs_shown(st: &mut State, kind: Kind, tracks: &[Id], env: TrackEnv, on: bool) {
-    st.doc.edit(if on { n_("Show envelope") } else { n_("Hide envelope") }, |p| match kind {
-        Kind::Video => {
-            for t in p.video_tracks.iter_mut().filter(|t| tracks.contains(&t.id)) {
-                t.show_opacity = on;
+    // That of a bus is seen.
+    st.hide_buses &= !(on && tracks.iter().any(|id| *id == buses::MASTER || st.doc.project.bus(*id).is_some()));
+    st.doc.edit(if on { n_("Show envelope") } else { n_("Hide envelope") }, |p| tracks.iter().for_each(|id| show_env(p, kind, *id, env, on)));
+}
+
+/// An envelope of a track or of a bus is drawn, or no longer is.
+fn show_env(p: &mut Project, kind: Kind, id: Id, env: TrackEnv, on: bool) {
+    match (kind, env) {
+        (Kind::Video, _) => p.video_tracks.iter_mut().filter(|t| t.id == id).for_each(|t| t.show_opacity = on),
+        (_, TrackEnv::Send(to)) => crate::buses_ui::sent_mut(p, id, to).into_iter().for_each(|s| s.show = on),
+        (_, TrackEnv::Volume) if id == buses::MASTER => p.show_master = on,
+        _ => {
+            let tracks = p.audio_tracks.iter_mut().filter(|t| t.id == id).map(|t| (&mut t.show_volume, &mut t.show_pan));
+            for (volume, pan) in tracks.chain(p.buses.iter_mut().filter(|b| b.id == id).map(|b| (&mut b.show_volume, &mut b.show_pan))) {
+                *(if env == TrackEnv::Pan { pan } else { volume }) = on;
             }
         }
-        Kind::Audio => {
-            for t in p.audio_tracks.iter_mut().filter(|t| tracks.contains(&t.id)) {
-                match env {
-                    TrackEnv::Pan => t.show_pan = on,
-                    _ => t.show_volume = on,
-                }
-            }
+    }
+}
+
+/// The lines of a menu that show the envelopes of a track or of a bus on the timeline: the one to show or to hide,
+/// once clicked.
+fn env_entries(ui: &mut egui::Ui, p: &Project, kind: Kind, id: Id) -> Option<(TrackEnv, bool)> {
+    let own = TrackEnv::of(kind).iter().copied().filter(|env| id != buses::MASTER || *env == TrackEnv::Volume);
+    let sends = p.sends(id).unwrap_or_default().iter().map(|s| TrackEnv::Send(s.to));
+    let shown = env_shown(p, kind, id);
+    let mut out = None;
+    for env in own.chain(sends) {
+        let mut on = shown.contains(&env);
+        let label = if let TrackEnv::Send(_) = env { theme::entry(&env.called(p)) } else { theme::entry(env.menu_label()) };
+        if ui.checkbox(&mut on, label).clicked() {
+            out = Some((env, on));
+            ui.close();
         }
-    });
+    }
+    out
 }
 
 /// Audio tracks that carry the sound of video events: those of `groups` (a video imported with
@@ -5238,6 +5311,17 @@ fn toggle_linked_balance(st: &mut State, tracks: &[Id]) {
 /// track, P acts on the pan of its sound (linked audio tracks).
 pub fn toggle_envelope(st: &mut State, pan: bool) {
     let p = &st.doc.project;
+    if let Some(id) = buses::chosen(st) {
+        let env = if pan { TrackEnv::Pan } else { TrackEnv::Volume };
+        if pan && id == buses::MASTER {
+            st.status = tr!("The master bus has no pan").into();
+        } else {
+            let on = !env_shown(p, Kind::Audio, id).contains(&env);
+            set_env_shown(st, Kind::Audio, id, env, on);
+            st.status = said_shown(env, on);
+        }
+        return;
+    }
     let target = st.selected_track.or_else(|| st.selection.first().and_then(|id| edit::locate(p, *id)).map(|l| (l.kind, l.track)));
     let Some((kind, index)) = target else {
         st.status = tr!("Select a track (or one of its events) to show its envelope").into();
@@ -5266,12 +5350,17 @@ pub fn toggle_envelope(st: &mut State, pan: bool) {
     let Some(track) = track else { return };
     let on = !env_shown(p, kind, track).contains(&env);
     set_env_shown(st, kind, track, env, on);
+    st.status = said_shown(env, on);
+}
+
+/// What was just shown or hidden, in the bar at the bottom.
+fn said_shown(env: TrackEnv, on: bool) -> String {
     let envelope = tr(env.undo_label());
-    st.status = if on {
+    if on {
         tr!("{envelope} shown  ·  drag the line: up / down · double-click: point · right-click: options", envelope = envelope)
     } else {
         tr!("{envelope} hidden  ·  drag the line: up / down · double-click: point · right-click: options", envelope = envelope)
-    };
+    }
 }
 
 /// Tracks targeted by a track shortcut: the chosen track, otherwise those of the selected
@@ -5279,6 +5368,10 @@ pub fn toggle_envelope(st: &mut State, pan: bool) {
 /// audio tracks that carry its sound.
 fn env_targets(st: &State, pan: bool) -> Vec<(Kind, Id, TrackEnv)> {
     let p = &st.doc.project;
+    if let Some(id) = buses::chosen(st) {
+        let env = if pan { TrackEnv::Pan } else { TrackEnv::Volume };
+        return if pan && id == buses::MASTER { Vec::new() } else { vec![(Kind::Audio, id, env)] };
+    }
     let mut tracks: Vec<(Kind, usize)> = match st.selected_track {
         Some(t) => vec![t],
         None => st.selection.iter().filter_map(|id| edit::locate(p, *id)).map(|l| (l.kind, l.track)).collect(),
@@ -5308,7 +5401,8 @@ fn env_targets(st: &State, pan: bool) -> Vec<(Kind, Id, TrackEnv)> {
 fn track_name(p: &Project, kind: Kind, track: Id) -> String {
     match kind {
         Kind::Video => p.video_tracks.iter().find(|t| t.id == track).map(|t| t.name.clone()),
-        Kind::Audio => p.audio_tracks.iter().find(|t| t.id == track).map(|t| t.name.clone()),
+        Kind::Audio if track == buses::MASTER => Some(tr!("Master").to_owned()),
+        Kind::Audio => Some(crate::duck_ui::name_of(p, track)),
     }
     .unwrap_or_default()
 }
@@ -5330,11 +5424,7 @@ pub fn remove_envelope(st: &mut State, pan: bool) {
                     *e = Envelope::constant(env.default_value());
                 }
             }
-            match (kind, env) {
-                (Kind::Video, _) => p.video_tracks.iter_mut().filter(|t| t.id == track).for_each(|t| t.show_opacity = false),
-                (Kind::Audio, TrackEnv::Pan) => p.audio_tracks.iter_mut().filter(|t| t.id == track).for_each(|t| t.show_pan = false),
-                (Kind::Audio, _) => p.audio_tracks.iter_mut().filter(|t| t.id == track).for_each(|t| t.show_volume = false),
-            }
+            show_env(p, kind, track, env, false);
         }
     });
     st.status = tr!("{envelope} removed", envelope = tr(env.undo_label()));
@@ -5355,14 +5445,14 @@ pub fn nudge_track(st: &mut State, pan: bool, dir: f32) {
             let Some(e) = track_env_mut(p, kind, track, env) else { continue };
             let v = e.value_at(t);
             let v = match env {
-                TrackEnv::Volume | TrackEnv::Clip => (if v <= crate::mixer::FLOOR_DB && dir > 0.0 { crate::mixer::FLOOR_DB } else { v } + dir).clamp(SILENCE_DB, crate::mixer::TOP_DB),
+                TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip => (if v <= crate::mixer::FLOOR_DB && dir > 0.0 { crate::mixer::FLOOR_DB } else { v } + dir).clamp(SILENCE_DB, crate::mixer::TOP_DB),
                 TrackEnv::Opacity => (v + 0.05 * dir).clamp(0.0, 1.0),
                 TrackEnv::Pan => (v + 0.05 * dir).clamp(-1.0, 1.0),
             };
             // Rounded to the notch: 1 dB, 5 %.
             let v = match env {
-                TrackEnv::Volume | TrackEnv::Clip if v > crate::mixer::FLOOR_DB => v.round(),
-                TrackEnv::Volume | TrackEnv::Clip => SILENCE_DB,
+                TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip if v > crate::mixer::FLOOR_DB => v.round(),
+                TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip => SILENCE_DB,
                 _ => (v * 20.0).round() / 20.0,
             };
             crate::inspector::set_at(e, t, crate::inspector::half_frame(rate), v);
@@ -5385,7 +5475,7 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
     let mut hide = false;
     match c.key.and_then(|i| e.keys().get(i).cloned().map(|k| (i, k))) {
         Some((i, key)) => {
-            ui.label(egui::RichText::new(tr!("Point · {envelope} {value} · {time}", envelope = c.env.name(), value = c.env.text(key.value), time = rate.timecode(env_origin(&st.doc.project, c.env, c.track) + key.time))).strong());
+            ui.label(egui::RichText::new(tr!("Point · {envelope} {value} · {time}", envelope = c.env.called(&st.doc.project), value = c.env.text(key.value), time = rate.timecode(env_origin(&st.doc.project, c.env, c.track) + key.time))).strong());
             ui.separator();
             if i + 1 < e.keys().len() {
                 ui.label(egui::RichText::new(tr!("Curve to next point")).weak());
@@ -5397,7 +5487,7 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
                 ui.separator();
             }
             let presets: Vec<(String, f32)> = match c.env {
-                TrackEnv::Volume | TrackEnv::Clip => vec![("0 dB".to_owned(), 0.0), ("−6 dB".to_owned(), -6.0), ("−12 dB".to_owned(), -12.0), (tr!("Silence (−∞)").to_owned(), SILENCE_DB)],
+                TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip => vec![("0 dB".to_owned(), 0.0), ("−6 dB".to_owned(), -6.0), ("−12 dB".to_owned(), -12.0), (tr!("Silence (−∞)").to_owned(), SILENCE_DB)],
                 TrackEnv::Pan => vec![(tr!("Center").to_owned(), 0.0), (tr!("Left").to_owned(), -1.0), (tr!("Right").to_owned(), 1.0)],
                 TrackEnv::Opacity => vec![(tr!("{value}%", value = 100), 1.0), (tr!("{value}%", value = 50), 0.5), (tr!("{value}% (invisible)", value = 0), 0.0)],
             };
@@ -5421,7 +5511,7 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
         }
         None => {
             let origin = env_origin(&st.doc.project, c.env, c.track);
-            ui.label(egui::RichText::new(format!("{} {}", c.env.name(), c.env.text(e.value_at(c.t - origin)))).strong());
+            ui.label(egui::RichText::new(format!("{} {}", c.env.called(&st.doc.project), c.env.text(e.value_at(c.t - origin)))).strong());
             if let Some(i) = part_at(&e, c.t - origin) {
                 ui.weak(tr!("Curve between these two points"));
                 match curve_rows(ui, &e, i, &mut st.shapes) {
@@ -5546,7 +5636,7 @@ impl Timeline {
             // Value at the left edge, on the line (above, or below near the top).
             let v = e.value_at(Time::from_seconds(self.t_of(lane_left, a).max(0.0)));
             let y = env_y(env, v, top, bottom);
-            let text = format!("{} {}", env.name(), env.text(v));
+            let text = format!("{} {}", env.called(project), env.text(v));
             let galley = painter.layout_no_wrap(text, theme::font(theme::TINY), color);
             let above = y - galley.size().y - 3.0;
             let pos = pos2(label_x, if above > top - 2.0 { above } else { y + 4.0 });
@@ -5668,18 +5758,18 @@ mod tests {
     }
 
     /// The demo project in a timeline, and the mouse on it.
-    struct Hand {
+    pub(super) struct Hand {
         ctx: egui::Context,
-        t: Timeline,
-        st: State,
-        time: f64,
+        pub(super) t: Timeline,
+        pub(super) st: State,
+        pub(super) time: f64,
         keys: egui::Modifiers,
         /// The texts drawn over everything in the last frame.
         tips: Vec<String>,
     }
 
     impl Hand {
-        fn new() -> Hand {
+        pub(super) fn new() -> Hand {
             let ctx = egui::Context::default();
             crate::grip::install(&ctx, false);
             let st = State::new(rveg_engine::Document::new(rveg_engine::demo::build()));
@@ -5688,7 +5778,7 @@ mod tests {
             h
         }
 
-        fn frame(&mut self, mut events: Vec<egui::Event>) {
+        pub(super) fn frame(&mut self, mut events: Vec<egui::Event>) {
             self.time += 0.016;
             events.insert(0, egui::Event::ModifiersChanged(self.keys));
             let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0))), time: Some(self.time), events, ..Default::default() };
@@ -5701,11 +5791,11 @@ mod tests {
             }).filter(|t| !t.is_empty()).collect();
         }
 
-        fn to(&mut self, p: Pos2) {
+        pub(super) fn to(&mut self, p: Pos2) {
             self.frame(vec![egui::Event::PointerMoved(p)]);
         }
 
-        fn button(&mut self, pos: Pos2, pressed: bool) {
+        pub(super) fn button(&mut self, pos: Pos2, pressed: bool) {
             self.frame(vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: self.keys }]);
         }
 
@@ -5723,7 +5813,7 @@ mod tests {
         }
 
         /// A click, long after what was done before.
-        fn click(&mut self, p: Pos2) {
+        pub(super) fn click(&mut self, p: Pos2) {
             self.time += 1.0;
             self.to(p);
             self.frame(vec![]);
@@ -5739,7 +5829,7 @@ mod tests {
         }
 
         /// Pressed there, and held long enough not to be a click that trembles.
-        fn press(&mut self, p: Pos2) {
+        pub(super) fn press(&mut self, p: Pos2) {
             self.to(p);
             self.frame(vec![]);
             self.button(p, true);

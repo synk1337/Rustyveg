@@ -394,6 +394,11 @@ impl App {
                 self.timeline.show_envs ^= true;
                 self.st.status = if self.timeline.show_envs { tr!("Envelopes shown") } else { tr!("Envelopes hidden (they still apply)") }.into();
             }
+            Cmd::ToggleBuses => {
+                let on = !(self.timeline.show_envs && timeline::buses_shown(&self.st));
+                self.timeline.show_envs |= on;
+                timeline::show_buses(&mut self.st, on);
+            }
             Cmd::ZoomIn => self.timeline.zoom(1.5, Some(cursor.seconds())),
             Cmd::ZoomOut => self.timeline.zoom(1.0 / 1.5, Some(cursor.seconds())),
             Cmd::ZoomInLarge => match self.st.region {

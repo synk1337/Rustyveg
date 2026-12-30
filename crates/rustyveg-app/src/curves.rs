@@ -10,7 +10,7 @@ use rveg_core::i18n::{self, n_, trc};
 use rveg_core::window::Window;
 use rveg_core::{Curve, Envelope, Handles, Keyframe, Lerp, ParamKind, ParamValue, Time, speed_at_height, speed_height, tr};
 use rveg_engine::model::LOUDEST_DB;
-use rveg_engine::{Project, Runtime, edit};
+use rveg_engine::{Id, Project, Runtime, edit};
 use rveg_video::color::Wheel;
 use rveg_video::{CropRect, PanCrop};
 
@@ -31,6 +31,8 @@ pub enum What {
     Opacity,
     Volume,
     Pan,
+    /// How much of a track or of a bus this bus gets.
+    Send(Id),
     /// The setting `name` of the effect number `fx`.
     Setting { fx: usize, name: String },
     /// The window number `nth` of the mask of the effect number `fx`.
@@ -303,6 +305,7 @@ impl What {
             What::Opacity => n_("Opacity"),
             What::Volume => n_("Volume envelope"),
             What::Pan => n_("Pan envelope"),
+            What::Send(_) => n_("Level of a send"),
             What::Setting { .. } | What::Mask { .. } | What::Window { .. } => n_("Keyframes"),
             What::Color { .. } => n_("Color setting"),
             What::Wheel { .. } => n_("Color wheels"),
@@ -816,6 +819,7 @@ pub fn read(p: &Project, rt: &Runtime, which: &Which) -> Option<Value> {
         (What::Volume, FxTarget::Master) => Value::Number(p.master_volume_db.clone()),
         (What::Pan, FxTarget::AudioTrack(id)) => Value::Number(p.audio_tracks.iter().find(|t| t.id == id)?.pan.clone()),
         (What::Pan, FxTarget::Bus(id)) => Value::Number(p.bus(id)?.pan.clone()),
+        (What::Send(to), FxTarget::AudioTrack(id) | FxTarget::Bus(id)) => Value::Number(crate::buses_ui::sent(p, id, *to)?.level_db.clone()),
         (What::Setting { fx, name }, of) => {
             let fx = chain(of)?.get(*fx)?;
             match fx.params.get(name).cloned().or_else(|| fx_keys::spec(&rt.registry, fx, name).map(|s| s.default_value()))? {
@@ -868,6 +872,11 @@ pub fn write(p: &mut Project, which: &Which, value: Value) {
             }
         }
         (What::Volume, FxTarget::Master, Value::Number(v)) => p.master_volume_db = v,
+        (What::Send(to), FxTarget::AudioTrack(id) | FxTarget::Bus(id), Value::Number(v)) => {
+            if let Some(s) = crate::buses_ui::sent_mut(p, id, *to) {
+                s.level_db = v;
+            }
+        }
         (what, of, value) if what.is_color() => color_keys::write(p, of, what, value),
         (What::Setting { fx, name }, of, Value::Number(v)) => {
             if let Some(fx) = fx_keys::chain_mut(p, of).and_then(|c| c.get_mut(*fx)) {
@@ -925,8 +934,15 @@ pub fn lines(p: &Project, rt: &Runtime, all: &[FxTarget], also: Option<&Which>) 
             let scale = if let What::Setting { fx, name } = &what { scale_of(rt, p, of, *fx, name)? } else { Scale::Way };
             Some((what, scale, name, group))
         });
+        // What it sends to buses, when that moves.
+        let sends = match of {
+            FxTarget::AudioTrack(id) | FxTarget::Bus(id) => p.sends(id).unwrap_or_default(),
+            _ => &[],
+        };
+        let sends = sends.iter().filter(|s| s.show || s.level_db.is_animated() || also.is_some_and(|w| w.of == of && w.what == What::Send(s.to)));
+        let sends = sends.map(|s| (What::Send(s.to), Scale::Volume(TOP_DB), tr!("Part to “{name}”", name = p.bus(s.to).map_or("", |b| b.name.as_str())), String::new()));
         let colors = color_keys::moving(p, of, also).into_iter().map(|s| (s.what, s.scale, s.name, s.group));
-        for (what, scale, name, group) in own.into_iter().map(|(what, scale, name)| (what, scale, name.to_owned(), String::new())).chain(colors).chain(settings) {
+        for (what, scale, name, group) in own.into_iter().map(|(what, scale, name)| (what, scale, name.to_owned(), String::new())).chain(sends).chain(colors).chain(settings) {
             let which = Which { of, what };
             let Some(value) = read(p, rt, &which) else { continue };
             let keys = value.keys(&scale);

@@ -6,21 +6,23 @@
 //! come from the mix actually played (see `Playback::take_levels`).
 //!
 //! The buses stay in sight beside the master bus while the tracks scroll. As soon as there is one,
-//! each track shows where it goes, and a click there sends it elsewhere ([`crate::buses_ui`]). An
-//! audio effect dropped on a strip goes into its chain.
+//! each track and each bus shows where it goes, and a click there sends it elsewhere; the + beside it
+//! sends a part of it to a bus besides ([`crate::buses_ui`]). Each part has its level under it, a bar
+//! that is dragged. A strip is held by its name: a bus takes another place among the others, a track
+//! goes to the bus it is dropped on. An audio effect dropped on a strip goes into its chain.
 
 use std::time::Instant;
 
 use rveg_core::i18n::n_;
-use rveg_core::{tr, trn};
+use rveg_core::tr;
 use rveg_core::Envelope;
 use rveg_engine::edit::Kind;
-use rveg_engine::{Id, Levels, Project, buses};
+use rveg_engine::{Id, Levels, Project};
 use eframe::egui::{self, Align2, Color32, CursorIcon, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 
 use crate::app::{FxTarget, Payload, State};
 use crate::audio_library::{self, Target};
-use crate::buses_ui;
+use crate::buses_ui::{self, Part, To};
 use crate::dock::Tab;
 use crate::hand::{self, Grip};
 use crate::inspector::half_frame;
@@ -131,11 +133,17 @@ pub struct Mixer {
     last: Instant,
     /// The name of a track or of a bus being typed.
     naming: Naming,
+    /// The strip held by its name.
+    held: Option<Strip>,
+    /// Where the strips of the buses are, at the last picture.
+    places: Vec<(Id, Rect)>,
+    /// Lines kept in each strip for the parts it sends: as many everywhere, so that the faders are side by side.
+    lines: usize,
 }
 
 impl Default for Mixer {
     fn default() -> Self {
-        Mixer { meters: vec![Meter::new(None)], last: Instant::now(), naming: None }
+        Mixer { meters: vec![Meter::new(None)], last: Instant::now(), naming: None, held: None, places: Vec::new(), lines: 0 }
     }
 }
 
@@ -188,6 +196,9 @@ impl Strip {
     }
 }
 
+/// Height of the line of a part that is sent.
+const PART_H: f32 = 15.0;
+
 /// Width of a strip, and the least one when that makes them all fit; the space after it.
 const STRIP_W: f32 = 84.0;
 const LEAST_W: f32 = 74.0;
@@ -238,6 +249,11 @@ impl Mixer {
         if let Some(id) = st.name_bus.take() {
             self.rename(&st.doc.project, id);
         }
+        // The parts sent take the room that the faders can spare.
+        let p = &st.doc.project;
+        let most = p.audio_tracks.iter().map(|t| t.sends.len()).chain(p.buses.iter().map(|b| b.sends.len())).max().unwrap_or(0);
+        self.lines = most.min(((area.height() - 230.0) / PART_H).max(0.0) as usize);
+        self.places.clear();
         // The buses beside the master bus, on half the panel at most; before them, the key that adds one.
         let all: Vec<Id> = st.doc.project.buses.iter().map(|b| b.id).collect();
         let adder_w = if area.width() > 220.0 { 24.0 } else { 0.0 };
@@ -269,6 +285,7 @@ impl Mixer {
                     if self.naming.as_ref().is_some_and(|n| n.0 == *id && !n.2) {
                         ui.scroll_to_rect(r, None);
                     }
+                    self.places.push((*id, r.intersect(buses)));
                     self.strip(ui, st, r, Strip::Bus(*id));
                 }
             });
@@ -290,6 +307,54 @@ impl Mixer {
             }
         });
         self.strip(ui, st, master, Strip::Master);
+        self.carry(ui, st);
+    }
+
+    /// The strip held by its name follows the mouse, and goes where it is let go.
+    fn carry(&mut self, ui: &egui::Ui, st: &mut State) {
+        let Some(held) = self.held else { return };
+        let (pointer, down, escape, part) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down(), i.key_pressed(egui::Key::Escape), i.modifiers.ctrl || i.modifiers.command));
+        let (Some(p), Some(id), false) = (pointer, held.id(), escape) else {
+            self.held = None;
+            return;
+        };
+        let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("rveg_mixer_held")));
+        let picked = st.picked_tracks();
+        let ids = if picked.contains(&id) { picked } else { vec![id] };
+        let mut text = crate::duck_ui::name_of(&st.doc.project, id);
+        // What happens once it is let go here.
+        type Act = Box<dyn FnOnce(&mut State)>;
+        let mut drop: Option<Act> = None;
+        match held {
+            // Among the other buses, where the line is.
+            Strip::Bus(_) => {
+                let others: Vec<Rect> = self.places.iter().filter(|b| b.0 != id && b.1.is_positive()).map(|b| b.1).collect();
+                let hidden = self.places.iter().filter(|b| b.0 != id).take_while(|b| !b.1.is_positive()).count();
+                let at = others.iter().filter(|r| r.center().x < p.x).count();
+                if let Some(x) = others.get(at).map(|r| r.left() - GAP / 2.0).or_else(|| others.last().map(|r| r.right() + GAP / 2.0)) {
+                    painter.vline(x, others[0].y_range(), Stroke::new(2.0, theme::MARK));
+                    drop = Some(Box::new(move |st| buses_ui::place(st, id, hidden + at)));
+                }
+            }
+            // To the bus under it.
+            _ => {
+                if let Some((bus, r)) = self.places.iter().find(|b| b.1.contains(p)).copied() {
+                    let name = st.doc.project.bus(bus).map_or("", |b| b.name.as_str());
+                    text = if part { tr!("A part of it to “{name}”", name = name) } else { tr!("To “{name}”  ·  Ctrl: only a part of it", name = name) };
+                    painter.rect_stroke(r, theme::ROUND, Stroke::new(1.0, theme::MARK), StrokeKind::Inside);
+                    drop = Some(Box::new(move |st| if part { buses_ui::part(st, &ids, Part::To(bus)) } else { buses_ui::send(st, &ids, To::Bus(bus)) }));
+                }
+            }
+        }
+        if down {
+            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+            theme::dragged_at(&painter, p + vec2(14.0, 10.0), &icons::with(if matches!(held, Strip::Bus(_)) { icons::SPEAKER } else { icons::TRACKS }, text));
+            return;
+        }
+        self.held = None;
+        if let Some(drop) = drop {
+            drop(st);
+        }
     }
 
     /// The name of a track or of a bus is to be typed.
@@ -298,16 +363,14 @@ impl Mixer {
         self.naming = track.or(p.bus(id).map(|b| &b.name)).map(|name| (id, name.clone(), false));
     }
 
-    /// The menu of a track or of a bus.
+    /// The menu of a track, of a bus or of the master bus.
     fn strip_menu(&mut self, resp: &egui::Response, st: &mut State, which: Strip, ids: &[Id]) {
-        let Some(id) = which.id() else { return };
-        let mut to = None;
-        let mut duck = None;
-        let mut delete = false;
         // A track with those chosen with it, or the bus.
-        let all = if ids.is_empty() { vec![id] } else { ids.to_vec() };
+        let all = if ids.is_empty() { which.id().into_iter().collect() } else { ids.to_vec() };
         resp.context_menu(|ui| {
-            if ui.button(tr!("Rename")).clicked() {
+            if let Some(id) = which.id()
+                && ui.button(tr!("Rename")).clicked()
+            {
                 self.rename(&st.doc.project, id);
                 ui.close();
             }
@@ -317,23 +380,16 @@ impl Mixer {
                 ui.close();
             }
             ui.separator();
-            duck = crate::duck_ui::entry(ui, &st.doc.project, &all);
-            if let Strip::Track(..) = which {
-                ui.menu_button(tr!("Send to a bus"), |ui| to = buses_ui::menu(ui, &st.doc.project, ids));
-            } else if ui.button(tr!("Delete the bus")).on_hover_text(tr!("Its tracks stay: they go to the master bus")).clicked() {
-                delete = true;
-                ui.close();
+            if !matches!(which, Strip::Track(..)) {
+                crate::timeline::envelopes_menu(ui, st, which.id());
+            }
+            if let Some(id) = which.id() {
+                if let Strip::Bus(_) = which {
+                    ui.separator();
+                }
+                buses_ui::ways_menu(ui, st, id, &all, false);
             }
         });
-        if let Some(to) = to {
-            buses_ui::send(st, ids, to);
-        }
-        if let Some(on) = duck {
-            crate::duck_ui::turn(st, &all, on);
-        }
-        if delete {
-            buses_ui::remove(st, id);
-        }
     }
 
     fn strip(&mut self, ui: &mut egui::Ui, st: &mut State, r: Rect, which: Strip) {
@@ -367,7 +423,8 @@ impl Mixer {
         let ids: Vec<Id> = match which {
             Strip::Track(_, id) if !picked.contains(&id) => vec![id],
             Strip::Track(..) => picked,
-            _ => Vec::new(),
+            Strip::Bus(id) => vec![id],
+            Strip::Master => Vec::new(),
         };
 
         let cursor = st.cursor;
@@ -404,7 +461,15 @@ impl Mixer {
             let shown = theme::cut(&painter, &name, theme::bold(12.0), theme::BRIGHT, room.width() - 8.0);
             painter.galley(room.center() + vec2(0.0, 2.0) - shown.size() / 2.0, shown, theme::BRIGHT);
             if let Some(id) = which.id() {
-                let resp = ui.interact(head, uid.with("nom"), Sense::click()).on_hover_text(&name);
+                let tip = match which {
+                    Strip::Bus(id) => format!("{name}\n{}\n{}", buses_ui::coming(&st.doc.project, id).unwrap_or_else(|| tr!("Nothing comes to it yet: the arrow of a track sends it there, the + beside it only a part").to_owned()), tr!("Drag: another place")),
+                    _ if st.doc.project.buses.is_empty() => name.clone(),
+                    _ => format!("{name}\n{}", tr!("Drag it onto a bus: it goes there (Ctrl: only a part of it)")),
+                };
+                let resp = ui.interact(head, uid.with("nom"), Sense::click_and_drag()).on_hover_text(tip);
+                if resp.drag_started_by(egui::PointerButton::Primary) {
+                    self.held = Some(which);
+                }
                 if resp.double_clicked() {
                     self.rename(&st.doc.project, id);
                 } else if resp.clicked() || back.clicked() {
@@ -476,43 +541,62 @@ impl Mixer {
         // ---- The level the whole comes out at ----
         if which == Strip::Master && r.height() >= 150.0 {
             let row = Rect::from_min_size(pos2(r.left() + 6.0, y - 1.0), vec2(r.width() - 12.0, 15.0));
-            if crate::loud_ui::chip(ui, st, row, uid.with("loudness")) {
+            let tall = r.height() >= 230.0;
+            if crate::loud_ui::chip(ui, st, row, !tall, uid.with("loudness")) {
                 crate::loud_ui::show(st);
             }
             y += if r.height() < 170.0 { 16.0 } else { 19.0 };
+            // How loud it is while it plays, where the other strips have their pan and what they send.
+            if tall {
+                if crate::loud_ui::live(ui, st, row.translate(vec2(0.0, 17.0)).with_max_y(row.top() + 17.0 + 2.0 * PART_H), PART_H, uid.with("live")) {
+                    crate::loud_ui::show(st);
+                }
+                y += 2.0 * PART_H + 2.0;
+            }
         }
 
         // In a low panel the fader comes first: no name under the pan, and only the levels that have
         // their name.
         let low = r.height() < 170.0;
 
-        // ---- Where it goes, once there is a bus; under a bus, how many tracks come to it ----
-        if !st.doc.project.buses.is_empty() && r.height() >= 150.0 && which != Strip::Master {
+        // ---- Where it goes, once there is a bus, and what buses get a part of ----
+        if let Some(id) = which.id().filter(|_| !st.doc.project.buses.is_empty() && r.height() >= 150.0) {
             let p = &st.doc.project;
             let row = Rect::from_min_size(pos2(r.left() + 6.0, y - 1.0), vec2(r.width() - 12.0, 15.0));
-            match which {
-                Strip::Track(i, _) => {
-                    let bus = buses::of(&p.buses, &p.audio_tracks[i]).map(|b| b.name.as_str());
-                    let resp = ui.interact(row, uid.with("to"), Sense::click());
-                    let color = if resp.hovered() { theme::BRIGHT } else if bus.is_some() { theme::BUS } else { theme::DIM };
-                    painter.rect_filled(row, theme::ROUND, if resp.hovered() { theme::HOVER } else { theme::FIELD });
-                    let text = theme::cut(&painter, &icons::with(icons::ARROW_RIGHT, bus.unwrap_or(tr!("Master"))), theme::font(theme::TINY), color, row.width() - 8.0);
-                    painter.galley(row.center() - text.size() / 2.0, text, color);
-                    let resp = resp.on_hover_text(tr!("Where its sound goes: {name}. Click to send it to a bus", name = bus.unwrap_or(tr!("the master bus"))));
-                    let to = egui::Popup::menu(&resp).show(|ui| buses_ui::menu(ui, p, &ids)).and_then(|r| r.inner);
-                    if let Some(to) = to {
-                        buses_ui::send(st, &ids, to);
-                    }
-                }
-                Strip::Bus(id) => {
-                    let names: Vec<&str> = p.audio_tracks.iter().filter(|t| t.bus == Some(id)).map(|t| t.name.as_str()).collect();
-                    painter.text(row.center(), Align2::CENTER_CENTER, trn!("{n} track", "{n} tracks", names.len()), theme::font(theme::TINY), theme::DIM);
-                    let tip = if names.is_empty() { tr!("No track goes to it yet: the arrow of a track sends it there").to_owned() } else { names.join("\n") };
-                    ui.interact(row, uid.with("from"), Sense::hover()).on_hover_text(tip);
-                }
-                Strip::Master => {}
+            let (row, plus) = (row.with_max_x(row.right() - 17.0), row.with_min_x(row.right() - 15.0));
+            let first = p.audio_tracks.iter().find(|t| t.id == id).map_or_else(|| p.bus(id).and_then(|b| b.bus), |t| t.bus);
+            let bus = first.and_then(|to| p.bus(to)).map(|b| b.name.as_str());
+            let resp = ui.interact(row, uid.with("to"), Sense::click());
+            let color = if resp.hovered() { theme::BRIGHT } else if bus.is_some() { theme::BUS } else { theme::DIM };
+            painter.rect_filled(row, theme::ROUND, if resp.hovered() { theme::HOVER } else { theme::FIELD });
+            let text = theme::cut(&painter, &icons::with(icons::ARROW_RIGHT, bus.unwrap_or(tr!("Master"))), theme::font(theme::TINY), color, row.width() - 6.0);
+            painter.galley(row.center() - text.size() / 2.0, text, color);
+            let resp = resp.on_hover_text(tr!("Where its sound goes: {name}. Click to send it to a bus", name = bus.unwrap_or(tr!("the master bus"))));
+            let to = egui::Popup::menu(&resp).show(|ui| buses_ui::menu(ui, p, &ids)).and_then(|r| r.inner);
+            // The parts it sends; where there is no room for all, how many are left.
+            let sends: Vec<(Id, String)> = p.sends(id).unwrap_or_default().iter().map(|s| (s.to, crate::duck_ui::name_of(p, s.to))).collect();
+            let shown = sends.len().min(self.lines);
+            let left = sends.len() - shown;
+            let resp = ui.interact(plus, uid.with("part"), Sense::click());
+            let label = if left > 0 { left.to_string() } else { icons::PLUS.to_owned() };
+            theme::small_key(&painter, plus, &label, (left > 0).then_some(theme::BUS), resp.hovered());
+            let mut tip = tr!("Send a part of it to a bus besides: for a reverb or an echo that several tracks share").to_owned();
+            if left > 0 {
+                let names: Vec<&str> = sends[shown..].iter().map(|s| s.1.as_str()).collect();
+                tip = format!("{tip}\n{}", tr!("No room here for: {names}. A higher panel shows them, so do its settings", names = names.join(", ")));
             }
-            y += if low { 16.0 } else { 19.0 };
+            let part = egui::Popup::menu(&resp.on_hover_text(tip)).show(|ui| buses_ui::parts_menu(ui, p, &ids)).and_then(|r| r.inner);
+            if let Some(to) = to {
+                buses_ui::send(st, &ids, to);
+            } else if let Some(part) = part {
+                buses_ui::part(st, &ids, part);
+            }
+            y += if low { 16.0 } else { 17.0 };
+            for (k, (to, name)) in sends.iter().take(shown).enumerate() {
+                let bar = Rect::from_min_size(pos2(r.left() + 6.0, y + k as f32 * PART_H), vec2(r.width() - 12.0, PART_H - 2.0));
+                part_bar(ui, st, bar, uid.with(("part", to.0)), (id, *to), name);
+            }
+            y += self.lines as f32 * PART_H + if low { 0.0 } else { 2.0 };
         }
 
         // ---- Pan ----
@@ -657,6 +741,52 @@ impl Mixer {
     }
 }
 
+/// The part that one sends to another, as a bar as long as its level is high: dragged sideways, it is set.
+fn part_bar(ui: &egui::Ui, st: &mut State, bar: Rect, id: egui::Id, (from, to): (Id, Id), name: &str) {
+    let (cursor, near) = (st.cursor, half_frame(st.doc.project.settings.frame_rate));
+    let Some(s) = buses_ui::sent(&st.doc.project, from, to) else { return };
+    let (off, before) = (s.off, s.before);
+    let level = hand::value(ui, id).unwrap_or_else(|| s.level_db.value_at(cursor));
+    let painter = ui.painter().with_clip_rect(bar.intersect(ui.clip_rect()));
+    let resp = ui.interact(bar, id, Sense::click_and_drag()).on_hover_cursor(CursorIcon::ResizeHorizontal);
+    crate::grip::point(&resp);
+    let hot = resp.hovered() || resp.dragged();
+    painter.rect_filled(bar, 2.0, theme::FIELD);
+    if !off {
+        painter.rect_filled(bar.with_max_x(bar.left() + pos_of(level) * bar.width()), 2.0, theme::faded(theme::BUS, if hot { 0.55 } else { 0.38 }));
+    }
+    // Where nothing is taken away.
+    painter.vline(bar.left() + pos_of(0.0) * bar.width(), bar.y_range(), Stroke::new(1.0, theme::FAINT));
+    if before {
+        painter.rect_filled(bar.with_max_x(bar.left() + 2.0), 0.0, theme::MARK);
+    }
+    let color = if off { theme::FAINT } else if hot { theme::BRIGHT } else { theme::TEXT };
+    let mut room = bar.width() - 8.0;
+    if hot && !off {
+        let number = painter.layout_no_wrap(db_text(level), theme::digits(9.5), theme::BRIGHT);
+        room -= number.size().x + 3.0;
+        painter.galley(pos2(bar.right() - 3.0 - number.size().x, bar.center().y - number.size().y / 2.0), number, theme::BRIGHT);
+    }
+    let text = theme::cut(&painter, name, theme::font(theme::TINY), color, room);
+    painter.galley(pos2(bar.left() + 5.0, bar.center().y - text.size().y / 2.0), text, color);
+
+    let mut new = None;
+    if resp.double_clicked() {
+        new = Some(0.0);
+    } else if resp.dragged() {
+        // Fine adjustment, as for the faders.
+        let fine = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.2 } else { 1.0 };
+        new = Some(db_of(pos_of(level) + crate::grip::by(&resp).x / bar.width() * fine).clamp(FLOOR_DB, TOP_DB));
+    }
+    let grip = Grip { id, t: cursor, near, held: resp.dragged(), at: &pos_of };
+    if buses_ui::sent_mut(&mut st.doc.project, from, to).is_some_and(|s| hand::set(ui, &mut s.level_db, new, grip)) {
+        st.live(n_("Level of a send"));
+    }
+    let how = if off { tr!("Off: nothing is sent. Right-click to turn it on") } else { tr!("Drag: more or less · double-click: 0 dB · right-click: more") };
+    let resp = resp.on_hover_text(format!("{}\n{how}", tr!("Part sent to “{name}”: {value} dB", name = name, value = db_text(level))));
+    resp.context_menu(|ui| buses_ui::part_menu(ui, st, from, to));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -687,5 +817,101 @@ mod tests {
         assert!((m.needles[0].level - (to_db(0.5) - 12.0)).abs() < 1e-3);
         assert!((m.needles[0].hold - to_db(0.5)).abs() < 1e-4);
         assert!(m.hold_db() > 1.0);
+    }
+
+    /// The mixer of three tracks and two buses, one of which gets a part of the first track, and the mouse on it.
+    struct Hand {
+        ctx: egui::Context,
+        mixer: Mixer,
+        st: State,
+        time: f64,
+        keys: egui::Modifiers,
+    }
+
+    impl Hand {
+        fn new() -> (Hand, [Id; 5]) {
+            let ctx = egui::Context::default();
+            crate::grip::install(&ctx, false);
+            let mut p = Project::new(Default::default());
+            let [a, b, c] = ["Mic", "Friend", "Music"].map(|n| p.add_audio_track(n).id);
+            let voices = rveg_engine::buses::make(&mut p, &[a, b], "Voices");
+            let reverb = rveg_engine::buses::make(&mut p, &[], "Reverb");
+            rveg_engine::buses::send(&mut p, &[a], reverb);
+            let mut h = Hand { ctx, mixer: Mixer::default(), st: State::new(rveg_engine::Document::new(p)), time: 0.0, keys: Default::default() };
+            h.frame(vec![]);
+            h.frame(vec![]);
+            (h, [a, b, c, voices, reverb])
+        }
+
+        fn frame(&mut self, mut events: Vec<egui::Event>) {
+            self.time += 0.016;
+            events.insert(0, egui::Event::ModifiersChanged(self.keys));
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(900.0, 500.0))), time: Some(self.time), events, ..Default::default() };
+            let (mixer, st) = (&mut self.mixer, &mut self.st);
+            let _ = self.ctx.clone().run_ui(input, |ui| mixer.show(ui, st));
+        }
+
+        /// From one place to another, slowly enough for a drag.
+        fn drag(&mut self, from: egui::Pos2, to: egui::Pos2) {
+            let press = |pos, pressed, modifiers| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers };
+            self.time += 1.0;
+            self.frame(vec![egui::Event::PointerMoved(from)]);
+            self.frame(vec![]);
+            self.frame(vec![press(from, true, self.keys)]);
+            for i in 1..=4 {
+                self.frame(vec![egui::Event::PointerMoved(from + (to - from) * i as f32 / 4.0)]);
+            }
+            self.frame(vec![press(to, false, self.keys)]);
+            self.frame(vec![]);
+        }
+
+        fn place(&self, id: Id) -> Rect {
+            self.mixer.places.iter().find(|p| p.0 == id).expect("in sight").1
+        }
+    }
+
+    /// The name at the top of the strip of the track `i`.
+    fn name_of_track(i: usize) -> egui::Pos2 {
+        pos2(i as f32 * (STRIP_W + GAP) + 40.0, 12.0)
+    }
+
+    #[test]
+    fn a_strip_held_by_its_name_goes_to_a_bus_or_takes_another_place() {
+        let (mut h, [_, _, music, voices, reverb]) = Hand::new();
+        let to = h.place(voices).center();
+        h.drag(name_of_track(2), to);
+        assert_eq!(h.st.doc.project.audio_tracks[2].bus, Some(voices));
+        // With Ctrl, only a part of it.
+        h.keys = egui::Modifiers::CTRL;
+        let to = h.place(reverb).center();
+        h.drag(name_of_track(2), to);
+        assert_eq!((h.st.doc.project.audio_tracks[2].bus, buses_ui::sent(&h.st.doc.project, music, reverb).is_some()), (Some(voices), true));
+        // A bus, among the others.
+        h.keys = Default::default();
+        let (from, first) = (h.place(reverb), h.place(voices));
+        h.drag(pos2(from.center().x, from.top() + 12.0), pos2(first.left() + 5.0, first.center().y));
+        assert_eq!(h.st.doc.project.buses.iter().map(|b| b.id).collect::<Vec<_>>(), [reverb, voices]);
+        // Let go away from the buses: nothing.
+        let steps = h.st.doc.history.len();
+        h.drag(name_of_track(0), pos2(40.0, 300.0));
+        assert_eq!(h.st.doc.history.len(), steps);
+    }
+
+    #[test]
+    fn the_bar_of_a_part_follows_the_mouse_and_a_double_click_brings_it_to_0_db() {
+        let (mut h, [mic, .., reverb]) = Hand::new();
+        let level = |h: &Hand| buses_ui::sent(&h.st.doc.project, mic, reverb).unwrap().level_db.value_at(h.st.cursor);
+        assert_eq!(level(&h), rveg_engine::buses::FIRST_DB);
+        let id = egui::Id::unique(("rveg_mixer", ("piste", mic.0))).with(("part", reverb.0));
+        let bar = h.ctx.read_response(id).expect("in sight").rect;
+        h.drag(bar.center(), bar.center() + vec2(10.0, 0.0));
+        let moved = pos_of(level(&h)) - pos_of(rveg_engine::buses::FIRST_DB);
+        assert!((moved * bar.width() - 10.0).abs() < 0.5, "10 px, it went by {}", moved * bar.width());
+        h.time += 1.0;
+        for pressed in [true, false, true, false] {
+            h.frame(vec![egui::Event::PointerButton { pos: bar.center(), button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]);
+        }
+        h.frame(vec![]);
+        assert_eq!(level(&h), 0.0);
     }
 }

@@ -143,14 +143,13 @@ fn filmed(p: &Project) -> HashMap<Id, Vec<&VideoEvent>> {
 /// something was done to the sound alone.
 fn rides(p: &Project, filmed: &HashMap<Id, Vec<&VideoEvent>>, track: &AudioTrack, e: &AudioEvent) -> Option<Id> {
     let still = |v: &Param| v.is_constant();
-    let bus = buses::of(&p.buses, track);
     let plain = e.stream == 0
         && e.semitones == 0.0
         && e.volume.is_none()
         && !e.fx.iter().any(|r| r.enabled)
         && still(&track.volume_db)
         && still(&p.master_volume_db)
-        && bus.is_none_or(|b| still(&b.volume_db))
+        && buses::path(&p.buses, track.bus).all(|b| still(&b.volume_db))
         && !duck::is_lowered(track, &p.buses);
     let seen = filmed.get(&e.group.filter(|_| plain)?)?;
     let near = |a: Time, b: Time| (a - b).seconds().abs() < 0.002;
@@ -577,7 +576,7 @@ fn sounds(p: &Project, facts: &HashMap<Id, Facts>, poor: &Poor, how: &Baking) ->
             let alone = !can.films_heard && film && !rides(p, &filmed, t, e).is_some_and(|v| taken.insert(v));
             if poor.sounds.contains(&e.id) || alone {
                 let most = |v: &Param| v.keys().iter().map(|k| k.value).fold(f32::MIN, f32::max);
-                let bus = buses::of(&p.buses, t).map_or(0.0, |b| most(&b.volume_db));
+                let bus: f32 = buses::path(&p.buses, t.bus).map(|b| most(&b.volume_db)).sum();
                 let peak = e.volume.as_ref().map_or(e.gain_db, most) + most(&t.volume_db) + bus + most(&p.master_volume_db);
                 let louder = (peak - 20.0 * can.loudest.log10() as f32 + 0.1).clamp(0.0, 40.0);
                 jobs.push(Sound { name: called(p, e.media), track: n, clip: Some(e.id), span: (e.start, e.end()), louder: if can.looks { louder } else { 0.0 } });
@@ -596,15 +595,24 @@ fn heard_alone(p: &Project, job: &Sound, can: &Skills) -> Project {
     s.master_fx.clear();
     if job.clip.is_none() || !can.looks {
         // What lowers it is on the other tracks.
-        let bus = s.audio_tracks[job.track].bus;
-        duck::to_points(&mut s, id);
-        bus.into_iter().for_each(|b| _ = duck::to_points(&mut s, b));
+        duck::all_to_points(&mut s);
+    }
+    s.video_tracks.clear();
+    if job.clip.is_none() {
+        // By all its ways, those that are heard: the others say nothing, but some may be soloed.
+        s.audio_tracks.iter_mut().filter(|t| t.id != id).for_each(|t| t.events.clear());
+        s.master_volume_db = 0.0.into();
+        return s;
     }
     let mut t = s.audio_tracks.swap_remove(job.track);
-    s.video_tracks.clear();
-    s.buses.retain(|b| Some(b.id) == t.bus);
+    let path: Vec<Id> = buses::path(&s.buses, t.bus).map(|b| b.id).collect();
+    s.buses.retain(|b| path.contains(&b.id));
     (t.duck, t.muted, t.solo) = (None, false, false);
-    s.buses.iter_mut().for_each(|b| (b.duck, b.muted, b.solo) = (None, false, false));
+    t.sends.clear();
+    for b in &mut s.buses {
+        (b.duck, b.muted, b.solo) = (None, false, false);
+        b.sends.clear();
+    }
     if let Some(clip) = job.clip {
         t.events.retain(|e| e.id == clip);
         if can.looks {
@@ -621,7 +629,7 @@ fn heard_alone(p: &Project, job: &Sound, can: &Skills) -> Project {
             s.buses.iter_mut().for_each(|b| b.pan = 0.0.into());
         }
     }
-    if job.clip.is_none() || can.looks {
+    if can.looks {
         s.master_volume_db = 0.0.into();
     }
     s.audio_tracks = vec![t];
@@ -653,6 +661,7 @@ fn record(p: &Project, rt: &Runtime, job: &Sound, name: &str, how: &Baking, stop
 /// The clip, or the track, that `job` was made of plays `media` from now on.
 fn played(p: &mut Project, job: &Sound, media: Id, can: &Skills) {
     let id = p.new_id();
+    let soloed = p.audio_tracks.iter().any(|t| t.solo) || p.buses.iter().any(|b| b.solo);
     let t = &mut p.audio_tracks[job.track];
     let Some(clip) = job.clip else {
         let mut e = AudioEvent::new(id, media, job.span.0, job.span.1 - job.span.0);
@@ -660,6 +669,9 @@ fn played(p: &mut Project, job: &Sound, media: Id, can: &Skills) {
         t.events.retain(|e| e.off);
         t.add(e);
         (t.fx, t.volume_db, t.pan, t.bus, t.duck) = (Vec::new(), 0.0.into(), 0.0.into(), None, None);
+        // It was heard, by a bus soloed perhaps, that it no longer goes to.
+        t.solo = soloed;
+        t.sends.clear();
         return;
     };
     let Some(e) = t.events.iter_mut().find(|e| e.id == clip) else { return };
@@ -671,5 +683,60 @@ fn played(p: &mut Project, job: &Sound, media: Id, can: &Skills) {
         e.volume.iter_mut().for_each(|v| v.each_value(|v| *v -= job.louder));
     } else {
         (e.gain_db, e.volume, e.fade_in, e.fade_out) = (0.0, None, Fade::NONE, Fade::NONE);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::exchange::FCP7;
+    use crate::render_audio::render_audio;
+    use rveg_core::{Curve, Envelope, PluginRef};
+
+    #[test]
+    fn the_tracks_one_by_one_make_the_whole_by_all_their_ways() {
+        let gain = |db: f32| PluginRef::new("rveg.gain", rveg_core::params::values([("gain", db.into())]));
+        let mut p = crate::demo::build();
+        p.master_volume_db = 0.0.into();
+        p.master_fx.clear();
+        let [music, sfx] = [0, 1].map(|i| p.audio_tracks[i].id);
+        let first = buses::make(&mut p, &[music], "First");
+        let room = buses::make(&mut p, &[], "Room");
+        let all = buses::make(&mut p, &[first, sfx], "All");
+        assert_eq!(buses::send(&mut p, &[music, sfx, first], room), 3);
+        p.sends_mut(sfx).unwrap()[0].before = true;
+        p.sends_mut(music).unwrap()[0].level_db = Envelope::ramp(Time::from_seconds(1.0), -30.0f32, Time::from_seconds(5.0), 0.0, Curve::Smooth);
+        for (id, db, pan) in [(first, -3.0f32, 0.3f32), (room, 2.0, -0.5), (all, -4.0, 0.1)] {
+            let b = p.bus_mut(id).unwrap();
+            (b.fx, b.volume_db, b.pan) = (vec![gain(db)], (db / 2.0).into(), pan.into());
+        }
+        let rt = Runtime::for_project(&p);
+        let to = Time::from_seconds(6.0);
+        // All of it, the reverb alone, one of the buses alone, the room shut.
+        for how in 0..4 {
+            let mut p = p.clone();
+            match how {
+                1 => p.bus_mut(room).unwrap().solo = true,
+                2 => p.bus_mut(first).unwrap().solo = true,
+                3 => p.bus_mut(room).unwrap().muted = true,
+                _ => {}
+            }
+            let whole = render_audio(&p, &rt, Time::ZERO, to);
+            let mut sum = rveg_audio::AudioBuffer::new(whole.channels(), whole.frames());
+            let heard = p.heard();
+            for track in (0..p.audio_tracks.len()).filter(|i| heard(&p.audio_tracks[*i])) {
+                let job = Sound { name: String::new(), track, clip: None, span: (Time::ZERO, to), louder: 0.0 };
+                sum.add_from(&render_audio(&heard_alone(&p, &job, &FCP7), &rt, Time::ZERO, to), 1.0);
+                // Once it is a file, it is still heard, and nothing changes it any more.
+                let mut q = p.clone();
+                let id = q.audio_tracks[track].id;
+                played(&mut q, &job, music, &FCP7);
+                let t = q.audio_tracks.iter().find(|t| t.id == id).unwrap();
+                assert!(q.heard()(t) && t.bus.is_none() && t.sends.is_empty(), "{how}");
+            }
+            assert!(whole.peak() > 0.05, "{how}");
+            let apart = (0..whole.channels()).flat_map(|ch| whole.channel(ch).iter().zip(sum.channel(ch)).map(|(a, b)| (a - b).abs()).collect::<Vec<_>>()).fold(0.0, f32::max);
+            assert!(apart < 1e-4, "{how}: {apart}");
+        }
     }
 }

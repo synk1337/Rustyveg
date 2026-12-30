@@ -22,7 +22,7 @@ use super::bends::bent;
 use super::describe::{Described, points};
 use super::laid::{Cut, apart, cuts, frame, heard, rate_of, told};
 use super::names::{self, Look};
-use super::{Clip, Keys, Pace, Passage, Source, Title, build};
+use super::{Clip, Keys, MIDDLE_DB, Pace, Passage, Source, Title, build};
 use crate::document::write_atomic;
 use crate::model::{BlendMode, Fade};
 
@@ -633,7 +633,7 @@ impl<'a> Writer<'a> {
         }
         let mut volume = 0.0;
         if let Some(sound) = sound {
-            volume = f64::from(sound.gain.first().map_or(1.0, |g| g.1));
+            volume = f64::from(sound.gain.first().map_or(1.0, |g| g.1)) * self.middle(i);
             refs.extend(self.fades(cut, sound));
         }
         let mut s = self.segment(&material, refs, target, Some(way.source), at);
@@ -743,6 +743,12 @@ impl<'a> Writer<'a> {
         json!({ "id": self.ids.next(), "keyframe_list": list, "material_id": "", "property_type": name })
     }
 
+    /// What the sound of file `i` is turned up by: CapCut lowers those in mono, which it puts on both sides.
+    fn middle(&self, i: usize) -> f64 {
+        let mono = self.d.facts[i].as_ref().is_some_and(|f| f.sounds.first() == Some(&1));
+        if mono { f64::from(rveg_audio::db_to_gain(MIDDLE_DB)) } else { 1.0 }
+    }
+
     /// The fades of a sound.
     fn fades(&mut self, cut: &Cut, c: &Clip) -> Option<String> {
         let length = |p: &Option<Passage>| p.as_ref().map_or(0, |p| us(p.length.seconds()));
@@ -756,7 +762,7 @@ impl<'a> Writer<'a> {
         let c = cut.clip;
         let Source::File(i) = c.source else { return None };
         let (way, target) = self.way(cut, self.d.edit.media[i].length, false);
-        let material = self.file(i, true);
+        let (material, up) = (self.file(i, true), self.middle(i));
         let mut refs = self.beside(&way, false, None);
         let whole = target.1 - target.0;
         let long = |p: &Option<&Passage>| p.map_or(0, |p| us(p.length.seconds()));
@@ -768,7 +774,7 @@ impl<'a> Writer<'a> {
         let mut s = self.segment(&material, refs, target, Some(way.source), at);
         let begin = self.rate.time_of_frame(cut.start) - c.start;
         (s["speed"], s["visible"]) = (json!(way.speed), json!(!c.off));
-        s["volume"] = json!(f64::from(c.gain.first().map_or(1.0, |g| g.1)));
+        s["volume"] = json!(f64::from(c.gain.first().map_or(1.0, |g| g.1)) * up);
         if c.gain.len() > 1 {
             let last = self.rate.time_of_frame(cut.end - cut.start);
             let keys = build::within(&c.gain.iter().map(|k| (k.0 - begin, k.1, k.2)).collect(), last, 1.0, |a: f32, b: f32, x| a + (b - a) * x as f32);
@@ -782,7 +788,7 @@ impl<'a> Writer<'a> {
                     points = bent.into_iter().map(|(t, [v], h)| (t, v, h.map(|h| h[0]))).collect();
                 }
             }
-            s["common_keyframes"] = json!([self.keys("KFTypeVolume", points.iter().map(|k| (way.when(k.0), k.1, k.2)))]);
+            s["common_keyframes"] = json!([self.keys("KFTypeVolume", points.iter().map(|k| (way.when(k.0), k.1 * up, k.2.map(|h| h.scaled(up)))))]);
         }
         Some(s)
     }
@@ -945,7 +951,7 @@ mod tests {
     use rveg_video::{CropRect, PanCrop};
     use crate::exchange::program::{Form, Program};
     use crate::exchange::send::{Sending, send};
-    use crate::model::{MediaSource, Project, ProjectSettings, VideoEvent};
+    use crate::model::{AudioEvent, MediaSource, Project, ProjectSettings, VideoEvent};
     use crate::runtime::Runtime;
     use crate::subtitles::TITLE;
     use rveg_core::params::values;
@@ -1103,6 +1109,46 @@ mod tests {
             assert!((is.width - was.width).abs() < 8.0 && (is.center_x - was.center_x).abs() < 8.0, "{t:?}: {is:?} for {was:?}");
             assert!((opacity.value_at(t) - clip.opacity.value_at(t)).abs() < 0.03, "{t:?}");
         }
+    }
+
+    #[test]
+    fn a_sound_in_mono_is_turned_up_there_and_comes_back_as_it_was() {
+        if rveg_media::tools().is_none() {
+            return;
+        }
+        let dir = Folder::new("capcut-mono");
+        let mut p = project([0.0, 0.5, 1.0, 1.0]);
+        for (name, sides) in [("mono", 1), ("stereo", 2)] {
+            let path = dir.0.join(format!("{name}.wav"));
+            let tone = (0..4 * 48_000).map(|i| (i as f32 * 0.06).sin() * 0.3).collect::<Vec<f32>>();
+            std::fs::write(&path, rveg_audio::wav::encode_wav16(&rveg_audio::AudioBuffer::from_channels(vec![tone; sides]), 48_000)).unwrap();
+            let media = p.add_media(name, MediaSource::File { path });
+            let (still, moves) = (p.new_id(), p.new_id());
+            let t = p.add_audio_track(name);
+            t.add(AudioEvent { gain_db: -6.0, ..AudioEvent::new(still, media, s(0.0), s(1.0)) });
+            t.add(AudioEvent { volume: Some(Param::from_keys([Keyframe::new(s(0.5), 0.0, Curve::Linear), Keyframe::new(s(2.0), -12.0, Curve::Linear)])), ..AudioEvent::new(moves, media, s(1.0), s(2.5)) });
+        }
+        let j = dir.sent(&p, "one");
+        let sounds: Vec<&Value> = j["tracks"].as_array().unwrap().iter().filter(|t| t["type"] == "audio").flat_map(|t| t["segments"].as_array().unwrap()).collect();
+        assert_eq!(sounds.len(), 4);
+        let level = |s: &Value| s["volume"].as_f64().unwrap();
+        let points = |s: &Value| s["common_keyframes"][0]["keyframe_list"].as_array().unwrap().iter().map(|k| k["values"][0].as_f64().unwrap()).collect::<Vec<f64>>();
+        // Half as strong; in mono, what is lost there is made up for.
+        let up = std::f64::consts::SQRT_2;
+        assert!((level(sounds[2]) - 0.501).abs() < 1e-3 && (level(sounds[0]) - 0.501 * up).abs() < 1e-3, "{} {}", level(sounds[2]), level(sounds[0]));
+        let (mono, stereo) = (points(sounds[1]), points(sounds[3]));
+        assert!(mono.len() == stereo.len() && mono.iter().zip(&stereo).all(|(m, s)| (m - s * up).abs() < 1e-3), "{mono:?} {stereo:?}");
+        // Opened here, each is at its own level.
+        let back = super::super::build::open(&dir.0.join("one").join(CONTENT), &[], &|_, _| {}).unwrap().project;
+        let events: Vec<&AudioEvent> = back.audio_tracks.iter().flat_map(|t| &t.events).collect();
+        assert_eq!(events.len(), 4);
+        for pair in [[0, 2], [1, 3]] {
+            let [m, st] = pair.map(|i| events[i]);
+            for t in [0.1, 0.6, 1.2, 2.2].map(s).into_iter().filter(|t| *t < m.length) {
+                assert!((m.volume_at(t) - st.volume_at(t)).abs() < 0.05, "{t:?}: {} and {}", m.volume_at(t), st.volume_at(t));
+            }
+        }
+        assert!((events[0].gain_db + 6.0).abs() < 0.02, "{}", events[0].gain_db);
     }
 
     #[test]

@@ -203,6 +203,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   edit, and your voice is where you said it. Say it again, and the clip keeps every take.
 - **Buses**: all the voices, or all the sounds of the game, under one volume and the same effects. They stand
   beside the master in the mixer.
+- **Sends, and buses inside buses**: one reverb for all your voices, each with as much of it as you like. The volume of a
+  bus is a line under the tracks, to turn it all down at the right moment *(next version)*.
 - **Music that lowers itself when someone speaks**: one box on the music, and it goes down just before each
   voice, then comes back. Move, cut or record a voice, and it follows. No points to place, and nothing sent: your computer listens.
 - **Your own audio plug-ins, VST3 and CLAP**: the effects already on your computer are in the list with ours, and open
@@ -211,6 +213,7 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   not on this computer, the editor says so when the project opens, and gives it its place back once it is installed.
 - **The right loudness for YouTube, podcasts or the television**: one box, and the whole edit is measured and
   brought to the level they expect, without distortion. You hear it at once, and a graph shows where it is too quiet.
+  In the mixer, you see how loud it is while it plays *(next version)*.
 - Titles with your own fonts, animated by letter, word or line. SRT and VTT files are read too.
 - Recordings with several sound tracks (OBS): the game, the microphone and the chat each get their own.
 - The volume of each clip on its waveform, and its pitch in semitones.
@@ -329,7 +332,7 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] The picture alone in full screen, and saved as a photo *(next version)*
 - [x] Tags, colors, notes and folders that fill themselves in the project media *(next version)*
 - [x] Earlier versions of a project, with their picture and what changed *(next version)*
-- [ ] Sends, buses inside buses, and live loudness in the mixer
+- [x] Sends, buses inside buses, and live loudness in the mixer *(next version)*
 - [ ] Image sequences, transparency, DNxHR, 4:2:2 on the graphics card, interlaced video, several sound tracks in one file, 5.1
 - [ ] Automatic file names, YouTube chapters, subtitles inside the file
 

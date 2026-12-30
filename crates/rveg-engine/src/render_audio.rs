@@ -1,7 +1,8 @@
 //! Block-based audio mixing: events (their own FX, gain and fades) → track FX → track
-//! volume/pan → the bus of the track, if it has one (FX, volume/pan) → master bus. A track or a bus that goes
-//! down while someone speaks ([`crate::duck`]) does so with its volume. The last of all is the loudness the
-//! whole is brought to ([`crate::loud`]).
+//! volume/pan → the bus of the track, if it has one (FX, volume/pan), and those that it goes to in its turn →
+//! master bus. A bus may also get a part of any of them, before or after their volume ([`crate::buses`]). A track
+//! or a bus that goes down while someone speaks ([`crate::duck`]) does so with its volume. The last of all is the
+//! loudness the whole is brought to ([`crate::loud`]).
 //!
 //! Unlike video, audio has state (reverb, compressor…): rendering is sequential and
 //! [`AudioRenderer::reset`] must be called on every playback jump.
@@ -11,20 +12,22 @@
 //! only recreated if the structure (tracks, effect chains) changes.
 //!
 //! Some effects answer late, for they have to hear what comes next. Nothing is late for all that: each
-//! effect asks the one before it, and in the end the clips, for the sound it needs, ahead ([`Pass`]).
+//! effect asks the one before it, and in the end the clips, for the sound it needs, ahead ([`Pass`]). A sound that
+//! goes to several places may be asked for at a different moment by each: it is kept for a while ([`Kept`]).
 
 use std::collections::HashMap;
 
-use rveg_audio::loud::Leveler;
+use rveg_audio::loud::{Leveler, Moment};
 use rveg_audio::stretch::{Map, Stretch, Taped, tape};
 use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, AudioSource, db_to_gain};
 use rveg_core::params::{any_steps, held};
 use rveg_core::{Envelope, Param, ParamValue, ParamValues, Params, PluginInfo, PluginRef, Time, VelocityMap};
 
 use crate::beats;
+use crate::buses::{self, Way};
 use crate::duck::Lowered;
 use crate::loud::Loudness;
-use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project, volume_of};
+use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project, Sent, volume_of};
 use crate::runtime::Runtime;
 
 /// Default block size (≈ 10.7 ms at 48 kHz).
@@ -49,6 +52,66 @@ impl Link {
 }
 
 type Chain = Vec<Option<Link>>;
+
+/// A track or a bus at work.
+#[derive(Default)]
+struct Node {
+    fx: Chain,
+    kept: Kept,
+}
+
+/// What came out of the effects of a track or a bus lately, for the places where it goes: one of them may have an
+/// effect that asks for it ahead, and another not. The effects work once for all of them.
+#[derive(Default)]
+struct Kept {
+    /// The sample it begins at.
+    from: i64,
+    channels: Vec<Vec<f32>>,
+    part: AudioBuffer,
+}
+
+/// For how long it is kept (samples), and how far ahead of what there is one may ask for more: further, it is a jump.
+const KEPT: usize = 96_000;
+const AHEAD: i64 = 48_000;
+
+impl Kept {
+    fn end(&self) -> i64 {
+        self.from + self.channels.first().map_or(0, |c| c.len() as i64)
+    }
+
+    /// Whether it still has something of the sample `at`.
+    fn holds(&self, at: i64) -> bool {
+        self.from <= at && at < self.end()
+    }
+
+    fn forget(&mut self) {
+        self.channels.clear();
+    }
+
+    /// The sound from the sample `at`; `source` makes what follows on from what there is.
+    fn read(&mut self, at: i64, out: &mut AudioBuffer, source: &mut dyn FnMut(i64, &mut AudioBuffer)) {
+        if self.channels.len() != out.channels() || at < self.from || at > self.end() + AHEAD {
+            (self.from, self.channels) = (at, vec![Vec::new(); out.channels()]);
+        }
+        let last = at + out.frames() as i64;
+        while self.end() < last {
+            self.part.resize(out.channels(), (last - self.end()).min(BLOCK as i64) as usize);
+            source(self.end(), &mut self.part);
+            for (ch, kept) in self.channels.iter_mut().enumerate() {
+                kept.extend_from_slice(self.part.channel(ch));
+            }
+        }
+        let (first, count) = ((at - self.from) as usize, out.frames());
+        for (ch, kept) in self.channels.iter().enumerate() {
+            out.channel_mut(ch).copy_from_slice(&kept[first..first + count]);
+        }
+        let old = first.saturating_sub(KEPT);
+        if old > KEPT {
+            self.channels.iter_mut().for_each(|kept| _ = kept.drain(..old));
+            self.from += old as i64;
+        }
+    }
+}
 
 /// What brings the whole to its loudness, and the sample that goes on from what it heard.
 struct Level {
@@ -79,19 +142,19 @@ pub struct AudioRenderer {
     format: (u32, usize),
     /// Which plug-ins of others there were ([`rveg_plugins::edition`]).
     edition: u64,
-    /// Each track, and the bus it goes to.
+    /// From where to where the sounds go.
     routes: Vec<(Id, Option<Id>)>,
     /// See [`AudioRenderer::of_the_editor`].
     shown: bool,
-    track_fx: Vec<Chain>,
-    bus_fx: Vec<Chain>,
+    /// The tracks, then the buses.
+    nodes: Vec<Node>,
     master_fx: Chain,
     level: Option<Level>,
     /// By how much each goes down while someone speaks.
     lowered: Lowered,
     clips: Clips,
-    track_buf: AudioBuffer,
-    bus_buf: AudioBuffer,
+    /// Those to work in, one for each track or bus that a sound goes through on its way.
+    spare: Vec<AudioBuffer>,
         /// Peaks measured since the last call to [`AudioRenderer::take_levels`].
     levels: Levels,
 }
@@ -127,6 +190,8 @@ pub struct Levels {
     pub master: [f32; 2],
         /// Each audio track and each bus (by identifier), after effects, volume and pan.
     pub tracks: Vec<(Id, [f32; 2])>,
+    /// How loud the whole is, when that is measured while it plays.
+    pub loud: Option<Moment>,
 }
 
 impl Levels {
@@ -135,6 +200,7 @@ impl Levels {
         for c in 0..2 {
             self.master[c] = self.master[c].max(other.master[c]);
         }
+        self.loud = other.loud.or(self.loud);
         for (id, peak) in &other.tracks {
             match self.tracks.iter_mut().find(|(i, _)| i == id) {
                 Some((_, p)) => {
@@ -172,8 +238,8 @@ fn peaks(buf: &AudioBuffer) -> [f32; 2] {
 fn layout_of(project: &Project) -> Vec<(Id, Vec<String>)> {
     let ids = |chain: &[PluginRef]| chain.iter().map(|r| r.plugin.clone()).collect();
     let mut l: Vec<_> = project.audio_tracks.iter().map(|t| (t.id, ids(&t.fx))).collect();
-    l.push((Id(0), ids(&project.master_fx)));
     l.extend(project.buses.iter().map(|b| (b.id, ids(&b.fx))));
+    l.push((Id(0), ids(&project.master_fx)));
     l.extend(project.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| !e.fx.is_empty()).map(|e| (e.id, ids(&e.fx))));
     l
 }
@@ -188,21 +254,27 @@ impl AudioRenderer {
         Self { shown: true, ..Self::default() }
     }
 
-    /// A track that goes elsewhere: the effects of the bus it leaves and of the one it joins have already
+    /// A track that goes elsewhere: the effects of the buses it leaves and of those it joins have already
     /// listened further on, those that answer late. They listen again, or it would be heard twice, or not at
     /// all, for a moment.
     fn follow_routes(&mut self, project: &Project) {
-        let routes = || project.audio_tracks.iter().map(|t| (t.id, t.bus));
-        if routes().eq(self.routes.iter().copied()) {
+        let routes = buses::routes(&project.audio_tracks, &project.buses);
+        if routes == self.routes {
             return;
         }
-        for (bus, links) in project.buses.iter().zip(&mut self.bus_fx) {
-            let on = |r: &(Id, Option<Id>)| r.1 == Some(bus.id);
-            if !routes().filter(on).eq(self.routes.iter().copied().filter(on)) {
-                links.iter_mut().flatten().for_each(|l| l.next = i64::MIN);
+        for (bus, node) in project.buses.iter().zip(&mut self.nodes[project.audio_tracks.len()..]) {
+            // A bus between the two changes nothing: only the tracks have a sound.
+            let from = |routes| {
+                let mut all = buses::reaching(routes, bus.id);
+                all.retain(|id| project.audio_tracks.iter().any(|t| t.id == *id));
+                all
+            };
+            if from(&routes) != from(&self.routes) {
+                node.fx.iter_mut().flatten().for_each(|l| l.next = i64::MIN);
+                node.kept.forget();
             }
         }
-        self.routes = routes().collect();
+        self.routes = routes;
     }
 
         /// Recreates the processors if the project's structure changed.
@@ -217,17 +289,19 @@ impl AudioRenderer {
         self.edition = edition;
         // What there was, in the order of the layout: a chain that stays the same goes on as if nothing had
         // happened elsewhere.
-        let links = self.track_fx.drain(..).chain([std::mem::take(&mut self.master_fx)]).chain(self.bus_fx.drain(..)).chain(self.clips.event_fx.drain(..).map(|e| e.1));
-        let mut old: HashMap<Id, (Vec<String>, Chain)> = self.layout.drain(..).zip(links).map(|((id, names), links)| (id, (names, links))).collect();
+        let alone = |fx: Chain| Node { fx, ..Node::default() };
+        let nodes = self.nodes.drain(..).chain([alone(std::mem::take(&mut self.master_fx))]).chain(self.clips.event_fx.drain(..).map(|e| alone(e.1)));
+        let mut old: HashMap<Id, (Vec<String>, Node)> = self.layout.drain(..).zip(nodes).map(|((id, names), node)| (id, (names, node))).collect();
         if format != self.format {
             old.clear();
             self.level = None;
         }
-        let mut build = |id: Id, chain: &[PluginRef]| -> Chain {
-            let (mut names, mut links) = old.remove(&id).unwrap_or_default();
-            if names.iter().eq(chain.iter().map(|r| &r.plugin)) && links.iter().all(Option::is_some) {
-                return links;
+        let mut build = |id: Id, chain: &[PluginRef]| -> Node {
+            let (mut names, node) = old.remove(&id).unwrap_or_default();
+            if names.iter().eq(chain.iter().map(|r| &r.plugin)) && node.fx.iter().all(Option::is_some) {
+                return node;
             }
+            let mut links = node.fx;
             // In another one, an effect that was already there is not made again, for some take long to make:
             // it forgets what it heard.
             links.iter_mut().flatten().for_each(Link::reset);
@@ -238,15 +312,14 @@ impl AudioRenderer {
                 });
                 kept.or_else(|| rt.registry.audio_fx(&r.plugin).map(|fx| Link::new(fx.instantiate(format.0, format.1))))
             };
-            chain.iter().map(one).collect()
+            alone(chain.iter().map(one).collect())
         };
-        self.track_fx = project.audio_tracks.iter().map(|t| build(t.id, &t.fx)).collect();
-        self.bus_fx = project.buses.iter().map(|b| build(b.id, &b.fx)).collect();
-        self.master_fx = build(Id(0), &project.master_fx);
+        self.nodes = project.audio_tracks.iter().map(|t| (t.id, &t.fx)).chain(project.buses.iter().map(|b| (b.id, &b.fx))).map(|(id, fx)| build(id, fx)).collect();
+        self.master_fx = build(Id(0), &project.master_fx).fx;
         let events = project.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| !e.fx.is_empty());
-        self.clips.event_fx = events.map(|e| (e.id, build(e.id, &e.fx))).collect();
+        self.clips.event_fx = events.map(|e| (e.id, build(e.id, &e.fx).fx)).collect();
         if self.shown {
-            let chains = self.track_fx.iter_mut().chain([&mut self.master_fx]).chain(&mut self.bus_fx).chain(self.clips.event_fx.iter_mut().map(|e| &mut e.1));
+            let chains = self.nodes.iter_mut().map(|n| &mut n.fx).chain([&mut self.master_fx]).chain(self.clips.event_fx.iter_mut().map(|e| &mut e.1));
             for ((owner, _), chain) in layout.iter().zip(chains) {
                 for (i, link) in chain.iter_mut().enumerate() {
                     if let Some(link) = link {
@@ -261,8 +334,9 @@ impl AudioRenderer {
 
         /// Forgets the effects' state (to call after a playback jump).
     pub fn reset(&mut self) {
+        self.nodes.iter_mut().for_each(|n| n.kept.forget());
         let clips = self.clips.event_fx.iter_mut().map(|(_, chain)| chain);
-        self.track_fx.iter_mut().chain(&mut self.bus_fx).chain([&mut self.master_fx]).chain(clips).flatten().flatten().for_each(Link::reset);
+        self.nodes.iter_mut().map(|n| &mut n.fx).chain([&mut self.master_fx]).chain(clips).flatten().flatten().for_each(Link::reset);
         self.level = None;
         self.clips.voices.clear();
     }
@@ -289,43 +363,16 @@ impl AudioRenderer {
         if out.channels() != s.channels {
             out.resize(s.channels, n);
         }
-        let heard = project.heard();
-        let AudioRenderer { track_fx, bus_fx, master_fx, level, lowered, clips, track_buf, bus_buf, .. } = self;
+        let AudioRenderer { nodes, master_fx, level, lowered, clips, spare, .. } = self;
         let pass = |chain| Pass { project, start: Time::ZERO, rt, chain, sample_rate: sr, scrub: clips.scrub };
-        let (master, passes) = (pass(&project.master_fx), project.audio_tracks.iter().map(|t| pass(&t.fx)).collect::<Vec<_>>());
-        let through: Vec<_> = project.buses.iter().map(|b| pass(&b.fx)).collect();
-        // Where each track goes: the number of its bus, or straight to the master bus.
-        let to: Vec<Option<usize>> = project.audio_tracks.iter().map(|t| project.buses.iter().position(|b| t.bus == Some(b.id))).collect();
-        let (mut levels, mut of_buses) = (Levels::default(), Vec::new());
-        // The tracks that go to the same place, from any sample: the effects there may ask for them ahead.
-        let mut tracks = |bus: Option<usize>, at: i64, out: &mut AudioBuffer| {
-            out.clear();
-            for (i, (track, pass)) in project.audio_tracks.iter().zip(&passes).enumerate().filter(|(i, _)| to[*i] == bus) {
-                if !heard(track) {
-                    note(&mut levels.tracks, track.id, [0.0; 2]);
-                    continue;
-                }
-                track_buf.resize(s.channels, out.frames());
-                pass.pull(&mut track_fx[i], at, track_buf, &mut |at, buf| clips.mix(project, rt, track, at, buf));
-                note(&mut levels.tracks, track.id, apply_volume_pan((&track.volume_db, lowered.of(track.id), &track.pan), track_buf, out, &pass.context(at)));
-            }
-        };
-        let mut all = |at: i64, out: &mut AudioBuffer| {
-            tracks(None, at, out);
-            for (i, (bus, pass)) in project.buses.iter().zip(&through).enumerate() {
-                bus_buf.resize(s.channels, out.frames());
-                if bus.muted {
-                    // None of its tracks is heard: only their levels fall.
-                    tracks(Some(i), at, bus_buf);
-                    note(&mut of_buses, bus.id, [0.0; 2]);
-                    continue;
-                }
-                pass.pull(&mut bus_fx[i], at, bus_buf, &mut |at, buf| tracks(Some(i), at, buf));
-                note(&mut of_buses, bus.id, apply_volume_pan((&bus.volume_db, lowered.of(bus.id), &bus.pan), bus_buf, out, &pass.context(at)));
-            }
-        };
+        let master = pass(&project.master_fx);
+        let tracks = project.audio_tracks.iter().map(|t| Source { id: t.id, volume: &t.volume_db, pan: &t.pan, sends: &t.sends, pass: pass(&t.fx), track: Some(t) });
+        let sources: Vec<Source> = tracks.chain(project.buses.iter().map(|b| Source { id: b.id, volume: &b.volume_db, pan: &b.pan, sends: &b.sends, pass: pass(&b.fx), track: None })).collect();
+        // What is not heard has no level.
+        let mut levels = Levels { tracks: sources.iter().map(|s| (s.id, [0.0; 2])).collect(), ..Levels::default() };
+        let mut mix = Mix { ways: buses::playing(&project.audio_tracks, &project.buses), sources, nodes, clips, lowered, levels: &mut levels.tracks, spare };
         let mut mixed = |at: i64, out: &mut AudioBuffer| {
-            master.pull(master_fx, at, out, &mut all);
+            master.pull(master_fx, at, out, &mut |at, out| mix.arrives(None, at, out));
             let (ctx, n) = (master.context(at), out.frames());
             let (g0, g1) = (db_to_gain(volume_of(&project.master_volume_db, ctx.time)), db_to_gain(volume_of(&project.master_volume_db, ctx.end(n))));
             for ch in out.channels_mut() {
@@ -345,9 +392,88 @@ impl AudioRenderer {
                 mixed(start, out);
             }
         }
-        levels.tracks.append(&mut of_buses);
         levels.master = peaks(out);
         self.levels.merge(&levels);
+    }
+}
+
+/// A track or a bus, as the mix sees it.
+struct Source<'a> {
+    id: Id,
+    volume: &'a Param,
+    pan: &'a Param,
+    sends: &'a [Sent],
+    pass: Pass<'a>,
+    /// `None`: it is a bus.
+    track: Option<&'a AudioTrack>,
+}
+
+/// The tracks and the buses together, from any sample: the effects further on may ask for them ahead.
+struct Mix<'a, 'b> {
+    /// The ways that are heard.
+    ways: Vec<Way>,
+    /// The tracks, then the buses, as [`AudioRenderer::nodes`].
+    sources: Vec<Source<'a>>,
+    nodes: &'b mut [Node],
+    clips: &'b mut Clips,
+    lowered: &'b Lowered,
+    levels: &'b mut Vec<(Id, [f32; 2])>,
+    spare: &'b mut Vec<AudioBuffer>,
+}
+
+impl Mix<'_, '_> {
+    /// All that comes to a bus; `None`: to the master bus.
+    fn arrives(&mut self, to: Option<usize>, at: i64, out: &mut AudioBuffer) {
+        out.clear();
+        for k in 0..self.ways.len() {
+            let way = self.ways[k];
+            if way.to != to {
+                continue;
+            }
+            let mut sound = self.spare.pop().unwrap_or_default();
+            sound.resize(out.channels(), out.frames());
+            self.leaves(way.from, at, &mut sound);
+            let s = &self.sources[way.from];
+            let ctx = s.pass.context(at);
+            let lowered = self.lowered.of(s.id);
+            let volume = |t: Time| db_to_gain(volume_of(s.volume, t) + lowered.map_or(0.0, |l| l.value_at(t)));
+            match way.sent.map(|i| &s.sends[i]) {
+                None => {
+                    let peak = apply_volume_pan((&volume, Some(s.pan)), &sound, out, &ctx);
+                    note(self.levels, s.id, peak);
+                }
+                Some(sent) => {
+                    let level = |t: Time| db_to_gain(volume_of(&sent.level_db, t));
+                    if sent.before {
+                        apply_volume_pan((&level, None), &sound, out, &ctx);
+                    } else {
+                        apply_volume_pan((&|t| volume(t) * level(t), Some(s.pan)), &sound, out, &ctx);
+                    }
+                }
+            }
+            self.spare.push(sound);
+        }
+    }
+
+    /// What comes out of the effects of a track or a bus, before its volume.
+    fn leaves(&mut self, n: usize, at: i64, out: &mut AudioBuffer) {
+        let several = self.ways.iter().filter(|w| w.from == n).count() > 1;
+        // It is there again before it is asked for again: nothing goes round in circles.
+        let Node { mut fx, mut kept } = std::mem::take(&mut self.nodes[n]);
+        let Pass { project, rt, .. } = self.sources[n].pass;
+        let (pass, track, first_bus) = (self.sources[n].pass, self.sources[n].track, self.sources.len() - project.buses.len());
+        let mut goes_in = |at: i64, buf: &mut AudioBuffer| match track {
+            Some(t) => self.clips.mix(project, rt, t, at, buf),
+            None => self.arrives(Some(n - first_bus), at, buf),
+        };
+        // It no longer goes to several places, but one of them was ahead: what there is first.
+        if several || kept.holds(at) {
+            kept.read(at, out, &mut |at, buf| pass.pull(&mut fx, at, buf, &mut goes_in));
+        } else {
+            kept.forget();
+            pass.pull(&mut fx, at, out, &mut goes_in);
+        }
+        self.nodes[n] = Node { fx, kept };
     }
 }
 
@@ -472,6 +598,7 @@ fn read_event(event: &AudioEvent, src: &dyn AudioSource, sr: u32, scrub: bool, v
 }
 
 /// A sound going through a chain of effects.
+#[derive(Copy, Clone)]
 struct Pass<'a> {
     project: &'a Project,
     /// Where its time begins, in that of the project.
@@ -571,14 +698,14 @@ fn balance(l: f32, r: f32, pan: f32) -> (f32, f32) {
     if pan < 0.0 { ((l + u * r) * g, (1.0 - u) * r * g) } else { ((1.0 - u) * l * g, (r + u * l) * g) }
 }
 
-/// Volume, lowered or not, and pan ([`balance`]) of a track or a bus, ramped over the block to avoid clicks
-/// when the envelope moves. Returns the peak of what it adds (left, right).
-fn apply_volume_pan((volume, lowered, pan): (&Param, Option<&Param>, &Param), src: &AudioBuffer, out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
+/// Adds a sound to `out`, with the gain it has at each instant and its pan ([`balance`]), ramped over the block to avoid
+/// clicks when an envelope moves. Returns the peak of what it adds (left, right).
+fn apply_volume_pan((gain, pan): (&dyn Fn(Time) -> f32, Option<&Param>), src: &AudioBuffer, out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
     let n = src.frames();
     let t1 = ctx.end(n);
-    let gain = |t: Time| db_to_gain(volume_of(volume, t) + lowered.map_or(0.0, |l| l.value_at(t)));
     let (v0, v1) = (gain(ctx.time), gain(t1));
-    let (p0, p1) = (pan.value_at(ctx.time).clamp(-1.0, 1.0), pan.value_at(t1).clamp(-1.0, 1.0));
+    let pan = |t: Time| pan.map_or(0.0, |p| p.value_at(t).clamp(-1.0, 1.0));
+    let (p0, p1) = (pan(ctx.time), pan(t1));
     let stereo = out.channels() >= 2;
     let mut peak = [0.0f32; 2];
     for i in 0..n {
@@ -920,6 +1047,127 @@ mod tests {
         r.render(&p, &rt, s(0.6).to_samples(SR), &mut block);
         let l = r.take_levels();
         assert_eq!((l.track(bus), l.track(p.audio_tracks[0].id)), ([0.0; 2], [0.0; 2]));
+    }
+
+    #[test]
+    fn a_bus_goes_through_another_and_gets_a_part_of_what_goes_elsewhere() {
+        let (mut p, bus) = through_a_bus();
+        let rt = Runtime::for_project(&p);
+        let level = |p: &Project| peak(&render_audio(p, &rt, Time::ZERO, s(1.0)), 0, 0.1, 0.9);
+        let half = -6.0206f32;
+        // Two quarters on a bus, by half; the third quarter with them in the next one, by half again.
+        let third = p.audio_tracks[2].id;
+        let all = crate::buses::make(&mut p, &[bus, third], "All");
+        p.bus_mut(bus).unwrap().volume_db = half.into();
+        p.bus_mut(all).unwrap().volume_db = half.into();
+        assert!((level(&p) - 0.25).abs() < 5e-3, "{}", level(&p));
+
+        // A part of the first one goes to another bus besides: with its volume, or without.
+        let (mut p, bus) = through_a_bus();
+        (p.audio_tracks[1].muted, p.audio_tracks[2].muted) = (true, true);
+        let first = p.audio_tracks[0].id;
+        let room = crate::buses::make(&mut p, &[], "Room");
+        assert_eq!(crate::buses::send(&mut p, &[first], room), 1);
+        p.sends_mut(first).unwrap()[0].level_db = half.into();
+        assert!((level(&p) - 0.375).abs() < 5e-3);
+        p.audio_tracks[0].volume_db = half.into();
+        assert!((level(&p) - 0.1875).abs() < 5e-3);
+        p.sends_mut(first).unwrap()[0].before = true;
+        assert!((level(&p) - 0.25).abs() < 5e-3);
+        // The volume of its bus is not that of what is sent of it before; the pan of the track is not either.
+        p.bus_mut(bus).unwrap().volume_db = (-120.0).into();
+        p.audio_tracks[0].pan = (-1.0).into();
+        let out = render_audio(&p, &rt, Time::ZERO, s(1.0));
+        assert!((0..2).all(|ch| (peak(&out, ch, 0.1, 0.9) - 0.125).abs() < 5e-3));
+        p.sends_mut(first).unwrap()[0].off = true;
+        assert!(level(&p) < 1e-4);
+
+        // The levels: that of a bus which only gets parts, and nothing of the track itself when that bus is soloed.
+        p.sends_mut(first).unwrap()[0].off = false;
+        p.bus_mut(room).unwrap().solo = true;
+        let (mut r, mut block) = (AudioRenderer::new(), AudioBuffer::new(2, BLOCK));
+        r.render(&p, &rt, s(0.5).to_samples(SR), &mut block);
+        let l = r.take_levels();
+        assert!((l.track(room)[0] - 0.125).abs() < 5e-3 && (l.master[0] - 0.125).abs() < 5e-3 && l.track(first) == [0.0; 2]);
+    }
+
+    #[test]
+    fn what_goes_to_several_places_is_in_time_in_each() {
+        // Straight to the end, and through buses whose effects answer late, one after the other or not.
+        let fx: Vec<PluginRef> = late().into_iter().map(|(_, r)| r).collect();
+        let (mut p, bus) = through_a_bus();
+        let ids: Vec<Id> = p.audio_tracks.iter().map(|t| t.id).collect();
+        let rt = Runtime::for_project(&p);
+        let (room, last) = (crate::buses::make(&mut p, &[], "Room"), crate::buses::make(&mut p, &[], "Last"));
+        crate::buses::route(&mut p, &[room], Some(last));
+        assert_eq!(crate::buses::send(&mut p, &ids, room) + crate::buses::send(&mut p, &[bus, ids[2]], last), 5);
+        let bare = render_audio(&p, &rt, Time::ZERO, s(2.0));
+        p.audio_tracks[0].fx = vec![fx[1].clone()];
+        p.bus_mut(bus).unwrap().fx = vec![fx[0].clone()];
+        p.bus_mut(room).unwrap().fx = vec![fx[2].clone(), fx[0].clone()];
+        p.bus_mut(last).unwrap().fx = vec![fx[1].clone()];
+        let apart = |out: &AudioBuffer, from: usize| (0..out.frames()).filter(|i| from + i > 200).map(|i| (out.channel(0)[i] - bare.channel(0)[from + i]).abs()).fold(0.0, f32::max);
+        let whole = render_audio(&p, &rt, Time::ZERO, s(1.0));
+        assert!(apart(&whole, 0) < 1e-3, "{}", apart(&whole, 0));
+        // While it plays: effects that come and go, a jump, a track that is muted for a while.
+        let (mut r, mut block) = (AudioRenderer::new(), AudioBuffer::new(2, BLOCK));
+        for k in 0..150usize {
+            p.bus_mut(room).unwrap().fx[0].enabled = k % 20 < 10;
+            p.audio_tracks[0].fx[0].enabled = k % 50 < 25;
+            if k % 40 == 39 {
+                p.bus_mut(last).unwrap().fx.reverse();
+                p.bus_mut(last).unwrap().fx.push(fx[k % 3].clone());
+            }
+            let mute = (60..70).contains(&k);
+            p.audio_tracks[1].muted = mute;
+            let at = if k < 100 { k } else { k - 60 };
+            if k == 100 {
+                r.reset();
+            }
+            r.render(&p, &rt, (at * BLOCK) as i64, &mut block);
+            if !mute && !(70..75).contains(&k) {
+                assert!(apart(&block, at * BLOCK) < 1e-3, "block {k}: {}", apart(&block, at * BLOCK));
+            }
+        }
+        // The send of one is off while the others go on: what it goes to besides stays in its place.
+        for k in 90..150usize {
+            let off = k % 20 < 10;
+            p.sends_mut(ids[2]).unwrap().iter_mut().for_each(|s| s.off = off);
+            r.render(&p, &rt, (k * BLOCK) as i64, &mut block);
+            let level = peak(&block, 0, 0.0, 0.01);
+            assert!(level > 0.5 && level < 1.6, "block {k}: {level}");
+        }
+        // Backward, each block on its own, without what has to listen beforehand.
+        r.scrub(true);
+        for k in (20..40usize).rev() {
+            r.render(&p, &rt, (k * BLOCK) as i64, &mut block);
+            assert!(block.peak() > 0.3 && block.peak() < 1.6, "block {k}: {}", block.peak());
+        }
+    }
+
+    #[test]
+    fn the_effects_of_a_track_work_once_wherever_it_goes() {
+        // A reverb remembers: twice the same sound is twice as loud, not another one.
+        let (mut p, tone, _) = project();
+        let id = p.new_id();
+        p.audio_tracks[0].add(AudioEvent::new(id, tone, Time::ZERO, s(0.4)));
+        p.audio_tracks[0].fx = vec![PluginRef::new("rveg.reverb", Default::default())];
+        let rt = Runtime::for_project(&p);
+        let once = render_audio(&p, &rt, Time::ZERO, s(1.5));
+        let first = p.audio_tracks[0].id;
+        let room = crate::buses::make(&mut p, &[], "Room");
+        crate::buses::send(&mut p, &[first], room);
+        p.sends_mut(first).unwrap()[0].level_db = 0.0.into();
+        let twice = render_audio(&p, &rt, Time::ZERO, s(1.5));
+        assert!(peak(&once, 0, 0.5, 1.4) > 1e-3);
+        assert!(once.channel(0).iter().zip(twice.channel(0)).all(|(a, b)| (2.0 * a - b).abs() < 1e-5));
+        // Kept no longer than needed, over a long time.
+        let (mut r, mut block) = (AudioRenderer::new(), AudioBuffer::new(2, BLOCK));
+        for k in 0..1200 {
+            r.render(&p, &rt, (k * BLOCK) as i64, &mut block);
+        }
+        assert!(r.nodes[0].kept.channels[0].len() <= 2 * KEPT + 2 * BLOCK, "{}", r.nodes[0].kept.channels[0].len());
+        assert!(r.nodes[1].kept.channels.is_empty());
     }
 
     #[test]

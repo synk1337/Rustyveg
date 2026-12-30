@@ -60,6 +60,8 @@ pub(super) enum Asked {
     Solo(Vec<Id>, bool),
     /// Their sound goes there.
     Send(Vec<Id>, crate::buses_ui::To),
+    /// A bus gets a part of it, or no longer does.
+    Part(Vec<Id>, crate::buses_ui::Part),
     /// They go down while someone speaks on the others, or no longer do.
     Lower(Vec<Id>, bool),
     MuteFolder(Id),
@@ -177,6 +179,11 @@ fn send_menu(ui: &mut egui::Ui, p: &Project, ids: &[Id], asked: &mut Option<Aske
         ui.menu_button(tr!("Send to a bus"), |ui| {
             if let Some(to) = crate::buses_ui::menu(ui, p, ids) {
                 *asked = Some(Asked::Send(ids.to_vec(), to));
+            }
+        });
+        ui.menu_button(tr!("Send a part to a bus"), |ui| {
+            if let Some(part) = crate::buses_ui::parts_menu(ui, p, ids) {
+                *asked = Some(Asked::Part(ids.to_vec(), part));
             }
         });
     }
@@ -304,6 +311,7 @@ impl Timeline {
                 folders::get_mut(p, id).into_iter().for_each(|f| f.name.clone_from(&name));
                 p.video_tracks.iter_mut().filter(|t| t.id == id).for_each(|t| t.name.clone_from(&name));
                 p.audio_tracks.iter_mut().filter(|t| t.id == id).for_each(|t| t.name.clone_from(&name));
+                p.bus_mut(id).into_iter().for_each(|b| b.name.clone_from(&name));
             }),
             Asked::Close(ids, close) => {
                 for id in ids {
@@ -320,6 +328,7 @@ impl Timeline {
                 p.audio_tracks.iter_mut().filter(|t| ids.contains(&t.id)).for_each(|t| t.solo = on);
             }),
             Asked::Send(ids, to) => crate::buses_ui::send(st, &ids, to),
+            Asked::Part(ids, part) => crate::buses_ui::part(st, &ids, part),
             Asked::Lower(ids, on) => crate::duck_ui::turn(st, &ids, on),
             Asked::MuteFolder(id) => st.arrange(n_("Mute a folder of tracks"), |p| folders::toggle_mute(p, id)),
             Asked::SoloFolder(id) => st.arrange(n_("Solo"), |p| folders::toggle_solo(p, id)),

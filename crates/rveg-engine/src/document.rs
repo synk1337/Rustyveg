@@ -31,17 +31,21 @@ use crate::model::{Id, Project, Resample, VideoEvent};
 use crate::settle;
 
 pub const FORMAT: &str = "rustyveg-project";
-pub const VERSION: u32 = 10;
+pub const VERSION: u32 = 11;
 pub const EXTENSION: &str = "rveg";
 
 /// The version of the file of a project: that of the first Rustyveg that can read it whole. 2: it has
 /// several timelines; 3: a clip shows one of the cameras of a timeline; 4: an object is cut out of a picture, or
 /// the AI engine makes the frames a slowed-down clip lacks; 5: a sound is taken apart; 6: sounds go through a bus; 7: one
 /// goes down while someone speaks; 8: a timeline is brought to a loudness; 9: a plug-in keeps more than its settings, or what
-/// an effect has on or chosen in a list is animated; 10: a clip is off.
+/// an effect has on or chosen in a list is animated; 10: a clip is off; 11: a bus goes to another one, or gets a part of what
+/// goes elsewhere.
 fn version_of(p: &Project) -> u32 {
     let any = |is: fn(&VideoEvent) -> bool| p.each_timeline().flat_map(|t| t.video).flat_map(|t| &t.events).any(is);
-    if any(|e| e.off) || p.each_timeline().flat_map(|t| t.audio).flat_map(|t| &t.events).any(|e| e.off) {
+    let (tracks, buses) = (|| p.each_timeline().flat_map(|t| t.audio), || p.buses.iter().chain(p.timelines.iter().flat_map(|t| &t.buses)));
+    if tracks().any(|t| !t.sends.is_empty()) || buses().any(|b| b.bus.is_some() || !b.sends.is_empty()) {
+        11
+    } else if any(|e| e.off) || tracks().flat_map(|t| &t.events).any(|e| e.off) {
         10
     } else if crate::plugins::keep_more(p) || crate::plugins::switches_move(p) {
         9
@@ -49,7 +53,7 @@ fn version_of(p: &Project) -> u32 {
         8
     } else if crate::duck::is_used(p) {
         7
-    } else if !p.buses.is_empty() || p.timelines.iter().any(|t| !t.buses.is_empty()) {
+    } else if buses().next().is_some() {
         6
     } else if p.media.iter().any(|m| !m.apart.is_empty()) {
         5

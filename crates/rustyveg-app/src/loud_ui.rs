@@ -8,8 +8,8 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align2, CursorIcon, Rect, RichText, Sense, Stroke, pos2, vec2};
-use rveg_audio::loud::{Fitted, Heard, Reading};
-use rveg_core::i18n::{decimal, n_, tr};
+use rveg_audio::loud::{Fitted, Heard, Moment, Reading};
+use rveg_core::i18n::{decimal, n_, tr, trc};
 use rveg_core::{Time, tr};
 use rveg_engine::loud::{self, CEILING, Found, LOUDNESS, Loudness, TARGETS};
 use rveg_engine::{Project, Runtime};
@@ -40,6 +40,8 @@ pub struct Listening {
     asked: Option<Loudness>,
     /// The settings are in sight: they show how loud it is, brought to a level or not.
     pub in_sight: bool,
+    /// How loud it was at the last moment played, since playback started.
+    pub live: Option<Moment>,
 }
 
 /// The revision of the project, its media.
@@ -47,7 +49,7 @@ type Look = (u64, usize);
 
 impl Default for Listening {
     fn default() -> Listening {
-        Listening { job: None, heard: Vec::new(), known: None, seen: ((0, 0), Instant::now()), done: None, asked: None, in_sight: false }
+        Listening { job: None, heard: Vec::new(), known: None, seen: ((0, 0), Instant::now()), done: None, asked: None, in_sight: false, live: None }
     }
 }
 
@@ -302,9 +304,11 @@ pub fn row(ui: &mut egui::Ui, p: &Project) -> Option<Loudness> {
     changed.then_some(l)
 }
 
-/// The mark of the master bus in the mixer: the level it comes out at. Returns whether it was clicked.
-pub fn chip(ui: &egui::Ui, st: &State, row: Rect, id: egui::Id) -> bool {
+/// The mark of the master bus in the mixer: the level it comes out at. `alone`: there is no room for the bars
+/// ([`live`]), and while it plays it says how loud it is so far. Returns whether it was clicked.
+pub fn chip(ui: &egui::Ui, st: &State, row: Rect, alone: bool, id: egui::Id) -> bool {
     let on = st.doc.project.loudness.as_ref().filter(|l| l.on);
+    let heard = st.loudness.live.filter(|m| alone && st.playing && m.whole.is_finite());
     let resp = ui.interact(row, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
     let color = if resp.hovered() { theme::BRIGHT } else if on.is_some() { theme::MARK } else { theme::DIM };
     let painter = ui.painter();
@@ -312,14 +316,85 @@ pub fn chip(ui: &egui::Ui, st: &State, row: Rect, id: egui::Id) -> bool {
     if let Some(share) = st.loudness.progress() {
         painter.with_clip_rect(row.with_max_x(row.left() + row.width() * share)).rect_filled(row, theme::ROUND, theme::faded(theme::CHOSEN, 0.75));
     }
-    let text = on.map_or_else(|| tr!("Loudness").to_owned(), |l| lufs(l.target));
+    let (text, color) = match heard {
+        Some(m) => (format!("{} LUFS", number(m.whole, 1)), color_of(m.whole, &asked(&st.doc.project))),
+        None => (on.map_or_else(|| tr!("Loudness").to_owned(), |l| lufs(l.target)), color),
+    };
     let text = theme::cut(painter, &text, theme::font(theme::TINY), color, row.width() - 8.0);
     painter.galley(row.center() - text.size() / 2.0, text, color);
     let tip = match on {
         Some(l) => tr!("The whole comes out at {level}. Click for its settings", level = lufs(l.target)),
         None => tr!("Bring the whole to the level YouTube, podcasts or the television expect. Click for its settings").to_owned(),
     };
+    let tip = match heard {
+        Some(m) => format!("{}\n{}\n\n{tip}", tr!("How loud it is since playback started: {level}", level = lufs(m.whole)), said(m.whole, &asked(&st.doc.project))),
+        None => tip,
+    };
     resp.on_hover_text(tip).clicked()
+}
+
+/// How far under the level asked for, and over it, the bars go (dB).
+const UNDER: f32 = 24.0;
+const OVER: f32 = 6.0;
+
+/// How loud it is while it plays, in two bars of `height` one under the other from the top of `place`, with a line at
+/// the level asked for: over the last three seconds, then since playback started. Clicked: its settings are asked for.
+pub fn live(ui: &egui::Ui, st: &State, place: Rect, height: f32, id: egui::Id) -> bool {
+    let l = asked(&st.doc.project);
+    let m = st.loudness.live;
+    let painter = ui.painter().with_clip_rect(place.intersect(ui.clip_rect()));
+    // Paused, they stay, a little further away.
+    let lit = if st.playing { 1.0 } else { 0.65 };
+    let share = |x: f32| ((x - l.target + UNDER) / (UNDER + OVER)).clamp(0.0, 1.0);
+    let bar = |row: usize, name: &str, value: Option<f32>, color| {
+        let r = Rect::from_min_size(pos2(place.left(), place.top() + row as f32 * height), vec2(place.width(), height - 2.0));
+        // The number beside the bar, which has a line across it.
+        let (r, beside) = r.split_left_right_at_x(r.right() - 32.0);
+        painter.rect_filled(r, 2.0, theme::FIELD);
+        let known = value.filter(|v| v.is_finite());
+        if let Some(v) = known {
+            painter.rect_filled(r.with_max_x(r.left() + share(v) * r.width()), 2.0, theme::faded(color, 0.5 * lit));
+        }
+        theme::vline(&painter, r.left() + share(l.target) * r.width(), r.y_range(), 1.0, theme::MARK);
+        let text = known.map_or_else(|| "–".to_owned(), |v| number(v, 1));
+        let number = painter.layout_no_wrap(text, theme::digits(9.5), if known.is_some() { theme::faded(theme::BRIGHT, lit) } else { theme::DIM });
+        painter.galley(pos2(beside.right() - number.size().x, r.center().y - number.size().y / 2.0), number, theme::BRIGHT);
+        let name = theme::cut(&painter, name, theme::font(theme::TINY), theme::TEXT, r.width() - 7.0);
+        painter.galley(pos2(r.left() + 5.0, r.center().y - name.size().y / 2.0), name, theme::TEXT);
+    };
+    // A loud moment is one that stands out; the whole is too loud, or not loud enough.
+    bar(0, trc("loudness meter", "Now"), m.map(|m| m.lately), if m.is_some_and(|m| m.lately > l.target + 3.0) { theme::WARN } else { theme::AUDIO });
+    bar(1, tr!("So far"), m.map(|m| m.whole), m.map_or(theme::AUDIO, |m| color_of(m.whole, &l)));
+    let resp = ui.interact(Rect::from_min_size(place.min, vec2(place.width(), 2.0 * height)), id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    let resp = resp.on_hover_ui(|ui| {
+        ui.label(tr!("How loud it is while it plays, over the last three seconds then since playback started. The line: {level}, the level asked for", level = lufs(l.target)));
+        if let Some(m) = m.filter(|m| m.whole.is_finite()) {
+            ui.label(theme::strong(said(m.whole, &l)));
+            ui.label(tr!("Highest peak: {n} dB", n = number(m.peak, 1)));
+        }
+    });
+    resp.clicked()
+}
+
+/// Too loud for the level asked for, close to it, or under it.
+fn color_of(loudness: f32, l: &Loudness) -> egui::Color32 {
+    if loudness > l.target + 1.0 {
+        theme::WARN
+    } else if loudness > l.target - 1.0 {
+        theme::GOOD
+    } else {
+        theme::AUDIO
+    }
+}
+
+/// Where what is heard stands beside the level asked for.
+fn said(loudness: f32, l: &Loudness) -> String {
+    let db = |x: f32| decimal(f64::from(x.abs()), 1);
+    match l.target - loudness {
+        off @ 0.5.. => tr!("{n} dB too quiet for this level.", n = db(off)),
+        off if off <= -0.5 => tr!("{n} dB too loud for this level.", n = db(off)),
+        _ => tr!("It is already at this level.").to_owned(),
+    }
 }
 
 /// The settings of the master bus, in the Properties panel.
@@ -387,6 +462,13 @@ fn loudness(ui: &mut egui::Ui, st: &mut State) -> Option<&'static str> {
         ui.add_space(4.0);
         readings(ui, k, &l);
     }
+    // While it plays, and what was heard then.
+    if st.playing || st.loudness.live.is_some() {
+        ui.add_space(6.0);
+        ui.label(theme::note(tr!("While it plays")));
+        let (place, _) = ui.allocate_exact_size(vec2(ui.available_width().clamp(60.0, 420.0), 36.0), Sense::hover());
+        live(ui, st, place, 18.0, ui.scope_id().with("live"));
+    }
     if let Some(t) = to {
         st.set_cursor(crate::timeline::snap_to_frame(t, st.doc.project.settings.frame_rate));
     }
@@ -435,12 +517,7 @@ fn verdict(ui: &mut egui::Ui, k: &Known, l: &Loudness) {
     let db = |x: f32| decimal(f64::from(x.abs()), 1);
     let Some(f) = k.fitted.as_ref() else { return };
     if !l.on {
-        let off = l.target - k.before.loudness;
-        ui.label(theme::note(match off {
-            0.5.. => tr!("{n} dB too quiet for this level.", n = db(off)),
-            ..=-0.5 => tr!("{n} dB too loud for this level.", n = db(off)),
-            _ => tr!("It is already at this level.").to_owned(),
-        }));
+        ui.label(theme::note(said(k.before.loudness, l)));
         return;
     }
     let gain = if f.gain_db < 0.0 { tr!("Turned down by {n} dB.", n = db(f.gain_db)) } else { tr!("Turned up by {n} dB.", n = db(f.gain_db)) };

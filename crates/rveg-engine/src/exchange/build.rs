@@ -11,7 +11,7 @@ use rveg_video::{CropRect, PanCrop};
 use super::bends::{bent, follow, piece};
 use super::files::Beside;
 use super::report::{Report, count};
-use super::{Basis, Clip, Edit, Framing, Keys, Media, Pace, Passage, Source, Title, Track, Unit, edl, fcp7};
+use super::{Basis, Clip, Edit, Framing, Keys, MIDDLE_DB, Media, Pace, Passage, Source, Title, Track, Unit, edl, fcp7};
 use crate::edit::{MAX_RATE, MIN_RATE};
 use crate::model::{AudioEvent, AudioTrack, Fade, Id, Marker, MediaSource, Project, ProjectSettings, Shared, Timeline, VideoEvent, VideoTrack};
 use crate::subtitles::TITLE;
@@ -166,6 +166,7 @@ pub fn project(edit: Edit, found: &[Found]) -> Opened {
                 video_output_grade: None,
                 master_fx: Vec::new(),
                 master_volume_db: 0.0.into(),
+                show_master: false,
                 loudness: None,
                 markers,
                 folders: Vec::new(),
@@ -408,12 +409,20 @@ impl Builder<'_> {
         let media = self.media(c);
         let take = self.take(c);
         let (gain_db, volume, fades) = volume(&c.gain, c.length);
-        let make = |stream: usize| {
+        let mono = |stream: usize| self.facts(c).is_some_and(|f| f.sounds.get(stream) == Some(&1));
+        let low: Vec<bool> = streams.iter().map(|s| self.edit.mono_low && matches!(c.source, Source::File(_)) && mono(*s)).collect();
+        let make = |(stream, low): (usize, bool)| {
             let mut e = AudioEvent::new(self.p.new_id(), media, c.start, c.length);
             (e.stream, e.off, e.group) = (stream, c.off, self.group(c));
             let (rate, velocity, backward) = pace(&c.pace);
             (e.playback_rate, e.velocity, e.take_offset) = (rate, velocity, back(take, backward));
             (e.gain_db, e.volume) = (gain_db, volume.clone());
+            if low {
+                // To the hundredth: what was turned up for it, sent from here, is back where it was.
+                let lower = |db: f32| ((db - MIDDLE_DB) * 100.0).round() / 100.0;
+                e.gain_db = lower(gain_db);
+                e.volume = e.volume.map(|v| Param::from_keys(v.keys().iter().map(|k| Keyframe { value: lower(k.value), ..*k })));
+            }
             let fade = |p: &Option<Passage>, own: Option<Time>| p.as_ref().map(|p| Fade::new(p.length.min(c.length), p.curve)).or(own.map(|l| Fade::new(l, Curve::Linear))).unwrap_or(Fade::NONE);
             (e.fade_in, e.fade_out) = (fade(&c.fade_in, fades.0), fade(&c.fade_out, fades.1));
             if let Some(p) = &c.into {
@@ -424,7 +433,7 @@ impl Builder<'_> {
             }
             e
         };
-        streams.into_iter().map(make).collect()
+        streams.into_iter().zip(low).map(make).collect()
     }
 }
 

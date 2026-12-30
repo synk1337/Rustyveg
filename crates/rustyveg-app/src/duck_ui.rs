@@ -172,7 +172,7 @@ fn listening(share: f32) -> String {
 }
 
 /// Those of the tracks and buses `ids` that can go down.
-fn able(p: &Project, ids: &[Id]) -> Vec<Id> {
+pub fn able(p: &Project, ids: &[Id]) -> Vec<Id> {
     ids.iter().copied().filter(|id| p.bus(*id).is_some() || p.audio_tracks.iter().any(|t| t.id == *id)).collect()
 }
 
@@ -213,7 +213,7 @@ fn said(name: &str, on: bool) -> String {
     if on { tr!("{name}: lowered when someone speaks on the other tracks", name = name) } else { tr!("{name}: no longer lowered when someone speaks", name = name) }
 }
 
-fn name_of(p: &Project, id: Id) -> String {
+pub fn name_of(p: &Project, id: Id) -> String {
     let track = p.audio_tracks.iter().find(|t| t.id == id).map(|t| t.name.clone());
     track.or_else(|| p.bus(id).map(|b| b.name.clone())).unwrap_or_default()
 }

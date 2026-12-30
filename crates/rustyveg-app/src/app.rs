@@ -106,6 +106,8 @@ pub struct State {
     /// The master bus is chosen there, and nothing else is.
     pub selected_master: bool,
     pub name_bus: Option<Id>,
+    /// The buses that have envelopes are not on the timeline for now.
+    pub hide_buses: bool,
     /// The track last clicked among the clips: what is copied goes there.
     pub aimed: Option<Aimed>,
     /// Clips are copied (Ctrl+C), ready to be pasted.
@@ -304,6 +306,7 @@ impl State {
             selected_bus: None,
             selected_master: false,
             name_bus: None,
+            hide_buses: false,
             aimed: None,
             clips_copied: false,
             selected_media: None,
@@ -1184,6 +1187,28 @@ impl App {
                         self.st.doc.edit(n_("New bus"), |p| {
                             let ids: Vec<Id> = p.audio_tracks.iter().take(b + 1).skip(a).map(|t| t.id).collect();
                             rveg_engine::buses::make(p, &ids, &name.replace('_', " "));
+                        });
+                    }
+                }
+                // sends:FROM=BUS@LEVEL,…: what the audio track FROM sends to that bus (dB, a p after it: before its
+                // volume); a FROM that starts with b: a bus, with no level: where all of it goes.
+                "sends" => {
+                    for (from, to) in v.split(',').filter_map(|b| b.split_once('=')) {
+                        let p = &self.st.doc.project;
+                        let (to, level) = to.split_once('@').map_or((to, None), |(to, level)| (to, Some(level)));
+                        let id = |x: &str| match x.strip_prefix('b') {
+                            Some(b) => p.buses.get(b.parse::<usize>().ok()?).map(|b| b.id),
+                            None => p.audio_tracks.get(x.parse::<usize>().ok()?).map(|t| t.id),
+                        };
+                        let (Some(from), Some(to)) = (id(from), p.buses.get(to.parse().unwrap_or(0)).map(|b| b.id)) else { continue };
+                        self.st.doc.edit(n_("Send a part to a bus"), |p| match level {
+                            None => rveg_engine::buses::route(p, &[from], Some(to)),
+                            Some(level) => {
+                                rveg_engine::buses::send(p, &[from], to);
+                                if let Some(s) = crate::buses_ui::sent_mut(p, from, to) {
+                                    (s.before, s.level_db) = (level.ends_with('p'), level.trim_end_matches('p').parse().unwrap_or(0.0).into());
+                                }
+                            }
                         });
                     }
                 }
@@ -2414,6 +2439,10 @@ impl App {
                 ui.checkbox(&mut self.timeline.show_buttons, theme::entry(&format!("{}\t{}", tr!("Event buttons"), keys::key_of(Cmd::ToggleEventButtons))));
                 ui.checkbox(&mut self.timeline.show_waves, theme::entry(&format!("{}\t{}", tr!("Waveforms"), keys::key_of(Cmd::ToggleWaveforms))));
                 ui.checkbox(&mut self.timeline.show_envs, theme::entry(&format!("{}\t{}", tr!("Envelopes"), keys::key_of(Cmd::ToggleEnvelopes))));
+                let mut on = self.timeline.show_envs && crate::timeline::buses_shown(&self.st);
+                if ui.checkbox(&mut on, theme::entry(&format!("{}\t{}", tr!("Buses under the tracks"), keys::key_of(Cmd::ToggleBuses)))).clicked() {
+                    run = Some(Cmd::ToggleBuses);
+                }
                 ui.separator();
                 if item(ui, tr!("Color"), Cmd::ShowColor) {
                     self.st.show_tab(Tab::Color);
@@ -3455,8 +3484,10 @@ impl eframe::App for App {
         }
         let busy = self.st.playing || self.st.play || self.st.audition.is_some();
         self.viewer.tick(&ctx, &mut self.st, busy);
-        // VU meters: peaks of the sound played since the previous frame.
-        if self.mixer.update(&self.playback.take_levels()) {
+        // VU meters: peaks of the sound played since the previous frame. And how loud it is since playback started.
+        let levels = self.playback.take_levels();
+        self.st.loudness.live = levels.loud.or(self.st.loudness.live);
+        if self.mixer.update(&levels) {
             ctx.request_repaint_after(Duration::from_millis(16));
         }
         {
@@ -3857,6 +3888,7 @@ fn mouse_help() -> Vec<String> {
         ("unram", Cmd::ClearRamPreview),
         ("volume", Cmd::VolumeEnvelope),
         ("balance", Cmd::BalanceEnvelope),
+        ("showbuses", Cmd::ToggleBuses),
         ("folder", Cmd::FolderTracks),
         ("take", Cmd::NextTake),
         ("find", Cmd::Find),

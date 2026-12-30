@@ -128,6 +128,8 @@ struct Robot<'a> {
     ear: Dice,
     /// Those of the loudness.
     level: Dice,
+    /// Those of what is sent from a track or a bus to another.
+    sent: Dice,
     watched: Option<Watched>,
     /// The project some steps ago.
     former: Project,
@@ -141,7 +143,7 @@ impl Robot<'_> {
         let mut dice = Dice(seed);
         let project = if dice.once_in(3) { demo::build() } else { Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() }) };
         let rt = Runtime::for_project(&project);
-        let mut robot = Robot { dice, former: project.clone(), doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, settings: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), watched: None };
+        let mut robot = Robot { dice, former: project.clone(), doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, settings: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), sent: Dice(seed.rotate_left(48) ^ 0x5e4d), watched: None };
         let _ = std::fs::create_dir_all(&robot.folder);
         for _ in 0..4 {
             robot.new_media();
@@ -560,6 +562,7 @@ impl Robot<'_> {
             36 => {
                 self.tracks();
                 self.buses();
+                self.sends();
                 self.voices();
                 self.loudness();
             }
@@ -889,7 +892,7 @@ impl Robot<'_> {
                         let name = buses::free_name(p, &ids);
                         buses::make(p, &ids, &name);
                     }
-                    2 | 3 => buses::send(p, &ids, bus.filter(|_| b > 1)),
+                    2 | 3 => buses::route(p, &ids, bus.filter(|_| b > 1)),
                     4 => bus.into_iter().for_each(|id| buses::remove(p, id)),
                     _ => {
                         if let Some(bus) = bus.and_then(|id| p.bus_mut(id)) {
@@ -899,6 +902,35 @@ impl Robot<'_> {
                                 7 => (bus.muted, bus.solo) = (b == 0, b == 1),
                                 _ => bus.fx = vec![fx],
                             }
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    /// What is sent to a bus besides, buses that go to others, and their order: with dice of their own again.
+    fn sends(&mut self) {
+        for _ in 0..self.sent.below(4) {
+            let (how, a, b) = (self.sent.below(8), self.sent.below(12), self.sent.below(12));
+            let (level, flag, moves) = (self.sent.between(-60.0, 24.0) as f32, self.sent.once_in(3), self.sent.once_in(3));
+            self.journal.note(format!("sends how={how} a={a} b={b} level={level} flag={flag} moves={moves}"));
+            self.doc.edit("Sends", |p| {
+                let all: Vec<Id> = p.buses.iter().map(|b| b.id).chain(p.audio_tracks.iter().map(|t| t.id)).collect();
+                let Some(to) = p.buses.get(b % p.buses.len().max(1)).map(|b| b.id) else { return };
+                let from = all[a % all.len()];
+                match how {
+                    0..=2 => {
+                        let free = buses::can_go(&p.buses, from, to);
+                        assert!(buses::send(p, &[from], to) == 0 || free);
+                    }
+                    3 | 4 => buses::route(p, &[from], (b > 1).then_some(to)),
+                    5 => buses::unsend(p, from, to),
+                    6 => buses::place(p, to, a),
+                    _ => {
+                        for s in p.sends_mut(from).into_iter().flatten() {
+                            s.level_db = if moves { Envelope::ramp(Time::from_seconds(1.0), -20.0, Time::from_seconds(4.0), level, Curve::Smooth) } else { level.into() };
+                            (s.before, s.off) = (flag, flag && b == 0);
                         }
                     }
                 }
@@ -1781,8 +1813,19 @@ fn faults(p: &Project) -> Vec<String> {
             all.push(format!("goes down while someone speaks: {d:?}"));
         }
     }
-    for t in p.audio_tracks.iter().filter(|t| t.bus.is_some_and(|b| p.bus(b).is_none())) {
-        all.push(format!("track {:?} goes to {:?}, which is not there", t.id, t.bus));
+    for (id, bus, sends) in p.audio_tracks.iter().map(|t| (t.id, t.bus, &t.sends)).chain(p.buses.iter().map(|b| (b.id, b.bus, &b.sends))) {
+        let to: Vec<Id> = bus.into_iter().chain(sends.iter().map(|s| s.to)).collect();
+        all.extend(to.iter().filter(|b| p.bus(**b).is_none()).map(|b| format!("{id:?} goes to {b:?}, which is not there")));
+        if to.iter().enumerate().any(|(i, b)| to[..i].contains(b)) {
+            all.push(format!("{id:?} goes twice to the same bus: {to:?}"));
+        }
+        all.extend(sends.iter().flat_map(|s| curve(&s.level_db, |v| v.is_finite())).map(|m| format!("what {id:?} sends: {m}")));
+        // Each of the buses it goes to would have it back.
+        let mut without = p.clone();
+        without.buses.iter_mut().filter(|b| b.id == id).for_each(|b| (b.bus, b.sends) = (None, Vec::new()));
+        if p.bus(id).is_some() && !to.iter().all(|b| buses::can_go(&without.buses, id, *b)) {
+            all.push(format!("{id:?} goes round in circles by {to:?}"));
+        }
     }
     for thing in attaching::all(p) {
         if let Some(a) = thing.attach(p).filter(|a| !sane(&a.from) || !(0.0..=2.0).contains(&a.smooth)) {
