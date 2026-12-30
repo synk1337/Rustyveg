@@ -549,6 +549,28 @@ mod tests {
     }
 
     #[test]
+    fn a_photo_is_written_as_it_is() {
+        use crate::convert::{PhotoKind, write_photo};
+        let Some(d) = dir() else { return };
+        // Fine stripes of two colors as light as each other, in a picture of odd size.
+        let (w, h) = (33u32, 17u32);
+        let rgb: Vec<u8> = (0..w * h).flat_map(|i| if i % w % 2 == 0 { [200, 40, 40] } else { [20, 110, 60] }).collect();
+        for (file, kind, near) in [("written.png", PhotoKind::Png, 0.001), ("written.jpg", PhotoKind::Jpeg, 0.06)] {
+            let path = d.join(file);
+            write_photo(&rgb, (w, h), &path, kind).unwrap();
+            let read = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap().video.unwrap().frame(0);
+            assert_eq!(read.size(), (w, h), "{file}");
+            let off = rgb.chunks_exact(3).zip(read.pixels()).map(|(a, b)| (f32::from(a[0]) / 255.0 - b.r).abs().max((f32::from(a[1]) / 255.0 - b.g).abs())).fold(0.0, f32::max);
+            assert!(off < near, "{file}: {off}");
+        }
+        // Refused, the file that was there is left as it was.
+        let path = d.join("written.png");
+        let before = std::fs::read(&path).unwrap();
+        assert!(write_photo(&rgb[3..], (w, h), &path, PhotoKind::Png).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
     fn photos_are_read_no_larger_than_needed() {
         let Some(d) = dir() else { return };
         let file = d.join("photo.png");

@@ -319,6 +319,8 @@ pub struct Robot {
     steps: VecDeque<Vec<Event>>,
     /// Files held over the window, dropped when `true`.
     files: Option<(Vec<PathBuf>, bool)>,
+    /// This gesture is for the window where the picture is alone, if there is one.
+    pub elsewhere: bool,
     at: Pos2,
     frame: Option<Instant>,
     last: String,
@@ -337,7 +339,7 @@ impl Robot {
         let mut numbers = asked.split(',').map(|n| n.trim().parse::<f64>().unwrap_or(1.0));
         let (seed, minutes) = (numbers.next().unwrap_or(1.0), numbers.next().unwrap_or(5.0));
         let now = Instant::now();
-        Some(Robot { dice: Dice(seed as u64), until: now + Duration::from_secs_f64(minutes * 60.0), began: now, steps: VecDeque::new(), files: None, at: pos2(500.0, 400.0), frame: None, last: String::new(), gestures: 0, long: 0 })
+        Some(Robot { dice: Dice(seed as u64), until: now + Duration::from_secs_f64(minutes * 60.0), began: now, steps: VecDeque::new(), files: None, elsewhere: false, at: pos2(500.0, 400.0), frame: None, last: String::new(), gestures: 0, long: 0 })
     }
 
     /// The input of the next frame. `modal` or not, everything on the screen can be reached.
@@ -369,6 +371,7 @@ impl Robot {
                 return Some(wish);
             }
             self.choose(ctx);
+            self.elsewhere = self.files.is_none() && self.dice.once_in(3);
         }
         if let Some((files, dropped)) = &mut self.files {
             if *dropped {
@@ -630,6 +633,14 @@ impl Robot {
                     self.pause(12);
                 }
             }
+            98 if self.dice.once_in(2) => {
+                // The picture alone, over the editor or elsewhere, and photos of it.
+                let ctrl = Modifiers::COMMAND | Modifiers::CTRL;
+                let (key, modifiers) = *self.dice.pick(&[(Key::F11, Modifiers::NONE), (Key::F11, Modifiers::NONE), (Key::Num4, Modifiers::ALT | Modifiers::SHIFT), (Key::P, ctrl | Modifiers::ALT), (Key::P, ctrl | Modifiers::ALT | Modifiers::SHIFT)]);
+                self.do_it(format!("alone: {key:?} {modifiers:?}"));
+                self.key(key, modifiers);
+                self.pause(6);
+            }
             97 => {
                 let (ctrl, alt) = (Modifiers::COMMAND | Modifiers::CTRL, Modifiers::ALT);
                 let (key, modifiers) = *self.dice.pick(&[(Key::N, ctrl | alt), (Key::N, alt), (Key::N, alt), (Key::PageUp, ctrl), (Key::PageDown, ctrl), (Key::PageDown, ctrl), (Key::D, ctrl | Modifiers::SHIFT), (Key::D, ctrl | Modifiers::SHIFT), (Key::Num1, Modifiers::NONE), (Key::Num2, Modifiers::NONE), (Key::Num3, Modifiers::NONE), (Key::F, ctrl), (Key::F, ctrl | Modifiers::SHIFT), (Key::F, alt), (Key::T, Modifiers::SHIFT), (Key::T, ctrl | Modifiers::SHIFT)]);
@@ -649,9 +660,14 @@ impl Robot {
     }
 }
 
+/// The robot, or an automated capture: nothing is to be seen on the screens of the user.
+pub fn unseen() -> bool {
+    is_on() || std::env::var_os("RUSTYVEG_CAPTURE").is_some()
+}
+
 /// Where its window goes, and that of an automated capture: past every screen, without taking the keyboard from the user.
 pub fn hidden(window: egui::ViewportBuilder) -> egui::ViewportBuilder {
-    if is_on() || std::env::var_os("RUSTYVEG_CAPTURE").is_some() { window.with_position(pos2(-20_000.0, 200.0)).with_active(false).with_taskbar(false) } else { window }
+    if unseen() { window.with_position(pos2(-20_000.0, 200.0)).with_active(false).with_taskbar(false) } else { window }
 }
 
 /// What the interface asked of the system at the end of a frame (text to the clipboard, links to

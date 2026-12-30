@@ -165,6 +165,9 @@ const PREMIERE: &[(Chord, Cmd)] = &[
     (k(Key::Equals).ctrl(), TallerTracks),
     (k(Key::Minus).ctrl(), ShorterTracks),
     (k(Key::Equals).shift(), DefaultTrackHeights),
+    (k(Key::Backtick).ctrl(), FullScreen),
+    (k(Key::F11), FullScreen),
+    (k(Key::E).ctrl().shift(), SavePhoto),
     (k(Key::Minus).shift(), MinimizeTracks),
     (k(Key::Num0).shift().main(), Cameras),
     (k(Key::Num1).shift().main(), ShowMedia),
@@ -243,6 +246,7 @@ const RESOLVE: &[(Chord, Cmd)] = &[
     (k(Key::Num6).ctrl(), ShowVideoFx),
     (k(Key::Num6).shift().main(), ShowColor),
     (k(Key::Num7).shift().main(), ShowMixer),
+    (k(Key::F).ctrl(), FullScreen),
     (k(Key::W).ctrl().shift(), ShowScopes),
     // File
     (k(Key::N).ctrl(), NewTimeline),
@@ -295,6 +299,8 @@ const CAPCUT: &[(Chord, Cmd)] = &[
     (k(Key::Equals).ctrl(), ZoomIn),
     (k(Key::Minus).ctrl(), ZoomOut),
     (k(Key::Z).shift(), ZoomAll),
+    (k(Key::F).ctrl().shift(), FullScreen),
+    (k(Key::F11), FullScreen),
 ];
 
 /// Where a command goes when the profile takes its Vegas keys: with Alt when it can.
@@ -337,6 +343,9 @@ const SPARE: &[(Chord, Cmd)] = &[
     (k(Key::N).ctrl().alt(), NewProject),
     (k(Key::T).alt().shift(), NextTake),
     (k(Key::R).ctrl().alt(), Record),
+    (k(Key::F).ctrl().alt(), Find),
+    (k(Key::F).ctrl().alt(), FolderTracks),
+    (k(Key::E).alt().shift(), ToggleEnvelopes),
 ];
 
 /// The profile, and what was changed in each.

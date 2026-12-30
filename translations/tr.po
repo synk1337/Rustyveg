@@ -849,6 +849,10 @@ msgstr "İzin ver…"
 msgid "Alpha"
 msgstr "Alfa"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Also add it to the project's media"
+msgstr "Projenin medyalarına da ekle"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Also correct"
 msgstr "Ayrıca düzelt"
@@ -1372,6 +1376,10 @@ msgstr "Normal düzenleme aracına dön"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Back to the default settings"
 msgstr "Varsayılan ayarlara dön"
+
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Back to the editor (also a double click on the picture)"
+msgstr "Düzenleyiciye dön (görüntüye çift tıklamak da olur)"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Back to the frame the clip had before"
@@ -2333,6 +2341,10 @@ msgstr "Klip seç…"
 msgid "Choose the folder where the files are now, or one above it: they are looked for in all its folders"
 msgstr "Dosyaların şimdi bulunduğu klasörü ya da onun üstündeki bir klasörü seçin: tüm alt klasörlerde aranırlar"
 
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Choose the screen"
+msgstr "Ekranı seç"
+
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Choose tracks by their headers (Ctrl or Shift + click for several) to put them in a folder"
 msgstr "Klasöre koymak için parçaları başlıklarından seçin (birkaçı için Ctrl veya Shift + tık)"
@@ -3107,6 +3119,14 @@ msgstr "Pan/Crop'u kopyala"
 msgid "Copy the frame"
 msgstr "Çerçeveyi kopyala"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Copy the picture"
+msgstr "Görüntüyü kopyala"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Copy the picture shown, to paste it in another program"
+msgstr "Gösterilen görüntüyü başka bir programa yapıştırmak için kopyala"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Copy the selected events"
 msgstr "Seçili klipleri kopyala"
@@ -3157,6 +3177,10 @@ msgstr "Bu ana kareyi kopyala"
 msgid "Copy transition"
 msgstr "Geçişi kopyala"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Copying the picture…"
+msgstr "Görüntü kopyalanıyor…"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Corner pin"
 msgstr "Köşe sabitleme"
@@ -3206,6 +3230,10 @@ msgstr "{path} açılamadı: {error}"
 #: crates/rustyveg-app/src/app.rs
 msgid "Could not open: {error}"
 msgstr "Açılamadı: {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Could not save the photo: {error}"
+msgstr "Fotoğraf kaydedilemedi: {error}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Could not start the installer: {error}"
@@ -4393,6 +4421,10 @@ msgstr "Her kol ucunda ikiye ayrılır"
 msgid "Each clip keeps about its length: every cut moves to the nearest beat"
 msgstr "Her klip uzunluğunu yaklaşık korur: her kesme en yakın vuruşa gider"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Each photo saved joins the media of the project, ready to be placed on the timeline: to stop on a picture, for instance."
+msgstr "Kaydedilen her fotoğraf projenin medyalarına eklenir ve zaman çizelgesine yerleştirilmeye hazır olur: örneğin bir görüntüde durmak için."
+
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr "Her bölge"
@@ -4621,7 +4653,7 @@ msgstr "Bitiş Y"
 msgid "End credits"
 msgstr "Kapanış jeneriği"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "End of project"
 msgstr "Proje sonu"
 
@@ -5847,21 +5879,25 @@ msgstr "Buzlu cam"
 msgid "Full moon"
 msgstr "Dolunay"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the left screen"
 msgstr "Soldaki ekranda tam boy"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the right screen"
 msgstr "Sağdaki ekranda tam boy"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the screen above"
 msgstr "Üstteki ekranda tam boy"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the screen below"
 msgstr "Alttaki ekranda tam boy"
+
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Full size on this screen"
+msgstr "Bu ekranda tam boy"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Fuzz"
@@ -7395,6 +7431,10 @@ msgstr "Ses düzeyi, elle konmuş gibi aynı noktaları alır; böylece tek tek 
 msgid "Its window is coming…"
 msgstr "Penceresi geliyor…"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "JPEG picture"
+msgstr "JPEG görüntüsü"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
 msgstr "Jöle"
@@ -7506,6 +7546,10 @@ msgstr "Yalnızca bu çekimi tut"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Keep what is chosen aside, under the media"
 msgstr "Seçilen bölümü medyanın altında sakla"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Keep what is transparent (PNG)"
+msgstr "Saydam olanı koru (PNG)"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Keeps every peak under a ceiling, with no audible clipping."
@@ -10499,6 +10543,10 @@ msgstr "Kaplama"
 msgid "Overshoot"
 msgstr "Aşma"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "PNG picture"
+msgstr "PNG görüntüsü"
+
 #: crates/rveg-video/src/fx.rs
 msgid "POP UP"
 msgstr "HOP!"
@@ -10793,6 +10841,14 @@ msgstr "Fotoğraf kartı"
 msgid "Photo filter"
 msgstr "Fotoğraf filtresi"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Photo of the picture"
+msgstr "Görüntünün fotoğrafı"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Photo saved: {path}"
+msgstr "Fotoğraf kaydedildi: {path}"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Photocopy"
 msgstr "Fotokopi"
@@ -10808,6 +10864,14 @@ msgstr "Önizlemeden seç"
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rveg-video/src/flare.rs
 msgid "Picture"
 msgstr "Görsel"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Picture copied: paste it in another program"
+msgstr "Görüntü kopyalandı: başka bir programa yapıştırın"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Picture in full screen"
+msgstr "Tam ekran görüntü"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Pictures"
@@ -10965,7 +11029,7 @@ msgstr "Oynat / duraklat (Boşluk veya görüntüye tıklama)"
 msgid "Play / pause (the cursor stays)"
 msgstr "Oynat / duraklat (imleç yerinde kalır)"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "Play / stop"
 msgstr "Oynat / durdur"
 
@@ -12815,6 +12879,22 @@ msgstr "Yeni sürüm kaydet"
 msgid "Save the montage as a template"
 msgstr "Kurguyu şablon olarak kaydet"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Save the picture as a photo…"
+msgstr "Görüntüyü fotoğraf olarak kaydet…"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Save the picture shown as a photo, in full quality"
+msgstr "Gösterilen görüntüyü tam kalitede fotoğraf olarak kaydet"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"Save the picture shown as a photo, in full quality ({key})\n"
+"Right-click: copy it, and other choices"
+msgstr ""
+"Gösterilen görüntüyü tam kalitede fotoğraf olarak kaydet ({key})\n"
+"Sağ tık: kopyalama ve diğer seçenekler"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Save this curve…"
 msgstr "Bu eğriyi kaydet…"
@@ -12830,6 +12910,10 @@ msgstr "Bu hareketi kaydet…"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Saved: {path}"
 msgstr "Kaydedildi: {path}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Saving the photo…"
+msgstr "Fotoğraf kaydediliyor…"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Saving the template…"
@@ -14267,7 +14351,7 @@ msgstr "Başlangıç Y"
 msgid "Start editing"
 msgstr "Kurguya başla"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "Start of project"
 msgstr "Proje başı"
 
@@ -15379,6 +15463,22 @@ msgstr "Müziğin çalınan bölümü: başka yerden başlamak için sürükleyi
 msgid "The pauses shorter than this stay: they are the rhythm of the voice"
 msgstr "Bundan kısa aralar kalır: sesin ritmi onlardır"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "The picture alone on another screen, while you edit on this one"
+msgstr "Bu ekranda düzenlerken yalnızca görüntü başka bir ekranda"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "The picture alone, in full screen (Esc: back to the editor)"
+msgstr "Yalnızca görüntü, tam ekran (Esc: düzenleyiciye dön)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"The picture alone, in full screen ({key})\n"
+"Right-click: on another screen, while you edit on this one"
+msgstr ""
+"Yalnızca görüntü, tam ekran ({key})\n"
+"Sağ tık: bu ekranda düzenlerken başka bir ekranda"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "The picture always fills the frame: a photo or a clip of other proportions is cropped. Otherwise, the move starts from the frame as it is, bars included."
 msgstr "Görüntü çerçeveyi her zaman doldurur: farklı orandaki bir fotoğraf ya da klip kırpılır. Aksi hâlde hareket, bantlarıyla birlikte mevcut çerçeveden başlar."
@@ -15870,6 +15970,14 @@ msgstr "Bu adda bir klasör zaten var: bunun adı “{name}” olacak."
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "There is no folder of tracks yet: right-click the header of a track"
 msgstr "Henüz parça klasörü yok: bir parçanın başlığına sağ tıklayın"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "There is no other screen: the picture covers this one (Esc to come back)"
+msgstr "Başka ekran yok: görüntü bu ekranı kaplıyor (dönmek için Esc)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "There is no picture here to take"
+msgstr "Burada alınacak bir görüntü yok"
 
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
@@ -17436,6 +17544,10 @@ msgstr "En yavaş olduğu yerde bu klibin kendi kareleri projeye yetmez: eksik k
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Where its sound goes: {name}. Click to send it to a bus"
 msgstr "Sesin gittiği yer: {name}. Bir gruba göndermek için tıklayın"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Where no clip covers the frame, the photo is transparent instead of black: for a title alone, or someone cut out."
+msgstr "Hiçbir klibin kareyi kaplamadığı yerde fotoğraf siyah yerine saydam olur: tek başına bir başlık veya dekupe edilmiş biri için."
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"

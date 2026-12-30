@@ -22,8 +22,10 @@ use rveg_engine::{AudioEvent, Id, Project, ProjectSettings, Quality, Runtime, Vi
 use crate::app::{MAX_SHUTTLE, Payload, SLOW_SHUTTLE, State, preview_step, speed_label};
 use crate::keys::{self, Cmd};
 use crate::{icons, theme};
+use crate::full_screen::Seen;
 use crate::gpu;
 use crate::media_ui::{self, Item, MARK, Where};
+use crate::photo::Shot;
 use crate::playback::Playback;
 use crate::preview::Preview;
 use crate::timeline::CURSOR;
@@ -161,7 +163,7 @@ fn set_range(st: &mut State, to: Option<(Time, Time)>) {
     }
 }
 
-fn move_to(st: &mut State, t: Time) {
+pub fn move_to(st: &mut State, t: Time) {
     let Some(media) = media_of(st) else { return };
     let (rate, length) = (rate_of(st, media), length_of(&st.rt, media));
     let last = (rate.frame_at(length - Time(1))).max(0);
@@ -300,6 +302,23 @@ impl Viewer {
         self.alone.clone()
     }
 
+    /// The media looked at and its picture, for the windows of the picture alone. `None`: there is none.
+    pub fn seen(&mut self, ctx: &egui::Context, st: &State) -> Option<Seen> {
+        let media = media_of(st)?;
+        let (width, height, rate) = st.rt.video_format(media).unwrap_or((16, 9, rate_of(st, media)));
+        let picture = self.preview.as_mut().filter(|_| st.rt.has_video(media)).and_then(|p| p.picture(ctx, rate.frame_at(st.source.at)));
+        Some(Seen { pictures: vec![picture], size: vec2(width as f32, height as f32), at: st.source.at, length: length_of(&st.rt, media), rate, playing: self.is_playing() })
+    }
+
+    /// A photo of it.
+    pub fn shot(&mut self, st: &State) -> Option<Shot> {
+        let media = media_of(st).filter(|m| st.rt.has_video(*m))?;
+        let (_, project, rt) = self.alone(st, media)?;
+        let rate = project.settings.frame_rate;
+        let name = project.media_item(media).map_or(String::new(), |m| std::path::Path::new(&m.name).file_stem().unwrap_or_default().to_string_lossy().into_owned());
+        Some(Shot { frame: rate.frame_at(st.source.at), name: crate::photo::name(&name, rate, st.source.at), project, rt })
+    }
+
     fn start(&mut self, st: &State, from: Time, speed: f64) {
         let Some((_, project, rt)) = media_of(st).and_then(|m| self.alone(st, m)) else { return };
         let player = self.player.get_or_insert_with(|| Playback::new(project.clone(), rt.clone()));
@@ -308,7 +327,7 @@ impl Viewer {
     }
 
     /// Play or pause, where it is (from the start again once at the end).
-    fn toggle(&mut self, st: &mut State) {
+    pub fn toggle(&mut self, st: &mut State) {
         if self.is_playing() {
             self.stop();
             return;

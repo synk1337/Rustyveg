@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration};
+use std::time::{Duration, Instant};
 
 use rveg_core::Time;
 use rveg_core::i18n::{self, n_};
@@ -22,11 +22,13 @@ use crate::color_ui::{self, ColorPanel, Pick};
 use crate::dock::{Dock, Tab};
 use crate::export_ui::ExportDialog;
 use crate::file_drop::{self, Files};
+use crate::full_screen::{Ask, FullScreen, Place, Seen};
 use crate::gpu;
 use crate::gallery::{CompareRef, Gallery, GalleryRequest};
 use crate::media_ui;
 use crate::mixer::Mixer;
 use crate::pancrop_ui::PanCropEditor;
+use crate::photo::{self, Photos, Shot};
 use crate::playback::Playback;
 use crate::edge_view::{self, Side};
 use crate::memory::{Budget, Memory};
@@ -765,6 +767,11 @@ pub struct App {
     color: ColorPanel,
     scopes: Scopes,
     gallery: Gallery,
+    /// The picture alone, on whole screens.
+    full: FullScreen,
+    photos: Photos,
+    /// The computer was asked to stay awake: something plays.
+    awake: bool,
     updater: Updater,
     quality: QualityMode,
     /// GPU (rendering of the preview and the export), opened in the background.
@@ -855,6 +862,8 @@ struct Capture {
     requested: bool,
     /// The other windows were taken.
     others: bool,
+    /// Since when the preview has been ready.
+    ready: Option<Instant>,
     /// Files "dragged from Explorer" (`hoverfile`), and the mouse position.
     files: Vec<PathBuf>,
     file_pos: Option<egui::Pos2>,
@@ -962,6 +971,9 @@ impl App {
             color: ColorPanel::new(),
             scopes: Scopes::new(),
             gallery: Gallery::new(&cc.egui_ctx, user_file::kept()),
+            full: FullScreen::new(updater.prefs().screen),
+            photos: Photos::new(updater.prefs().photo),
+            awake: false,
             export: ExportDialog::new(gpu.clone(), &updater.prefs().export),
             captions: Default::default(),
             vertical: Default::default(),
@@ -1002,6 +1014,7 @@ impl App {
                 frames: 0,
                 min_frames: 20,
                 requested: false, others: false,
+                ready: None,
                 files: Vec::new(),
                 file_pos: None,
             }),
@@ -1345,6 +1358,15 @@ impl App {
                 }
                 "compare" => self.st.compare = Some(v.replace(',', ".").parse().unwrap_or(0.5)),
                 "gallery" => self.st.show_tab(Tab::Gallery),
+                // full:here, full:there: the picture alone, over the editor or on another screen.
+                "full" if v == "there" => drop(self.full.toggle_other(ctx)),
+                "full" => self.full.toggle(ctx, Place::Here),
+                // photo:FILE, saved there.
+                "photo" => {
+                    if let Some(shot) = self.shot() {
+                        self.photos.take(shot, Some(v.into()), &self.gpu, ctx);
+                    }
+                }
                 "looks" => self.color.looks.open = true,
                 "look" => {
                     // look:N: the N-th look on the selected event.
@@ -2375,6 +2397,13 @@ impl App {
                     self.st.show_tab(Tab::Scopes);
                     ui.close();
                 }
+                theme::settings_menu(ui, tr!("Picture in full screen"), |ui| {
+                    if let Some(place) = self.full.menu(ui) {
+                        self.full.toggle(&ctx, place);
+                    }
+                });
+                theme::settings_menu(ui, tr!("Photo of the picture"), |ui| run = run.or(self.photo_menu(ui)));
+                ui.separator();
                 if item(ui, tr!("Capture preview to gallery"), Cmd::GalleryCapture) {
                     run = Some(Cmd::GalleryCapture);
                     ui.close();
@@ -2463,8 +2492,15 @@ impl App {
             // The long names without what is in brackets: the list has it.
             let quality = self.quality.label();
             let quality = if theme::button_width(ui, quality) <= 100.0 { quality } else { quality.split(['(', '（']).next().unwrap_or(quality).trim_end() };
-            let choices = (theme::button_width(ui, quality) + 20.0).max(98.0) + (theme::button_width(ui, self.engine_name()) + 20.0).max(66.0) + 24.0 + 4.0 * ui.spacing().item_spacing.x;
-            if width(&length, theme::digits(theme::BODY)) + choices <= ui.available_width() {
+            // In a narrow window, what is found elsewhere gives its place up, never the time: the photo
+            // (it is in the menus), then the engine (it goes in the list of the quality).
+            let gap = ui.spacing().item_spacing.x;
+            let engine = (theme::button_width(ui, self.engine_name()) + 20.0).max(66.0) + gap;
+            let mut choices = (theme::button_width(ui, quality) + 20.0).max(98.0) + engine + 2.0 * (30.0 + gap) + 4.0;
+            let photo = choices <= ui.available_width();
+            choices -= if photo { 0.0 } else { 30.0 + gap };
+            let engine_apart = choices <= ui.available_width();
+            if width(&length, theme::digits(theme::BODY)) + choices + 24.0 + gap <= ui.available_width() {
                 ui.label(egui::RichText::new(length).monospace().color(theme::DIM));
             }
             let speed = self.playback.speed();
@@ -2495,10 +2531,18 @@ impl App {
             let hdr = s.hdr;
             let ram = self.preview.ram_status();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                self.engine_choice(ui);
+                self.picture_buttons(ui, photo);
+                if engine_apart {
+                    let (name, about) = (self.engine_name(), self.about_engine());
+                    theme::combo("moteur").width(66.0).selected_text(name).show_ui(ui, |ui| self.engine_choice(ui)).response.on_hover_text(about);
+                }
                 theme::combo("qualite").width(98.0).selected_text(quality).show_ui(ui, |ui| {
                     for q in QualityMode::ALL {
                         ui.selectable_value(&mut self.quality, q, q.label());
+                    }
+                    if !engine_apart {
+                        ui.separator();
+                        self.engine_choice(ui);
                     }
                 })
                 .response
@@ -2529,6 +2573,46 @@ impl App {
         });
     }
 
+    /// At the end of the bar: a photo of the picture (`photo`: there is room for it), and the picture
+    /// alone on a whole screen.
+    fn picture_buttons(&mut self, ui: &mut egui::Ui, photo: bool) {
+        let ctx = ui.ctx().clone();
+        let resp = theme::transport(ui, icons::LARGER, self.full.is_on(), &tr!("The picture alone, in full screen ({key})\nRight-click: on another screen, while you edit on this one", key = keys::said(Cmd::FullScreen)));
+        if resp.clicked() {
+            self.full.toggle(&ctx, Place::Here);
+        }
+        resp.context_menu(|ui| {
+            if let Some(place) = self.full.menu(ui) {
+                self.full.toggle(&ctx, place);
+            }
+        });
+        if !photo {
+            return;
+        }
+        let resp = theme::transport(ui, icons::CAMERA, false, &tr!("Save the picture shown as a photo, in full quality ({key})\nRight-click: copy it, and other choices", key = keys::said(Cmd::SavePhoto)));
+        let mut run = resp.clicked().then_some(Cmd::SavePhoto);
+        resp.context_menu(|ui| run = run.or(self.photo_menu(ui)));
+        if let Some(cmd) = run {
+            self.run_cmd(cmd, &ctx);
+        }
+    }
+
+    /// What can be done with a photo; returns the command clicked.
+    fn photo_menu(&mut self, ui: &mut egui::Ui) -> Option<Cmd> {
+        let mut run = None;
+        for (text, cmd) in [(tr!("Save the picture as a photo…"), Cmd::SavePhoto), (tr!("Copy the picture"), Cmd::CopyPhoto)] {
+            if ui.add(egui::Button::new(text).shortcut_text(keys::key_of(cmd))).clicked() {
+                run = Some(cmd);
+                ui.close();
+            }
+        }
+        ui.separator();
+        let options = &mut self.photos.options;
+        ui.checkbox(&mut options.keep, tr!("Also add it to the project's media")).on_hover_text(tr!("Each photo saved joins the media of the project, ready to be placed on the timeline: to stop on a picture, for instance."));
+        ui.checkbox(&mut options.clear, tr!("Keep what is transparent (PNG)")).on_hover_text(tr!("Where no clip covers the frame, the photo is transparent instead of black: for a title alone, or someone cut out."));
+        run
+    }
+
     /// Name of the chosen render engine. While the graphics card opens (a moment at startup), its
     /// hover text says so: a longer name would push the bar around.
     fn engine_name(&self) -> &'static str {
@@ -2539,22 +2623,19 @@ impl App {
         }
     }
 
-    /// Render engine choice: GPU or CPU.
-    fn engine_choice(&mut self, ui: &mut egui::Ui) {
-        let (_, about) = self.gpu.status();
-        let on = self.gpu.enabled.load(std::sync::atomic::Ordering::Relaxed);
-        let shown = self.engine_name();
-        let hover = tr!(
+    fn about_engine(&self) -> String {
+        tr!(
             "Render engine for the preview and export.\nGraphics card: {about}\n\nBoth engines give the same image; the graphics card is much faster.\nWhat it cannot compute yet (correction layers, timecode) goes through the CPU.",
-            about = about
-        );
+            about = self.gpu.status().1
+        )
+    }
+
+    /// Render engine choice, in a list: GPU or CPU.
+    fn engine_choice(&mut self, ui: &mut egui::Ui) {
+        let on = self.gpu.enabled.load(std::sync::atomic::Ordering::Relaxed);
         let mut choice = on;
-        theme::combo("moteur").width(66.0).selected_text(shown).show_ui(ui, |ui| {
-            ui.selectable_value(&mut choice, true, tr!("Graphics card (GPU)"));
-            ui.selectable_value(&mut choice, false, tr!("Processor (CPU)"));
-        })
-        .response
-        .on_hover_text(hover);
+        ui.selectable_value(&mut choice, true, tr!("Graphics card (GPU)"));
+        ui.selectable_value(&mut choice, false, tr!("Processor (CPU)"));
         if choice != on {
             self.gpu.enabled.store(choice, std::sync::atomic::Ordering::Relaxed);
             self.updater.set_gpu(choice);
@@ -2641,7 +2722,10 @@ impl App {
         // An edge being trimmed comes first: its picture, in place of the media looked at.
         if self.st.source.shown && self.sides.is_empty() {
             let gpu = self.gpu.clone();
-            self.viewer.show(ui, &mut self.st, &gpu, self.quality.quality());
+            // At rest on a whole screen, with all its pixels.
+            let whole = self.full.is_on() && !self.viewer.is_playing();
+            let quality = if whole { Quality { scale: 1.0, ..self.quality.quality() } } else { self.quality.quality() };
+            self.viewer.show(ui, &mut self.st, &gpu, quality);
             return;
         }
         let rate = self.st.doc.project.settings.frame_rate;
@@ -2685,6 +2769,113 @@ impl App {
         self.on_stage(&mut stage, frame, img, seen, area, shown);
         self.close.button(&mut stage, area);
         self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
+    }
+
+    /// What the preview shows, for the windows where the picture is alone.
+    fn seen(&mut self, ctx: &egui::Context) -> Seen {
+        if self.st.source.shown && self.sides.is_empty() && let Some(seen) = self.viewer.seen(ctx, &self.st) {
+            return seen;
+        }
+        let s = &self.st.doc.project.settings;
+        let (rate, size) = (s.frame_rate, egui::vec2(s.width as f32, s.height as f32));
+        let pictures = if self.sides.is_empty() {
+            let frame = rate.frame_at(snap_to_frame(self.st.cursor, rate));
+            let shown = self.preview.picture(ctx, frame);
+            vec![self.finer.over(&self.preview, frame).and_then(|p| p.picture(ctx, frame)).or(shown)]
+        } else {
+            let previews = [Some(&mut self.preview), self.second.as_mut()];
+            self.sides.iter().zip(previews).map(|(side, preview)| preview.and_then(|p| p.picture(ctx, side.frame))).collect()
+        };
+        Seen { pictures, size, at: self.st.cursor, length: self.st.doc.project.duration(), rate, playing: self.playback.is_playing() }
+    }
+
+    /// What was clicked in the windows where the picture is alone.
+    fn full_screen_asks(&mut self, ctx: &egui::Context) {
+        let source = self.st.source.shown;
+        for ask in self.full.asks(ctx) {
+            match ask {
+                Ask::Play if source => self.viewer.toggle(&mut self.st),
+                Ask::Play => self.play_like_space(),
+                Ask::Go(t) if source => crate::source_viewer::move_to(&mut self.st, t),
+                Ask::Go(t) => self.st.set_cursor(t),
+                Ask::Photo => self.take_photo(false, ctx),
+                Ask::Copy => self.take_photo(true, ctx),
+            }
+            ctx.request_repaint();
+        }
+    }
+
+    /// The picture shown, for a photo: that of the media looked at, else that of the project.
+    fn shot(&mut self) -> Option<Shot> {
+        if self.st.source.shown {
+            return self.viewer.shot(&self.st);
+        }
+        self.st.sync_runtime();
+        let (project, rt) = (self.project_arc(), self.st.rt.clone());
+        let rate = project.settings.frame_rate;
+        let at = snap_to_frame(self.st.cursor, rate);
+        Some(Shot { frame: rate.frame_at(at), name: photo::name(self.st.doc.title().trim_end_matches(" *"), rate, at), project, rt })
+    }
+
+    /// A photo of the picture: `copy`, for another program to paste; otherwise in a file, asked for.
+    fn take_photo(&mut self, copy: bool, ctx: &egui::Context) {
+        let Some(shot) = self.shot() else {
+            self.st.status = tr!("There is no picture here to take").into();
+            return self.full.say(ctx, &self.st.status);
+        };
+        if copy {
+            self.st.status = tr!("Copying the picture…").into();
+            return self.photos.take(shot, None, &self.gpu, ctx);
+        }
+        let jpeg = self.photos.options.jpeg;
+        let kinds = [(tr!("PNG picture"), &["png"][..]), (tr!("JPEG picture"), &["jpg", "jpeg"][..])];
+        let mut dialog = rfd::FileDialog::new().set_file_name(format!("{}.{}", shot.name, if jpeg { "jpg" } else { "png" }));
+        // The first one is the one offered.
+        for (name, extensions) in if jpeg { [kinds[1], kinds[0]] } else { kinds } {
+            dialog = dialog.add_filter(name, extensions);
+        }
+        let folder = self.photos.folder.clone().or_else(|| Some(self.st.doc.path.as_ref()?.parent()?.to_owned()));
+        if let Some(folder) = folder {
+            dialog = dialog.set_directory(folder);
+        }
+        let Some(mut to) = outside::save_file(dialog, "png") else { return };
+        if to.extension().is_none() {
+            to.set_extension(if jpeg { "jpg" } else { "png" });
+        }
+        self.photos.options.jpeg = photo::kind_of(&to) == rveg_media::convert::PhotoKind::Jpeg;
+        self.photos.folder = to.parent().map(PathBuf::from);
+        self.st.status = tr!("Saving the photo…").into();
+        self.photos.take(shot, Some(to), &self.gpu, ctx);
+    }
+
+    /// The photos made since the last frame.
+    fn photos_done(&mut self, wait: bool, ctx: &egui::Context) {
+        for done in self.photos.poll(wait) {
+            self.st.status = match done {
+                photo::Done::Saved(path) => {
+                    let said = tr!("Photo saved: {path}", path = path.display());
+                    self.full.say(ctx, &tr!("Photo saved: {path}", path = path.file_name().unwrap_or_default().to_string_lossy()));
+                    if self.photos.options.keep {
+                        self.import_files(vec![path], ctx, None);
+                    }
+                    said
+                }
+                photo::Done::Copied(picture) => {
+                    // Not over what the user copied, during an automated check.
+                    if !crate::robot::unseen() {
+                        ctx.copy_image(picture);
+                    }
+                    let said = tr!("Picture copied: paste it in another program");
+                    self.full.say(ctx, said);
+                    said.into()
+                }
+                photo::Done::Failed(e) => {
+                    let said = tr!("Could not save the photo: {error}", error = e);
+                    self.full.say(ctx, &said);
+                    said
+                }
+            };
+        }
     }
 
     /// The frame, at `img`, and what is set on it with the mouse; `seen`: its part within `area`.
@@ -2927,6 +3118,9 @@ impl App {
             if let Some(wish) = robot.play(ctx, raw, &self.st.doc.project) {
                 self.grant(wish, ctx);
             }
+            if robot.elsewhere && let Some(window) = self.full.viewports().pop() {
+                crate::windows::Acted::add(ctx, window, std::mem::take(&mut raw.events));
+            }
             self.robot = Some(robot);
             return;
         }
@@ -2941,7 +3135,7 @@ impl App {
             Some((n, s)) => (n, s.to_owned()),
             None => (0, step),
         };
-        let there = window.checked_sub(1).and_then(|k| self.dock.viewports().get(k).copied()).unwrap_or(egui::ViewportId::ROOT);
+        let there = window.checked_sub(1).and_then(|k| self.dock.viewports().into_iter().chain(self.full.viewports()).nth(k)).unwrap_or(egui::ViewportId::ROOT);
         let already = raw.events.len();
         let w: Vec<&str> = step.split_whitespace().collect();
         let num = |i: usize| w.get(i).and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.0);
@@ -3034,7 +3228,12 @@ impl App {
 
 impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // Also called for the windows drawn on their own.
+        if raw.viewport_id != egui::ViewportId::ROOT {
+            return;
+        }
         self.act(ctx, raw);
+        self.full.listen(&mut self.dock.relay, &mut self.dock.asked);
         self.dock.deliver(ctx, raw);
     }
 
@@ -3099,6 +3298,14 @@ impl eframe::App for App {
             self.updater.set_keys(choice);
         }
         let asking = self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.st.plugins.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
+        self.full_screen_asks(&ctx);
+        if asking {
+            // What it asks is under the picture.
+            self.full.leave();
+        }
+        if self.full.is_here() && !ctx.egui_wants_keyboard_input() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            self.full.leave();
+        }
         if !asking {
             crate::highlights_ui::keys(&ctx, &mut self.st);
             if self.viewer.keys(&ctx, &mut self.st) {
@@ -3209,6 +3416,11 @@ impl eframe::App for App {
         }
         self.st.playing = self.playback.is_playing();
         crate::hand::playing(&ctx, self.st.playing);
+        let awake = self.st.playing || self.viewer.is_playing() || self.recorder.is_on();
+        if awake != self.awake && !crate::robot::unseen() {
+            self.awake = awake;
+            crate::windows::stay_awake(awake);
+        }
         // The timeline takes over from the source viewer: a click there, playback, an eyedropper.
         let clicked = ctx.input(|i| i.pointer.primary_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|p| self.timeline.on_lanes(p) && ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background));
         if self.st.source.shown && (clicked || self.st.playing || self.st.play || self.st.pick.is_some()) {
@@ -3231,12 +3443,19 @@ impl eframe::App for App {
             self.preview_panel(ui);
             self.recorder.overlay(ui, area.with_max_y(area.bottom() - 36.0), &self.playback);
         }).response.rect;
+        // On a whole screen, the picture at rest gets the pixels that screen has.
+        if !self.playback.is_playing() && self.sides.is_empty() && let Some(wide) = self.full.wide() {
+            self.wide = Some(self.wide.map_or(wide, |w| w.max(wide)));
+        }
         self.dock.center_targets(center);
         {
             let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &self.preview };
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
             self.dock.show_windows(&ctx, crate::windows::Handle::of(frame), asking, &mut show);
         }
+        // Even with none: the editor takes the keyboard back from the last one.
+        let seen = if self.full.is_on() { self.seen(&ctx) } else { Seen::nothing() };
+        self.full.show(&ctx, crate::windows::Handle::of(frame), asking, &seen);
         for cmd in std::mem::take(&mut self.dock.asked) {
             self.run_cmd(cmd, &ctx);
         }
@@ -3324,6 +3543,8 @@ impl eframe::App for App {
             self.gallery.request(r, &mut self.st, project.clone(), rt.clone(), &ctx);
         }
         self.gallery.poll(&mut self.st, &ctx);
+        self.photos_done(false, &ctx);
+        self.updater.set_picture(self.photos.options, self.full.last);
         if self.st.compare.is_none() {
             self.st.compare_ref = None;
         }
@@ -3451,7 +3672,9 @@ impl eframe::App for App {
         // The cameras, unless the preview shows something else for a moment.
         let frames = if self.st.cameras.on && self.sides.is_empty() && !tried && looped.is_none() && !self.st.source.shown {
             let scale = if self.quality == QualityMode::Draft { 0.5 } else { 1.0 };
-            self.wall.follow(&ctx, &self.gpu, &self.st, &frames, used, scale)
+            let left = self.wall.follow(&ctx, &self.gpu, &self.st, &frames, used, scale);
+            // Alone on another screen, the picture is that of the project.
+            if self.full.is_on() { frames } else { left }
         } else {
             self.wall.rest();
             frames
@@ -3757,17 +3980,21 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.crosses.busy() || self.st.cutouts.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.plugins.busy() || self.st.highlights.busy() || self.st.aligning.busy() || self.st.separating.busy() || crate::templates_ui::busy(&self.st) {
+        if self.photos.is_busy() || self.st.crosses.busy() || self.st.cutouts.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.plugins.busy() || self.st.highlights.busy() || self.st.aligning.busy() || self.st.separating.busy() || crate::templates_ui::busy(&self.st) {
             c.frames = 0;
             return;
         }
         if c.requested || c.frames < c.min_frames || (!self.preview.is_ready(frame) && c.frames < 600) || self.export.is_running() {
             return;
         }
+        // The picture alone is drawn after the preview, then once more with all its pixels.
+        if self.full.is_on() && c.ready.get_or_insert_with(Instant::now).elapsed().as_millis() < 700 {
+            return;
+        }
         // The other windows first: NAME-1.png and the like.
         if !std::mem::replace(&mut c.others, true) {
             let stem = c.path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-            for (k, window) in self.dock.viewports().into_iter().enumerate() {
+            for (k, window) in self.dock.viewports().into_iter().chain(self.full.viewports()).enumerate() {
                 let path = c.path.with_file_name(format!("{stem}-{}.png", k + 1));
                 ctx.send_viewport_cmd_to(window, egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| save_png(&path, &img))));
                 c.frames = c.min_frames.saturating_sub(8);

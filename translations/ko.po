@@ -838,6 +838,10 @@ msgstr "허용하기…"
 msgid "Alpha"
 msgstr "알파"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Also add it to the project's media"
+msgstr "프로젝트 미디어에도 추가"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Also correct"
 msgstr "추가 보정"
@@ -1359,6 +1363,10 @@ msgstr "일반 편집 도구로 돌아가기"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Back to the default settings"
 msgstr "기본 설정으로 되돌리기"
+
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Back to the editor (also a double click on the picture)"
+msgstr "편집기로 돌아가기(화면을 두 번 클릭해도 됨)"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Back to the frame the clip had before"
@@ -2320,6 +2328,10 @@ msgstr "클립 고르기…"
 msgid "Choose the folder where the files are now, or one above it: they are looked for in all its folders"
 msgstr "파일이 지금 있는 폴더나 그 위의 폴더를 고르세요: 모든 하위 폴더에서 찾습니다"
 
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Choose the screen"
+msgstr "화면 선택"
+
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Choose tracks by their headers (Ctrl or Shift + click for several) to put them in a folder"
 msgstr "폴더에 넣을 트랙을 헤더로 선택하세요 (여러 개는 Ctrl 또는 Shift + 클릭)"
@@ -3092,6 +3104,14 @@ msgstr "Pan/Crop 복사"
 msgid "Copy the frame"
 msgstr "프레임 복사"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Copy the picture"
+msgstr "화면 복사"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Copy the picture shown, to paste it in another program"
+msgstr "표시된 화면을 복사해 다른 프로그램에 붙여넣기"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Copy the selected events"
 msgstr "선택한 이벤트 복사"
@@ -3141,6 +3161,10 @@ msgstr "이 키프레임 복사"
 msgid "Copy transition"
 msgstr "전환 복사"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Copying the picture…"
+msgstr "화면 복사 중…"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Corner pin"
 msgstr "코너 핀"
@@ -3189,6 +3213,10 @@ msgstr "{path}을(를) 열 수 없습니다: {error}"
 #: crates/rustyveg-app/src/app.rs
 msgid "Could not open: {error}"
 msgstr "열 수 없습니다: {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Could not save the photo: {error}"
+msgstr "사진을 저장할 수 없습니다: {error}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Could not start the installer: {error}"
@@ -4370,6 +4398,10 @@ msgstr "갈래마다 끝이 둘로 갈라집니다"
 msgid "Each clip keeps about its length: every cut moves to the nearest beat"
 msgstr "각 클립의 길이를 거의 유지하고, 컷을 가장 가까운 박으로 옮깁니다"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Each photo saved joins the media of the project, ready to be placed on the timeline: to stop on a picture, for instance."
+msgstr "저장한 사진은 프로젝트 미디어에 추가되어 타임라인에 바로 놓을 수 있습니다. 예를 들어 한 장면에서 멈추고 싶을 때 씁니다."
+
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr "영역별"
@@ -4598,7 +4630,7 @@ msgstr "끝 Y"
 msgid "End credits"
 msgstr "엔딩 크레딧"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "End of project"
 msgstr "프로젝트 끝"
 
@@ -5821,21 +5853,25 @@ msgstr "성에 낀 창"
 msgid "Full moon"
 msgstr "보름달"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the left screen"
 msgstr "왼쪽 화면에 최대 크기로"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the right screen"
 msgstr "오른쪽 화면에 최대 크기로"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the screen above"
 msgstr "위쪽 화면에 최대 크기로"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the screen below"
 msgstr "아래쪽 화면에 최대 크기로"
+
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Full size on this screen"
+msgstr "이 화면에 최대 크기로"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Fuzz"
@@ -7366,6 +7402,10 @@ msgstr "손으로 놓은 것과 같은 포인트가 볼륨에 생겨 하나씩 �
 msgid "Its window is coming…"
 msgstr "창을 여는 중…"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "JPEG picture"
+msgstr "JPEG 이미지"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
 msgstr "젤리"
@@ -7477,6 +7517,10 @@ msgstr "이 테이크만 남기기"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Keep what is chosen aside, under the media"
 msgstr "선택한 구간을 미디어 아래에 보관"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Keep what is transparent (PNG)"
+msgstr "투명한 부분 유지(PNG)"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Keeps every peak under a ceiling, with no audible clipping."
@@ -10452,6 +10496,10 @@ msgstr "오버레이"
 msgid "Overshoot"
 msgstr "오버슈트"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "PNG picture"
+msgstr "PNG 이미지"
+
 #: crates/rveg-video/src/fx.rs
 msgid "POP UP"
 msgstr "팝업"
@@ -10743,6 +10791,14 @@ msgstr "포토 카드"
 msgid "Photo filter"
 msgstr "사진 필터"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Photo of the picture"
+msgstr "화면 사진"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Photo saved: {path}"
+msgstr "사진 저장됨: {path}"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Photocopy"
 msgstr "복사본"
@@ -10758,6 +10814,14 @@ msgstr "미리 보기에서 선택"
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rveg-video/src/flare.rs
 msgid "Picture"
 msgstr "이미지"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Picture copied: paste it in another program"
+msgstr "화면이 복사되었습니다. 다른 프로그램에 붙여넣으세요"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Picture in full screen"
+msgstr "영상 전체 화면"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Pictures"
@@ -10915,7 +10979,7 @@ msgstr "재생 / 일시 정지 (스페이스바 또는 영상 클릭)"
 msgid "Play / pause (the cursor stays)"
 msgstr "재생 / 일시 정지 (커서 유지)"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "Play / stop"
 msgstr "재생 / 정지"
 
@@ -12758,6 +12822,22 @@ msgstr "새 버전 저장"
 msgid "Save the montage as a template"
 msgstr "편집본을 템플릿으로 저장"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Save the picture as a photo…"
+msgstr "화면을 사진으로 저장…"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Save the picture shown as a photo, in full quality"
+msgstr "표시된 화면을 최고 품질의 사진으로 저장"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"Save the picture shown as a photo, in full quality ({key})\n"
+"Right-click: copy it, and other choices"
+msgstr ""
+"표시된 화면을 최고 품질의 사진으로 저장({key})\n"
+"오른쪽 클릭: 복사 및 기타 옵션"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Save this curve…"
 msgstr "이 곡선 저장…"
@@ -12773,6 +12853,10 @@ msgstr "이 움직임 저장…"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Saved: {path}"
 msgstr "저장됨: {path}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Saving the photo…"
+msgstr "사진 저장 중…"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Saving the template…"
@@ -14204,7 +14288,7 @@ msgstr "시작 Y"
 msgid "Start editing"
 msgstr "편집 시작"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "Start of project"
 msgstr "프로젝트 시작"
 
@@ -15316,6 +15400,22 @@ msgstr "재생되는 음악 구간: 드래그하면 시작 위치가 바뀝니�
 msgid "The pauses shorter than this stay: they are the rhythm of the voice"
 msgstr "이보다 짧은 쉼은 남습니다. 목소리의 리듬이기 때문입니다"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "The picture alone on another screen, while you edit on this one"
+msgstr "이 화면에서 편집하는 동안 다른 화면에 영상만 표시"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "The picture alone, in full screen (Esc: back to the editor)"
+msgstr "영상만 전체 화면으로(Esc: 편집기로 돌아가기)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"The picture alone, in full screen ({key})\n"
+"Right-click: on another screen, while you edit on this one"
+msgstr ""
+"영상만 전체 화면으로({key})\n"
+"오른쪽 클릭: 이 화면에서 편집하는 동안 다른 화면에 표시"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "The picture always fills the frame: a photo or a clip of other proportions is cropped. Otherwise, the move starts from the frame as it is, bars included."
 msgstr "영상이 항상 화면을 채웁니다. 비율이 다른 사진이나 클립은 잘립니다. 끄면 여백을 포함한 현재 프레임에서 움직임이 시작됩니다."
@@ -15803,6 +15903,14 @@ msgstr "같은 이름의 폴더가 이미 있습니다: 이번 폴더는 “{nam
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "There is no folder of tracks yet: right-click the header of a track"
 msgstr "아직 트랙 폴더가 없습니다: 트랙 헤더를 우클릭하세요"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "There is no other screen: the picture covers this one (Esc to come back)"
+msgstr "다른 화면이 없어 이 화면을 가득 채웁니다(Esc로 돌아가기)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "There is no picture here to take"
+msgstr "여기에는 찍을 화면이 없습니다"
 
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
@@ -17366,6 +17474,10 @@ msgstr "가장 느린 곳에서 이 클립 자체의 프레임이 프로젝트�
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Where its sound goes: {name}. Click to send it to a bus"
 msgstr "소리가 가는 곳: {name}. 클릭하면 버스로 보낼 수 있습니다"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Where no clip covers the frame, the photo is transparent instead of black: for a title alone, or someone cut out."
+msgstr "클립이 없는 부분은 검은색 대신 투명해집니다. 제목만 있거나 인물을 잘라낸 경우에 좋습니다."
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"

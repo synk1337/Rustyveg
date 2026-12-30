@@ -3085,6 +3085,28 @@ its own mouse and keyboard. The `windows` module makes them one editor again:
   answers `WM_SHOWWINDOW` itself: Windows would make a window that filled the screen small again after
   the editor was minimized. Elsewhere, the system is asked to place them.
 
+**The picture alone** (`full_screen` module) fills this screen or another, or both at once, with nothing
+but what the preview shows: no handles, no zebras, no curtain. At rest it gets the pixels the screen
+has, whatever the quality of the preview (`Finer`, as when the preview is zoomed). A bar comes up with
+the mouse and goes away with it.
+
+These windows are not drawn like those of the panels. A window drawn within the frame of the main one
+makes it wait for its screen: with the picture on a 75 Hz screen, the editor would follow the mouse 75
+times a second on a 240 Hz one. So they are drawn on their own ("deferred viewports"), when what they
+show changes: the main window leaves the textures and the place in the project in a `View` behind a
+lock, and takes from it, before its next frame, the keys that were typed there and what was clicked.
+Measured with the picture on: 246 frames a second for the editor at rest instead of 248, 233 instead of
+240 while it plays. Filling a screen takes the keyboard: that of another screen gives it back at once.
+Over the editor, a command that opens something beneath leaves the full screen first
+(`needs_the_editor`), and what the status bar would say is said over the picture. While something
+plays, the screen does not go to sleep (`windows::stay_awake`).
+
+**A photo** (`photo` module) is rendered again apart, in the background: at the size of the project (or
+of the media looked at), in full quality and from the originals. PNG or JPEG in 4:4:4, written beside
+the file then renamed over it, never over a media of the project. With "Keep what is transparent", the
+frame is rendered over nothing (`Quality::clear`), in 16 bits. An HDR project gives what its preview
+shows: photos are seen on ordinary screens.
+
 By default, all tabs are docked, arranged by use ("Sources | clip settings"): on the left, what you
 drag onto the timeline, media and effects visible together; on the right, everything that adjusts the selected clip, then the mixer
 and the scopes. Four other ready-made layouts (Window menu, Alt+D then 1 to 5); the column width

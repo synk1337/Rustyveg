@@ -540,6 +540,10 @@ commands! {
     ZoomFrames,
     ZoomAll,
     CenterCursor,
+    FullScreen,
+    OtherScreen,
+    SavePhoto,
+    CopyPhoto,
     TallerTracks,
     ShorterTracks,
     MinimizeTracks,
@@ -754,7 +758,7 @@ impl Cmd {
         use Cmd::*;
         matches!(
             self,
-            NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | ExportEdit | GatherProject | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowMarkers | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
+            NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | ExportEdit | GatherProject | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help | FullScreen | OtherScreen | SavePhoto | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowMarkers | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
         )
     }
 
@@ -763,7 +767,7 @@ impl Cmd {
         match self {
             NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | ExportEdit | GatherProject | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help => Section::File,
             ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowMarkers | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
-            ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
+            ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | FullScreen | OtherScreen | SavePhoto | CopyPhoto | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
             GoTo | Find | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | FiveFramesLeft | FiveFramesRight | SecondLeft | SecondRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect | RegionOnClips | RegionClear => Section::Cursor,
             Cut | Copy | Paste | PasteInsert | PasteSettings | RemoveSettings | TurnOff | Undo | Redo | Delete | RippleDelete | Duplicate | SelectAll | SelectNone | SelectUnderCursor | SelectForward | SelectForwardAll | Split | SplitAll | CutBefore | CutAfter | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | NextTake | PrevTake | Marker | NextTool | PrevTool | NormalTool | ToolShuffle | ToolSlip | ToolSlide | ToolStretch | ToolRazor | ToolEnvelope | ToolSelection | ToolZoom => Section::Edit,
             EdgeStart | EdgeEnd | EdgeNearest | EdgeToCursor | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgeFiveLeft | NudgeFiveRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | PitchOctaveUp | PitchOctaveDown | PitchReset => Section::Events,
@@ -824,6 +828,10 @@ impl Cmd {
             ZoomFrames => n_("Zoom in to one thumbnail per frame"),
             ZoomAll => n_("Whole project"),
             CenterCursor => n_("Center the view on the cursor"),
+            FullScreen => n_("The picture alone, in full screen (Esc: back to the editor)"),
+            OtherScreen => n_("The picture alone on another screen, while you edit on this one"),
+            SavePhoto => n_("Save the picture shown as a photo, in full quality"),
+            CopyPhoto => n_("Copy the picture shown, to paste it in another program"),
             TallerTracks => n_("Make all tracks taller"),
             ShorterTracks => n_("Make all tracks shorter"),
             MinimizeTracks => n_("Minimize / restore tracks"),
@@ -1127,6 +1135,10 @@ const VEGAS: &[(Chord, Cmd)] = &[
     (k(Key::Backtick).ctrl(), Cmd::DefaultTrackHeights),
     (k(Key::ArrowUp).shift(), Cmd::WaveformsTaller),
     (k(Key::ArrowDown).shift(), Cmd::WaveformsShorter),
+    (k(Key::F11), Cmd::FullScreen),
+    (k(Key::Num4).alt().shift().main(), Cmd::OtherScreen),
+    (k(Key::P).ctrl().alt(), Cmd::SavePhoto),
+    (k(Key::P).ctrl().alt().shift(), Cmd::CopyPhoto),
     (k(Key::C).ctrl().shift(), Cmd::ToggleEventButtons),
     (k(Key::W).ctrl().shift(), Cmd::ToggleWaveforms),
     (k(Key::E).ctrl().shift(), Cmd::ToggleEnvelopes),

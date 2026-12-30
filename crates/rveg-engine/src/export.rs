@@ -158,7 +158,7 @@ pub const CANCELLED: &str = convert::STOPPED;
 pub const IS_A_SOURCE: &str = n_("this file is used in the project, the export would erase it: choose another name");
 
 /// `out` is one of the media of the project.
-pub(crate) fn is_a_source(project: &Project, rt: &Runtime, out: &Path) -> bool {
+pub fn is_a_source(project: &Project, rt: &Runtime, out: &Path) -> bool {
     let Ok(out) = out.canonicalize() else { return false };
     let files = project.media.iter().flat_map(|m| m.files()).map(|path| rt.resolve(path));
     files.filter_map(|f| f.canonicalize().ok()).any(|f| f == out)

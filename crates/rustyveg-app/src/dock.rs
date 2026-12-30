@@ -24,7 +24,7 @@ use rveg_core::tr;
 use crate::icons;
 use crate::keys::Cmd;
 use crate::theme::{self, ACCENT};
-use crate::windows::{self, Beside, Handle, Relay, Spot};
+use crate::windows::{self, Handle, Relay, Spot};
 
 /// A panel of the interface.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -1040,15 +1040,8 @@ impl Dock {
         // A click, and it fills another screen.
         let screens = windows::other_screens(ui.ctx());
         for (k, (beside, screen)) in screens.iter().enumerate() {
-            let text = match beside {
-                Beside::Left => tr!("Full size on the left screen"),
-                Beside::Right => tr!("Full size on the right screen"),
-                Beside::Above => tr!("Full size on the screen above"),
-                Beside::Below => tr!("Full size on the screen below"),
-            };
             let nth = screens[..k].iter().filter(|s| s.0 == *beside).count();
-            let text = if nth > 0 { format!("{text} ({})", nth + 1) } else { text.to_owned() };
-            item(ui, &text, Action::Move(tab, Drop::Alone(filling(screen))));
+            item(ui, &beside.full_size(nth), Action::Move(tab, Drop::Alone(filling(screen))));
         }
         ui.separator();
         if ui.button(crate::theme::entry(tr!("Close\tMiddle-click"))).clicked() {

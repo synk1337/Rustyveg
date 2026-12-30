@@ -16,6 +16,7 @@
 use std::sync::Arc;
 
 use eframe::egui::{self, Context, Event, Key, Modifiers, PointerButton, Pos2, Rect, ViewportId};
+use rveg_core::tr;
 
 use crate::app::Payload;
 use crate::keys::{self, Cmd};
@@ -116,14 +117,32 @@ pub enum Beside {
     Below,
 }
 
-/// The other screens than the one `p` is on (pixels of the desktop), and where they are from there.
-fn others(screens: &[Screen], p: [i32; 2]) -> Vec<(Beside, Screen)> {
+impl Beside {
+    /// To fill that screen, in a menu; `nth`: how many there are before it on that side.
+    pub fn full_size(self, nth: usize) -> String {
+        let text = match self {
+            Beside::Left => tr!("Full size on the left screen"),
+            Beside::Right => tr!("Full size on the right screen"),
+            Beside::Above => tr!("Full size on the screen above"),
+            Beside::Below => tr!("Full size on the screen below"),
+        };
+        if nth > 0 { format!("{text} ({})", nth + 1) } else { text.to_owned() }
+    }
+}
+
+/// The screen `p` is on (pixels of the desktop), else the closest.
+fn closest(screens: &[Screen], p: [i32; 2]) -> Option<Screen> {
     let away = |s: &Screen| {
         let [l, t, r, b] = s.all;
         let (dx, dy) = ((l - p[0]).max(p[0] - r + 1).max(0), (t - p[1]).max(p[1] - b + 1).max(0));
         i64::from(dx).pow(2) + i64::from(dy).pow(2)
     };
-    let Some(here) = screens.iter().min_by_key(|s| away(s)).copied() else { return Vec::new() };
+    screens.iter().min_by_key(|s| away(s)).copied()
+}
+
+/// The other screens than the one `p` is on, and where they are from there.
+fn others(screens: &[Screen], p: [i32; 2]) -> Vec<(Beside, Screen)> {
+    let Some(here) = closest(screens, p) else { return Vec::new() };
     let mut out: Vec<(Beside, Screen)> = screens
         .iter()
         .filter(|s| **s != here)
@@ -145,10 +164,30 @@ fn others(screens: &[Screen], p: [i32; 2]) -> Vec<(Beside, Screen)> {
     out
 }
 
+/// The middle of the main window, in pixels of the desktop.
+fn middle(ctx: &Context) -> [i32; 2] {
+    let c = inside(ctx, ViewportId::ROOT).map_or(Pos2::ZERO, |(r, _)| r.center());
+    [c.x as i32, c.y as i32]
+}
+
 /// The other screens than the one of the main window.
 pub fn other_screens(ctx: &Context) -> Vec<(Beside, Screen)> {
-    let c = inside(ctx, ViewportId::ROOT).map_or(Pos2::ZERO, |(r, _)| r.center());
-    others(&os::screens(), [c.x as i32, c.y as i32])
+    others(&os::screens(), middle(ctx))
+}
+
+/// The screen of the main window; `None`: the system does not say.
+pub fn screen_of(ctx: &Context) -> Option<Screen> {
+    closest(&os::screens(), middle(ctx))
+}
+
+/// The rank of a screen among all of them, in the order of the system; `None`: it is no longer there.
+pub fn rank(screen: &Screen) -> Option<usize> {
+    os::screens().iter().position(|s| s.all == screen.all)
+}
+
+/// The screen stays lit, and the computer awake, while something plays: nobody touches them then.
+pub fn stay_awake(on: bool) {
+    os::stay_awake(on);
 }
 
 /// The editor closes: its windows go at once, whatever it still has to end.
@@ -304,6 +343,18 @@ impl Relay {
         }
     }
 
+    /// What was typed in a window that is drawn on its own, with a relay of its own. What the shortcuts
+    /// leave is for nobody.
+    pub fn join(&mut self, other: &mut Relay) {
+        self.keys.append(&mut other.keys);
+        self.focused |= std::mem::take(&mut other.focused);
+        other.typed_in = None;
+    }
+
+    pub fn has_keys(&self) -> bool {
+        !self.keys.is_empty()
+    }
+
     /// In the main window, before anything is drawn: with the keyboard elsewhere, no field of it is
     /// being typed in.
     pub fn begin(&mut self, ctx: &Context) {
@@ -403,6 +454,7 @@ pub struct Acted(Vec<(ViewportId, Event)>);
 impl Acted {
     pub fn add(ctx: &Context, window: ViewportId, events: Vec<Event>) {
         ctx.with_plugin(|a: &mut Acted| a.0.extend(events.into_iter().map(|e| (window, e))));
+        ctx.request_repaint_of(window);
     }
 }
 
@@ -496,6 +548,9 @@ mod os {
     const NO_ACTIVATE: u32 = 0x0010;
     const MAXIMIZED: u32 = 3;
     const RESTORED: i32 = 9;
+    const UNTIL_TOLD: u32 = 0x8000_0000;
+    const COMPUTER: u32 = 1;
+    const SCREEN: u32 = 2;
 
     #[link(name = "user32")]
     unsafe extern "system" {
@@ -518,6 +573,7 @@ mod os {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         safe fn GetCurrentThreadId() -> u32;
+        safe fn SetThreadExecutionState(what: u32) -> u32;
     }
 
     /// The windows of the interface.
@@ -537,6 +593,10 @@ mod os {
     pub fn visible() -> Vec<isize> {
         // SAFETY: a window handle given by Windows.
         all().into_iter().filter(|w| unsafe { IsWindowVisible(*w as Hwnd) } != 0).collect()
+    }
+
+    pub fn stay_awake(on: bool) {
+        SetThreadExecutionState(if on { UNTIL_TOLD | COMPUTER | SCREEN } else { UNTIL_TOLD });
     }
 
     pub fn hide(window: isize) {
@@ -672,6 +732,8 @@ mod os {
     pub fn visible() -> Vec<isize> {
         Vec::new()
     }
+
+    pub fn stay_awake(_on: bool) {}
 
     pub fn hide(_window: isize) {}
 

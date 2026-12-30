@@ -394,6 +394,24 @@ icons! {
         p.line(&[(3.2, 7.8), (7.6, 7.8), (9.4, 4.8), (14.6, 4.8), (16.4, 7.8), (20.8, 7.8), (20.8, 19.2), (3.2, 19.2), (3.2, 7.8)]);
         p.ring(12.0, 13.0, 3.4);
     }
+    /// The picture as large as the screen: its corners go outwards.
+    LARGER = p => {
+        for (x, y, dx, dy) in [(4.0, 4.0, 1.0, 1.0), (20.0, 4.0, -1.0, 1.0), (20.0, 20.0, -1.0, -1.0), (4.0, 20.0, 1.0, -1.0)] {
+            p.line(&[(x, y + 5.6 * dy), (x, y), (x + 5.6 * dx, y)]);
+        }
+    }
+    /// Back from there: they go inwards.
+    SMALLER = p => {
+        for (x, y, dx, dy) in [(9.4, 9.4, -1.0, -1.0), (14.6, 9.4, 1.0, -1.0), (14.6, 14.6, 1.0, 1.0), (9.4, 14.6, -1.0, 1.0)] {
+            p.line(&[(x, y + 5.6 * dy), (x, y), (x + 5.6 * dx, y)]);
+        }
+    }
+    /// The screens of the computer: the one in front is on its stand.
+    SCREENS = p => {
+        p.line(&[(7.4, 7.0), (7.4, 3.8), (21.4, 3.8), (21.4, 13.0), (18.6, 13.0)]);
+        p.frame(2.6, 8.6, 16.6, 17.8, 0.8);
+        p.line(&[(6.6, 21.0), (12.6, 21.0)]);
+    }
     /// Several cameras side by side, one of them chosen.
     CAMERAS = p => {
         p.frame(3.0, 5.0, 21.0, 19.0, 2.0);

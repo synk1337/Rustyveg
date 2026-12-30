@@ -128,12 +128,44 @@ pub fn write_picture(pixels: &[u8], size: (u32, u32), to: &Path) -> Result<(), S
     if size.0 == 0 || size.1 == 0 || pixels.len() != 8 * size.0 as usize * size.1 as usize {
         return Err(rveg_core::tr!("frame of {got} instead of {expected}", got = pixels.len(), expected = 8 * u64::from(size.0) * u64::from(size.1)));
     }
-    let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
     let whole = pixels.chunks_exact(8).all(|p| p[6..8] == [255, 255]);
+    one_picture("rgba64le", pixels, size, to, &["-vf", &format!("format={}", if whole { "rgb24" } else { "rgba" }), "-c:v", "png"])
+}
+
+/// What a photo is written as.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum PhotoKind {
+    Png,
+    Jpeg,
+}
+
+/// Writes a picture of `size` to `to`; `rgb`: its pixels, in 8 bits.
+pub fn write_photo(rgb: &[u8], size: (u32, u32), to: &Path, kind: PhotoKind) -> Result<(), String> {
+    let expected = 3 * u64::from(size.0) * u64::from(size.1);
+    if expected == 0 || rgb.len() as u64 != expected {
+        return Err(rveg_core::tr!("frame of {got} instead of {expected}", got = rgb.len(), expected = expected));
+    }
+    match kind {
+        // Larger without FFmpeg, but there.
+        PhotoKind::Png if tools().is_none() => {
+            let draft = Draft(beside(to, "partial"));
+            std::fs::write(&draft.0, rveg_video::png::encode_rgb8(size.0, size.1, rgb)).and_then(|_| std::fs::rename(&draft.0, to)).map_err(|e| e.to_string())
+        }
+        PhotoKind::Png => one_picture("rgb24", rgb, size, to, &["-c:v", "png"]),
+        // Its best quality, and the colors as fine as the light: a red title stays sharp.
+        PhotoKind::Jpeg => one_picture("rgb24", rgb, size, to, &["-pix_fmt", "yuvj444p", "-c:v", "mjpeg", "-q:v", "2", "-huffman", "optimal"]),
+    }
+}
+
+/// Writes `to` from the raw pixels of one picture; the file that was there stays until this one is whole.
+fn one_picture(layout: &str, pixels: &[u8], size: (u32, u32), to: &Path, args: &[&str]) -> Result<(), String> {
+    let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
+    let draft = Draft(beside(to, "partial"));
     let mut child = command(&tools.ffmpeg)
-        .args(["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba64le", "-s", &format!("{}x{}", size.0, size.1), "-i", "-"])
-        .args(["-frames:v", "1", "-update", "1", "-vf", &format!("format={}", if whole { "rgb24" } else { "rgba" }), "-c:v", "png", "-f", "image2"])
-        .arg(to)
+        .args(["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", layout, "-s", &format!("{}x{}", size.0, size.1), "-i", "-", "-frames:v", "1", "-update", "1"])
+        .args(args)
+        .args(["-f", "image2"])
+        .arg(&draft.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -144,7 +176,10 @@ pub fn write_picture(pixels: &[u8], size: (u32, u32), to: &Path) -> Result<(), S
         let _ = std::io::Write::write_all(&mut input, pixels);
     }
     let done = child.wait_with_output().map_err(|e| format!("FFmpeg: {e}"))?;
-    if done.status.success() { Ok(()) } else { Err(format!("FFmpeg: {}", first_error(&done.stderr))) }
+    if !done.status.success() {
+        return Err(format!("FFmpeg: {}", first_error(&done.stderr)));
+    }
+    std::fs::rename(&draft.0, to).map_err(|e| e.to_string())
 }
 
 // ---------------------------------------------------------------------------------------------

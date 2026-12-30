@@ -282,6 +282,10 @@ impl App {
         if ends && self.end_recording() {
             return;
         }
+        // What it opens would be under the picture.
+        if self.full.is_here() && crate::full_screen::needs_the_editor(cmd) {
+            self.full.leave();
+        }
         let rate = self.st.doc.project.settings.frame_rate;
         let frame = rate.frame_duration();
         let cursor = self.st.cursor;
@@ -354,6 +358,16 @@ impl App {
             Cmd::ShowScopes => self.st.tab_requests.push((Tab::Scopes, true)),
             Cmd::ShowProperties => self.st.tab_requests.push((Tab::Properties, true)),
             Cmd::ShowColor => self.st.tab_requests.push((Tab::Color, true)),
+            Cmd::FullScreen => self.full.toggle(ctx, crate::full_screen::Place::Here),
+            Cmd::OtherScreen => {
+                if !self.full.toggle_other(ctx) && self.full.is_here() {
+                    let text = tr!("There is no other screen: the picture covers this one (Esc to come back)");
+                    self.full.say(ctx, text);
+                    self.st.status = text.into();
+                }
+            }
+            Cmd::SavePhoto => self.take_photo(false, ctx),
+            Cmd::CopyPhoto => self.take_photo(true, ctx),
             Cmd::GalleryCapture => {
                 self.st.gallery_requests.push(GalleryRequest::Capture);
                 self.st.show_tab(Tab::Gallery);

@@ -827,6 +827,12 @@ impl Preview {
         self.shown = Some(key);
     }
 
+    /// The texture of a frame, as [`Preview::texture`], with the number of its image.
+    pub fn picture(&mut self, ctx: &egui::Context, frame: i64) -> Option<(egui::TextureHandle, u64)> {
+        let texture = self.texture(ctx, frame)?.clone();
+        Some((texture, self.stamp))
+    }
+
     /// Displayed image and its number (it changes with every new frame).
     pub fn shown(&self) -> Option<(u64, &egui::ColorImage)> {
         self.shown_image.as_ref().map(|i| (self.stamp, &i.0))

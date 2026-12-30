@@ -848,6 +848,10 @@ msgstr "允许…"
 msgid "Alpha"
 msgstr "Alpha"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Also add it to the project's media"
+msgstr "同时添加到项目媒体"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Also correct"
 msgstr "同时校正"
@@ -1369,6 +1373,10 @@ msgstr "返回常规编辑工具"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Back to the default settings"
 msgstr "恢复默认设置"
+
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Back to the editor (also a double click on the picture)"
+msgstr "返回编辑器（也可双击画面）"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Back to the frame the clip had before"
@@ -2330,6 +2338,10 @@ msgstr "选择剪辑…"
 msgid "Choose the folder where the files are now, or one above it: they are looked for in all its folders"
 msgstr "选择文件现在所在的文件夹，或其上级文件夹：会在所有子文件夹中查找"
 
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Choose the screen"
+msgstr "选择屏幕"
+
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Choose tracks by their headers (Ctrl or Shift + click for several) to put them in a folder"
 msgstr "请通过轨道头选择要放入文件夹的轨道（多选请按住 Ctrl 或 Shift 单击）"
@@ -3102,6 +3114,14 @@ msgstr "复制平移/裁剪"
 msgid "Copy the frame"
 msgstr "复制取景框"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Copy the picture"
+msgstr "复制画面"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Copy the picture shown, to paste it in another program"
+msgstr "复制当前显示的画面，以便粘贴到其他程序"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Copy the selected events"
 msgstr "复制所选事件"
@@ -3151,6 +3171,10 @@ msgstr "复制此关键帧"
 msgid "Copy transition"
 msgstr "复制转场"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Copying the picture…"
+msgstr "正在复制画面…"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Corner pin"
 msgstr "边角定位"
@@ -3199,6 +3223,10 @@ msgstr "无法打开 {path}：{error}"
 #: crates/rustyveg-app/src/app.rs
 msgid "Could not open: {error}"
 msgstr "无法打开：{error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Could not save the photo: {error}"
+msgstr "无法保存照片：{error}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Could not start the installer: {error}"
@@ -4380,6 +4408,10 @@ msgstr "每条光芒的末端一分为二"
 msgid "Each clip keeps about its length: every cut moves to the nearest beat"
 msgstr "每个片段大致保持原长度：剪切点移到最近的拍点"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Each photo saved joins the media of the project, ready to be placed on the timeline: to stop on a picture, for instance."
+msgstr "每张保存的照片都会加入项目媒体，可直接放到时间线上：例如让画面停在某一刻。"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr "每个区域"
@@ -4608,7 +4640,7 @@ msgstr "终点 Y"
 msgid "End credits"
 msgstr "片尾字幕"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "End of project"
 msgstr "项目结尾"
 
@@ -5831,21 +5863,25 @@ msgstr "结霜的窗"
 msgid "Full moon"
 msgstr "满月"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the left screen"
 msgstr "在左侧屏幕上最大化"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the right screen"
 msgstr "在右侧屏幕上最大化"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the screen above"
 msgstr "在上方屏幕上最大化"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the screen below"
 msgstr "在下方屏幕上最大化"
+
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Full size on this screen"
+msgstr "在此屏幕上最大化"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Fuzz"
@@ -7376,6 +7412,10 @@ msgstr "音量会得到与手动放置相同的点，可以逐个更改。之后
 msgid "Its window is coming…"
 msgstr "它的窗口即将出现…"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "JPEG picture"
+msgstr "JPEG 图片"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
 msgstr "果冻"
@@ -7487,6 +7527,10 @@ msgstr "只保留此版本"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Keep what is chosen aside, under the media"
 msgstr "将所选范围保留在媒体下方"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Keep what is transparent (PNG)"
+msgstr "保留透明部分（PNG）"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Keeps every peak under a ceiling, with no audible clipping."
@@ -10462,6 +10506,10 @@ msgstr "叠加"
 msgid "Overshoot"
 msgstr "回弹"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "PNG picture"
+msgstr "PNG 图片"
+
 #: crates/rveg-video/src/fx.rs
 msgid "POP UP"
 msgstr "弹出"
@@ -10753,6 +10801,14 @@ msgstr "照片卡片"
 msgid "Photo filter"
 msgstr "照片滤镜"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Photo of the picture"
+msgstr "画面照片"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Photo saved: {path}"
+msgstr "照片已保存：{path}"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Photocopy"
 msgstr "复印"
@@ -10768,6 +10824,14 @@ msgstr "从预览中拾取"
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rveg-video/src/flare.rs
 msgid "Picture"
 msgstr "图片"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Picture copied: paste it in another program"
+msgstr "画面已复制：可粘贴到其他程序"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Picture in full screen"
+msgstr "画面全屏显示"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Pictures"
@@ -10925,7 +10989,7 @@ msgstr "播放 / 暂停（空格键，或单击画面）"
 msgid "Play / pause (the cursor stays)"
 msgstr "播放 / 暂停（光标停留）"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "Play / stop"
 msgstr "播放 / 停止"
 
@@ -12768,6 +12832,22 @@ msgstr "保存新版本"
 msgid "Save the montage as a template"
 msgstr "将作品保存为模板"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Save the picture as a photo…"
+msgstr "将画面保存为照片…"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Save the picture shown as a photo, in full quality"
+msgstr "以最高质量将当前画面保存为照片"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"Save the picture shown as a photo, in full quality ({key})\n"
+"Right-click: copy it, and other choices"
+msgstr ""
+"以最高质量将当前画面保存为照片（{key}）\n"
+"右键单击：复制及其他选项"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Save this curve…"
 msgstr "保存此曲线…"
@@ -12783,6 +12863,10 @@ msgstr "保存此运镜…"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Saved: {path}"
 msgstr "已保存：{path}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Saving the photo…"
+msgstr "正在保存照片…"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Saving the template…"
@@ -14214,7 +14298,7 @@ msgstr "起点 Y"
 msgid "Start editing"
 msgstr "开始编辑"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "Start of project"
 msgstr "项目开头"
 
@@ -15326,6 +15410,22 @@ msgstr "所播放的音乐片段：拖动可从别处开始。剪切点仍在节
 msgid "The pauses shorter than this stay: they are the rhythm of the voice"
 msgstr "更短的停顿会保留：那是说话的节奏"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "The picture alone on another screen, while you edit on this one"
+msgstr "在此屏幕上编辑时，在另一屏幕上只显示画面"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "The picture alone, in full screen (Esc: back to the editor)"
+msgstr "只显示画面，全屏（Esc：返回编辑器）"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"The picture alone, in full screen ({key})\n"
+"Right-click: on another screen, while you edit on this one"
+msgstr ""
+"只显示画面，全屏（{key}）\n"
+"右键单击：在此屏幕上编辑时显示在另一屏幕上"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "The picture always fills the frame: a photo or a clip of other proportions is cropped. Otherwise, the move starts from the frame as it is, bars included."
 msgstr "画面始终填满：其他比例的照片或片段会被裁剪。否则，运镜从当前取景框开始，包括黑边。"
@@ -15813,6 +15913,14 @@ msgstr "已有同名文件夹：这个将命名为“{name}”。"
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "There is no folder of tracks yet: right-click the header of a track"
 msgstr "还没有轨道文件夹：请右键单击轨道头"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "There is no other screen: the picture covers this one (Esc to come back)"
+msgstr "没有其他屏幕：画面占满此屏幕（按 Esc 返回）"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "There is no picture here to take"
+msgstr "这里没有可拍摄的画面"
 
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
@@ -17376,6 +17484,10 @@ msgstr "在最慢的地方，此片段自身的帧不足以满足项目：会生
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Where its sound goes: {name}. Click to send it to a bus"
 msgstr "声音送往：{name}。点击可送往总线"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Where no clip covers the frame, the photo is transparent instead of black: for a title alone, or someone cut out."
+msgstr "没有片段覆盖的地方，照片是透明的而不是黑色的：适合单独的标题或抠出的人物。"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"

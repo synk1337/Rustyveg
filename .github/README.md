@@ -187,6 +187,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   it a color. Several move together, and a panel lists them all, with a search.
 - Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
+- **The picture, and nothing else** *(next version)*: one key fills the screen with it. With a second screen, it can stay
+  there while you edit on the first. What it shows can be saved as a photo in full quality, or copied to be pasted elsewhere.
 - Any panel can leave the editor for a window of its own, and fill another screen.
 - Optical flow for smooth slow motion, and sources up to 1000 frames per second. New pictures are made only where the clip
   has too few of its own: a 600 fps clip in a 60 fps project keeps its real pictures down to 10% speed.
@@ -318,7 +320,7 @@ The order can change with what you report. A crash always comes before a new fea
 #### 0.13 · The basics, all of them
 - [x] Paste only what you choose from a clip, and turn a clip off without deleting it *(next version)*
 - [x] A curve editor with free handles, for every keyframe *(next version)*
-- [ ] The picture alone in full screen, and saved as a photo
+- [x] The picture alone in full screen, and saved as a photo *(next version)*
 - [ ] Labels, notes and folders that fill themselves in the project media
 - [ ] Earlier versions of a project, with their picture
 - [ ] Sends, buses inside buses, and live loudness in the mixer

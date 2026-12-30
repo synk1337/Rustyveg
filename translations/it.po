@@ -863,6 +863,10 @@ msgstr "Consenti…"
 msgid "Alpha"
 msgstr "Alfa"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Also add it to the project's media"
+msgstr "Aggiungila anche ai media del progetto"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Also correct"
 msgstr "Correggi anche"
@@ -1386,6 +1390,10 @@ msgstr "Torna allo strumento di modifica Normale"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Back to the default settings"
 msgstr "Ripristina le impostazioni predefinite"
+
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Back to the editor (also a double click on the picture)"
+msgstr "Torna all'editor (anche con doppio clic sull'immagine)"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Back to the frame the clip had before"
@@ -2347,6 +2355,10 @@ msgstr "Scegli le clip…"
 msgid "Choose the folder where the files are now, or one above it: they are looked for in all its folders"
 msgstr "Scegli la cartella dove si trovano ora i file, o una superiore: vengono cercati in tutte le sottocartelle"
 
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Choose the screen"
+msgstr "Scegli lo schermo"
+
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Choose tracks by their headers (Ctrl or Shift + click for several) to put them in a folder"
 msgstr "Scegli le tracce dalle loro intestazioni (Ctrl o Maiusc + clic per più di una) per metterle in una cartella"
@@ -3121,6 +3133,14 @@ msgstr "Copia il Pan/Crop"
 msgid "Copy the frame"
 msgstr "Copia l'inquadratura"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Copy the picture"
+msgstr "Copia l'immagine"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Copy the picture shown, to paste it in another program"
+msgstr "Copia l'immagine mostrata, per incollarla in un altro programma"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Copy the selected events"
 msgstr "Copia gli eventi selezionati"
@@ -3171,6 +3191,10 @@ msgstr "Copia questo fotogramma chiave"
 msgid "Copy transition"
 msgstr "Copia transizione"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Copying the picture…"
+msgstr "Copia dell'immagine…"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Corner pin"
 msgstr "Ancoraggio angoli"
@@ -3220,6 +3244,10 @@ msgstr "Impossibile aprire {path}: {error}"
 #: crates/rustyveg-app/src/app.rs
 msgid "Could not open: {error}"
 msgstr "Impossibile aprire: {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Could not save the photo: {error}"
+msgstr "Impossibile salvare la foto: {error}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Could not start the installer: {error}"
@@ -4407,6 +4435,10 @@ msgstr "Ogni punta si apre in due all'estremità"
 msgid "Each clip keeps about its length: every cut moves to the nearest beat"
 msgstr "Ogni clip mantiene più o meno la sua durata: ogni taglio va al tempo più vicino"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Each photo saved joins the media of the project, ready to be placed on the timeline: to stop on a picture, for instance."
+msgstr "Ogni foto salvata si aggiunge ai media del progetto, pronta da mettere sulla timeline: per fermarsi su un'immagine, ad esempio."
+
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr "Ogni zona"
@@ -4635,7 +4667,7 @@ msgstr "Fine Y"
 msgid "End credits"
 msgstr "Titoli di coda"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "End of project"
 msgstr "Fine del progetto"
 
@@ -5861,21 +5893,25 @@ msgstr "Vetro ghiacciato"
 msgid "Full moon"
 msgstr "Luna piena"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the left screen"
 msgstr "A tutto schermo sullo schermo di sinistra"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the right screen"
 msgstr "A tutto schermo sullo schermo di destra"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the screen above"
 msgstr "A tutto schermo sullo schermo in alto"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/windows.rs
 msgid "Full size on the screen below"
 msgstr "A tutto schermo sullo schermo in basso"
+
+#: crates/rustyveg-app/src/full_screen.rs
+msgid "Full size on this screen"
+msgstr "A tutto schermo su questo schermo"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Fuzz"
@@ -7409,6 +7445,10 @@ msgstr "Il volume riceve gli stessi punti come se fossero stati messi a mano, pe
 msgid "Its window is coming…"
 msgstr "La sua finestra sta arrivando…"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "JPEG picture"
+msgstr "Immagine JPEG"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Jelly"
 msgstr "Gelatina"
@@ -7520,6 +7560,10 @@ msgstr "Tieni solo questo take"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Keep what is chosen aside, under the media"
 msgstr "Conserva ciò che è scelto, sotto il media"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Keep what is transparent (PNG)"
+msgstr "Mantieni ciò che è trasparente (PNG)"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Keeps every peak under a ceiling, with no audible clipping."
@@ -10513,6 +10557,10 @@ msgstr "Sovrapponi"
 msgid "Overshoot"
 msgstr "Oltre e ritorno"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "PNG picture"
+msgstr "Immagine PNG"
+
 #: crates/rveg-video/src/fx.rs
 msgid "POP UP"
 msgstr "OPLÀ"
@@ -10807,6 +10855,14 @@ msgstr "Cartolina fotografica"
 msgid "Photo filter"
 msgstr "Filtro fotografico"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Photo of the picture"
+msgstr "Foto dell'immagine"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Photo saved: {path}"
+msgstr "Foto salvata: {path}"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Photocopy"
 msgstr "Fotocopia"
@@ -10822,6 +10878,14 @@ msgstr "Preleva dall'anteprima"
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rveg-video/src/flare.rs
 msgid "Picture"
 msgstr "Immagine"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Picture copied: paste it in another program"
+msgstr "Immagine copiata: incollala in un altro programma"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Picture in full screen"
+msgstr "Immagine a schermo intero"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Pictures"
@@ -10979,7 +11043,7 @@ msgstr "Riproduci / pausa (Spazio, o un clic sull'immagine)"
 msgid "Play / pause (the cursor stays)"
 msgstr "Riproduci / pausa (il cursore resta)"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "Play / stop"
 msgstr "Riproduci / stop"
 
@@ -12829,6 +12893,22 @@ msgstr "Salva nuova versione"
 msgid "Save the montage as a template"
 msgstr "Salva il montaggio come modello"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
+msgid "Save the picture as a photo…"
+msgstr "Salva l'immagine come foto…"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Save the picture shown as a photo, in full quality"
+msgstr "Salva l'immagine mostrata come foto, in piena qualità"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"Save the picture shown as a photo, in full quality ({key})\n"
+"Right-click: copy it, and other choices"
+msgstr ""
+"Salva l'immagine mostrata come foto, in piena qualità ({key})\n"
+"Clic destro: copiala e altre scelte"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Save this curve…"
 msgstr "Salva questa curva…"
@@ -12844,6 +12924,10 @@ msgstr "Salva questo movimento…"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Saved: {path}"
 msgstr "Salvato: {path}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Saving the photo…"
+msgstr "Salvataggio della foto…"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Saving the template…"
@@ -14281,7 +14365,7 @@ msgstr "Inizio Y"
 msgid "Start editing"
 msgstr "Inizia a montare"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "Start of project"
 msgstr "Inizio del progetto"
 
@@ -15393,6 +15477,22 @@ msgstr "La parte della musica che si sente: trascinala per iniziare altrove. I t
 msgid "The pauses shorter than this stay: they are the rhythm of the voice"
 msgstr "Le pause più corte restano: sono il ritmo della voce"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "The picture alone on another screen, while you edit on this one"
+msgstr "Solo l'immagine su un altro schermo, mentre monti su questo"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "The picture alone, in full screen (Esc: back to the editor)"
+msgstr "Solo l'immagine, a schermo intero (Esc: torna all'editor)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"The picture alone, in full screen ({key})\n"
+"Right-click: on another screen, while you edit on this one"
+msgstr ""
+"Solo l'immagine, a schermo intero ({key})\n"
+"Clic destro: su un altro schermo, mentre monti su questo"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "The picture always fills the frame: a photo or a clip of other proportions is cropped. Otherwise, the move starts from the frame as it is, bars included."
 msgstr "L'immagine riempie sempre l'inquadratura: una foto o una clip di altre proporzioni viene ritagliata. Altrimenti il movimento parte dall'inquadratura così com'è, bande comprese."
@@ -15884,6 +15984,14 @@ msgstr "C'è già una cartella con questo nome: questa si chiamerà “{name}”
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "There is no folder of tracks yet: right-click the header of a track"
 msgstr "Non c'è ancora nessuna cartella di tracce: fai clic destro sull'intestazione di una traccia"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "There is no other screen: the picture covers this one (Esc to come back)"
+msgstr "Non c'è un altro schermo: l'immagine copre questo (Esc per tornare)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "There is no picture here to take"
+msgstr "Qui non c'è nessuna immagine da scattare"
 
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
@@ -17450,6 +17558,10 @@ msgstr "Dove è più lento, questo clip ha troppo pochi fotogrammi propri per il
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Where its sound goes: {name}. Click to send it to a bus"
 msgstr "Dove va il suo suono: {name}. Fai clic per inviarlo a un bus"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Where no clip covers the frame, the photo is transparent instead of black: for a title alone, or someone cut out."
+msgstr "Dove nessuna clip copre il fotogramma, la foto è trasparente invece che nera: per un titolo da solo o una persona scontornata."
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
