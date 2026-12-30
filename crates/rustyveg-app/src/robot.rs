@@ -307,6 +307,8 @@ pub enum Wish {
     StopExports { all: bool },
     /// The window that gathers the project, which has no key.
     Gather,
+    /// The window of the earlier versions, after one is kept or not: no key either.
+    Versions { keep: bool },
     /// The window that exports to another program: no key either.
     Send(Program),
     /// One of the audio plug-ins, by a number, on what is chosen.
@@ -442,6 +444,10 @@ impl Robot {
             }
             note("the project is to be gathered");
             return Some(Wish::Gather);
+        }
+        if self.gestures % 50 == 40 {
+            note("the earlier versions");
+            return Some(Wish::Versions { keep: !self.dice.once_in(3) });
         }
         if self.gestures % 50 == 10 && self.dice.once_in(2) {
             note("a plug-in is added");

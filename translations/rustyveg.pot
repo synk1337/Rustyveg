@@ -210,10 +210,6 @@ msgstr ""
 msgid "A command, or a key"
 msgstr ""
 
-#: crates/rustyveg-app/src/autosave.rs
-msgid "A copy every"
-msgstr ""
-
 #: crates/rustyveg-app/src/crosses.rs
 msgid "A cross is put on it and follows it by itself"
 msgstr ""
@@ -389,6 +385,14 @@ msgid "A transition on {n} cut"
 msgid_plural "A different transition on each of {n} cuts: once more for another draw"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "A version every"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "A version that stays for good: before trying something, or once a part is done"
+msgstr ""
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "A video or a photo is needed here"
@@ -962,12 +966,24 @@ msgstr ""
 msgid "Another folder…"
 msgstr ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Another media"
+msgstr ""
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Another music: the montage gets longer or shorter so that its cuts fall on the beats"
 msgstr ""
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Another object…"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Another one"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Another part of the media"
 msgstr ""
 
 #: crates/rveg-video/src/repair.rs
@@ -1096,8 +1112,16 @@ msgstr ""
 msgid "As in the project ({fps})"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions.rs
+msgid "As it was opened"
+msgstr ""
+
 #: crates/rustyveg-app/src/separate_ui.rs
 msgid "As it was recorded"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "As it was: {date}  ·  Ctrl+Z, or File > Earlier versions, gives back what you had"
 msgstr ""
 
 #: crates/rustyveg-app/src/vertical_ui.rs
@@ -1162,6 +1186,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the start of the clip"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Attached to a tracked point"
 msgstr ""
 
 #: crates/rustyveg-app/src/crosses.rs
@@ -1300,14 +1328,6 @@ msgstr ""
 msgid "Autosave restored"
 msgstr ""
 
-#: crates/rustyveg-app/src/autosave.rs
-msgid "Autosaves"
-msgstr ""
-
-#: crates/rustyveg-app/src/app.rs
-msgid "Autosaves…"
-msgstr ""
-
 #: crates/rveg-video/src/fx.rs
 msgid "Autumn foliage"
 msgstr ""
@@ -1346,6 +1366,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Back to a cut, in the middle of the transition"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Back to an earlier version"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys_ui.rs
@@ -1462,6 +1486,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Before / after"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions.rs
+msgid "Before going back"
 msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
@@ -1992,7 +2020,7 @@ msgstr ""
 msgid "Calm, then rushes out: to lead into a cut"
 msgstr ""
 
-#: crates/rustyveg-app/src/cameras_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/cameras_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Camera"
 msgstr ""
 
@@ -2200,7 +2228,7 @@ msgstr ""
 msgid "Center the view on the cursor"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/plugin_windows.rs crates/rustyveg-app/src/record_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/versions_ui.rs crates/rveg-engine/src/document.rs
 msgid "Change"
 msgstr ""
 
@@ -2234,6 +2262,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Change track"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Changed"
 msgstr ""
 
 #: crates/rustyveg-app/src/spots_ui.rs
@@ -2609,6 +2641,14 @@ msgstr ""
 msgid "Click: play this take · double-click: rename it"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Click: shows it"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Click: shows them one after another"
+msgstr ""
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr ""
@@ -2679,7 +2719,7 @@ msgstr ""
 msgid "Clock wipe"
 msgstr ""
 
-#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/update.rs crates/rustyveg-app/src/versions_ui.rs
 msgid "Close"
 msgstr ""
 
@@ -2733,6 +2773,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Closed hi-hat"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions.rs
+msgid "Closed without saving"
 msgstr ""
 
 #: crates/rveg-engine/src/moves.rs
@@ -2827,7 +2871,7 @@ msgstr ""
 msgid "Color fringes"
 msgstr ""
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/color_keys.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/color_keys.rs
 msgid "Color grade"
 msgstr ""
 
@@ -2983,8 +3027,16 @@ msgstr ""
 msgid "Compare before / after"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Compare with the chosen one"
+msgstr ""
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Compare with the shaky clip"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Compared with"
 msgstr ""
 
 #: crates/rustyveg-app/src/align_ui.rs
@@ -3215,7 +3267,7 @@ msgstr ""
 msgid "Could not open {path}: {error}"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/versions_ui.rs
 msgid "Could not open: {error}"
 msgstr ""
 
@@ -3771,6 +3823,10 @@ msgid_plural "Delete these {n} tracks"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Delete this version for good"
+msgstr ""
+
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete track"
 msgstr ""
@@ -3796,6 +3852,10 @@ msgid "Delete, and its clip in another timeline"
 msgid_plural "Delete, and its {n} clips in other timelines"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Delete…"
+msgstr ""
 
 #: crates/rustyveg-app/src/audio_library.rs crates/rveg-audio/src/source.rs
 msgid "Demo music"
@@ -4438,6 +4498,22 @@ msgstr ""
 msgid "Earlier in the chain"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Earlier version in a timeline of its own"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Earlier versions"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Earlier versions of the project: see what changed, go back to one"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Earlier versions…"
+msgstr ""
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Earthquake"
 msgstr ""
@@ -4534,7 +4610,7 @@ msgstr ""
 msgid "Effect point"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/plugin_windows.rs
 msgid "Effects"
 msgstr ""
 
@@ -5570,7 +5646,7 @@ msgstr ""
 msgid "Focus in"
 msgstr ""
 
-#: crates/rustyveg-app/src/labels_ui.rs crates/rveg-engine/src/media_folders.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/labels_ui.rs crates/rveg-engine/src/media_folders.rs
 msgid "Folder"
 msgstr ""
 
@@ -5592,6 +5668,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/media_places.rs
 msgid "Folders"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Folders of the tracks"
 msgstr ""
 
 #: crates/rustyveg-app/src/media_places.rs
@@ -5762,6 +5842,10 @@ msgstr ""
 msgid "Frames around"
 msgstr ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Frames per second: {from} → {to}"
+msgstr ""
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Framing"
 msgstr ""
@@ -5792,6 +5876,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
 msgid "Frequency"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions.rs
+msgid "Friday"
 msgstr ""
 
 #: crates/rveg-video/src/flare.rs
@@ -6082,6 +6170,10 @@ msgstr ""
 msgid "GitHub: {message}"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Give it a name: it then stays for good"
+msgstr ""
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Give them to its {n} clip on the timeline"
 msgid_plural "Give them to its {n} clips on the timeline"
@@ -6142,6 +6234,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Go"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Go back to this version"
 msgstr ""
 
 #: crates/rustyveg-app/src/duck_ui.rs
@@ -6210,6 +6306,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Goes down in"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Goes down while someone speaks"
 msgstr ""
 
 #: crates/rustyveg-app/src/audio_library.rs
@@ -6823,6 +6923,10 @@ msgstr ""
 msgid "How much the light floods the whole picture at the cut, which it hides"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "How often a version is kept"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
 msgstr ""
@@ -7013,6 +7117,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "In a timeline of its own"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "In a timeline of its own, in this project: to look through it, and copy back only what you miss"
 msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
@@ -7328,7 +7436,7 @@ msgid "It stays down through the silences shorter than this, instead of coming b
 msgstr ""
 
 #: crates/rustyveg-app/src/autosave.rs
-msgid "It stays in File > Autosaves"
+msgid "It stays in File > Earlier versions"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -7559,6 +7667,10 @@ msgstr ""
 msgid "Keep the greens"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Keep the montage as it is now"
+msgstr ""
+
 #: crates/rveg-video/src/fx.rs
 msgid "Keep the reds"
 msgstr ""
@@ -7609,6 +7721,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Kept before and after what is shown, to adjust the cuts later"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions.rs
+msgid "Kept by you"
 msgstr ""
 
 #: crates/rustyveg-app/src/source_viewer.rs
@@ -7927,6 +8043,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Length of what is taken: from {from} to {to}"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Length: {from} → {to}"
 msgstr ""
 
 #: crates/rveg-video/src/flare.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
@@ -8381,7 +8501,7 @@ msgstr ""
 msgid "Loudest moment"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Loudness"
 msgstr ""
 
@@ -8497,7 +8617,7 @@ msgstr ""
 msgid "Magnifier"
 msgstr ""
 
-#: crates/rustyveg-app/src/vertical_ui.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-engine/src/timelines.rs
 msgid "Main timeline"
 msgstr ""
 
@@ -8605,7 +8725,7 @@ msgid_plural "Mask · {n} windows"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs
 msgid "Master"
 msgstr ""
 
@@ -8669,7 +8789,7 @@ msgstr[1] ""
 msgid "Matching to “{name}”…"
 msgstr ""
 
-#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Matte"
 msgstr ""
 
@@ -8857,6 +8977,10 @@ msgstr ""
 msgid "Modulation"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions.rs
+msgid "Monday"
+msgstr ""
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Mono"
 msgstr ""
@@ -8885,7 +9009,7 @@ msgstr ""
 msgid "Motion"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-engine/src/exchange/describe.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-engine/src/exchange/describe.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr ""
 
@@ -9021,6 +9145,10 @@ msgstr ""
 msgid "Move: drag the event (Shift: without snapping), also to another track"
 msgstr ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Moved"
+msgstr ""
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Moved by {time}"
 msgstr ""
@@ -9081,7 +9209,7 @@ msgstr ""
 msgid "Music"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
 msgid "Mute"
 msgstr ""
 
@@ -9297,6 +9425,10 @@ msgstr ""
 msgid "New group here"
 msgstr ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "New name"
+msgstr ""
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "New project (then its properties)"
 msgstr ""
@@ -9493,16 +9625,16 @@ msgstr ""
 msgid "No color"
 msgstr ""
 
-#: crates/rustyveg-app/src/autosave.rs
-msgid "No copy of this project yet"
-msgstr ""
-
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips there"
 msgstr ""
 
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips: sample pictures"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "No earlier version of this project yet"
 msgstr ""
 
 #: crates/rustyveg-app/src/fx_library.rs
@@ -9765,6 +9897,14 @@ msgstr ""
 msgid "Nothing"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Nothing changed since the one before"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Nothing changed since: the montage is as it was then"
+msgstr ""
+
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Nothing found"
 msgstr ""
@@ -9879,6 +10019,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Now"
 msgstr ""
 
 #: crates/rustyveg-app/src/timelines_ui.rs
@@ -10285,6 +10429,14 @@ msgstr ""
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Only after"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Only before"
+msgstr ""
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Only clips at their normal speed can be aligned"
 msgstr ""
@@ -10341,7 +10493,7 @@ msgstr ""
 msgid "Opacity"
 msgstr ""
 
-#: crates/rustyveg-app/src/attributes_ui.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/changes_ui.rs
 msgid "Opacity and blend mode"
 msgstr ""
 
@@ -10357,7 +10509,7 @@ msgstr ""
 msgid "Opacity: {value}%"
 msgstr ""
 
-#: crates/rustyveg-app/src/autosave.rs
+#: crates/rustyveg-app/src/versions_ui.rs
 msgid "Open"
 msgstr ""
 
@@ -10403,6 +10555,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Open hi-hat"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Open it beside"
 msgstr ""
 
 #: crates/rustyveg-app/src/crash.rs
@@ -10481,7 +10637,7 @@ msgstr ""
 msgid "Opening…"
 msgstr ""
 
-#: crates/rustyveg-app/src/autosave.rs
+#: crates/rustyveg-app/src/versions_ui.rs
 msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
 msgstr ""
 
@@ -10525,6 +10681,10 @@ msgstr ""
 msgid "Order"
 msgstr ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Order of the tracks"
+msgstr ""
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Order, length of the clips"
 msgstr ""
@@ -10559,6 +10719,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Other settings"
 msgstr ""
 
 #: crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs
@@ -10605,7 +10769,7 @@ msgstr ""
 msgid "Outlines"
 msgstr ""
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs
 msgid "Output"
 msgstr ""
 
@@ -10697,7 +10861,7 @@ msgstr ""
 msgid "Palette"
 msgstr ""
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
 msgid "Pan"
 msgstr ""
 
@@ -11003,6 +11167,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/full_screen.rs
 msgid "Picture in full screen"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Picture: {from} → {to}"
 msgstr ""
 
 #: crates/rustyveg-app/src/gather_ui.rs
@@ -11465,7 +11633,7 @@ msgstr ""
 msgid "Progress of the transition over the overlap. Drag a point; double-click: add one; right-click: its curve, or delete it"
 msgstr ""
 
-#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Project"
 msgstr ""
 
@@ -11911,7 +12079,7 @@ msgstr ""
 msgid "Reading the sound…"
 msgstr ""
 
-#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/source_viewer.rs crates/rustyveg-app/src/versions_ui.rs
 msgid "Reading…"
 msgstr ""
 
@@ -12983,6 +13151,10 @@ msgstr ""
 msgid "Saturation range (left: grays)"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions.rs
+msgid "Saturday"
+msgstr ""
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/theme.rs
 msgid "Save"
 msgstr ""
@@ -13055,6 +13227,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Save this move…"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions.rs
+msgid "Saved"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/templates_ui.rs
@@ -13409,6 +13585,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Settings"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Settings of the project"
 msgstr ""
 
 #: crates/rustyveg-app/src/attributes_ui.rs
@@ -13947,6 +14127,10 @@ msgstr ""
 msgid "Small room"
 msgstr ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Small settings"
+msgstr ""
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Small thumbnails"
 msgstr ""
@@ -14129,7 +14313,7 @@ msgstr ""
 msgid "Solid color"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Solo"
 msgstr ""
 
@@ -14449,7 +14633,7 @@ msgstr ""
 msgid "Squeaky toy"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-engine/src/exchange/describe.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-engine/src/exchange/describe.rs
 msgid "Stabilization"
 msgstr ""
 
@@ -14833,6 +15017,10 @@ msgstr ""
 msgid "Sunburst"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions.rs
+msgid "Sunday"
+msgstr ""
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/flare_looks.rs
 msgid "Sunset"
 msgstr ""
@@ -14937,7 +15125,7 @@ msgstr ""
 msgid "Tags"
 msgstr ""
 
-#: crates/rustyveg-app/src/search_ui.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/search_ui.rs
 msgid "Take"
 msgstr ""
 
@@ -15097,7 +15285,7 @@ msgstr ""
 msgid "Terminal"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Text"
 msgstr ""
 
@@ -15273,6 +15461,10 @@ msgstr ""
 msgid "The cuts only, in EDL"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "The earlier version is in its own tab: copy from it what you want to take back"
+msgstr ""
+
 #: crates/rveg-video/src/fx.rs
 msgid "The edge settles on the outline of the subject, up to this far from the shape: draw it roughly around, then raise this. 0: the edge as drawn"
 msgstr ""
@@ -15327,6 +15519,14 @@ msgstr ""
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The first change of speed falls on the cursor; the clip keeps its speed before the ramp and after it"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "The first one"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "The first one: there is none before it"
 msgstr ""
 
 #: crates/rveg-video/src/flare.rs
@@ -15541,6 +15741,10 @@ msgstr ""
 msgid "The media opened, to look at it and trim it"
 msgstr ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "The media were tidied"
+msgstr ""
+
 #: crates/rustyveg-app/src/microphone.rs
 msgid "The microphone does not answer"
 msgstr ""
@@ -15575,6 +15779,14 @@ msgstr ""
 
 #: crates/rustyveg-app/src/listening.rs
 msgid "The model could not be downloaded: {error}"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "The montage is already as it was then"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "The montage is as it was then. What you have now is kept as a version too, and Ctrl+Z gives it back"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -16051,8 +16263,16 @@ msgstr ""
 msgid "The transcript over the whole height on the left: for an interview, a tutorial, a podcast. The clip's properties and the mixer on the right."
 msgstr ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "The two are the same"
+msgstr ""
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The usual range, for every screen"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "The version before"
 msgstr ""
 
 #: crates/rustyveg-app/src/record_ui.rs
@@ -16405,6 +16625,10 @@ msgstr ""
 msgid "This spot is too plain to be followed for sure. Drag the cross onto a detail that stands out: an edge, an eye, a logo."
 msgstr ""
 
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "This timeline was not there"
+msgstr ""
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track"
 msgstr ""
@@ -16459,6 +16683,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Thunder"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions.rs
+msgid "Thursday"
 msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
@@ -16539,6 +16767,22 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Timecode (HH:MM:SS:FF) or seconds:"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "Timeline"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Timeline added: {name}"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Timeline removed: {name}"
+msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "Timeline renamed: {from} → {to}"
 msgstr ""
 
 #: crates/rveg-engine/src/timelines.rs
@@ -16629,8 +16873,8 @@ msgstr ""
 msgid "To try something else without losing this one"
 msgstr ""
 
-#: crates/rustyveg-app/src/autosave.rs
-msgid "Today, {time}"
+#: crates/rustyveg-app/src/versions.rs
+msgid "Today"
 msgstr ""
 
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/keying.rs
@@ -16809,7 +17053,7 @@ msgstr ""
 msgid "Transform"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/optics.rs
 msgid "Transition"
 msgstr ""
 
@@ -16941,6 +17185,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "Trying it…"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions.rs
+msgid "Tuesday"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
@@ -17339,7 +17587,7 @@ msgstr ""
 msgid "Video generator"
 msgstr ""
 
-#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video output"
 msgstr ""
 
@@ -17471,7 +17719,7 @@ msgstr ""
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr ""
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr ""
 
@@ -17631,6 +17879,10 @@ msgstr ""
 msgid "Web video, music"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions.rs
+msgid "Wednesday"
+msgstr ""
+
 #: crates/rveg-video/src/title.rs
 msgid "Weight"
 msgstr ""
@@ -17721,6 +17973,14 @@ msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What to show when the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or, where the clip lacks some, frames made by following the motion (optical flow) or by AI (sharper, slower to compute)"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "What was done in it"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "What was done since, and what going back would undo"
 msgstr ""
 
 #: crates/rustyveg-app/src/crash.rs
@@ -17821,8 +18081,8 @@ msgstr ""
 msgid "Which flare crosses the picture: one of the library, or one of yours (Open Flare panel, “Save this flare”)"
 msgstr ""
 
-#: crates/rustyveg-app/src/autosave.rs
-msgid "While the project changes. The last {n} copies of each project are kept."
+#: crates/rustyveg-app/src/versions_ui.rs
+msgid "While the project changes, and at each save. All those of the last three hours are kept, then one an hour for a week, one a day for three months, one a week"
 msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
@@ -18035,6 +18295,10 @@ msgstr ""
 
 #: crates/rveg-engine/src/markers.rs
 msgid "Yellow"
+msgstr ""
+
+#: crates/rustyveg-app/src/versions.rs
+msgid "Yesterday"
 msgstr ""
 
 #: crates/rustyveg-app/src/flare_ui.rs
@@ -19080,6 +19344,10 @@ msgstr ""
 msgid "{count} values instead of {expected}"
 msgstr ""
 
+#: crates/rustyveg-app/src/versions.rs
+msgid "{day}, {time}"
+msgstr ""
+
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "{done} / {total} frame"
 msgid_plural "{done} / {total} frames"
@@ -19314,6 +19582,10 @@ msgstr ""
 msgid "{name}: {time} (drag to change its length)"
 msgstr ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{name}: {what}"
+msgstr ""
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr ""
@@ -19334,9 +19606,27 @@ msgid_plural "{n} audio tracks are not in the middle: check them, few programs r
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} bus added: {names}"
+msgid_plural "{n} buses added: {names}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} bus removed: {names}"
+msgid_plural "{n} buses removed: {names}"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/highlights_ui.rs
 msgid "{n} clip"
 msgid_plural "{n} clips"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip added"
+msgid_plural "{n} clips added"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19349,6 +19639,12 @@ msgstr[1] ""
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} clip changes speed along the way: it has its average speed."
 msgid_plural "{n} clips change speed along the way: they have their average speed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip cut into {pieces} pieces"
+msgid_plural "{n} clips cut into {pieces} pieces"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19373,6 +19669,18 @@ msgstr[1] ""
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} clip larger than the picture is shown whole: this file does not say whether it was."
 msgid_plural "{n} clips larger than the picture are shown whole: this file does not say whether they were."
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip moved"
+msgid_plural "{n} clips moved"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip on another track"
+msgid_plural "{n} clips on another track"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19406,6 +19714,12 @@ msgid_plural "{n} clips put back; the timeline stays in the project's media"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip removed"
+msgid_plural "{n} clips removed"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-app/src/search_ui.rs
 msgid "{n} clip selected"
 msgid_plural "{n} clips selected"
@@ -19424,9 +19738,21 @@ msgid_plural "{n} clips that are off are left out."
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip trimmed"
+msgid_plural "{n} clips trimmed"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-app/src/app.rs
 msgid "{n} clip turned back on"
 msgid_plural "{n} clips turned back on"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip turned off"
+msgid_plural "{n} clips turned off"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19436,9 +19762,33 @@ msgid_plural "{n} clips turned off: they stay there, neither seen nor heard"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip turned on again"
+msgid_plural "{n} clips turned on again"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-cli/src/main.rs
 msgid "{n} clip was rendered in {folder}"
 msgid_plural "{n} clips were rendered in {folder}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip went to “{name}”"
+msgid_plural "{n} clips went to “{name}”"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip {time} earlier"
+msgid_plural "{n} clips {time} earlier"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} clip {time} later"
+msgid_plural "{n} clips {time} later"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19678,9 +20028,27 @@ msgid_plural "{n} markers"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} marker added"
+msgid_plural "{n} markers added"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} marker changed"
+msgid_plural "{n} markers changed"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "{n} marker deleted"
 msgid_plural "{n} markers deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} marker removed"
+msgid_plural "{n} markers removed"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19693,6 +20061,18 @@ msgstr[1] ""
 #: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
 msgid_plural "{n} media"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} media added"
+msgid_plural "{n} media added"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} media changed"
+msgid_plural "{n} media changed"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19750,6 +20130,12 @@ msgid_plural "{n} media put in “{name}”"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} media removed"
+msgid_plural "{n} media removed"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media removed from the project"
 msgid_plural "{n} media removed from the project"
@@ -19760,7 +20146,7 @@ msgstr[1] ""
 msgid "{n} min"
 msgstr ""
 
-#: crates/rustyveg-app/src/autosave.rs
+#: crates/rustyveg-app/src/versions_ui.rs
 msgid "{n} minute"
 msgid_plural "{n} minutes"
 msgstr[0] ""
@@ -19838,7 +20224,7 @@ msgid_plural "All the recordings ({n})"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-engine/src/media_folders.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-engine/src/media_folders.rs
 msgid "{n} s"
 msgstr ""
 
@@ -19860,6 +20246,12 @@ msgid_plural "{n} sounds"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} sound added"
+msgid_plural "{n} sounds added"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} sound has more than two channels: only the first two are there."
 msgid_plural "{n} sounds have more than two channels: only the first two are there."
@@ -19869,6 +20261,12 @@ msgstr[1] ""
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "{n} sound of the recording"
 msgid_plural "{n} sounds of the recording, each on its own track"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} sound removed"
+msgid_plural "{n} sounds removed"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19908,6 +20306,12 @@ msgid_plural "{n} times on the timeline"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} title added"
+msgid_plural "{n} titles added"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} title has its words, not its look."
 msgid_plural "{n} titles have their words, not their look."
@@ -19917,6 +20321,12 @@ msgstr[1] ""
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} title is only marked: its words are not written in this file."
 msgid_plural "{n} titles are only marked: their words are not written in this file."
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} title removed"
+msgid_plural "{n} titles removed"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19944,6 +20354,12 @@ msgid_plural "{n} tracks"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} track added: {names}"
+msgid_plural "{n} tracks added: {names}"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "{n} track goes straight to the master bus"
 msgid_plural "{n} tracks go straight to the master bus"
@@ -19959,6 +20375,12 @@ msgstr[1] ""
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} track muted{others}"
 msgid_plural "{n} tracks muted{others}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{n} track removed: {names}"
+msgid_plural "{n} tracks removed: {names}"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -20009,7 +20431,7 @@ msgid "{path} is already there"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
-msgid "{path} is damaged: opened as it was at the save before  ·  other copies: File > Autosaves"
+msgid "{path} is damaged: opened as it was at the save before  ·  earlier versions: File > Earlier versions"
 msgstr ""
 
 #: crates/rustyveg-app/src/update.rs crates/rveg-engine/src/exchange/bake.rs crates/rveg-engine/src/exchange/clips.rs crates/rveg-engine/src/exchange/mod.rs crates/rveg-engine/src/exchange/send.rs crates/rveg-engine/src/exchange/write.rs crates/rveg-engine/src/exchange/write_capcut.rs
@@ -20123,6 +20545,12 @@ msgstr ""
 #: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/send_ui.rs
 msgid "{what} — about {time} left"
 msgstr ""
+
+#: crates/rustyveg-app/src/changes_ui.rs
+msgid "{what}: {n} clip"
+msgid_plural "{what}: {n} clips"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{what}: {values}"

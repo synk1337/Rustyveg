@@ -10,7 +10,7 @@
 //! `RUSTYVEG_ROBOT_MINUTES=480 cargo test --release -p rveg-engine --test robot -- --nocapture`,
 //! and to see one again, `RUSTYVEG_ROBOT_SEED=1234`.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -29,6 +29,7 @@ use rveg_engine::attributes::{self, Attributes, How, Part};
 use rveg_engine::beats::{self, Beats, Every, Lengths};
 use rveg_engine::buses;
 use rveg_engine::cameras;
+use rveg_engine::changes;
 use rveg_engine::cross::Cross;
 use rveg_engine::cutout::{self, Change, Click, Cutout, Shown};
 use rveg_engine::edit::{self, EditPoint, Ripple};
@@ -128,6 +129,8 @@ struct Robot<'a> {
     /// Those of the loudness.
     level: Dice,
     watched: Option<Watched>,
+    /// The project some steps ago.
+    former: Project,
 }
 
 /// A frame as it was: its number, the quality, its print and its picture.
@@ -138,7 +141,7 @@ impl Robot<'_> {
         let mut dice = Dice(seed);
         let project = if dice.once_in(3) { demo::build() } else { Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() }) };
         let rt = Runtime::for_project(&project);
-        let mut robot = Robot { dice, doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, settings: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), watched: None };
+        let mut robot = Robot { dice, former: project.clone(), doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, settings: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), watched: None };
         let _ = std::fs::create_dir_all(&robot.folder);
         for _ in 0..4 {
             robot.new_media();
@@ -1543,6 +1546,27 @@ impl Robot<'_> {
         assert!(faults.is_empty(), "{when}: {faults:#?}");
     }
 
+    /// What is said to have changed since the last time: something, if and only if something did, and
+    /// clips that are there.
+    fn compare(&mut self) {
+        let p = self.p();
+        for (a, b) in [(&self.former, p), (p, &self.former)] {
+            let c = changes::between(a, b);
+            assert_eq!(c.is_empty(), changes::same(a, b), "told and different: {:?}", c.all);
+            let clips = |p: &Project| p.each_timeline().flat_map(|t| t.video.iter().flat_map(|t| &t.events).map(|e| e.id).chain(t.audio.iter().flat_map(|t| &t.events).map(|e| e.id))).collect::<HashSet<Id>>();
+            let (was, is) = (clips(a), clips(b));
+            assert!(c.before.keys().all(|id| was.contains(id)) && c.after.keys().all(|id| is.contains(id)), "clips that differ are there");
+            // What is only on one side is said to be, unless the very same clip is in its place on the
+            // other: taken away then put back, only its number is new.
+            let gone: Vec<Id> = was.difference(&is).filter(|id| !c.before.contains_key(id)).copied().collect();
+            let new: Vec<Id> = is.difference(&was).filter(|id| !c.after.contains_key(id)).copied().collect();
+            let (left, put) = (without_numbers(a, &gone), without_numbers(b, &new));
+            assert!(left == put, "clips that are gone: {gone:?} {left:#?}\nclips that are new: {new:?} {put:#?}\n{:?}", c.all);
+            assert!(c.all.iter().all(|c| c.count > 0 || c.what == changes::What::MediaTidied), "{:?}", c.all);
+        }
+        self.former = p.clone();
+    }
+
     fn look(&mut self) {
         let p = &self.doc.project;
         let t = self.dice.between(-0.5, p.duration().seconds() + 1.0);
@@ -1685,6 +1709,21 @@ fn read_again(p: &Project, what: &str) {
     same(&before, &document::from_json(&document::to_json(&before)).unwrap(), what);
 }
 
+/// These clips and their places, but for their numbers and those of their groups.
+fn without_numbers(p: &Project, ids: &[Id]) -> Vec<String> {
+    let mut all = Vec::new();
+    for t in p.each_timeline() {
+        for (track, e) in t.video.iter().flat_map(|t| t.events.iter().map(|e| (t.id, e))).filter(|(_, e)| ids.contains(&e.id)) {
+            all.push(format!("{track:?} {:?}", VideoEvent { id: Id(0), group: None, ..e.clone() }));
+        }
+        for (track, e) in t.audio.iter().flat_map(|t| t.events.iter().map(|e| (t.id, e))).filter(|(_, e)| ids.contains(&e.id)) {
+            all.push(format!("{track:?} {:?}", AudioEvent { id: Id(0), group: None, ..e.clone() }));
+        }
+    }
+    all.sort_unstable();
+    all
+}
+
 fn faults(p: &Project) -> Vec<String> {
     let mut all = p.validate().err().unwrap_or_default();
     // A damaged project keeps instants up to three years; adding a few of them is allowed.
@@ -1787,6 +1826,9 @@ fn session(seed: u64, steps: usize, until: Option<Instant>, journal: &Journal, f
         robot.check("after this");
         if n % 4 == 3 {
             robot.watch();
+        }
+        if n % 7 == 6 {
+            robot.compare();
         }
         if n % 10 == 9 {
             robot.look();

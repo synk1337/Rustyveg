@@ -16,7 +16,7 @@ use rveg_engine::document::Damage;
 use rveg_engine::{Document, Id, Project, Quality, Runtime, document};
 use eframe::egui::{self, Color32, Key, Modifiers};
 
-use crate::autosave::{self, Autosaves};
+use crate::autosave::Autosaves;
 use crate::close_view::{CloseView, Stage};
 use crate::color_ui::{self, ColorPanel, Pick};
 use crate::dock::{Dock, Tab};
@@ -730,8 +730,8 @@ enum Pending {
     Quit,
     /// Run the verified installer of a new version, then close.
     Update(PathBuf),
-    /// A copy of a project, made by an autosave.
-    Recover(PathBuf),
+    /// A version of a project, back in it.
+    Recover(PathBuf, Option<PathBuf>),
     /// A new project made of a template, with its name.
     Template(String, Box<Project>),
     /// An edit of another program.
@@ -778,6 +778,7 @@ pub struct App {
     gpu: gpu::Shared,
     snapshot: (u64, Arc<Project>),
     autosaves: Autosaves,
+    versions: crate::versions_ui::Versions,
     pending: Option<Pending>,
     allow_close: bool,
     /// The window is minimized, and the interface has been asked for all the same: see `logic`.
@@ -988,6 +989,7 @@ impl App {
             quality: QualityMode::Preview,
             gpu: gpu.clone(),
             autosaves,
+            versions: Default::default(),
             pending: None,
             allow_close: false,
             unseen: false,
@@ -1466,6 +1468,8 @@ impl App {
                 "flare" => crate::flare_ui::automate(&mut self.st, v),
                 "captions" => self.captions.automate(&mut self.st, ctx, v),
                 "vertical" => self.vertical.automate(&self.st, v),
+                // versions:WORDS, see `versions_ui::Versions::automate`.
+                "versions" => self.versions.automate(&mut self.st, &mut self.autosaves, v),
                 // titleedit:TEXT, its words typed in the box under the title in the preview.
                 "titleedit" => ctx.data_mut(|d| {
                     d.insert_temp(egui::Id::unique(crate::fx_library::TITLE_EDIT), v.replace('|', "\n"));
@@ -1655,6 +1659,11 @@ impl App {
         self.snapshot.1.clone()
     }
 
+    /// What draws the picture of a version.
+    fn eye(&self) -> crate::versions::Eye {
+        crate::versions::Eye { rt: self.st.rt.clone(), gpu: self.gpu.clone() }
+    }
+
     fn replace_document(&mut self, doc: Document) {
         self.playback.stop();
         self.recorder.elsewhere();
@@ -1759,8 +1768,8 @@ impl App {
                 }
                 Err(e) => self.updater.failed(tr!("Could not start the installer: {error}", error = e)),
             },
-            Pending::Recover(file) => {
-                self.recover(&file);
+            Pending::Recover(file, of) => {
+                self.recover(&file, of.as_deref());
             }
             Pending::Template(name, montage) => {
                 self.replace_document(Document::new(*montage));
@@ -1776,9 +1785,10 @@ impl App {
         }
     }
 
-    /// Opens an autosave, back in its project. `false`: it could not be.
-    fn recover(&mut self, file: &std::path::Path) -> bool {
-        match Document::recover(file) {
+    /// Opens an autosave, or a version, back in its project (`of`; otherwise the one it says).
+    /// `false`: it could not be.
+    fn recover(&mut self, file: &std::path::Path, of: Option<&std::path::Path>) -> bool {
+        match Document::recover_into(file, of) {
             Ok(d) => {
                 self.replace_document(d);
                 self.st.status = tr!("Recovered: save it to keep it").into();
@@ -1792,17 +1802,21 @@ impl App {
     }
 
     fn autosave_windows(&mut self, ctx: &egui::Context) {
-        let minutes = self.updater.prefs().copy_minutes;
-        match self.autosaves.lost_dialog(ctx).or_else(|| self.autosaves.copies_window(ctx, minutes)) {
-            Some(autosave::Ask::Recover(lost)) => {
-                if self.recover(&lost.file) {
-                    self.autosaves.adopt(lost);
-                } else {
-                    self.autosaves.give_back(lost);
-                }
+        if let Some(lost) = self.autosaves.lost_dialog(ctx) {
+            if self.recover(&lost.file, None) {
+                self.autosaves.adopt(lost);
+            } else {
+                self.autosaves.give_back(lost);
             }
-            Some(autosave::Ask::Open(file)) => self.request(Pending::Recover(file), ctx),
-            Some(autosave::Ask::Every(minutes)) => self.updater.set_copy_minutes(minutes),
+        }
+        let (minutes, was) = (self.updater.prefs().copy_minutes, self.st.doc.revision());
+        let asked = self.versions.show(ctx, &mut self.st, &mut self.autosaves, &self.gpu, minutes);
+        if self.st.doc.revision() != was {
+            self.clean_selection();
+        }
+        match asked {
+            Some(crate::versions_ui::Ask::Open(file, of)) => self.request(Pending::Recover(file, of), ctx),
+            Some(crate::versions_ui::Ask::Every(minutes)) => self.updater.set_copy_minutes(minutes),
             None => {}
         }
     }
@@ -1899,6 +1913,8 @@ impl App {
         match self.st.doc.save_as(&path) {
             Ok(()) => {
                 self.st.settle_in(&path);
+                let (project, eye) = (self.project_arc(), self.eye());
+                self.autosaves.saved(&self.st.doc, project, Some(eye));
                 self.st.status = tr!("Saved: {path}", path = path.display());
                 true
             }
@@ -2318,8 +2334,8 @@ impl App {
                         run = Some(cmd);
                     }
                 }
-                if ui.button(tr!("Autosaves…")).clicked() {
-                    self.autosaves.browse(self.st.doc.path.as_deref());
+                if item(ui, tr!("Earlier versions…"), Cmd::EarlierVersions) {
+                    run = Some(Cmd::EarlierVersions);
                 }
                 ui.separator();
                 for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export the edit to another program…"), Cmd::ExportEdit), (tr!("Export subtitles…"), Cmd::ExportSubtitles), (tr!("Best moments…"), Cmd::FindHighlights), (tr!("Vertical version…"), Cmd::VerticalVersion), (tr!("Save as a template…"), Cmd::SaveTemplate)] {
@@ -3107,8 +3123,8 @@ impl App {
             }
             Some(1) => {
                 let a = self.pending.take().expect("action");
-                // What is given up stays among the autosaves.
-                self.autosaves.copy_now(&self.st.doc);
+                // What is given up stays among the versions.
+                self.autosaves.given_up(&self.st.doc);
                 self.run(a, ctx);
             }
             Some(2) => self.pending = None,
@@ -3308,7 +3324,7 @@ impl eframe::App for App {
         if let Some(choice) = self.keys.listen(&ctx, &self.updater.prefs().keys.clone().unwrap_or_default()) {
             self.updater.set_keys(choice);
         }
-        let asking = self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.st.plugins.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
+        let asking = self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.st.plugins.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking() || self.versions.is_open();
         self.full_screen_asks(&ctx);
         if asking {
             // What it asks is under the picture.
@@ -3705,8 +3721,8 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
         }
-        let (project, minutes) = (self.project_arc(), self.updater.prefs().copy_minutes);
-        if let Some(e) = self.autosaves.tick(&ctx, &self.st.doc, || project, held, minutes) {
+        let (project, eye, minutes) = (self.project_arc(), self.eye(), self.updater.prefs().copy_minutes);
+        if let Some(e) = self.autosaves.tick(&ctx, &self.st.doc, || project, || Some(eye), held, minutes) {
             self.st.status = tr!("Autosave failed: {error}", error = e);
         }
 
@@ -3719,7 +3735,7 @@ impl eframe::App for App {
             self.exchange.windows(&ctx);
             self.send.windows(&ctx);
             // One window at a time.
-            if !(self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.autosaves.asking() || self.match_offer.is_some() || self.leaving.is_some()) {
+            if !(self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.autosaves.asking() || self.versions.is_open() || self.match_offer.is_some() || self.leaving.is_some()) {
                 crate::plugins_ui::window(&mut self.st, &ctx);
             }
             if let Some(copy) = self.gather.windows(&ctx, &self.st) {
@@ -3815,7 +3831,7 @@ fn project_side(side: u32) -> u32 {
 fn opened_status(path: &std::path::Path, d: &Document) -> String {
     match d.damage {
         Some(Damage::Repaired(n)) => return trn!("Opened: {path}  ·  its file is damaged: {n} thing put right, check the project before saving it", "Opened: {path}  ·  its file is damaged: {n} things put right, check the project before saving it", n, path = path.display()),
-        Some(Damage::Former) => return tr!("{path} is damaged: opened as it was at the save before  ·  other copies: File > Autosaves", path = path.display()),
+        Some(Damage::Former) => return tr!("{path} is damaged: opened as it was at the save before  ·  earlier versions: File > Earlier versions", path = path.display()),
         None => {}
     }
     match d.history.len() {
@@ -3954,6 +3970,7 @@ impl App {
                 }
             }
             Wish::Gather => self.gather_project(ctx),
+            Wish::Versions { keep } => self.versions.automate(&mut self.st, &mut self.autosaves, if keep { "open,keep" } else { "open" }),
             Wish::Labels(n) => crate::media_places::anything(&mut self.st, n),
             Wish::Plugin(n) => {
                 let all = rveg_plugins::all();

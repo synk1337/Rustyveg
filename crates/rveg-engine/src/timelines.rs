@@ -362,6 +362,66 @@ pub fn duplicate(p: &mut Project, media: Id, name: &str) -> Option<Id> {
     Some(id)
 }
 
+/// The timeline open in `other`, an earlier state of the same project, beside those of `p`: with what
+/// it plays, media that `p` lost since and timelines inside it, those of `p` being used where they are
+/// still the same. `name`: that of each timeline, from the one it had. Returns its media.
+pub fn bring(p: &mut Project, other: &Project, name: &dyn Fn(&str) -> String) -> Id {
+    let mut other = other.clone();
+    named(p);
+    let open = named(&mut other);
+    p.next_id = p.next_id.max(other.next_id);
+    bring_one(p, &other, open, name, &mut HashMap::new())
+}
+
+/// `known`: the media of `other` already brought, and what they are in `p`.
+fn bring_one(p: &mut Project, other: &Project, media: Id, name: &dyn Fn(&str) -> String, known: &mut HashMap<Id, Id>) -> Id {
+    let of = |p: &Project, id: Id| p.content_of(id).map(Shared::take);
+    let Some(mut t) = of(other, media) else { return media };
+    let plays: HashSet<Id> = Tracks { media: Some(media), video: &t.video_tracks, audio: &t.audio_tracks }.plays().collect();
+    let mut plays: Vec<Id> = plays.into_iter().filter(|id| !known.contains_key(id)).collect();
+    plays.sort_unstable();
+    for id in plays {
+        let Some(item) = other.media_item(id) else { continue };
+        let own = if item.source == MediaSource::Timeline {
+            // The same, and all that is inside it too.
+            let same = other.shown_in(Some(id)).into_iter().chain([id]).all(|m| match other.media_item(m) {
+                Some(x) if x.source == MediaSource::Timeline => of(p, m) == of(other, m),
+                Some(x) => p.media_item(m).is_some_and(|y| y.source == x.source),
+                None => true,
+            });
+            if same { id } else { bring_one(p, other, id, name, known) }
+        } else if p.media_item(id).is_some_and(|m| m.source == item.source) {
+            id
+        } else {
+            let new = MediaItem { id: p.new_id(), folder: item.folder.filter(|f| p.media_folders.iter().any(|x| x.id == *f)), ..item.clone() };
+            p.media.push(new);
+            p.media[p.media.len() - 1].id
+        };
+        known.insert(id, own);
+    }
+    let was = other.media_item(media);
+    let id = p.add_media(&name(was.map_or("", |m| m.name.as_str())), MediaSource::Timeline);
+    if let (Some(m), Some(was)) = (p.media.last_mut(), was) {
+        m.beats = was.beats.clone();
+    }
+    t.media = id;
+    replace_media(&mut t.video_tracks, &mut t.audio_tracks, known);
+    renumbered(p, &mut t.video_tracks, &mut t.audio_tracks, &mut t.buses);
+    t.markers.iter_mut().for_each(|m| m.id = p.new_id());
+    p.timelines.push(Shared::new(t));
+    id
+}
+
+/// The project with the timeline of `media` open, to be looked at; as it is, if it has none.
+pub fn seen_on(p: &Project, media: Id) -> std::borrow::Cow<'_, Project> {
+    if p.open_timeline == Some(media) || !p.timelines.iter().any(|t| t.media == media) {
+        return std::borrow::Cow::Borrowed(p);
+    }
+    let mut p = p.clone();
+    p.go_to(media);
+    std::borrow::Cow::Owned(p)
+}
+
 /// The media of `p` that `change` wants otherwise on the timeline that is open: those that other
 /// timelines use too are copied first, and stay as they are there.
 pub(crate) fn own_media(p: &mut Project, change: impl Fn(&MediaItem) -> bool) {
@@ -1241,5 +1301,63 @@ mod tests {
         assert!(p.repair() >= 3);
         p.validate().unwrap();
         assert_eq!((p.timelines.len(), p.duration()), (1, healthy.duration()));
+    }
+
+    #[test]
+    fn an_earlier_state_is_put_beside_with_what_it_has_lost_since() {
+        // Then: a clip nested, another one of a media that is gone now.
+        let mut then = crate::demo::build();
+        let clip = then.video_tracks.iter().flat_map(|t| &t.events).next().unwrap().id;
+        let ids = crate::edit::with_group(&then, clip);
+        let nested = nest(&mut then, &ids, "Inside").unwrap();
+        let source = then.media.iter().find(|m| matches!(m.source, MediaSource::VideoGenerator { .. })).unwrap().source.clone();
+        let lost = then.add_media("lost", source);
+        let id = then.new_id();
+        then.video_tracks[0].add(VideoEvent::new(id, lost, s(100.0), s(1.0)));
+        let id = then.new_id();
+        then.markers.push(Marker { id, ..Marker::new(s(1.0), "then") });
+        then.validate().unwrap();
+        // Now: neither, and what is inside the nested timeline is another thing.
+        let mut now = then.clone();
+        remove_media(&mut now, &[lost]);
+        let inside = nested.timeline;
+        let open = now.open_timeline.unwrap();
+        now.go_to(inside);
+        let id = now.new_id();
+        now.markers.push(Marker { id, ..Marker::new(s(0.5), "now") });
+        now.go_to(open);
+        let before = now.clone();
+
+        let new = bring(&mut now, &then, &|own| format!("{own} (then)"));
+        now.validate().unwrap();
+        assert_eq!(now.open_timeline, before.open_timeline, "one stays where one is");
+        assert_eq!((&now.video_tracks, &now.audio_tracks, &now.markers), (&before.video_tracks, &before.audio_tracks, &before.markers));
+        assert!(before.media.iter().all(|m| now.media_item(m.id) == Some(m)), "nothing of now is changed");
+        let names: Vec<String> = now.timeline_names().iter().map(|t| t.1.to_owned()).collect();
+        assert_eq!(names.iter().filter(|n| n.ends_with(" (then)")).count(), 2, "{names:?}");
+        // It shows the same picture as then, all through, and sounds the same.
+        let seen = seen_on(&now, new);
+        let (rt, was) = (synced(&now), synced(&then));
+        for t in [0.2, 1.0, 3.0, 100.5] {
+            assert!(apart(&picture(&seen, &rt, t), &picture(&then, &was, t)) < 1e-5, "at {t}");
+        }
+        assert!(heard_apart(&sound(&seen, &rt), &sound(&then, &was)) < 1e-5);
+        assert_eq!(seen.markers.len(), then.markers.len());
+        // Nothing changed since: only its timeline is new, all that it plays is shared.
+        let mut same = then.clone();
+        let count = same.media.len();
+        bring(&mut same, &then, &|own| own.into());
+        same.validate().unwrap();
+        assert_eq!(same.media.len(), count + 1);
+    }
+
+    #[test]
+    fn another_timeline_is_looked_at_without_going_there() {
+        let mut p = crate::demo::build();
+        assert!(matches!(seen_on(&p, Id(9999)), std::borrow::Cow::Borrowed(_)));
+        let new = add(&mut p, "Empty");
+        let main = p.open_timeline.unwrap();
+        assert!(matches!(seen_on(&p, main), std::borrow::Cow::Borrowed(_)), "already open");
+        assert_eq!((seen_on(&p, new).duration(), p.open_timeline), (Time::ZERO, Some(main)));
     }
 }

@@ -75,7 +75,7 @@ impl Settings {
     }
 }
 
-fn name(part: Part) -> &'static str {
+pub fn name(part: Part) -> &'static str {
     match part {
         Part::Frame => tr!("Pan/Crop"),
         Part::Fx => tr!("Effects"),

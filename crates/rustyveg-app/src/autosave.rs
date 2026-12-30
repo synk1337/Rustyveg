@@ -9,9 +9,10 @@
 //!   offers to bring the work back ([`Autosaves::lost_dialog`]). Whether its editor still runs is
 //!   told by a lock that Windows lets go with the program ([`hold`]), so that several editors can
 //!   be open together.
-//! - **Copies**, one every few minutes while the project changes, the last [`COPIES`] of each
-//!   project (File > Autosaves). They outlive a save, for whoever wants an earlier state back, and
-//!   take in what is given up: "Don't save", "Don't recover". Nothing is lost on one click.
+//! - The **[versions](crate::versions)** of each project: one every few minutes while it changes, one
+//!   at each save, and what would be lost otherwise: "Don't save", "Don't recover", the state before
+//!   going back to an earlier one. Nothing is lost on one click. Their pictures are drawn by another
+//!   thread, once they are written: a video that does not answer never holds a project back.
 //!
 //! Automated checks keep nothing, except in the folder `RUSTYVEG_AUTOSAVES` if it is set.
 
@@ -20,6 +21,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
@@ -27,21 +29,16 @@ use std::time::{Duration, Instant, SystemTime};
 use eframe::egui;
 use rveg_core::{Time, tr, trn};
 use rveg_engine::document::{Autosave, View};
-use rveg_engine::{Document, Id, Project};
+use rveg_engine::{Document, Id, Project, changes};
 
+use crate::versions::{self, Eye, Version, Why};
 use crate::{crash, icons, theme};
 
 /// How long a change stays unwritten, at most (and for as long as the mouse button is held).
 const SOON: Duration = Duration::from_secs(10);
 
-/// Copies kept for each project.
-const COPIES: usize = 20;
-
-/// Minutes between two copies, as offered.
-const MINUTES: [u32; 6] = [1, 2, 5, 10, 15, 30];
-
-/// The folder of the work in progress. Those of the copies all have something else in their name.
-const OPEN: &str = "open";
+/// The folder of the work in progress. Those of the versions all have something else in their name.
+pub const OPEN: &str = "open";
 
 /// What makes a project different from its last autosave (its cursor does not).
 type Stamp = (u64, Option<(Time, Time)>, BTreeMap<Id, (Time, Time)>);
@@ -77,8 +74,12 @@ impl Clock {
 enum Job {
     /// The work in progress.
     Work(Contents),
-    /// A dated copy.
-    Copy(Contents),
+    /// A version, in this folder. `true`: the last one is the same, if it is still there.
+    Keep(Contents, PathBuf, Why, Option<Eye>, bool),
+    /// The project as it was opened: a version, unless the last one is the same.
+    Opened(Contents, PathBuf),
+    /// The project of the first folder is now that of the second.
+    Follow(PathBuf, PathBuf),
     /// Saved or closed: nothing in progress any more.
     Forget,
     /// The work of a crashed editor is now that of this one.
@@ -139,41 +140,27 @@ fn hold(lock: &Path) -> Option<File> {
     Some(file)
 }
 
-/// The folder of the copies of the project at `of`: its name, and what tells it from another one of
-/// the same name elsewhere.
-fn folder(dir: &Path, of: Option<&Path>) -> PathBuf {
-    let Some(path) = of else { return dir.join("Untitled") };
-    let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    // FNV-1a, on what Windows takes for the same path.
-    let hash = path.to_string_lossy().to_lowercase().bytes().fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
-    dir.join(format!("{name} ({hash:08x})"))
+/// The same, a little patient: what looks at every new file, like an antivirus, may have it for an instant.
+fn hold_soon(lock: &Path) -> Option<File> {
+    (0..5).find_map(|i| {
+        if i > 0 {
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        hold(lock)
+    })
 }
 
-/// A new file among the copies of `of`, for the time `at`. The oldest ones go.
-fn new_copy(dir: &Path, of: Option<&Path>, at: &str) -> io::Result<PathBuf> {
-    let folder = folder(dir, of);
-    fs::create_dir_all(&folder)?;
-    let copies = copies(&folder);
-    for old in copies.iter().skip(COPIES - 1) {
-        let _ = fs::remove_file(old);
-    }
-    Ok(folder.join(format!("{}.rveg", at.replace(':', "-"))))
-}
-
-/// The copies in `folder`, the most recent first (their names are their dates).
-fn copies(folder: &Path) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "rveg")).collect();
-    files.sort_unstable_by(|a, b| b.cmp(a));
-    files
-}
-
-/// Puts the work `file` among the copies of its project.
+/// Puts the work `file` among the versions of its project.
 fn put_away(dir: &Path, file: &Path, note: &Autosave) -> io::Result<()> {
-    fs::rename(file, new_copy(dir, note.of(), &note.at)?)
+    let key = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let folder = note.of().map_or_else(|| versions::untitled(dir, &key), |of| versions::folder(dir, of));
+    let to = versions::room(&folder, &note.at)?;
+    fs::rename(file, &to)?;
+    Version { file: to, at: note.at.clone(), why: Why::GivenUp, name: String::new() }.say()
 }
 
 /// The work left by the editors that no longer run, the most recent first. What the project was
-/// saved after goes among its copies: there is nothing to bring back.
+/// saved after goes among its versions: there is nothing to bring back.
 fn lost(dir: &Path) -> Vec<Lost> {
     let open = dir.join(OPEN);
     let mut found = Vec::new();
@@ -183,7 +170,7 @@ fn lost(dir: &Path) -> Vec<Lost> {
     names.dedup();
     for name in names.into_iter().rev() {
         let (file, lock) = (name.with_extension("rveg"), name.with_extension("lock"));
-        let Some(held) = hold(&lock) else { continue };
+        let Some(held) = hold_soon(&lock) else { continue };
         // Stopped while writing: the file before is whole.
         let _ = fs::remove_file(name.with_extension("rveg.tmp"));
         let Some(note) = Autosave::read(&file) else {
@@ -204,16 +191,8 @@ fn lost(dir: &Path) -> Vec<Lost> {
     found
 }
 
-/// A date as the lists show it: the time alone for today.
-fn shown(at: &str) -> String {
-    match at.split_once(' ') {
-        Some((day, time)) if crash::now().starts_with(day) => tr!("Today, {time}", time = time),
-        _ => at.to_owned(),
-    }
-}
-
 /// The name of the project an autosave is a copy of.
-fn name(of: Option<&Path>) -> String {
+pub fn name(of: Option<&Path>) -> String {
     of.and_then(Path::file_stem).map_or_else(|| tr!("Untitled").to_owned(), |s| s.to_string_lossy().into_owned())
 }
 
@@ -230,35 +209,22 @@ pub struct Autosaves {
     failed: Arc<Mutex<Option<String>>>,
     work: Clock,
     copy: Clock,
+    /// Where the versions of the document go.
+    place: PathBuf,
+    /// The document as it was opened, while nothing changed in it.
+    first: Option<(Stamp, Contents)>,
+    /// What the last version sent keeps.
+    kept: Option<Stamp>,
+    /// Montages without a name since the start: each has its versions.
+    unnamed: u32,
+    /// Grows when a version was written, or its picture drawn.
+    news: Arc<AtomicU64>,
     /// `file` is there, or about to be.
     in_progress: bool,
     lost: Vec<Lost>,
     chosen: usize,
     /// The dialog about `lost` was put off.
     later: bool,
-    window: Option<Browser>,
-}
-
-/// The window of the copies.
-struct Browser {
-    projects: Vec<Copies>,
-    shown: usize,
-    chosen: usize,
-}
-
-struct Copies {
-    of: Option<PathBuf>,
-    files: Vec<PathBuf>,
-}
-
-/// What the application must do.
-pub enum Ask {
-    /// Bring back this work.
-    Recover(Lost),
-    /// Open this copy.
-    Open(PathBuf),
-    /// Minutes between two copies.
-    Every(u32),
 }
 
 fn default_dir() -> Option<PathBuf> {
@@ -285,11 +251,15 @@ impl Autosaves {
             failed: Arc::default(),
             work: clock(),
             copy: clock(),
+            place: PathBuf::new(),
+            first: None,
+            kept: None,
+            unnamed: 0,
+            news: Arc::default(),
             in_progress: false,
             lost: Vec::new(),
             chosen: 0,
             later: false,
-            window: None,
         };
         let Some(dir) = dir else { return a };
         let open = dir.join(OPEN);
@@ -302,10 +272,23 @@ impl Autosaves {
         a.file = open.join(format!("{start}-{}.rveg", std::process::id()));
         a.held = hold(&a.file.with_extension("lock"));
         let (jobs, todo) = channel();
-        let (folder, file, failed) = (dir.clone(), a.file.clone(), a.failed.clone());
-        a.worker = std::thread::Builder::new().name("autosave".into()).spawn(move || work(&todo, &folder, &file, &failed)).ok();
+        let (untitled, of_all, failed) = (dir.clone(), a.news.clone(), a.failed.clone());
+        let (draw, to_draw) = channel::<(PathBuf, Contents, Eye)>();
+        let _ = std::thread::Builder::new().name("pictures of versions".into()).spawn(move || {
+            for (file, c, eye) in to_draw {
+                if versions::picture(&file, &c.project, c.view.cursor, &eye).is_some() {
+                    of_all.fetch_add(1, Ordering::Relaxed);
+                }
+            }
+        });
+        let writer = Writer { file: a.file.clone(), last: None, draw, news: a.news.clone() };
+        a.worker = std::thread::Builder::new().name("autosave".into()).spawn(move || {
+            versions::thin_untitled(&untitled);
+            writer.work(&todo, &failed);
+        }).ok();
         a.jobs = Some(jobs);
         a.dir = Some(dir);
+        a.settle(doc);
         a
     }
 
@@ -315,8 +298,63 @@ impl Autosaves {
         }
     }
 
+    /// Where the versions of `doc`, which has just opened, go; and what it was.
+    fn settle(&mut self, doc: &Document) {
+        let Some(dir) = &self.dir else { return };
+        self.place = match &doc.path {
+            Some(of) => versions::folder(dir, of),
+            None => {
+                self.unnamed += 1;
+                versions::untitled(dir, &format!("{} {}", self.file.display(), self.unnamed))
+            }
+        };
+        self.kept = None;
+        self.first = (doc.path.is_some() && !doc.is_dirty()).then(|| (stamp(doc), Contents::of(doc, Arc::new(doc.project.clone()))));
+    }
+
+    /// The folder of all the versions, and that of the document open; `None`: nothing is kept.
+    pub fn places(&self) -> Option<(&Path, &Path)> {
+        self.dir.as_deref().map(|dir| (dir, self.place.as_path()))
+    }
+
+    /// Changes when there is a new version, or a new picture.
+    pub fn news(&self) -> u64 {
+        self.news.load(Ordering::Relaxed)
+    }
+
+    /// As it was opened is kept before what replaces it.
+    fn keep_first(&mut self, now: &Stamp) {
+        if let Some((_, c)) = self.first.take_if(|f| f.0 != *now) {
+            self.send(Job::Opened(c, self.place.clone()));
+        }
+    }
+
+    /// Keeps a version right now, unless the last one is the same: it is then said to be `why` too.
+    pub fn keep(&mut self, doc: &Document, project: Arc<Project>, why: Why, eye: Option<Eye>) {
+        let now = stamp(doc);
+        self.keep_first(&now);
+        let same = self.kept.as_ref() == Some(&now);
+        self.send(Job::Keep(Contents::of(doc, project), self.place.clone(), why, eye, same));
+        self.copy.done(now.clone());
+        self.kept = Some(now);
+    }
+
+    /// The document was saved, maybe under another name: its versions follow.
+    pub fn saved(&mut self, doc: &Document, project: Arc<Project>, eye: Option<Eye>) {
+        let Some(to) = self.dir.as_deref().zip(doc.path.as_deref()).map(|(dir, of)| versions::folder(dir, of)) else { return };
+        let from = std::mem::replace(&mut self.place, to.clone());
+        if from != to {
+            self.send(Job::Follow(from, to));
+        }
+        // Saved again without a change: there is nothing to keep.
+        if self.first.as_ref().is_none_or(|f| f.0 != stamp(doc)) {
+            self.keep(doc, project, Why::Saved, eye);
+        }
+    }
+
     /// Another document: what was in progress in the one before is over.
     pub fn opened(&mut self, doc: &Document) {
+        self.settle(doc);
         if std::mem::take(&mut self.in_progress) {
             self.send(Job::Forget);
         }
@@ -329,8 +367,8 @@ impl Autosaves {
     }
 
     /// Keeps what must be, at each frame. `busy`: a gesture is under way, it is written after it.
-    /// `minutes`: between two copies. Returns what went wrong.
-    pub fn tick(&mut self, ctx: &egui::Context, doc: &Document, project: impl FnOnce() -> Arc<Project>, busy: bool, minutes: u32) -> Option<String> {
+    /// `minutes`: between two versions; `eye`: what draws the picture of one. Returns what went wrong.
+    pub fn tick(&mut self, ctx: &egui::Context, doc: &Document, project: impl FnOnce() -> Arc<Project>, eye: impl FnOnce() -> Option<Eye>, busy: bool, minutes: u32) -> Option<String> {
         self.jobs.as_ref()?;
         let (now, stamp) = (Instant::now(), stamp(doc));
         if !doc.is_dirty() {
@@ -339,6 +377,7 @@ impl Autosaves {
             }
             self.work.done(stamp.clone());
         }
+        self.keep_first(&stamp);
         let every = Duration::from_secs(u64::from(minutes.max(1)) * 60);
         let (work, copy) = (self.work.tick(now, &stamp, SOON), self.copy.tick(now, &stamp, every));
         if (work || copy) && !busy {
@@ -349,8 +388,7 @@ impl Autosaves {
                 self.in_progress = true;
             }
             if copy {
-                self.send(Job::Copy(Contents::of(doc, project)));
-                self.copy.done(stamp);
+                self.keep(doc, project, Why::Timed, eye());
             }
         }
         // The interface sleeps when nothing moves: it wakes up for the last change made.
@@ -362,10 +400,9 @@ impl Autosaves {
         self.failed.lock().unwrap_or_else(|e| e.into_inner()).take()
     }
 
-    /// A copy right now: the project is about to be closed without being saved.
-    pub fn copy_now(&mut self, doc: &Document) {
-        self.send(Job::Copy(Contents::of(doc, Arc::new(doc.project.clone()))));
-        self.copy.done(stamp(doc));
+    /// The project is about to be closed without being saved.
+    pub fn given_up(&mut self, doc: &Document) {
+        self.keep(doc, Arc::new(doc.project.clone()), Why::GivenUp, None);
     }
 
     /// `lost` is open here, still to be saved: its file is now the work in progress of this editor,
@@ -410,7 +447,7 @@ impl Autosaves {
     }
 
     /// At the start, after a crash: offers to bring the work back.
-    pub fn lost_dialog(&mut self, ctx: &egui::Context) -> Option<Ask> {
+    pub fn lost_dialog(&mut self, ctx: &egui::Context) -> Option<Lost> {
         if !self.asking() {
             return None;
         }
@@ -422,7 +459,7 @@ impl Autosaves {
             ui.label(trn!("Rustyveg stopped before this project was saved. It was kept:", "Rustyveg stopped before these projects were saved. They were kept:", self.lost.len()));
             ui.add_space(4.0);
             for (i, lost) in self.lost.iter().enumerate() {
-                if row(ui, i == self.chosen, &name(lost.note.of()), &shown(&lost.note.at)) {
+                if row(ui, i == self.chosen, &name(lost.note.of()), &versions::date(&lost.note.at, &crash::now())) {
                     self.chosen = i;
                 }
                 if let Some(folder) = lost.note.of().and_then(Path::parent) {
@@ -431,13 +468,13 @@ impl Autosaves {
             }
             theme::buttons(ui, |ui| {
                 recover = theme::main_button(ui, true, tr!("Recover")).clicked();
-                drop_it = theme::other_button(ui, tr!("Don't recover")).on_hover_text(tr!("It stays in File > Autosaves")).clicked();
+                drop_it = theme::other_button(ui, tr!("Don't recover")).on_hover_text(tr!("It stays in File > Earlier versions")).clicked();
                 self.later |= theme::other_button(ui, tr!("Later")).on_hover_text(tr!("Asked again at the next start")).clicked();
             });
         });
         if recover {
             self.later = self.lost.len() > 1;
-            return Some(Ask::Recover(self.lost.remove(self.chosen)));
+            return Some(self.lost.remove(self.chosen));
         }
         if drop_it {
             let lost = self.lost.remove(self.chosen);
@@ -448,90 +485,6 @@ impl Autosaves {
             }
         }
         None
-    }
-
-    // ---- The copies ----------------------------------------------------------------------------
-
-    /// Opens the window of the copies, on those of the project at `of`.
-    pub fn browse(&mut self, of: Option<&Path>) {
-        let mut projects = self.dir.as_deref().map(all_copies).unwrap_or_default();
-        let mine = self.dir.as_ref().map(|dir| folder(dir, of));
-        projects.sort_by_key(|p| (self.dir.as_ref().map(|dir| folder(dir, p.of.as_deref())) != mine, name(p.of.as_deref()).to_lowercase()));
-        // None yet for this project: the window says so rather than showing those of another.
-        if projects.first().is_none_or(|p| self.dir.as_ref().map(|dir| folder(dir, p.of.as_deref())) != mine) {
-            projects.insert(0, Copies { of: of.map(Path::to_path_buf), files: Vec::new() });
-        }
-        self.window = Some(Browser { projects, shown: 0, chosen: 0 });
-    }
-
-    /// The window of the copies. `minutes`: the current setting.
-    pub fn copies_window(&mut self, ctx: &egui::Context, minutes: u32) -> Option<Ask> {
-        let b = self.window.as_mut()?;
-        let (mut ask, mut close) = (None, false);
-        egui::Window::new(tr!("Autosaves")).title_bar(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
-            ui.set_width(420.0);
-            close = theme::window_head(ui, icons::RESET, tr!("Autosaves"), true);
-            theme::grid(ui, "autosaves", |ui| {
-                theme::name(ui, tr!("Project"));
-                let before = b.shown;
-                theme::combo("autosaves of").selected_text(name(b.projects[b.shown].of.as_deref())).width(230.0).truncate().show_ui(ui, |ui| {
-                    for (i, p) in b.projects.iter().enumerate() {
-                        let r = ui.selectable_value(&mut b.shown, i, name(p.of.as_deref()));
-                        if let Some(path) = &p.of {
-                            r.on_hover_text(path.display().to_string());
-                        }
-                    }
-                });
-                if b.shown != before {
-                    b.chosen = 0;
-                }
-                ui.end_row();
-                theme::name(ui, tr!("A copy every")).on_hover_text(tr!("While the project changes. The last {n} copies of each project are kept.", n = COPIES));
-                let text = |m: u32| trn!("{n} minute", "{n} minutes", m);
-                let mut every = minutes;
-                theme::combo("autosaves every").selected_text(text(every)).show_ui(ui, |ui| {
-                    for m in MINUTES {
-                        ui.selectable_value(&mut every, m, text(m));
-                    }
-                });
-                if every != minutes {
-                    ask = Some(Ask::Every(every));
-                }
-                ui.end_row();
-            });
-            ui.add_space(6.0);
-            let files = &b.projects[b.shown].files;
-            let mut open = false;
-            if files.is_empty() {
-                theme::empty(ui, icons::RESET, tr!("No copy of this project yet"));
-                ui.add_space(18.0);
-            } else {
-                egui::ScrollArea::vertical().id_salt("autosaves").max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
-                    for (i, file) in files.iter().enumerate() {
-                        let at = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-                        let at = at.split_once(' ').map_or(at.clone(), |(day, time)| format!("{day} {}", time.replace('-', ":")));
-                        // (An empty text at the right end keeps the date at the left.)
-                        let r = ui.add_sized([ui.available_width(), theme::ROW], egui::Button::selectable(i == b.chosen, shown(&at)).right_text(""));
-                        if r.clicked() {
-                            b.chosen = i;
-                        }
-                        open |= r.double_clicked();
-                    }
-                });
-            }
-            theme::buttons(ui, |ui| {
-                open |= theme::main_button(ui, !files.is_empty(), tr!("Open")).on_hover_text(tr!("Opens the project as it was then. Ctrl+Z gives it as it was last saved.")).clicked();
-                close |= theme::other_button(ui, tr!("Close")).clicked();
-            });
-            if open {
-                ask = files.get(b.chosen).cloned().map(Ask::Open);
-                close = true;
-            }
-        });
-        if close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.window = None;
-        }
-        ask
     }
 }
 
@@ -549,43 +502,92 @@ fn row(ui: &mut egui::Ui, chosen: bool, name: &str, at: &str) -> bool {
     r.clicked()
 }
 
-/// Every project with copies in `dir`.
-fn all_copies(dir: &Path) -> Vec<Copies> {
-    let folders = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n != OPEN));
-    folders
-        .filter_map(|folder| {
-            let files = copies(&folder);
-            let of = files.iter().find_map(|f| Autosave::read(f))?.of().map(Path::to_path_buf);
-            Some(Copies { of, files })
-        })
-        .collect()
+/// The last version in `folder`, if it is as `c`.
+fn last_if_same(c: &Contents, folder: &Path) -> Option<Version> {
+    let v = versions::list(folder).into_iter().next()?;
+    let (p, _) = v.open(c.of.as_deref()).ok()?;
+    changes::same(&p, &c.project).then_some(v)
 }
 
 /// The writing thread.
-fn work(todo: &Receiver<Job>, dir: &Path, file: &Path, failed: &Mutex<Option<String>>) {
-    for job in todo {
-        let done = match job {
-            Job::Work(c) => c.write(file).inspect(|()| crash::work_kept(true)),
-            Job::Copy(c) => new_copy(dir, c.of.as_deref(), &c.at).map_err(|e| e.to_string()).and_then(|f| c.write(&f)),
+struct Writer {
+    /// The work in progress.
+    file: PathBuf,
+    /// The version written last.
+    last: Option<Version>,
+    /// Who draws the pictures of the versions.
+    draw: Sender<(PathBuf, Contents, Eye)>,
+    news: Arc<AtomicU64>,
+}
+
+impl Writer {
+    fn work(mut self, todo: &Receiver<Job>, failed: &Mutex<Option<String>>) {
+        for job in todo {
+            if let Err(e) = self.one(job) {
+                *failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(e);
+            }
+        }
+    }
+
+    fn one(&mut self, job: Job) -> Result<(), String> {
+        let told = |e: io::Error| e.to_string();
+        match job {
+            Job::Work(c) => c.write(&self.file).inspect(|()| crash::work_kept(true)),
+            Job::Keep(c, folder, why, eye, same) => {
+                // (Read again: it may have been given a name since, or taken away.)
+                let known = self.last.as_ref().filter(|v| same && v.file.exists()).map(|v| Version::read(v.file.clone()));
+                if let Some(mut v) = known.or_else(|| last_if_same(&c, &folder)) {
+                    if why == Why::Asked || v.why == Why::Timed {
+                        v.why = why;
+                        v.say().map_err(told)?;
+                    }
+                    self.last = Some(v);
+                    self.news.fetch_add(1, Ordering::Relaxed);
+                    return Ok(());
+                }
+                let file = self.keep(&c, &folder, why)?;
+                if let Some(eye) = eye {
+                    let _ = self.draw.send((file, c, eye));
+                }
+                Ok(())
+            }
+            Job::Opened(c, folder) => {
+                if last_if_same(&c, &folder).is_some() { Ok(()) } else { self.keep(&c, &folder, Why::Opened).map(drop) }
+            }
+            Job::Follow(from, to) => {
+                versions::follow(&from, &to, &crash::now()).map_err(told)?;
+                // Those of a montage never saved have moved.
+                if let Some(v) = self.last.as_mut().filter(|v| !v.file.exists())
+                    && let Some(name) = v.file.file_name()
+                {
+                    v.file = to.join(name);
+                }
+                Ok(())
+            }
             Job::Forget => {
                 crash::work_kept(false);
-                match fs::remove_file(file) {
+                match fs::remove_file(&self.file) {
                     Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.to_string()),
                     _ => Ok(()),
                 }
             }
             Job::Adopt(lost) => {
-                let moved = fs::rename(&lost.file, file).map_err(|e| e.to_string());
-                if moved.is_ok() {
-                    crash::work_kept(true);
-                    lost.let_go();
-                }
-                moved
+                fs::rename(&lost.file, &self.file).map_err(told)?;
+                crash::work_kept(true);
+                lost.let_go();
+                Ok(())
             }
-        };
-        if let Err(e) = done {
-            *failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(e);
         }
+    }
+
+    fn keep(&mut self, c: &Contents, folder: &Path, why: Why) -> Result<PathBuf, String> {
+        let v = Version { file: versions::room(folder, &c.at).map_err(|e| e.to_string())?, at: c.at.clone(), why, name: String::new() };
+        c.write(&v.file)?;
+        let file = v.file.clone();
+        let said = v.say().map_err(|e| e.to_string());
+        self.news.fetch_add(1, Ordering::Relaxed);
+        self.last = Some(v);
+        said.map(|()| file)
     }
 }
 
@@ -632,7 +634,7 @@ mod tests {
 
     fn keep(a: &mut Autosaves, doc: &Document) {
         a.work.due = Some(Instant::now() - SOON);
-        assert_eq!(a.tick(&egui::Context::default(), doc, || Arc::new(doc.project.clone()), false, 5), None);
+        assert_eq!(a.tick(&egui::Context::default(), doc, || Arc::new(doc.project.clone()), || None, false, 5), None);
     }
 
     #[test]
@@ -721,7 +723,8 @@ mod tests {
         doc.save_as(&path).unwrap();
         let a = dir.start(&doc);
         assert!(!a.asking());
-        assert_eq!(copies(&folder(&dir.0, Some(&path))).len(), 1);
+        let kept = versions::list(&versions::folder(&dir.0, &path));
+        assert_eq!(kept.iter().map(|v| v.why).collect::<Vec<_>>(), [Why::GivenUp, Why::Opened]);
         assert_eq!(dir.in_progress(), 0);
     }
 
@@ -730,10 +733,10 @@ mod tests {
         let dir = Folder::new("minutes");
         let mut doc = Document::new(Project::default());
         let mut a = dir.start(&doc);
-        let copied = |dir: &Folder| copies(&folder(&dir.0, None)).len();
+        let copied = |dir: &Folder| versions::sources(&dir.0, OPEN).iter().map(|s| versions::list(&s.folder).len()).sum::<usize>();
         let tick = |a: &mut Autosaves, doc: &Document, minutes: u64, busy: bool| {
             a.copy.due = a.copy.due.map(|_| Instant::now() - Duration::from_secs(minutes * 60));
-            a.tick(&egui::Context::default(), doc, || Arc::new(doc.project.clone()), busy, 5)
+            a.tick(&egui::Context::default(), doc, || Arc::new(doc.project.clone()), || None, busy, 5)
         };
         assert_eq!(tick(&mut a, &doc, 0, false), None);
         changed(&mut doc, "one");
@@ -752,34 +755,105 @@ mod tests {
         std::thread::sleep(Duration::from_millis(1100));
         let mut a = dir.start(&doc);
         changed(&mut doc, "two");
-        a.copy_now(&doc);
+        a.given_up(&doc);
         a.end(&doc, false);
         assert_eq!(copied(&dir), 2, "Don't save");
     }
 
     #[test]
-    fn the_last_copies_of_each_project_are_kept() {
-        let dir = Folder::new("copies");
-        let doc = Document::new(Project::default());
-        let c = Contents::of(&doc, Arc::new(doc.project.clone()));
-        let film = Path::new(r"C:\videos\film.rveg");
-        for minute in 0..COPIES + 5 {
-            let at = format!("2026-12-22 14:{minute:02}:00");
-            let of = Some(film.to_path_buf());
-            Contents { project: c.project.clone(), view: View::default(), of, at: at.clone() }.write(&new_copy(&dir.0, Some(film), &at).unwrap()).unwrap();
-        }
-        c.write(&new_copy(&dir.0, None, "2026-12-22 14:00:00").unwrap()).unwrap();
-        let kept = copies(&folder(&dir.0, Some(film)));
-        assert_eq!(kept.len(), COPIES);
-        assert!(kept[0].ends_with("2026-12-22 14-24-00.rveg"), "the most recent first: {kept:?}");
-        assert_eq!(folder(&dir.0, Some(Path::new(r"c:\Videos\Film.rveg"))).to_string_lossy().to_lowercase(), folder(&dir.0, Some(film)).to_string_lossy().to_lowercase());
-        assert_ne!(folder(&dir.0, Some(Path::new(r"D:\film.rveg"))), folder(&dir.0, Some(film)), "the same name elsewhere");
-        // The window: this project first, even without a copy.
+    fn a_project_keeps_what_it_was_and_goes_back_to_it() {
+        let dir = Folder::new("back");
+        fs::create_dir_all(&dir.0).unwrap();
+        let path = dir.0.join("film.rveg");
+        let mut doc = Document::new(Project::default());
+        changed(&mut doc, "yesterday");
+        doc.save_as(&path).unwrap();
+        let mut doc = Document::open(&path).unwrap();
         let mut a = dir.start(&doc);
-        a.browse(Some(film));
-        let of = |a: &Autosaves| a.window.as_ref().unwrap().projects.iter().map(|p| (name(p.of.as_deref()), p.files.len())).collect::<Vec<_>>();
-        assert_eq!(of(&a), [("film".to_owned(), COPIES), ("Untitled".to_owned(), 1)]);
-        a.browse(Some(Path::new(r"D:\new.rveg")));
-        assert_eq!(of(&a)[0], ("new".to_owned(), 0));
+        let place = versions::folder(&dir.0, &path);
+        let said = || versions::list(&place).iter().map(|v| v.why).collect::<Vec<_>>();
+        let tick = |a: &mut Autosaves, doc: &Document| assert_eq!(a.tick(&egui::Context::default(), doc, || Arc::new(doc.project.clone()), || None, false, 5), None);
+        let wait = |a: &Autosaves, n: u64| while a.news() < n { std::thread::sleep(Duration::from_millis(5)) };
+        tick(&mut a, &doc);
+        // Changed: it is kept as it was opened, as nothing else tells it.
+        changed(&mut doc, "today");
+        tick(&mut a, &doc);
+        wait(&a, 1);
+        assert_eq!(said(), [Why::Opened]);
+        // Saved, then saved again without a change.
+        doc.save_as(&path).unwrap();
+        a.saved(&doc, Arc::new(doc.project.clone()), None);
+        a.saved(&doc, Arc::new(doc.project.clone()), None);
+        wait(&a, 2);
+        // Going back: what there is now is kept already, even if it was touched since.
+        doc.edit("There", |p| p.video_tracks[0].name.push('!'));
+        doc.edit("And back", |p| {
+            p.video_tracks[0].name.pop();
+        });
+        a.keep(&doc, Arc::new(doc.project.clone()), Why::Before, None);
+        let first = versions::list(&place).pop().unwrap();
+        let (then, _) = first.open(Some(&path)).unwrap();
+        assert_eq!(then.video_tracks.len(), 1);
+        doc.edit("Back", |p| *p = then);
+        tick(&mut a, &doc);
+        changed(&mut doc, "instead");
+        a.given_up(&doc);
+        a.end(&doc, false);
+        assert_eq!(said(), [Why::GivenUp, Why::Saved, Why::Opened]);
+        // Opened again as it was last saved, which is not its last version: kept once more; and then no more.
+        for n in [4, 4] {
+            let mut doc = Document::open(&path).unwrap();
+            let mut a = dir.start(&doc);
+            changed(&mut doc, "again");
+            tick(&mut a, &doc);
+            a.end(&doc, false);
+            assert_eq!(said().len(), n);
+        }
+    }
+
+    #[test]
+    fn the_versions_of_a_montage_follow_it_once_it_is_saved() {
+        let dir = Folder::new("named");
+        let mut doc = Document::new(Project::default());
+        let mut a = dir.start(&doc);
+        changed(&mut doc, "one");
+        a.keep(&doc, Arc::new(doc.project.clone()), Why::Asked, None);
+        let before = a.places().unwrap().1.to_owned();
+        assert!(versions::is_untitled(&before));
+        let path = dir.0.join("film.rveg");
+        doc.save_as(&path).unwrap();
+        a.saved(&doc, Arc::new(doc.project.clone()), None);
+        let place = a.places().unwrap().1.to_owned();
+        // Another project, never saved: its own.
+        a.opened(&Document::new(Project::default()));
+        assert!(![&before, &place].contains(&&a.places().unwrap().1.to_owned()));
+        a.end(&doc, false);
+        assert!(!before.exists());
+        assert_eq!(versions::list(&place).iter().map(|v| v.why).collect::<Vec<_>>(), [Why::Asked], "the same state: one version");
+    }
+
+    #[test]
+    fn a_version_named_keeps_its_name_and_one_taken_away_is_kept_again() {
+        let dir = Folder::new("again");
+        let mut doc = Document::new(Project::default());
+        let mut a = dir.start(&doc);
+        changed(&mut doc, "one");
+        let place = a.places().unwrap().1.to_owned();
+        let keep = |a: &mut Autosaves, why: Why, news: u64| {
+            a.keep(&doc, Arc::new(doc.project.clone()), why, None);
+            while a.news() < news {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            versions::list(&place)
+        };
+        let mut v = keep(&mut a, Why::Timed, 1).remove(0);
+        v.name = "Good one".into();
+        v.say().unwrap();
+        let all = keep(&mut a, Why::Saved, 2);
+        assert_eq!(all.iter().map(|v| (v.why, v.name.as_str())).collect::<Vec<_>>(), [(Why::Saved, "Good one")]);
+        all[0].remove().unwrap();
+        let all = keep(&mut a, Why::GivenUp, 3);
+        assert_eq!(all.iter().map(|v| (v.why, v.name.as_str())).collect::<Vec<_>>(), [(Why::GivenUp, "")]);
+        a.end(&doc, false);
     }
 }

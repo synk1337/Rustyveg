@@ -317,6 +317,10 @@ impl App {
             Cmd::ExportSubtitles => self.export_subtitles(),
             Cmd::ExportEdit => self.send_edit(),
             Cmd::GatherProject => self.gather_project(ctx),
+            Cmd::EarlierVersions => {
+                self.st.doc.view = self.st.view();
+                self.versions.open(&self.st, &self.autosaves);
+            }
             Cmd::AutoSubtitles => {
                 // Several clips chosen: for them; a single one may be selected by chance.
                 let clips = if self.st.selection.len() > 1 { self.st.selection.clone() } else { Vec::new() };

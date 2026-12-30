@@ -246,6 +246,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   jumps of the sound card.
 - After a crash or a power cut, Rustyveg offers to recover the work that was not saved. Undo history
   is kept when you reopen a project.
+- **Your edit of last night is still there** *(next version)*: earlier versions of each project are kept by themselves,
+  with their picture and what was done in each. See both edits at the same instant, with what changed in color, then go back, or
+  open the old one beside to copy only what you miss. Going back loses nothing: what you had is a version too.
 - Robots edit at random for hours, and damaged files are opened on purpose, to find crashes before you do.
 
 **Private**: the subtitles, the best moments, the faces, the cut-outs and the tracking are computed on your computer. No
@@ -325,7 +328,7 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] A curve editor with free handles, for every keyframe *(next version)*
 - [x] The picture alone in full screen, and saved as a photo *(next version)*
 - [x] Tags, colors, notes and folders that fill themselves in the project media *(next version)*
-- [ ] Earlier versions of a project, with their picture
+- [x] Earlier versions of a project, with their picture and what changed *(next version)*
 - [ ] Sends, buses inside buses, and live loudness in the mixer
 - [ ] Image sequences, transparency, DNxHR, 4:2:2 on the graphics card, interlaced video, several sound tracks in one file, 5.1
 - [ ] Automatic file names, YouTube chapters, subtitles inside the file

@@ -932,6 +932,8 @@ mod tests {
         assert_eq!((live.from, live.track), (s(0.4), None));
         let loud = live.look.unwrap()(0.8, 1.4);
         assert!(loud > 0.4, "{loud}");
+        // (On a busy computer, a frame may come well after the instant waited for.)
+        let stopped = b.st.cursor.seconds();
         b.press();
         assert!(!b.playback.is_playing() && b.st.cursor == s(0.4), "as Space does");
         b.until(|b| !b.recorder.is_busy());
@@ -939,7 +941,7 @@ mod tests {
         assert_eq!((p.audio_tracks.len(), p.audio_tracks[1].name.as_str(), b.st.selected_track), (2, "Voice", Some((Kind::Audio, 1))));
         let clip = b.clip();
         assert_eq!(clip.start, s(0.4));
-        assert!((clip.end().seconds() - 1.5).abs() < 0.1, "{}", clip.end().seconds());
+        assert!((clip.end().seconds() - (stopped - 0.1)).abs() < 0.1, "{} {stopped}", clip.end().seconds());
         assert!(p.media_item(clip.media).unwrap().recorded && clip.at_own_speed());
         // Each click is at the place that was heard when it was made.
         let sound = decode_wav(&std::fs::read(b.file()).unwrap()).unwrap();

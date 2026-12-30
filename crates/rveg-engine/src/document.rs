@@ -158,6 +158,19 @@ impl Autosave {
         autosave_in(&fs::read_to_string(file).ok()?)
     }
 
+    /// What `file` keeps: the project as it was then, for whoever edits it now at `now`. The files it
+    /// names from its folder of then are said to be in the one it has now.
+    pub fn open(file: &Path, now: Option<&Path>) -> Result<(Project, View), String> {
+        let text = text_of(file)?;
+        let (mut project, view) = from_json_with_view(&text)?;
+        let was = autosave_in(&text);
+        let (from, to) = (was.as_ref().and_then(Autosave::of).and_then(Path::parent), now.and_then(Path::parent));
+        if let Some(from) = from.filter(|from| Some(*from) != to) {
+            crate::gather::rebase(&mut project, from, to);
+        }
+        Ok((project, view))
+    }
+
     /// Writes the project to `file` as an autosave.
     pub fn write(&self, project: &Project, view: &View, file: &Path) -> Result<(), String> {
         write_atomic(file, file_text(project, view, Some(self)).as_bytes(), false).map_err(|e| format!("{}: {e}", file.display()))
@@ -679,19 +692,20 @@ impl Document {
     /// is a copy of as one step of its history: Ctrl+Z gives the project as it was last saved.
     /// Without that project (never saved, or gone since), it opens without a name.
     pub fn recover(file: &Path) -> Result<Document, String> {
-        let text = text_of(file)?;
-        let (mut project, view) = from_json_with_view(&text)?;
-        let of = autosave_in(&text);
-        if let Some(mut d) = of.as_ref().and_then(Autosave::of).and_then(|p| Document::open(p).ok()) {
+        Document::recover_into(file, Autosave::read(file).as_ref().and_then(Autosave::of))
+    }
+
+    /// The same, into the project at `of`: that of the copy may have been saved under another name since.
+    pub fn recover_into(file: &Path, of: Option<&Path>) -> Result<Document, String> {
+        if let Some((of, mut d)) = of.and_then(|p| Some((p, Document::open(p).ok()?))) {
+            let (project, view) = Autosave::open(file, Some(of))?;
             let before = std::mem::replace(&mut d.project, project);
             d.commit(n_("Autosave restored"), before);
             d.view = view;
             return Ok(d);
         }
         // It has no folder any more: the files it names from there are said to be there.
-        if let Some(folder) = of.as_ref().and_then(Autosave::of).and_then(Path::parent) {
-            crate::gather::rebase(&mut project, folder, None);
-        }
+        let (project, view) = Autosave::open(file, None)?;
         let mut d = Document::new(project);
         d.view = view;
         d.touch();
@@ -1317,6 +1331,39 @@ mod tests {
         assert!(Autosave::read(&auto).unwrap().of().is_none());
         assert!(Document::recover(&auto).unwrap().is_dirty());
         assert_eq!(load(&auto).unwrap(), d.project);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_version_is_read_for_the_project_wherever_it_went() {
+        let dir = std::env::temp_dir().join(format!("rustyveg-version-{}", std::process::id()));
+        let (old, new, auto) = (dir.join("old/film.rveg"), dir.join("new/film 2.rveg"), dir.join("version.rveg"));
+        for f in [&old, &new] {
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+        }
+        let mut then = sample();
+        let id = then.add_media("voice", crate::MediaSource::File { path: "Media/voice.wav".into() });
+        let view = View { cursor: Time::from_seconds(3.0), ..View::default() };
+        Autosave::new(Some(&old), String::new()).write(&then, &view, &auto).unwrap();
+        let file = |p: &Project| p.media_item(id).unwrap().source.clone();
+        // The same folder, whatever its name: as it says. Elsewhere: from where it was.
+        let (p, v) = Autosave::open(&auto, Some(&old.with_file_name("other.rveg"))).unwrap();
+        assert_eq!((file(&p), v.cursor), (crate::MediaSource::File { path: "Media/voice.wav".into() }, view.cursor));
+        let (p, _) = Autosave::open(&auto, Some(&new)).unwrap();
+        assert_eq!(file(&p), crate::MediaSource::File { path: dir.join("old/Media/voice.wav") });
+        // Back into the project under its new name, which knows nothing of the old one.
+        let mut now = Document::new(sample());
+        now.edit("Since", |p| p.video_tracks[0].name = "Now".into());
+        now.save_as(&new).unwrap();
+        let mut d = Document::recover_into(&auto, Some(&new)).unwrap();
+        assert_eq!((d.path.as_deref(), d.is_dirty(), d.view.cursor), (Some(new.as_path()), true, view.cursor));
+        assert_eq!(file(&d.project), crate::MediaSource::File { path: dir.join("old/Media/voice.wav") });
+        d.undo().unwrap();
+        assert_eq!(d.project.video_tracks[0].name, "Now");
+        // What cannot be read says why.
+        fs::write(&auto, "{").unwrap();
+        assert!(Autosave::open(&auto, Some(&new)).is_err());
+        assert!(Document::recover_into(&auto, Some(&new)).is_err());
         fs::remove_dir_all(dir).ok();
     }
 }
