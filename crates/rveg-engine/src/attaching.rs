@@ -217,7 +217,7 @@ impl Thing {
                 if m.scale != 1.0 {
                     for (id, (min, max)) in grown(&r.plugin, point).filter_map(|id| Some((id, bounds(info, id)?))) {
                         let mut size = envelope(info, r, id);
-                        size.each_value(|v| *v = (*v * m.scale).clamp(min, max));
+                        size.each_scaled(m.scale.into(), |v| *v = (*v * m.scale).clamp(min, max));
                         r.params.insert(id.to_owned(), ParamValue::Float(size));
                     }
                 }

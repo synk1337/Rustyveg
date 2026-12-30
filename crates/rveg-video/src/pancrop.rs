@@ -34,11 +34,13 @@ pub struct CropRect {
 
 impl Lerp for CropRect {
     fn lerp(a: Self, b: Self, t: f64) -> Self {
+        // Past one of the two frames, it gets small, never less than nothing.
+        let size = |a: f64, b: f64| if (0.0..=1.0).contains(&t) { f64::lerp(a, b, t) } else { f64::lerp(a, b, t).max(a.min(b) * 0.01) };
         CropRect {
             center_x: f64::lerp(a.center_x, b.center_x, t),
             center_y: f64::lerp(a.center_y, b.center_y, t),
-            width: f64::lerp(a.width, b.width, t),
-            height: f64::lerp(a.height, b.height, t),
+            width: size(a.width, b.width),
+            height: size(a.height, b.height),
             rotation: f64::lerp(a.rotation, b.rotation, t),
         }
     }
@@ -252,9 +254,7 @@ impl PanCrop {
 
     /// A new keyframe at `t`, with the curve of the one before it, gliding as it does.
     fn new_key(&mut self, t: Time, value: CropRect) {
-        let keys = self.frame.keys();
-        let before = keys[keys.partition_point(|k| k.time <= t).saturating_sub(1)].clone();
-        self.frame.insert(Keyframe { time: t, value, ..before });
+        self.frame.place(t, value);
     }
 
     /// One frame for the whole clip. Otherwise (the default) the frame is animated, even with a
@@ -302,6 +302,12 @@ impl PanCrop {
     pub fn add_key(&mut self, t: Time) {
         self.still = false;
         self.new_key(t, self.keyed_at(t));
+    }
+
+    /// A keyframe at `t` that changes nothing at all: the frame goes through it as it did.
+    pub fn cut_key(&mut self, t: Time) {
+        self.still = false;
+        self.frame.cut_as(t, self.keyed_at(t));
     }
 
     /// The frame at local time `t` on a source of size `src`, for an output of size `out`.

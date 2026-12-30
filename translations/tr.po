@@ -373,6 +373,10 @@ msgstr "Işığın çevresinde, düz ya da gökkuşağı renklerinde bir halka"
 msgid "A ring of very fine rays that never stop moving"
 msgstr "Hiç durmadan kıpırdayan çok ince ışınlardan bir halka"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "A setting of an effect that does not move yet: double-click its line to give it keyframes"
+msgstr "Bir efektin henüz hareket etmeyen ayarı: ana kare eklemek için çizgisine çift tıklayın"
+
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "A single file, to give to someone: everything it needs is in it"
 msgstr "Birine vermek için tek dosya: gereken her şey içinde"
@@ -483,7 +487,7 @@ msgstr "Klasör ekle…"
 msgid "Add a keyframe at the cursor (animate this setting)"
 msgstr "İmlece ana kare ekle (bu ayarı canlandır)"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Add a keyframe here"
 msgstr "Buraya ana kare ekle"
 
@@ -1011,6 +1015,10 @@ msgstr "Başka bir program"
 msgid "Another program keeps the microphone for itself"
 msgstr "Başka bir program mikrofonu kendine ayırıyor"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Another setting"
+msgstr "Başka bir ayar"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Another shape in the same place, with its keyframes and its tracking"
 msgstr "Aynı yerde başka bir şekil; ana kareleri ve izlemesi korunur"
@@ -1225,7 +1233,7 @@ msgstr "Ses dosyaları"
 msgid "Audio generator (sound effect)"
 msgstr "Ses üreteci (efekt sesi)"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Audio master"
 msgstr "Ana ses çıkışı"
 
@@ -1381,6 +1389,10 @@ msgstr "Önceki yerleşime dön"
 msgid "Back to the settings of the preset"
 msgstr "Ön ayarın ayarlarına dön"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Back to {value}"
+msgstr "{value} değerine dön"
+
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Background"
 msgstr "Arka plan"
@@ -1508,6 +1520,10 @@ msgstr "En iyi anlar…"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Better than MP3 at the same size"
 msgstr "Aynı boyutta MP3'ten daha iyi"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Between the selected keyframes; none selected: at the cursor"
+msgstr "Seçili ana kareler arasında; seçim yoksa imleçte"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Between the two ranges"
@@ -2453,7 +2469,7 @@ msgstr "Önizlemede bir griye veya beyaza tıklayın."
 msgid "Click a key to change it, + to give one more. Numpad: with Num Lock on."
 msgstr "Değiştirmek için bir tuşa tıklayın, bir tane daha eklemek için +. Sayısal tuş takımı: Num Lock açıkken."
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Click a keyframe first, or draw a frame around several"
 msgstr "Önce bir ana kareye tıklayın veya birkaçının çevresine çerçeve çizin"
 
@@ -3071,7 +3087,7 @@ msgstr "Kopyala"
 msgid "Copy a clip first (Ctrl+C): then its Pan/Crop, its effects, its colors, its speed or its volume can be pasted here, alone or together"
 msgstr "Önce bir klip kopyala (Ctrl+C): sonra Pan/Crop ayarı, efektleri, renkleri, hızı veya ses düzeyi buraya tek tek ya da birlikte yapıştırılabilir"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Copy all the keyframes"
 msgstr "Tüm ana kareleri kopyala"
 
@@ -3091,7 +3107,7 @@ msgstr "Çerçeveyi kopyala"
 msgid "Copy the selected events"
 msgstr "Seçili klipleri kopyala"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Copy the selected keyframes (Ctrl+C), or all of them if none is selected"
 msgstr "Seçili ana kareleri kopyala (Ctrl+C), hiçbiri seçili değilse tümünü"
 
@@ -3371,11 +3387,11 @@ msgstr "Bu noktadan sonraki eğri"
 msgid "Curve to next point"
 msgstr "Sonraki noktaya kadar eğri"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs
 msgid "Curves"
 msgstr "Eğriler"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/creative.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/creative.rs
 msgid "Custom"
 msgstr "Özel"
 
@@ -3607,7 +3623,7 @@ msgstr "Proxy’sini sil"
 msgid "Delete keyframe"
 msgstr "Ana kareyi sil"
 
-#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframes"
 msgstr "Ana kareleri sil"
 
@@ -3955,6 +3971,10 @@ msgstr "Çift whoosh"
 msgid "Double-click the curve to add a point"
 msgstr "Nokta eklemek için eğriye çift tıklayın"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Double-click the line to add a keyframe"
+msgstr "Ana kare eklemek için çizgiye çift tıklayın"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Double-click: add a point"
 msgstr "Çift tık: nokta ekle"
@@ -4048,6 +4068,18 @@ msgstr "Taslak (¼)"
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag a clip past the last track: a new track; a video above the first one: the same"
 msgstr "Bir klibi son parçanın altına sürükleyin: yeni parça; bir videoyu ilk parçanın üstüne: aynı"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid ""
+"Drag a keyframe or a handle; Shift: along one direction only; Alt: this handle alone, or new handles pulled out of a keyframe\n"
+"Drag the line: both keyframes around it\n"
+"Double-click: a keyframe that does not change the line; on a keyframe: its usual value\n"
+"Wheel: zoom (Shift: scroll, Ctrl: zoom in height)"
+msgstr ""
+"Bir ana kareyi veya tutamacı sürükleyin; Shift: tek yönde; Alt: yalnızca bu tutamaç veya ana kareden çekilen yeni tutamaçlar\n"
+"Çizgiyi sürükleyin: iki yanındaki ana kareler\n"
+"Çift tıklama: çizgiyi değiştirmeyen bir ana kare; ana kare üzerinde: alışılmış değeri\n"
+"Tekerlek: yakınlaştırma (Shift: kaydırma, Ctrl: yükseklikte yakınlaştırma)"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag a rectangle to select events across tracks; right-click while dragging: rectangle, time range on all tracks, or whole tracks · Ctrl adds · drag a selected event to move the selection."
@@ -6065,6 +6097,10 @@ msgstr "Düzenlemeye devam et"
 msgid "Go on without them"
 msgstr "Onlarsız devam et"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Go through without a corner"
+msgstr "Köşesiz geç"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Go to"
 msgstr "Konuma git"
@@ -6093,6 +6129,10 @@ msgstr "Konuma git…"
 msgid "God rays"
 msgstr "Alacakaranlık ışınları"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Goes a little too far, then comes back"
+msgstr "Biraz fazla ileri gider, sonra geri gelir"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Goes back a little on each beat, then forward again"
 msgstr "Her vuruşta biraz geri gider, sonra yeniden ilerler"
@@ -6116,6 +6156,10 @@ msgstr "Hedef: {target}"
 #: crates/rveg-video/src/title.rs
 msgid "Goes out"
 msgstr "Çıkış"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Goes through the selected keyframes without a corner; none selected: through all of them"
+msgstr "Seçili ana karelerden köşesiz geçer; seçim yoksa hepsinden"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Goes to"
@@ -6935,6 +6979,10 @@ msgstr "Yarım ton olarak: {values}"
 msgid "In stops, on real light (before rendering)"
 msgstr "Stop cinsinden, gerçek ışık üzerinde (render öncesi)"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "In the Curves panel, with handles"
+msgstr "Eğriler panelinde, tutamaçlarla"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "In the folder"
 msgstr "Klasörde"
@@ -7243,7 +7291,7 @@ msgstr "Klipleri artık bu sesleri çalar, kaydın başka hiçbir sesini çalmaz
 msgid "Its cuts, speed, effects and transitions stay"
 msgstr "Kesimleri, hızı, efektleri ve geçişleri kalır"
 
-#: crates/rustyveg-app/src/fx_keys.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
 msgstr "Ana kareleri kalkar; imleçteki değerini korur"
 
@@ -7306,6 +7354,10 @@ msgstr "Parçaları kalır: ana çıkışa giderler"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "Saydamlığı: görüntü olan yerler"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Its value: drag, or click to type it"
+msgstr "Değeri: sürükleyin veya yazmak için tıklayın"
 
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
@@ -7495,7 +7547,7 @@ msgstr "İmleçte ana kare"
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr "İmleçte ana kare (bu ayarı canlandır)"
 
-#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Keyframe {time}"
 msgstr "Ana kare {time}"
 
@@ -7507,7 +7559,7 @@ msgstr "Ana kare {time} — taşımak için sürükleyin, gitmek için tıklayı
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
 msgstr "Ana kare {time} — taşımak için sürükleyin, eğri için sağ tıklayın"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/fx_keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Keyframes"
 msgstr "Ana kareler"
 
@@ -7708,6 +7760,10 @@ msgstr "Bırakılan"
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Leave it as it is"
 msgstr "Olduğu gibi bırak"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Leave it in sight behind the others"
+msgstr "Diğerlerinin arkasında görünür bırak"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Leave keyboard trimming (also Esc)"
@@ -9571,6 +9627,10 @@ msgstr "Hiçbir şey işlenmez: hemen biter, burada kalanlar en sonda söylenir.
 msgid "Nothing is selected."
 msgstr "Hiçbir şey seçili değil."
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Nothing moves here yet: the key button of a setting of its effects animates it."
+msgstr "Burada henüz bir şey hareket etmiyor: efektlerindeki bir ayarın baklava düğmesi onu canlandırır."
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Nothing stands out in these recordings: choose the clips yourself"
 msgstr "Bu kayıtlarda öne çıkan bir şey yok: klipleri kendiniz seçin"
@@ -9873,6 +9933,10 @@ msgstr "İşlemcide"
 msgid "On the processor when the card cannot"
 msgstr "Kart yapamadığında işlemcide"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "On the same setting, of this clip or of another one"
+msgstr "Aynı ayarda, bu klipte veya başka bir klipte"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "On the timeline, at the project's cursor, which then goes to its end"
 msgstr "Zaman çizelgesinde, projenin imlecine; imleç sonra bunun sonuna gider"
@@ -10067,7 +10131,7 @@ msgstr "Yalnızca ortak kısımları"
 msgid "Only when I ask"
 msgstr "Yalnızca istediğimde"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
 msgstr "Opaklık"
 
@@ -10239,7 +10303,7 @@ msgstr "Seçenekler"
 msgid "Or double-click the clip"
 msgstr "Ya da klibe çift tıklayın"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Or press Delete"
 msgstr "Ya da Delete tuşuna basın"
 
@@ -10395,7 +10459,7 @@ msgstr "Örtüşme"
 msgid "Overlay"
 msgstr "Kaplama"
 
-#: crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rveg-video/src/animate.rs
 msgid "Overshoot"
 msgstr "Aşma"
 
@@ -10419,11 +10483,11 @@ msgstr "Sayfa çevirme"
 msgid "Palette"
 msgstr "Palet"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
 msgid "Pan"
 msgstr "Pan"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "Pan envelope"
 msgstr "Pan zarfı"
 
@@ -10455,7 +10519,7 @@ msgstr "Video sesinin pan ayarı gösteriliyor (parça {tracks})  ·  turuncu ç
 msgid "Pan right"
 msgstr "Sağa"
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "Pan/Crop"
 
@@ -10585,11 +10649,11 @@ msgstr "Pan/Crop'u yapıştır"
 msgid "Paste the frame"
 msgstr "Çerçeveyi yapıştır"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Paste the keyframes copied (Ctrl+V)"
 msgstr "Kopyalanan ana kareleri yapıştır (Ctrl+V)"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Paste the keyframes here"
 msgstr "Ana kareleri buraya yapıştır"
 
@@ -11272,6 +11336,10 @@ msgstr "Yukarı itme"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Pushes the edge outward, or inward (fraction of the frame height)"
 msgstr "Kenarı dışarı veya içeri iter (kare yüksekliğinin oranı)"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Put an effect on the clip: its settings are here."
+msgstr "Klibe bir efekt koyun: ayarları burada olur."
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Put each take on its own track"
@@ -12497,6 +12565,10 @@ msgstr "Hayalet dizisi"
 msgid "Rows"
 msgstr "Satırlar"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Run-up"
+msgstr "Hız alma"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Rushes in, then settles: to come out of a cut"
 msgstr "Hızla girer, sonra durulur: bir kesmeden çıkmak için"
@@ -12841,6 +12913,10 @@ msgstr "Tohum"
 msgid "Segments"
 msgstr "Dilimler"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Select a clip: its speed, its frame, its opacity, its volume and the settings of its effects show here as lines, with handles that say how they speed up and slow down."
+msgstr "Bir klip seçin: hızı, karesi, opaklığı, ses düzeyi ve efektlerinin ayarları burada eğri olarak görünür; tutamaçlar nasıl hızlanıp yavaşladıklarını belirler."
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select a track (or one of its events) to remove its envelope"
 msgstr "Zarfını kaldırmak için bir parça (veya kliplerinden birini) seçin"
@@ -12857,7 +12933,7 @@ msgstr "Bir video klibi seçin veya imleci birinin üzerine getirin"
 msgid "Select all"
 msgstr "Tümünü seç"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Select all keyframes"
 msgstr "Tüm ana kareleri seç"
 
@@ -13141,6 +13217,10 @@ msgstr "Şekil çizildi: ayarlamak için noktalarını sürükleyin, nokta eklem
 msgid "Shape iris"
 msgstr "Şekilli iris"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Shape it by hand…"
+msgstr "Elle biçimlendir…"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Shapes the tone in six bands: low cut, lows, two mids, highs, high cut."
 msgstr "Tınıyı altı bantta şekillendirir: alt kesme, baslar, iki orta, tizler, üst kesme."
@@ -13284,6 +13364,10 @@ msgstr "Arka yüzü göster"
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "Show the folder of the recordings"
 msgstr "Kayıtların klasörünü göster"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Show them in the Curves panel, with handles that say how they speed up and slow down"
+msgstr "Eğriler panelinde göster; tutamaçlar nasıl hızlanıp yavaşladıklarını belirler"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Show what it removes"
@@ -13897,7 +13981,7 @@ msgstr "Konuşma"
 msgid "Speech bubble"
 msgstr "Konuşma balonu"
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Speed"
 msgstr "Hız"
 
@@ -14175,6 +14259,10 @@ msgstr "Dik eğim (24 dB/oktav)"
 msgid "Stencil"
 msgstr "Şablon"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Steps back a little before it goes"
+msgstr "Gitmeden önce biraz geri çekilir"
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Stereo"
 msgstr "Stereo"
@@ -14223,7 +14311,7 @@ msgstr "Durdur (başlangıç noktasına dön)"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "Durdur ve oynatmanın başladığı yere dön (Esc)"
 
-#: crates/rustyveg-app/src/fx_keys.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Stop animating this setting"
 msgstr "Bu ayarı canlandırmayı bırak"
 
@@ -14326,6 +14414,10 @@ msgstr "Kontur"
 #: crates/rveg-video/src/flare.rs
 msgid "Stroke length"
 msgstr "Çizgi uzunluğu"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Strong"
+msgstr "Güçlü"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Strong clarity"
@@ -16731,7 +16823,7 @@ msgstr "Hız"
 msgid "Velocity and Pan/Crop points follow the clip's edges"
 msgstr "Hız ve Pan/Crop noktaları klibin kenarlarını izler"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "Velocity curve"
 msgstr "Hız eğrisi"
 
@@ -16803,6 +16895,10 @@ msgstr "Dikey sürüm…"
 msgid "Vertically"
 msgstr "Dikey"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Very gentle at both ends, very fast in between"
+msgstr "İki uçta çok yumuşak, arada çok hızlı"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Very heavy at this length: draw a render region of a few seconds."
 msgstr "Bu sürede çok ağır: birkaç saniyelik bir render bölgesi çizin."
@@ -16835,7 +16931,7 @@ msgstr "Video dosyaları"
 msgid "Video generator"
 msgstr "Video üreteci"
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video output"
 msgstr "Video çıkışı"
 
@@ -16963,7 +17059,7 @@ msgstr "İnsan sesi, müzik ve efekt sesleri"
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr "Sesler, söylediğin yere kendiliğinden yerleşir. Bazı kablosuz mikrofonlar ve sesi değiştiren bazı programlar haber vermeden gecikir: seninki hep geç geliyorsa ne kadar olduğunu buraya yaz"
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "Ses düzeyi"
 
@@ -16975,7 +17071,7 @@ msgstr "Ses düzeyi (dB)"
 msgid "Volume back to 0 dB"
 msgstr "Ses düzeyini 0 dB'ye döndür"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume envelope"
 msgstr "Ses düzeyi zarfı"
 
@@ -17589,7 +17685,7 @@ msgstr "Zoom bulanıklığı"
 msgid "Zoom hits"
 msgstr "Yakınlaşma vuruşları"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom in"
 msgstr "Yakınlaştır"
 
@@ -17601,7 +17697,7 @@ msgstr "Kare başına bir küçük resme kadar yakınlaştır"
 msgid "Zoom on a detail"
 msgstr "Bir ayrıntıya yakınlaş"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom out"
 msgstr "Uzaklaştır"
 
@@ -17701,7 +17797,7 @@ msgstr "{file} kaydedilemiyor: {error}"
 msgid "cannot write in {folder}: {error}"
 msgstr "{folder} klasörüne yazılamıyor: {error}"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "center"
 msgstr "orta"
 
@@ -19097,7 +19193,7 @@ msgid_plural "{n} keyframes pasted, at the same times from the start of the clip
 msgstr[0] "{n} ana kare yapıştırıldı, klibin başından itibaren aynı anda"
 msgstr[1] "{n} ana kare yapıştırıldı, klibin başından itibaren aynı anlarda"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "{n} keyframe selected"
 msgid_plural "{n} keyframes selected"
 msgstr[0] "{n} ana kare seçili"
@@ -19523,7 +19619,7 @@ msgstr "{track} (kapalı)"
 msgid "{trouble}: what was said until then is kept"
 msgstr "{trouble}: o ana kadar söylenenler saklandı"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "%{value}"
 
@@ -19531,11 +19627,11 @@ msgstr "%{value}"
 msgid "{value}% (invisible)"
 msgstr "%{value} (görünmez)"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}% left"
 msgstr "%{value} sol"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}% right"
 msgstr "%{value} sağ"
 
@@ -20386,7 +20482,7 @@ msgctxt "tracking"
 msgid "Follows"
 msgstr "İzler"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"

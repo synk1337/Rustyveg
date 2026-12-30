@@ -90,7 +90,7 @@ fn in_place_of(fx: &PluginRef, by: &'static Found) -> (PluginRef, usize) {
         (ParamValue::Float(env), ParamKind::Float { min, max, .. }) => {
             let (a, b) = from(*min, *max)?;
             let mut env = env.clone();
-            env.each_value(|v| *v = (min + (max - min) * (*v - a) / (b - a)).clamp(*min, *max));
+            env.each_scaled(f64::from((max - min) / (b - a)), |v| *v = (min + (max - min) * (*v - a) / (b - a)).clamp(*min, *max));
             Some(ParamValue::Float(env))
         }
         // Places in a list, that change.

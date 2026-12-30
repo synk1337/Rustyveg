@@ -1029,7 +1029,7 @@ const TITLE_LEAST: f32 = 0.72;
 fn fit_title(fx: &mut PluginRef, old: (u32, u32), new: (u32, u32)) {
     fn scaled(fx: &mut PluginRef, k: f32) {
         if let Some(ParamValue::Float(size)) = fx.params.get_mut("size") {
-            size.each_value(|v| *v = (*v * k).clamp(1.0, 60.0));
+            size.each_scaled(k.into(), |v| *v = (*v * k).clamp(1.0, 60.0));
         }
     }
     let specs = title::Title::INFO.params;

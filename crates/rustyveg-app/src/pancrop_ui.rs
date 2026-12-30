@@ -34,6 +34,7 @@ use eframe::egui::{self, Color32, PointerButton, Pos2, Rect, Sense, Stroke, Vec2
 use crate::app::{FxTarget, State};
 use crate::close_view::{CloseView, Stage};
 use crate::crosses::Request;
+use crate::curves::{What, Which};
 use crate::{grip, icons, theme};
 use crate::keys_clip::{self, Place};
 use crate::keys_view::{Keys, KeysView, Lane, Press, Steps, Timed};
@@ -84,6 +85,8 @@ struct Change {
     /// The keyframes to copy, and where to paste those copied.
     copy: Option<Vec<Time>>,
     paste: Option<Place>,
+    /// Shows them in the Curves panel.
+    curves: bool,
 }
 
 /// The picture read: of what and at which frame, how wide.
@@ -344,6 +347,7 @@ impl PanCropEditor {
                 // Without a keyframe, the frame of the whole clip.
                 Some(Press::Copy) => ch.copy = Some(if on.is_empty() { pc.frame.keys().iter().map(|k| k.time).collect() } else { on }),
                 Some(Press::Paste) => ch.paste = Some(Place::Panel),
+                Some(Press::Curves) => ch.curves = true,
                 _ => {}
             }
             if press == Some(Press::Delete) {
@@ -387,6 +391,9 @@ impl PanCropEditor {
         }
         if let Some(place) = ch.paste {
             self.paste(st, place);
+        }
+        if ch.curves {
+            crate::curves_ui::open(st, Which { of: FxTarget::Event(id), what: What::Frame });
         }
     }
 
@@ -832,6 +839,9 @@ impl PanCropEditor {
         if let Some(t) = out.paste {
             ch.paste = Some(Place::At(t));
         }
+        if out.curves.is_some() {
+            ch.curves = true;
+        }
     }
 }
 
@@ -854,7 +864,7 @@ fn position_id() -> egui::Id {
 
 /// The only lane of the keyframes: the frame.
 fn position(pc: &mut PanCrop) -> Vec<Lane<'_>> {
-    vec![Lane { id: position_id(), name: tr!("Position").to_owned(), group: String::new(), level: None, steps: Steps::default(), keys: Box::new(pc) }]
+    vec![Lane { id: position_id(), what: What::Frame, name: tr!("Position").to_owned(), group: String::new(), level: None, steps: Steps::default(), keys: Box::new(pc) }]
 }
 
 /// The options of the picture, whatever the frame does: its bars, its flips, how the frame moves.

@@ -216,6 +216,8 @@ pub struct State {
     /// last laid out (one or two rows).
     pub fx_keys: crate::keys_view::KeysView<Vec<rveg_core::PluginRef>>,
     pub fx_keys_row: f32,
+    /// The Curves panel ([`crate::curves_ui`]).
+    pub curves: crate::curves_ui::Curves,
     /// Analysis of a clip's camera, for its stabilization.
     pub stabilizing: crate::stabilize_ui::Stabilizing,
     /// The beat of the music, and the speed ramps.
@@ -356,6 +358,7 @@ impl State {
             fx_mask: None,
             fx_keys: Default::default(),
             fx_keys_row: 0.0,
+            curves: Default::default(),
             mask_style: None,
             stabilizing: Default::default(),
             rhythm: Default::default(),
@@ -1210,6 +1213,22 @@ impl App {
                 // its least to its most and back), all keyframes selected; fxzoom:F, zoomed in.
                 "pckeys" => self.pancrop.keys.capture.0 = true,
                 "fxpick" => self.st.fx_keys.capture.0 = true,
+                // A setting of the clip selected, in the Curves panel; "+": its keyframes selected.
+                "curves" => {
+                    if let Some(id) = self.st.selection.first() {
+                        use crate::curves::{What, Which};
+                        let (name, all) = v.strip_suffix('+').map_or((v, false), |n| (n, true));
+                        let of = if edit::video_event(&self.st.doc.project, *id).is_some() { FxTarget::Event(*id) } else { FxTarget::AudioEvent(*id) };
+                        let what = match name {
+                            "speed" => What::Speed,
+                            "frame" => What::Frame,
+                            "opacity" => What::Opacity,
+                            "volume" => What::Volume,
+                            name => What::Setting { fx: 0, name: name.to_owned() },
+                        };
+                        crate::curves_ui::automate(&mut self.st, Which { of, what }, all);
+                    }
+                }
                 "fxzoom" => self.st.fx_keys.capture.1 = v.parse().unwrap_or(1.0),
                 "fxkeys" => {
                     let sel = self.st.selection.clone();
@@ -2203,10 +2222,11 @@ impl App {
         }
         self.st.settle_bus();
         // Transitions or markers chosen, or keyframes in a panel: Delete acts on one or the other.
-        let keys = self.pancrop.any_key_selected() || self.st.fx_keys.any_selected();
+        let keys = self.pancrop.any_key_selected() || self.st.fx_keys.any_selected() || self.st.curves.any_selected();
         if self.st.settle_transitions(keys) | self.st.settle_markers(keys) {
             self.pancrop.select_no_key();
             self.st.fx_keys.select_none();
+            self.st.curves.select_none();
         }
         let p = &self.st.doc.project;
         if self.st.pancrop.is_some_and(|id| edit::video_event(p, id).is_none()) {
@@ -3526,6 +3546,7 @@ impl Panels<'_> {
             Tab::Templates => crate::templates_ui::show(ui, st),
             Tab::Flare => crate::flare_ui::show(ui, st),
             Tab::Markers => crate::markers_ui::show(ui, st),
+            Tab::Curves => crate::curves_ui::show(ui, st),
         }
     }
 }

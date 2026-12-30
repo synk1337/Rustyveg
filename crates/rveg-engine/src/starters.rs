@@ -194,7 +194,7 @@ impl Builder {
         if let Some(look) = looks::LOOKS.iter().find(|l| l.name == name) {
             looks::apply(&mut g, look);
         }
-        g.layers.iter_mut().for_each(|l| l.opacity.each_value(|v| *v *= strength));
+        g.layers.iter_mut().for_each(|l| l.opacity.each_scaled(strength.into(), |v| *v *= strength));
         self.p.video_tracks[CLIPS].grade = Some(g);
     }
 

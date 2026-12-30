@@ -503,10 +503,10 @@ impl App {
             Cmd::RegionClear => self.st.region = None,
 
             // ---- Edit -----------------------------------------------------------------------
-            // The keyframes selected in the Pan/Crop or the Effects panel come first: they are let go
+            // The keyframes selected in the Curves, the Pan/Crop or the Effects panel come first: they are let go
             // by a click anywhere else.
             Cmd::Cut if self.copy_keys(ctx) => {
-                let _ = self.pancrop.delete_selected_keys(&mut self.st) || crate::fx_keys::delete_selected(&mut self.st);
+                let _ = self.delete_keys();
             }
             Cmd::Copy if self.copy_keys(ctx) => {}
             Cmd::Cut if !self.st.transitions.ids.is_empty() => {
@@ -532,7 +532,13 @@ impl App {
             Cmd::Paste | Cmd::PasteInsert if self.st.transitions.paste => crate::transition_ui::paste(&mut self.st),
             Cmd::Paste | Cmd::PasteInsert if self.st.keys_clip.paste => {
                 let place = crate::keys_clip::Place::Usual;
-                if self.st.keys_clip.holds(true) { self.pancrop.paste(&mut self.st, place) } else { crate::fx_keys::paste(&mut self.st, place) }
+                if self.st.keys_clip.holds_line() {
+                    crate::curves_ui::paste(&mut self.st, place);
+                } else if self.st.keys_clip.holds(true) {
+                    self.pancrop.paste(&mut self.st, place);
+                } else {
+                    crate::fx_keys::paste(&mut self.st, place);
+                }
             }
             Cmd::Paste => self.paste(false),
             Cmd::PasteInsert => self.paste(true),
@@ -551,12 +557,12 @@ impl App {
             Cmd::Delete if !self.st.markers.chosen.is_empty() => crate::markers_ui::remove(&mut self.st),
             // Envelope tool: the events stay locked, the selected points go.
             Cmd::Delete if self.st.tool == Tool::Envelope => self.timeline.delete_env_points(&mut self.st),
-            // The keyframes selected in the Pan/Crop or the Effects panel, if they show some; else
+            // The keyframes selected in the Curves, the Pan/Crop or the Effects panel, if they show some; else
             // the clips.
             // The points chosen on a free shape of the preview.
             Cmd::Delete if self.st.masks.points.delete_key(ctx) => {}
             Cmd::Delete => {
-                if self.pancrop.delete_selected_keys(&mut self.st) || crate::fx_keys::delete_selected(&mut self.st) {
+                if self.delete_keys() {
                     return;
                 }
                 // The transitions picked on the timeline: cuts again.
@@ -1157,9 +1163,14 @@ impl App {
         true
     }
 
+    /// Deletes the keyframes selected in a panel. `false`: there are none.
+    fn delete_keys(&mut self) -> bool {
+        crate::curves_ui::delete_selected(&mut self.st) || self.pancrop.delete_selected_keys(&mut self.st) || crate::fx_keys::delete_selected(&mut self.st)
+    }
+
     /// Copies the keyframes selected in a panel. `false`: there are none.
     fn copy_keys(&mut self, ctx: &egui::Context) -> bool {
-        self.pancrop.copy_selected_keys(&mut self.st, ctx) || crate::fx_keys::copy_selected(&mut self.st, ctx)
+        crate::curves_ui::copy_selected(&mut self.st, ctx) || self.pancrop.copy_selected_keys(&mut self.st, ctx) || crate::fx_keys::copy_selected(&mut self.st, ctx)
     }
 
     /// Copies the first of the transitions picked.

@@ -19,9 +19,10 @@
 //! line of numbers has done two thirds of the way for the eye when it is half way. The curves are
 //! therefore those of the line drawn on the clip ([`Keyframe::even`], [`speed_height`]): even up to
 //! 100 %, then tighter and tighter. Above 100 %, the integral is that of an exponential, by Gauss's
-//! rule, exact to a billionth.
+//! rule, exact to a billionth. So is that of a curve drawn by hand ([`Curve::Free`]), taken along the
+//! curve and not along the time. A speed never goes past those of its two points.
 
-use crate::{Curve, Envelope, Keyframe, Time};
+use crate::{Curve, Envelope, Handles, Keyframe, Time};
 
 /// Minimum speed (−100 %, reverse playback).
 pub const MIN_VELOCITY: f64 = -1.0;
@@ -47,21 +48,23 @@ pub fn speed_at_height(h: f64) -> f64 {
 /// The curve `env` is not the one its points say, seen or drawn: a project made before, or another
 /// program's, that goes above 100 %.
 pub fn looks_uneven(env: &Envelope<f64>) -> bool {
-    env.keys().windows(2).any(|k| !k[0].even && k[0].curve != Curve::Hold && k[0].value != k[1].value && k[0].value.max(k[1].value) > 1.0)
+    env.keys().windows(2).any(|k| !k[0].even && !matches!(k[0].curve, Curve::Hold | Curve::Free(_)) && k[0].value != k[1].value && k[0].value.max(k[1].value) > 1.0)
 }
 
-/// The same speeds with plain curves only, for what knows no other: where they are even, straight lines
-/// short enough.
+/// The same speeds with plain curves only, for what knows no other: where they are even or drawn by hand,
+/// straight lines short enough.
 pub fn in_plain_curves(env: &Envelope<f64>) -> Envelope<f64> {
     const PARTS: i64 = 128;
     let keys = env.keys();
     let mut out = Vec::new();
     for (i, k) in keys.iter().enumerate() {
-        let next = keys.get(i + 1).filter(|n| k.even && k.curve != Curve::Hold && k.value != n.value && k.value.max(n.value) > 1.0);
+        let next = keys.get(i + 1).filter(|n| k.value != n.value && (matches!(k.curve, Curve::Free(_)) || k.even && k.curve != Curve::Hold && k.value.max(n.value) > 1.0));
         out.push(Keyframe { even: false, curve: if next.is_some() { Curve::Linear } else { k.curve }, ..k.clone() });
         let Some(next) = next else { continue };
         let span = next.time - k.time;
-        out.extend((1..PARTS).map(|n| k.time + Time(span.0 * n / PARTS)).filter(|t| *t > k.time).map(|t| Keyframe::new(t, env.value_at(t), Curve::Linear)));
+        // Along a curve drawn by hand: closer together where it is steep.
+        let at = |n: i64| if let Curve::Free(h) = k.curve { span.scale(h.time(n as f64 / PARTS as f64)) } else { Time(span.0 * n / PARTS) };
+        out.extend((1..PARTS).map(|n| k.time + at(n)).filter(|t| *t > k.time && *t < next.time).map(|t| Keyframe::new(t, env.value_at(t), Curve::Linear)));
     }
     Envelope::from_keys(out)
 }
@@ -172,6 +175,9 @@ fn segment_integral(a: &Keyframe<f64>, b: &Keyframe<f64>, t: Time) -> f64 {
     if a.curve == Curve::Hold {
         return a.value * h;
     }
+    if let Curve::Free(handles) = a.curve {
+        return span * free_integral(a.value, b.value, handles, h / span);
+    }
     if a.even && a.value != b.value && a.value.max(b.value) > 1.0 {
         return span * even_integral(a, b.value, h / span);
     }
@@ -187,6 +193,18 @@ fn even_integral(a: &Keyframe<f64>, to: f64, x: f64) -> f64 {
     // On either side of 100 %, two smooth functions.
     let bend = if (low < 0.5) != (high < 0.5) { a.curve.reaches((0.5 - low) / (high - low)) } else { 0.0 };
     [(0.0, bend.min(x)), (bend.min(x), x)].into_iter().filter(|(p, q)| q > p).map(|(p, q)| gauss(speed, p, q)).sum()
+}
+
+/// ∫ from 0 to `x` (a part of the segment) of the speed that goes from `from` to `to` as its `handles`
+/// say: always the curve drawn, whether the points are [`even`](Keyframe::even) or not.
+fn free_integral(from: f64, to: f64, handles: Handles, x: f64) -> f64 {
+    let (low, high) = (speed_height(from), speed_height(to));
+    let handles = handles.within(low, high);
+    let end = handles.when(x);
+    // Up to 100 %, a polynomial of degree 5.
+    let speed = |s: f64| speed_at_height(handles.height(low, high, s)) * handles.pace(s);
+    let bend = if (low < 0.5) != (high < 0.5) { handles.reached(low, high, 0.5) } else { 0.0 };
+    [(0.0, bend.min(end)), (bend.min(end), end)].into_iter().filter(|(p, q)| q > p).map(|(p, q)| gauss(speed, p, q)).sum()
 }
 
 /// ∫ of `f` from `p` to `q`, by Gauss's rule with ten points.
@@ -212,6 +230,12 @@ mod tests {
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-9
+    }
+
+    /// The ready-made curves, and some drawn by hand; the last one asks for more than its points have.
+    fn curves() -> impl Iterator<Item = Curve> {
+        let drawn = [([0.8, 0.0], [0.2, 0.0]), ([0.0, 0.1], [0.3, 0.0]), ([0.1, -0.06], [0.9, 0.1]), ([0.3, -0.5], [0.5, 0.5])];
+        Curve::ALL.into_iter().chain(drawn.map(|(a, b)| Curve::Free(Handles::new(a, b))))
     }
 
     #[test]
@@ -247,7 +271,7 @@ mod tests {
 
     #[test]
     fn every_curve_matches_numeric_integration() {
-        for curve in Curve::ALL {
+        for curve in curves() {
             let env = Envelope::from_keys([
                 Keyframe::at(0.0, 1.0, curve),
                 Keyframe::at(0.7, 0.2, curve),
@@ -274,12 +298,13 @@ mod tests {
         for v in [-1.0, -0.3, 0.0, 0.8, 1.0, 1.7, 4.0, 10.0] {
             assert!(close(speed_at_height(speed_height(v)), v), "{v}");
         }
-        for curve in Curve::ALL {
+        for curve in curves() {
             for (a, b) in [(0.5, 4.0), (4.0, 0.25), (1.0, 8.0), (-1.0, 10.0), (2.0, 6.0), (0.2, 1.0)] {
                 let env = Envelope::ramp(s(0.0), a, s(1.0), b, curve).even();
                 for i in 1..20 {
                     let x = i as f64 / 20.0;
-                    let drawn = speed_height(a) + (speed_height(b) - speed_height(a)) * curve.shape(x);
+                    let (low, high) = (speed_height(a), speed_height(b));
+                    let drawn = if let Curve::Free(h) = curve { h.within(low, high).at(low, high, x) } else { low + (high - low) * curve.shape(x) };
                     assert!((speed_height(env.value_at(s(x))) - drawn).abs() < 1e-9, "{curve:?} {a} {b} at {x}");
                 }
                 assert_eq!((env.value_at(s(0.0)), env.value_at(s(1.0))), (a, b));
@@ -297,7 +322,7 @@ mod tests {
 
     #[test]
     fn the_place_in_the_media_of_an_even_speed_is_exact() {
-        for curve in Curve::ALL {
+        for curve in curves() {
             let env = Envelope::from_keys([Keyframe::at(0.0, 1.0, curve), Keyframe::at(0.7, 0.2, curve), Keyframe::at(1.3, 4.0, curve), Keyframe::at(1.5, 10.0, curve), Keyframe::at(2.0, -1.0, Curve::Linear)]).even();
             let map = VelocityMap::new(env.clone());
             // Simpson's rule on short steps, between the points.

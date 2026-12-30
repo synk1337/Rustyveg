@@ -5,7 +5,11 @@
 //! audio fades: deviation < 1e-4; video fades and velocity envelope match, see
 //! ARCHITECTURE.md § 7): fast and slow are parabolas, smooth and sharp are cubics.
 //! A degree ≤ 3 makes the velocity integral exact (Simpson's rule).
+//!
+//! The seventh one is drawn by hand, with a handle at each end ([`Handles`]). The six others are such
+//! curves too, exactly ([`Curve::handles`]): taking one of their handles starts from what is there.
 
+use crate::Handles;
 use crate::i18n::{n_, tr};
 
 /// Interpolation type of a segment, carried by the **start** point of the segment.
@@ -25,9 +29,12 @@ pub enum Curve {
     Sharp,
     /// Hold: keeps the value until the next point ("Hold").
     Hold,
+    /// Drawn by hand.
+    Free(Handles),
 }
 
 impl Curve {
+    /// The ready-made ones.
     pub const ALL: [Curve; 6] = [
         Curve::Linear,
         Curve::Fast,
@@ -53,10 +60,12 @@ impl Curve {
                     0.0
                 }
             }
+            Curve::Free(h) => h.at(0.0, 1.0, x),
         }
     }
 
-    /// Where the shaped progress reaches `y`: the inverse of [`Curve::shape`] (`Hold` jumps at the end).
+    /// Where the shaped progress reaches `y`: the inverse of [`Curve::shape`] (`Hold` jumps at the end; one
+    /// drawn by hand is taken [`within`](Curve::within) its values).
     pub fn reaches(self, y: f64) -> f64 {
         let y = y.clamp(0.0, 1.0);
         match self {
@@ -66,6 +75,58 @@ impl Curve {
             Curve::Smooth => 0.5 - ((1.0 - 2.0 * y).asin() / 3.0).sin(),
             Curve::Sharp => 0.5 + ((y - 0.5) / 4.0).cbrt(),
             Curve::Hold => 1.0,
+            Curve::Free(h) => {
+                let h = h.within(0.0, 1.0);
+                h.time(h.reached(0.0, 1.0, y))
+            }
+        }
+    }
+
+    /// Its two handles between the heights `low` and `high` of its points; `None`: nothing to hold on to
+    /// ([`Curve::Hold`]).
+    pub fn handles(self, low: f64, high: f64) -> Option<Handles> {
+        // A curve that is a polynomial of the time has its handles at a third and two thirds of it, on its
+        // slopes at both ends.
+        let third = (high - low) / 3.0;
+        let thirds = |start: f64, end: f64| Some(Handles::new([1.0 / 3.0, start * third], [2.0 / 3.0, -end * third]));
+        match self {
+            Curve::Linear => thirds(1.0, 1.0),
+            Curve::Fast => thirds(2.0, 0.0),
+            Curve::Slow => thirds(0.0, 2.0),
+            Curve::Smooth => thirds(0.0, 0.0),
+            Curve::Sharp => thirds(3.0, 3.0),
+            Curve::Hold => None,
+            Curve::Free(h) => Some(h),
+        }
+    }
+
+    /// The same between the heights `low` and `high` of its points, never past them.
+    pub fn within(self, low: f64, high: f64) -> Curve {
+        if let Curve::Free(h) = self { Curve::Free(h.within(low, high)) } else { self }
+    }
+
+    /// The curves of both sides of a point put on this one, at the part `x` of its time: together, they
+    /// are the curve it was.
+    pub fn cut(self, x: f64, low: f64, high: f64) -> (Curve, Curve) {
+        match (self, self.handles(low, high)) {
+            (Curve::Linear | Curve::Hold, _) | (_, None) => (self, self),
+            (_, Some(h)) => {
+                let (a, b) = h.cut(x, low, high);
+                (Curve::Free(a), Curve::Free(b))
+            }
+        }
+    }
+
+    /// A number that is not the same for two curves, to tell whether something changed.
+    pub fn mark(self) -> u64 {
+        match self {
+            Curve::Linear => 0,
+            Curve::Fast => 1,
+            Curve::Slow => 2,
+            Curve::Smooth => 3,
+            Curve::Sharp => 4,
+            Curve::Hold => 5,
+            Curve::Free(h) => <[f32; 4]>::from(h).iter().fold(6, |m: u64, v| m.rotate_left(17).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ u64::from(v.to_bits())),
         }
     }
 
@@ -81,6 +142,7 @@ impl Curve {
         match self {
             Curve::Fast => Curve::Slow,
             Curve::Slow => Curve::Fast,
+            Curve::Free(h) => Curve::Free(h.reversed()),
             c => c,
         }
     }
@@ -94,6 +156,7 @@ impl Curve {
             Curve::Smooth => n_("Smooth"),
             Curve::Sharp => n_("Sharp"),
             Curve::Hold => n_("Hold"),
+            Curve::Free(_) => n_("Custom"),
         })
     }
 }
@@ -153,6 +216,50 @@ mod tests {
                 assert!((c.shape(x) - v).abs() < 1e-4, "{c:?} at {x}: {} instead of {v}", c.shape(x));
             }
         }
+    }
+
+    /// Drawn by hand: gentle, then too far and back.
+    fn back() -> Curve {
+        Curve::Free(Handles::new([0.5, 0.0], [0.4, 0.4]))
+    }
+
+    #[test]
+    fn the_handles_of_a_ready_made_curve_draw_it() {
+        for c in Curve::ALL.into_iter().filter(|c| *c != Curve::Hold) {
+            for (low, high) in [(0.0, 1.0), (3.0, -2.0), (1.0, 1.0)] {
+                let drawn = c.handles(low, high).unwrap();
+                for i in 0..=200 {
+                    let x = i as f64 / 200.0;
+                    assert!((drawn.at(low, high, x) - low - (high - low) * c.shape(x)).abs() < 1e-6, "{c:?} at {x}");
+                }
+            }
+        }
+        assert_eq!(Curve::Hold.handles(0.0, 1.0), None);
+    }
+
+    #[test]
+    fn a_curve_cut_by_a_point_stays_what_it_was() {
+        for c in Curve::ALL.into_iter().chain([back()]) {
+            let (a, b) = c.cut(0.3, 0.0, 1.0);
+            let y = c.shape(0.3);
+            let (Some(a), Some(b)) = (a.handles(0.0, y), b.handles(y, 1.0)) else { continue };
+            for i in 1..100 {
+                let u = i as f64 / 100.0;
+                assert!((a.at(0.0, y, u) - c.shape(0.3 * u)).abs() < 1e-5 && (b.at(y, 1.0, u) - c.shape(0.3 + 0.7 * u)).abs() < 1e-5, "{c:?}, {u} along");
+            }
+        }
+        assert_eq!([Curve::Linear, Curve::Hold].map(|c| c.cut(0.5, 0.0, 1.0)), [(Curve::Linear, Curve::Linear), (Curve::Hold, Curve::Hold)]);
+    }
+
+    #[test]
+    fn a_curve_drawn_by_hand_is_read_back_and_told_apart() {
+        let text = serde_json::to_string(&back()).unwrap();
+        assert_eq!(text, r#"{"free":[0.5,0.0,0.4,0.4]}"#);
+        assert_eq!(serde_json::from_str::<Curve>(&text).unwrap(), back());
+        assert_eq!(serde_json::to_string(&Curve::Smooth).unwrap(), r#""smooth""#, "the others are written as before");
+        let all: Vec<u64> = Curve::ALL.into_iter().chain([back(), back().reciprocal(), back().within(0.0, 1.0)]).map(Curve::mark).collect();
+        assert!((0..all.len()).all(|i| !all[..i].contains(&all[i])), "{all:?}");
+        assert!(back().shape(0.8) > 1.0 && back().within(0.0, 1.0).shape(0.8) <= 1.0);
     }
 
     #[test]

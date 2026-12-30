@@ -634,6 +634,31 @@ icons! {
         p.arc((12.0, 13.0), 7.6, -0.14, 0.64);
         p.line(&[(12.0, 3.6), (12.0, 11.6)]);
     }
+    /// How something speeds up and slows down between two keyframes.
+    CURVE = p => {
+        let at = |s: f32| {
+            let r = 1.0 - s;
+            (4.6 * r * r * r + 3.0 * r * r * s * 14.6 + 3.0 * r * s * s * 9.4 + 19.4 * s * s * s, 18.6 * r * r * (r + 3.0 * s) + 5.4 * s * s * (s + 3.0 * r))
+        };
+        let points: Vec<(f32, f32)> = (0..=14).map(|k| at(k as f32 / 14.0)).collect();
+        p.line(&points);
+        p.disc(4.6, 18.6, 2.5);
+        p.disc(19.4, 5.4, 2.5);
+    }
+    /// A keyframe with both its handles in line.
+    SMOOTH = p => {
+        p.line(&[(4.4, 15.4), (19.6, 8.6)]);
+        p.disc(4.4, 15.4, 2.2);
+        p.disc(19.6, 8.6, 2.2);
+        p.poly(&[(12.0, 7.2), (16.8, 12.0), (12.0, 16.8), (7.2, 12.0)]);
+    }
+    /// In sight.
+    EYE = p => {
+        let lid = |up: f32| (0..=10).map(|k| k as f32 / 10.0).map(move |u| (2.8 + 18.4 * u, 12.0 - up * 6.6 * (std::f32::consts::PI * u).sin().powf(0.85))).collect::<Vec<_>>();
+        p.line(&lid(1.0));
+        p.line(&lid(-1.0));
+        p.disc(12.0, 12.0, 2.9);
+    }
 }
 
 /// Units of the font for one unit of the grid.

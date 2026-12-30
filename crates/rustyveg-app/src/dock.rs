@@ -47,10 +47,11 @@ pub enum Tab {
     Templates,
     Flare,
     Markers,
+    Curves,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 18] = [Tab::Media, Tab::Text, Tab::Highlights, Tab::Templates, Tab::Sounds, Tab::Effects, Tab::Transitions, Tab::AudioFx, Tab::Mixer, Tab::Properties, Tab::Fx, Tab::Flare, Tab::PanCrop, Tab::Color, Tab::Scopes, Tab::Gallery, Tab::Markers, Tab::Project];
+    pub const ALL: [Tab; 19] = [Tab::Media, Tab::Text, Tab::Highlights, Tab::Templates, Tab::Sounds, Tab::Effects, Tab::Transitions, Tab::AudioFx, Tab::Mixer, Tab::Properties, Tab::Fx, Tab::Flare, Tab::PanCrop, Tab::Curves, Tab::Color, Tab::Scopes, Tab::Gallery, Tab::Markers, Tab::Project];
 
     pub fn title(self) -> &'static str {
         tr(match self {
@@ -72,6 +73,7 @@ impl Tab {
             Tab::Templates => n_("Templates"),
             Tab::Flare => n_("Open Flare"),
             Tab::Markers => n_("Markers"),
+            Tab::Curves => n_("Curves"),
         })
     }
 
@@ -96,6 +98,7 @@ impl Tab {
             Tab::Templates => "modeles",
             Tab::Flare => "open-flare",
             Tab::Markers => "marqueurs",
+            Tab::Curves => "courbes",
         }
     }
 
@@ -107,6 +110,7 @@ impl Tab {
     fn window_size(self) -> Vec2 {
         match self {
             Tab::PanCrop => vec2(900.0, 700.0),
+            Tab::Curves => vec2(860.0, 460.0),
             Tab::Flare => vec2(1180.0, 760.0),
             Tab::Project => vec2(470.0, 620.0),
             Tab::Fx => vec2(380.0, 520.0),
@@ -122,7 +126,7 @@ impl Tab {
 
     /// The panel manages its own space (otherwise: automatic vertical scrolling).
     fn fills(self) -> bool {
-        matches!(self, Tab::Media | Tab::Effects | Tab::Transitions | Tab::AudioFx | Tab::Sounds | Tab::Fx | Tab::PanCrop | Tab::Mixer | Tab::Scopes | Tab::Text | Tab::Highlights | Tab::Templates | Tab::Flare | Tab::Markers)
+        matches!(self, Tab::Media | Tab::Effects | Tab::Transitions | Tab::AudioFx | Tab::Sounds | Tab::Fx | Tab::PanCrop | Tab::Mixer | Tab::Scopes | Tab::Text | Tab::Highlights | Tab::Templates | Tab::Flare | Tab::Markers | Tab::Curves)
     }
 
     /// It opens in a window of its own, large enough for all it has: the ready-made layouts leave it
@@ -180,24 +184,24 @@ impl Preset {
         use Tab::*;
         match self {
             Preset::Finishing => [
-                (0.21, &[(0.58, Media, &[Media, Text, Highlights, Templates, Sounds, Transitions, Effects, AudioFx]), (0.42, Properties, &[Properties, Fx, PanCrop, Markers, Project])]),
+                (0.21, &[(0.58, Media, &[Media, Text, Highlights, Templates, Sounds, Transitions, Effects, AudioFx]), (0.42, Properties, &[Properties, Fx, PanCrop, Curves, Markers, Project])]),
                 (0.30, &[(0.64, Color, &[Color, Mixer, Gallery]), (0.36, Scopes, &[Scopes])]),
             ],
             Preset::Sources => [
                 (0.21, &[(0.45, Media, &[Media, Text, Highlights, Templates, Sounds, Gallery]), (0.55, Transitions, &[Transitions, Effects, AudioFx])]),
-                (0.30, &[(0.62, Properties, &[Properties, Fx, PanCrop, Color, Markers, Project]), (0.38, Mixer, &[Mixer, Scopes])]),
+                (0.30, &[(0.62, Properties, &[Properties, Fx, PanCrop, Curves, Color, Markers, Project]), (0.38, Mixer, &[Mixer, Scopes])]),
             ],
             Preset::Vegas => [
-                (0.30, &[(0.5, Media, &[Media, Text, Highlights, Templates, Sounds, Transitions, Effects, AudioFx, Gallery]), (0.5, Properties, &[Properties, Fx, PanCrop, Color, Scopes, Markers, Project])]),
+                (0.30, &[(0.5, Media, &[Media, Text, Highlights, Templates, Sounds, Transitions, Effects, AudioFx, Gallery]), (0.5, Properties, &[Properties, Fx, PanCrop, Curves, Color, Scopes, Markers, Project])]),
                 (0.11, &[(1.0, Mixer, &[Mixer])]),
             ],
             Preset::Text => [
                 (0.30, &[(1.0, Text, &[Text, Media, Highlights, Templates, Sounds, Transitions, Effects, AudioFx, Gallery])]),
-                (0.22, &[(0.62, Properties, &[Properties, Fx, PanCrop, Color, Markers, Project]), (0.38, Mixer, &[Mixer, Scopes])]),
+                (0.22, &[(0.62, Properties, &[Properties, Fx, PanCrop, Curves, Color, Markers, Project]), (0.38, Mixer, &[Mixer, Scopes])]),
             ],
             Preset::OneSide => [
                 (0.0, &[]),
-                (0.34, &[(0.36, Media, &[Media, Text, Highlights, Templates, Sounds, Transitions, Effects, AudioFx, Gallery]), (0.40, Properties, &[Properties, Fx, PanCrop, Color, Markers, Project]), (0.24, Mixer, &[Mixer, Scopes])]),
+                (0.34, &[(0.36, Media, &[Media, Text, Highlights, Templates, Sounds, Transitions, Effects, AudioFx, Gallery]), (0.40, Properties, &[Properties, Fx, PanCrop, Curves, Color, Markers, Project]), (0.24, Mixer, &[Mixer, Scopes])]),
             ],
         }
     }
@@ -557,8 +561,8 @@ impl Dock {
         }
         let mut dock = Dock::empty();
         let mut seen: Vec<Tab> = Vec::new();
-        // Without a "connus" line: file from before the Color, Scopes, Sound effects, Transcript, Best moments, Templates and Markers tabs.
-        let mut known: Vec<Tab> = Tab::ALL.into_iter().filter(|t| !matches!(t, Tab::Color | Tab::Scopes | Tab::Sounds | Tab::Text | Tab::Highlights | Tab::Templates | Tab::Markers)).collect();
+        // Without a "connus" line: file from before the Color, Scopes, Sound effects, Transcript, Best moments, Templates, Markers and Curves tabs.
+        let mut known: Vec<Tab> = Tab::ALL.into_iter().filter(|t| !matches!(t, Tab::Color | Tab::Scopes | Tab::Sounds | Tab::Text | Tab::Highlights | Tab::Templates | Tab::Markers | Tab::Curves)).collect();
         for line in lines {
             let w: Vec<&str> = line.split_whitespace().collect();
             match w.as_slice() {
@@ -619,8 +623,8 @@ impl Dock {
             }
         }
         // The sound effects, then the templates, the best moments and the transcript: next to the project's media, wherever they are docked.
-        // The markers: next to the properties of what is chosen.
-        for (new, beside) in [(Tab::Sounds, Tab::Media), (Tab::Templates, Tab::Media), (Tab::Highlights, Tab::Media), (Tab::Text, Tab::Media), (Tab::Markers, Tab::Properties)] {
+        // The markers: next to the properties of what is chosen. The curves: next to Pan/Crop.
+        for (new, beside) in [(Tab::Sounds, Tab::Media), (Tab::Templates, Tab::Media), (Tab::Highlights, Tab::Media), (Tab::Text, Tab::Media), (Tab::Markers, Tab::Properties), (Tab::Curves, Tab::PanCrop)] {
             if known.contains(&new) || seen.contains(&new) {
                 continue;
             }
@@ -633,7 +637,7 @@ impl Dock {
                     }
                 }
                 None => {
-                    let column = if beside == Tab::Properties && !dock.right.is_empty() { &mut dock.right } else { &mut dock.left };
+                    let column = if beside != Tab::Media && !dock.right.is_empty() { &mut dock.right } else { &mut dock.left };
                     match column.first_mut() {
                         Some(g) => g.tabs.push(new),
                         None => column.push(Group::new(vec![new])),
@@ -1413,7 +1417,7 @@ mod tests {
         assert!(Tab::ALL.iter().all(|t| d.is_open(*t) != t.apart()) && d.windows.is_empty());
         // Media and effects on the left, clip settings then mixer on the right.
         assert_eq!(tabs(&d.left), vec![vec![Tab::Media, Tab::Text, Tab::Highlights, Tab::Templates, Tab::Sounds, Tab::Gallery], vec![Tab::Transitions, Tab::Effects, Tab::AudioFx]]);
-        assert_eq!(tabs(&d.right), vec![vec![Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Markers, Tab::Project], vec![Tab::Mixer, Tab::Scopes]]);
+        assert_eq!(tabs(&d.right), vec![vec![Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Curves, Tab::Color, Tab::Markers, Tab::Project], vec![Tab::Mixer, Tab::Scopes]]);
         // A layout read back keeps its widths: nothing to recompute.
         assert!(Dock::parse(&d.serialize()).expect("read back").widths.is_none());
     }
@@ -1425,9 +1429,9 @@ mod tests {
         assert_eq!(tabs(&d.left), vec![vec![Tab::Transitions], vec![Tab::Media, Tab::Text, Tab::Highlights, Tab::Templates, Tab::Sounds, Tab::Gallery]]);
         assert!(d.is_visible(Tab::Gallery), "the tab in front stays there");
         // The markers, beside the properties of what is chosen; there are none in this layout.
-        assert_eq!(tabs(&d.right), vec![vec![Tab::Mixer, Tab::Markers]]);
-        let d = Dock::parse("rustyveg-disposition 1\ngauche 1.0 medias\ndroite 1.0 mixeur\ndroite 1.0 proprietes *effets projet\nconnus medias mixeur proprietes effets projet couleur").expect("read");
-        assert_eq!(tabs(&d.right), vec![vec![Tab::Mixer], vec![Tab::Properties, Tab::Markers, Tab::Fx, Tab::Project]]);
+        assert_eq!(tabs(&d.right), vec![vec![Tab::Mixer, Tab::Markers, Tab::Curves]]);
+        let d = Dock::parse("rustyveg-disposition 1\ngauche 1.0 medias\ndroite 1.0 mixeur\ndroite 1.0 proprietes *effets pancrop projet\nconnus medias mixeur proprietes effets pancrop projet couleur").expect("read");
+        assert_eq!(tabs(&d.right), vec![vec![Tab::Mixer], vec![Tab::Properties, Tab::Markers, Tab::Fx, Tab::PanCrop, Tab::Curves, Tab::Project]]);
         assert!(d.is_visible(Tab::Fx));
         // Closed since then: it does not come back.
         let closed = format!("{old} bruitages");
@@ -1517,10 +1521,10 @@ mod tests {
         // A duplicate or unknown tab is ignored, not fatal.
         let odd = Dock::parse("rustyveg-disposition 1\ngauche 1 *medias inconnu medias\n").expect("read back");
         assert_eq!(tabs(&odd.left), vec![vec![Tab::Media, Tab::Text, Tab::Highlights, Tab::Templates, Tab::Sounds]]);
-        assert_eq!(tabs(&odd.right), vec![vec![Tab::Color, Tab::Markers]]);
+        assert_eq!(tabs(&odd.right), vec![vec![Tab::Color, Tab::Markers, Tab::Curves]]);
         // Layout from before the Color tab: it joins the first right-hand group.
         let old = Dock::parse("rustyveg-disposition 1\ndroite 1.000 *mixeur proprietes\n").expect("read back");
-        assert_eq!(tabs(&old.right), vec![vec![Tab::Mixer, Tab::Properties, Tab::Markers, Tab::Color]]);
+        assert_eq!(tabs(&old.right), vec![vec![Tab::Mixer, Tab::Properties, Tab::Markers, Tab::Color, Tab::Curves]]);
         assert_eq!(old.right[0].active, 0, "the active tab does not change");
         // Closed on purpose since: it stays closed.
         let mut closed = sample();
@@ -1570,7 +1574,7 @@ mod tests {
         d.show_tab(Tab::PanCrop);
         assert_eq!(d.windows[0].spot, spot);
         // Its neighbors are gone too: a group of its own, where theirs was.
-        for tab in [Tab::Properties, Tab::Fx, Tab::Color, Tab::Markers, Tab::Project] {
+        for tab in [Tab::Properties, Tab::Fx, Tab::Curves, Tab::Color, Tab::Markers, Tab::Project] {
             d.close(tab);
         }
         d.back(Tab::PanCrop);

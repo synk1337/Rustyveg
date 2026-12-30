@@ -52,7 +52,7 @@ impl Lerp for Motion {
     fn lerp(a: Motion, b: Motion, t: f64) -> Motion {
         let t = t as f32;
         let l = |x: f32, y: f32| x + (y - x) * t;
-        Motion { x: l(a.x, b.x), y: l(a.y, b.y), scale: l(a.scale, b.scale), angle: l(a.angle, b.angle) }
+        Motion { x: l(a.x, b.x), y: l(a.y, b.y), scale: size(a.scale, b.scale, t), angle: l(a.angle, b.angle) }
     }
 }
 
@@ -132,6 +132,12 @@ pub struct WindowShape {
     pub grow: f32,
 }
 
+/// From a size to another, `t` of the way: past them, it gets small, never less than nothing.
+fn size(a: f32, b: f32, t: f32) -> f32 {
+    let v = a + (b - a) * t;
+    if (0.0..=1.0).contains(&t) { v } else { v.max(a.min(b) * 0.01) }
+}
+
 fn is_zero(v: &f32) -> bool {
     *v == 0.0
 }
@@ -140,7 +146,8 @@ impl Lerp for WindowShape {
     fn lerp(a: WindowShape, b: WindowShape, t: f64) -> WindowShape {
         let t = t as f32;
         let l = |x: f32, y: f32| x + (y - x) * t;
-        WindowShape { x: l(a.x, b.x), y: l(a.y, b.y), width: l(a.width, b.width), height: l(a.height, b.height), angle: l(a.angle, b.angle), soft: l(a.soft, b.soft), grow: l(a.grow, b.grow) }
+        let size = |x: f32, y: f32| size(x, y, t);
+        WindowShape { x: l(a.x, b.x), y: l(a.y, b.y), width: size(a.width, b.width), height: size(a.height, b.height), angle: l(a.angle, b.angle), soft: size(a.soft, b.soft), grow: l(a.grow, b.grow) }
     }
 }
 

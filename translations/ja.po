@@ -365,6 +365,10 @@ msgstr "光を囲むリング。単色または虹色"
 msgid "A ring of very fine rays that never stop moving"
 msgstr "動き続けるとても細い光線のリング"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "A setting of an effect that does not move yet: double-click its line to give it keyframes"
+msgstr "まだ動いていないエフェクトの設定です。線をダブルクリックするとキーフレームが付きます"
+
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "A single file, to give to someone: everything it needs is in it"
 msgstr "人に渡せる 1 つのファイル：必要なものはすべて入っています"
@@ -474,7 +478,7 @@ msgstr "フォルダーを追加…"
 msgid "Add a keyframe at the cursor (animate this setting)"
 msgstr "カーソル位置にキーフレームを追加（この設定をアニメート）"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Add a keyframe here"
 msgstr "ここにキーフレームを追加"
 
@@ -1000,6 +1004,10 @@ msgstr "その他のソフト"
 msgid "Another program keeps the microphone for itself"
 msgstr "ほかのプログラムがマイクを独占しています"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Another setting"
+msgstr "別の設定"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Another shape in the same place, with its keyframes and its tracking"
 msgstr "同じ場所のまま別の形状に。キーフレームとトラッキングはそのままです"
@@ -1213,7 +1221,7 @@ msgstr "オーディオファイル"
 msgid "Audio generator (sound effect)"
 msgstr "オーディオジェネレーター（効果音）"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Audio master"
 msgstr "オーディオマスター"
 
@@ -1369,6 +1377,10 @@ msgstr "前のレイアウトに戻す"
 msgid "Back to the settings of the preset"
 msgstr "プリセットの設定に戻す"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Back to {value}"
+msgstr "{value} に戻す"
+
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Background"
 msgstr "背景"
@@ -1496,6 +1508,10 @@ msgstr "ハイライト…"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Better than MP3 at the same size"
 msgstr "同じサイズなら MP3 より高音質"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Between the selected keyframes; none selected: at the cursor"
+msgstr "選択したキーフレームの間に適用。選択がなければカーソル位置"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Between the two ranges"
@@ -2441,7 +2457,7 @@ msgstr "プレビューでグレーまたは白の部分をクリックしてく
 msgid "Click a key to change it, + to give one more. Numpad: with Num Lock on."
 msgstr "キーをクリックで変更、+ で追加。テンキー：Num Lock をオンに。"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Click a keyframe first, or draw a frame around several"
 msgstr "先にキーフレームをクリックするか、複数を枠で囲んでください"
 
@@ -3057,7 +3073,7 @@ msgstr "コピー"
 msgid "Copy a clip first (Ctrl+C): then its Pan/Crop, its effects, its colors, its speed or its volume can be pasted here, alone or together"
 msgstr "先にクリップをコピーしてください (Ctrl+C)。その後、パン/クロップ、エフェクト、カラー、速度、ボリュームを、個別にもまとめてもここに貼り付けられます"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Copy all the keyframes"
 msgstr "すべてのキーフレームをコピー"
 
@@ -3077,7 +3093,7 @@ msgstr "フレームをコピー"
 msgid "Copy the selected events"
 msgstr "選択したイベントをコピー"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Copy the selected keyframes (Ctrl+C), or all of them if none is selected"
 msgstr "選択したキーフレームをコピー（Ctrl+C）。何も選択していなければすべて"
 
@@ -3355,11 +3371,11 @@ msgstr "このポイント以降のカーブ"
 msgid "Curve to next point"
 msgstr "次のポイントまでのカーブ"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs
 msgid "Curves"
 msgstr "カーブ"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/creative.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/creative.rs
 msgid "Custom"
 msgstr "カスタム"
 
@@ -3591,7 +3607,7 @@ msgstr "プロキシを削除"
 msgid "Delete keyframe"
 msgstr "キーフレームを削除"
 
-#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframes"
 msgstr "キーフレームを削除"
 
@@ -3934,6 +3950,10 @@ msgstr "2 連ウーッシュ"
 msgid "Double-click the curve to add a point"
 msgstr "カーブをダブルクリックしてポイントを追加"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Double-click the line to add a keyframe"
+msgstr "線をダブルクリックするとキーフレームを追加できます"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Double-click: add a point"
 msgstr "ダブルクリック：ポイントを追加"
@@ -4026,6 +4046,18 @@ msgstr "ドラフト（¼）"
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag a clip past the last track: a new track; a video above the first one: the same"
 msgstr "クリップを最後のトラックの下へドラッグ：新しいトラック。ビデオを最初のトラックの上へ：同様"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid ""
+"Drag a keyframe or a handle; Shift: along one direction only; Alt: this handle alone, or new handles pulled out of a keyframe\n"
+"Drag the line: both keyframes around it\n"
+"Double-click: a keyframe that does not change the line; on a keyframe: its usual value\n"
+"Wheel: zoom (Shift: scroll, Ctrl: zoom in height)"
+msgstr ""
+"キーフレームまたはハンドルをドラッグ。Shift：一方向だけ。Alt：このハンドルだけ、またはキーフレームから新しいハンドルを引き出す\n"
+"線をドラッグ：両側のキーフレームを一緒に動かす\n"
+"ダブルクリック：線を変えずにキーフレームを追加。キーフレーム上では通常の値に戻す\n"
+"ホイール：ズーム（Shift：スクロール、Ctrl：縦方向のズーム）"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag a rectangle to select events across tracks; right-click while dragging: rectangle, time range on all tracks, or whole tracks · Ctrl adds · drag a selected event to move the selection."
@@ -6039,6 +6071,10 @@ msgstr "編集を続ける"
 msgid "Go on without them"
 msgstr "このまま続ける"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Go through without a corner"
+msgstr "角を作らずに通す"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Go to"
 msgstr "指定位置へ移動"
@@ -6067,6 +6103,10 @@ msgstr "移動…"
 msgid "God rays"
 msgstr "薄明光線"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Goes a little too far, then comes back"
+msgstr "少し行きすぎてから戻ります"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Goes back a little on each beat, then forward again"
 msgstr "拍ごとに少し戻り、また進みます"
@@ -6090,6 +6130,10 @@ msgstr "適用先：{target}"
 #: crates/rveg-video/src/title.rs
 msgid "Goes out"
 msgstr "退場"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Goes through the selected keyframes without a corner; none selected: through all of them"
+msgstr "選択したキーフレームを角なしで通ります。選択がなければすべてのキーフレームを通ります"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Goes to"
@@ -6907,6 +6951,10 @@ msgstr "半音単位：{values}"
 msgid "In stops, on real light (before rendering)"
 msgstr "ストップ単位、実際の光量に作用（レンダリング前）"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "In the Curves panel, with handles"
+msgstr "カーブパネルで、ハンドルを使って調整します"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "In the folder"
 msgstr "フォルダーの内容"
@@ -7215,7 +7263,7 @@ msgstr "そのクリップはこれらの音声だけを再生し、録画のほ
 msgid "Its cuts, speed, effects and transitions stay"
 msgstr "カット、速度、エフェクト、トランジションは残ります"
 
-#: crates/rustyveg-app/src/fx_keys.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
 msgstr "キーフレームはなくなり、カーソル位置の値が残ります"
 
@@ -7278,6 +7326,10 @@ msgstr "トラックは残り、マスターバスに送られます"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "透明度：画像がある部分"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Its value: drag, or click to type it"
+msgstr "値：ドラッグするか、クリックして入力します"
 
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Its volume gets the same points as if they had been laid by hand, to change them one by one. It no longer follows the voices then"
@@ -7467,7 +7519,7 @@ msgstr "カーソル位置にキーフレーム"
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr "カーソル位置にキーフレーム（この設定をアニメート）"
 
-#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Keyframe {time}"
 msgstr "キーフレーム {time}"
 
@@ -7479,7 +7531,7 @@ msgstr "キーフレーム {time} — ドラッグで移動、クリックでそ
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
 msgstr "キーフレーム {time} — ドラッグで移動、右クリックでカーブ"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/fx_keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Keyframes"
 msgstr "キーフレーム"
 
@@ -7679,6 +7731,10 @@ msgstr "残す長さ"
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Leave it as it is"
 msgstr "そのままにする"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Leave it in sight behind the others"
+msgstr "ほかの線の後ろに表示したままにする"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Leave keyboard trimming (also Esc)"
@@ -9537,6 +9593,10 @@ msgstr "レンダリングはしません。すぐに終わり、渡せなかっ
 msgid "Nothing is selected."
 msgstr "何も選択されていません。"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Nothing moves here yet: the key button of a setting of its effects animates it."
+msgstr "ここではまだ何も動いていません。エフェクトの設定のひし形ボタンでアニメーションを付けられます。"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Nothing stands out in these recordings: choose the clips yourself"
 msgstr "これらの録画に目立つ場面はありません：クリップを自分で選んでください"
@@ -9834,6 +9894,10 @@ msgstr "プロセッサで"
 msgid "On the processor when the card cannot"
 msgstr "カードでできないときはプロセッサで"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "On the same setting, of this clip or of another one"
+msgstr "このクリップまたは別のクリップの同じ設定に"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "On the timeline, at the project's cursor, which then goes to its end"
 msgstr "タイムラインのカーソル位置に配置し、カーソルはその終わりに移動します"
@@ -10023,7 +10087,7 @@ msgstr "重なっている部分だけ"
 msgid "Only when I ask"
 msgstr "指定したときのみ"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
 msgstr "不透明度"
 
@@ -10193,7 +10257,7 @@ msgstr "オプション"
 msgid "Or double-click the clip"
 msgstr "クリップをダブルクリックしても開きます"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Or press Delete"
 msgstr "または Delete キー"
 
@@ -10349,7 +10413,7 @@ msgstr "重なり"
 msgid "Overlay"
 msgstr "オーバーレイ"
 
-#: crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rveg-video/src/animate.rs
 msgid "Overshoot"
 msgstr "オーバーシュート"
 
@@ -10373,11 +10437,11 @@ msgstr "ページめくり"
 msgid "Palette"
 msgstr "パレット"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
 msgid "Pan"
 msgstr "パン"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "Pan envelope"
 msgstr "パンエンベロープ"
 
@@ -10409,7 +10473,7 @@ msgstr "ビデオのオーディオのパンを表示しました（トラック
 msgid "Pan right"
 msgstr "右へ"
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "パン/クロップ"
 
@@ -10536,11 +10600,11 @@ msgstr "パン/クロップを貼り付け"
 msgid "Paste the frame"
 msgstr "フレームを貼り付け"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Paste the keyframes copied (Ctrl+V)"
 msgstr "コピーしたキーフレームを貼り付け（Ctrl+V）"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Paste the keyframes here"
 msgstr "ここにキーフレームを貼り付け"
 
@@ -11223,6 +11287,10 @@ msgstr "上へプッシュ"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Pushes the edge outward, or inward (fraction of the frame height)"
 msgstr "縁を外側または内側に動かします（フレームの高さに対する割合）"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Put an effect on the clip: its settings are here."
+msgstr "クリップにエフェクトを追加すると、その設定がここに表示されます。"
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Put each take on its own track"
@@ -12442,6 +12510,10 @@ msgstr "ゴーストの列"
 msgid "Rows"
 msgstr "行"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Run-up"
+msgstr "助走"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Rushes in, then settles: to come out of a cut"
 msgstr "勢いよく入り、落ち着く：カットの直後に"
@@ -12784,6 +12856,10 @@ msgstr "シード"
 msgid "Segments"
 msgstr "セグメント数"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Select a clip: its speed, its frame, its opacity, its volume and the settings of its effects show here as lines, with handles that say how they speed up and slow down."
+msgstr "クリップを選択してください。速度、フレーム、不透明度、音量、エフェクトの設定が線で表示され、ハンドルで加速と減速を調整できます。"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select a track (or one of its events) to remove its envelope"
 msgstr "エンベロープを削除するトラック（またはそのイベント）を選択してください"
@@ -12800,7 +12876,7 @@ msgstr "ビデオクリップを選択するか、カーソルをクリップ上
 msgid "Select all"
 msgstr "すべて選択"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Select all keyframes"
 msgstr "すべてのキーフレームを選択"
 
@@ -13082,6 +13158,10 @@ msgstr "形を描きました：ポイントをドラッグして調整、縁を
 msgid "Shape iris"
 msgstr "シェイプアイリス"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Shape it by hand…"
+msgstr "手で形を作る…"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Shapes the tone in six bands: low cut, lows, two mids, highs, high cut."
 msgstr "6 つの帯域で音色を整えます：ローカット、低域、中域 2 つ、高域、ハイカット。"
@@ -13225,6 +13305,10 @@ msgstr "裏面を表示"
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "Show the folder of the recordings"
 msgstr "録音のフォルダーを表示"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Show them in the Curves panel, with handles that say how they speed up and slow down"
+msgstr "カーブパネルに表示し、ハンドルで加速と減速を調整します"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Show what it removes"
@@ -13836,7 +13920,7 @@ msgstr "音声"
 msgid "Speech bubble"
 msgstr "吹き出し"
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Speed"
 msgstr "速度"
 
@@ -14113,6 +14197,10 @@ msgstr "急峻なスロープ（24 dB/オクターブ）"
 msgid "Stencil"
 msgstr "ステンシル"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Steps back a little before it goes"
+msgstr "動き出す前に少し下がります"
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Stereo"
 msgstr "ステレオ"
@@ -14161,7 +14249,7 @@ msgstr "停止（開始位置に戻る）"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "停止して再生開始位置に戻る（Esc）"
 
-#: crates/rustyveg-app/src/fx_keys.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Stop animating this setting"
 msgstr "この設定のアニメートをやめる"
 
@@ -14264,6 +14352,10 @@ msgstr "境界線"
 #: crates/rveg-video/src/flare.rs
 msgid "Stroke length"
 msgstr "線の長さ"
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Strong"
+msgstr "強め"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Strong clarity"
@@ -16663,7 +16755,7 @@ msgstr "ベロシティ"
 msgid "Velocity and Pan/Crop points follow the clip's edges"
 msgstr "速度とパン/クロップのポイントをクリップの端に合わせて動かす"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "Velocity curve"
 msgstr "ベロシティのカーブ"
 
@@ -16735,6 +16827,10 @@ msgstr "縦型バージョン…"
 msgid "Vertically"
 msgstr "垂直方向"
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Very gentle at both ends, very fast in between"
+msgstr "両端はとてもゆるやか、中間はとても速い"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Very heavy at this length: draw a render region of a few seconds."
 msgstr "この長さでは非常に重くなります: 数秒のレンダリング範囲を指定してください。"
@@ -16767,7 +16863,7 @@ msgstr "ビデオファイル"
 msgid "Video generator"
 msgstr "ビデオジェネレーター"
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video output"
 msgstr "ビデオ出力"
 
@@ -16895,7 +16991,7 @@ msgstr "声、音楽、効果音"
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr "声は話した位置に自動で置かれます。一部のワイヤレスマイクや声を変えるプログラムは、知らせずに遅れることがあります：いつも遅れて入る場合は、その長さをここに入力してください"
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "ボリューム"
 
@@ -16907,7 +17003,7 @@ msgstr "ボリューム（dB）"
 msgid "Volume back to 0 dB"
 msgstr "ボリュームを 0 dB に戻す"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume envelope"
 msgstr "ボリュームエンベロープ"
 
@@ -17520,7 +17616,7 @@ msgstr "ズームブラー"
 msgid "Zoom hits"
 msgstr "ズームヒット"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom in"
 msgstr "ズームイン"
 
@@ -17532,7 +17628,7 @@ msgstr "1フレームにつきサムネイル1枚までズームイン"
 msgid "Zoom on a detail"
 msgstr "ディテールを拡大"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom out"
 msgstr "ズームアウト"
 
@@ -17632,7 +17728,7 @@ msgstr "{file} を保存できません：{error}"
 msgid "cannot write in {folder}: {error}"
 msgstr "{folder} に書き込めません: {error}"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "center"
 msgstr "中央"
 
@@ -18963,7 +19059,7 @@ msgid "{n} keyframe pasted, at the same time from the start of the clip"
 msgid_plural "{n} keyframes pasted, at the same times from the start of the clip"
 msgstr[0] "{n} 個のキーフレームを貼り付けました（クリップの先頭から同じタイミング）"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "{n} keyframe selected"
 msgid_plural "{n} keyframes selected"
 msgstr[0] "{n} 個のキーフレームを選択中"
@@ -19334,7 +19430,7 @@ msgstr "{track}（オフ）"
 msgid "{trouble}: what was said until then is kept"
 msgstr "{trouble}：それまでに話した内容は残っています"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "{value}%"
 
@@ -19342,11 +19438,11 @@ msgstr "{value}%"
 msgid "{value}% (invisible)"
 msgstr "{value}%（透明）"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}% left"
 msgstr "左 {value}%"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}% right"
 msgstr "右 {value}%"
 
@@ -20188,7 +20284,7 @@ msgctxt "tracking"
 msgid "Follows"
 msgstr "追従する動き"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"

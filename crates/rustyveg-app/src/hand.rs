@@ -136,8 +136,10 @@ impl Trace {
             }
             let back = until + Time::from_seconds(BACK);
             if back < next.time {
-                let curve = old[old.partition_point(|k| k.time <= back).max(1) - 1].curve;
-                keys.push(Keyframe::new(back, self.before.value_at(back), curve));
+                // On the way there was, for the part of it that is left.
+                let mut there = self.before.clone();
+                there.place(back, self.before.value_at(back));
+                keys.extend(there.keys().iter().find(|k| k.time == back).cloned());
             }
             keys.extend(later.iter().cloned());
         }

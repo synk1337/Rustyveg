@@ -24,7 +24,7 @@ use rveg_core::{Envelope, Param, ParamValue, ParamValues, Params, PluginInfo, Pl
 use crate::beats;
 use crate::duck::Lowered;
 use crate::loud::Loudness;
-use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project};
+use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project, volume_of};
 use crate::runtime::Runtime;
 
 /// Default block size (≈ 10.7 ms at 48 kHz).
@@ -327,7 +327,7 @@ impl AudioRenderer {
         let mut mixed = |at: i64, out: &mut AudioBuffer| {
             master.pull(master_fx, at, out, &mut all);
             let (ctx, n) = (master.context(at), out.frames());
-            let (g0, g1) = (db_to_gain(project.master_volume_db.value_at(ctx.time)), db_to_gain(project.master_volume_db.value_at(ctx.end(n))));
+            let (g0, g1) = (db_to_gain(volume_of(&project.master_volume_db, ctx.time)), db_to_gain(volume_of(&project.master_volume_db, ctx.end(n))));
             for ch in out.channels_mut() {
                 for (i, x) in ch.iter_mut().enumerate() {
                     *x *= g0 + (g1 - g0) * i as f32 / n as f32;
@@ -401,7 +401,7 @@ impl Clips {
         // A volume that moves is read every `STEP` samples of the clip, whatever the blocks.
         const STEP: i64 = 64;
         let gain = db_to_gain(event.gain_db);
-        let volume = event.volume.as_ref().map(|v| move |step: i64| db_to_gain(v.value_at(Time::from_samples(step * STEP, sr))));
+        let volume = event.volume.as_ref().map(|v| move |step: i64| db_to_gain(volume_of(v, Time::from_samples(step * STEP, sr))));
         let (mut step, mut ends) = (i64::MIN, (gain, gain));
         for i in 0..len {
             let sample = from - ev_start + i as i64;
@@ -576,7 +576,7 @@ fn balance(l: f32, r: f32, pan: f32) -> (f32, f32) {
 fn apply_volume_pan((volume, lowered, pan): (&Param, Option<&Param>, &Param), src: &AudioBuffer, out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
     let n = src.frames();
     let t1 = ctx.end(n);
-    let gain = |t: Time| db_to_gain(volume.value_at(t) + lowered.map_or(0.0, |l| l.value_at(t)));
+    let gain = |t: Time| db_to_gain(volume_of(volume, t) + lowered.map_or(0.0, |l| l.value_at(t)));
     let (v0, v1) = (gain(ctx.time), gain(t1));
     let (p0, p1) = (pan.value_at(ctx.time).clamp(-1.0, 1.0), pan.value_at(t1).clamp(-1.0, 1.0));
     let stereo = out.channels() >= 2;

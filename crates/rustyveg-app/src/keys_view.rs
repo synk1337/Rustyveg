@@ -18,22 +18,24 @@ use rveg_core::window::{Window, WindowKind};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, ParamSpec, ParamValue, Time, tr, trn};
 use rveg_video::PanCrop;
 
-use crate::timeline::{BG, CURSOR, DIM, HEADER_BG, LANE_A, TEXT, ruler_steps, snap_to_frame};
+use crate::curves::What;
+use crate::time_view::{self, BAR_H, RULER_H, TimeView};
+use crate::timeline::{BG, CURSOR, DIM, HEADER_BG, LANE_A, TEXT, by_hand_row, curve_row, snap_to_frame};
 use crate::{icons, theme};
 
-const RULER_H: f32 = 22.0;
 const LANE_H: f32 = 34.0;
-const BAR_H: f32 = 10.0;
-/// Room at both ends of the clip in the lanes (px), so its first and last keys can be grabbed.
-const PAD: f32 = 10.0;
 /// Selected keyframes.
 const SELECTED: Color32 = theme::ACCENT;
 
 /// What a lane shows and changes. Keys are named by their instants.
 pub trait Keys {
     fn keys(&self) -> Vec<(Time, Curve)>;
-    /// A key at `t` that changes nothing.
+    /// A key at `t` that changes nothing there; the curves on both sides are that of before.
     fn add(&mut self, t: Time);
+    /// A key at `t` that changes nothing at all: the curve goes through it as it was.
+    fn cut(&mut self, t: Time) {
+        self.add(t);
+    }
     fn set_curve(&mut self, times: &[Time], curve: Curve);
     fn shift(&mut self, times: &[Time], by: Time);
     /// Without the keys at `times`; none left: a fixed value, the one at `local`.
@@ -55,6 +57,10 @@ impl<K: Keys + ?Sized> Keys for &mut K {
 
     fn add(&mut self, t: Time) {
         (**self).add(t);
+    }
+
+    fn cut(&mut self, t: Time) {
+        (**self).cut(t);
     }
 
     fn set_curve(&mut self, times: &[Time], curve: Curve) {
@@ -89,6 +95,10 @@ impl<T: Lerp> Keys for Envelope<T> {
 
     fn add(&mut self, t: Time) {
         rveg_engine::edit::animate(self, t);
+    }
+
+    fn cut(&mut self, t: Time) {
+        if self.is_animated() { Envelope::cut(self, t) } else { self.add(t) }
     }
 
     fn set_curve(&mut self, times: &[Time], curve: Curve) {
@@ -160,6 +170,10 @@ impl Keys for PanCrop {
         self.add_key(t);
     }
 
+    fn cut(&mut self, t: Time) {
+        self.cut_key(t);
+    }
+
     fn set_curve(&mut self, times: &[Time], curve: Curve) {
         Keys::set_curve(&mut self.frame, times, curve);
     }
@@ -210,6 +224,10 @@ impl Keys for WindowKeys<'_> {
         self.each(|k| k.add(t));
     }
 
+    fn cut(&mut self, t: Time) {
+        self.each(|k| k.cut(t));
+    }
+
     fn set_curve(&mut self, times: &[Time], curve: Curve) {
         self.each(|k| k.set_curve(times, curve));
     }
@@ -235,6 +253,7 @@ pub struct Steps {
 /// One animated thing.
 pub struct Lane<'a> {
     pub id: egui::Id,
+    pub what: What,
     pub name: String,
     /// What it belongs to (an effect), above its name; may be empty.
     pub group: String,
@@ -286,6 +305,8 @@ pub struct Outcome<D> {
     pub copy: Option<Picked>,
     /// Where to paste those copied, the first one there.
     pub paste: Option<Time>,
+    /// What to open in the Curves panel.
+    pub curves: Option<What>,
 }
 
 /// What the buttons under the timeline ask for.
@@ -294,6 +315,8 @@ pub enum Press {
     Delete,
     Copy,
     Paste,
+    /// To the Curves panel.
+    Curves,
 }
 
 /// Where the menu opened: a lane, the key under the mouse, the instant.
@@ -315,21 +338,12 @@ enum Drag<D> {
     Marquee { from: Pos2, before: Picked },
     /// The cursor, along the ruler.
     Scrub,
-    /// The scroll bar's thumb, grabbed `grab` px from its left.
-    Thumb { grab: f32 },
 }
 
 /// The view (zoom, scrolling), the selection and the drag in progress.
 pub struct KeysView<D> {
     owner: Option<egui::Id>,
-    /// Pixels per second; `None`: the whole clip.
-    px_per_sec: Option<f32>,
-    /// The first instant shown (s from the clip's start).
-    scroll: f64,
-    /// The cursor last seen (local): when it moves out of sight, the view follows it.
-    seen: Time,
-    /// The zoom that shows the whole clip, as last laid out.
-    fit: f32,
+    view: TimeView,
     drag: Option<Drag<D>>,
     selected: Picked,
     /// What [`KeysView::choose`] was asked for.
@@ -345,12 +359,12 @@ pub struct KeysView<D> {
 
 impl<D> Default for KeysView<D> {
     fn default() -> Self {
-        KeysView { owner: None, px_per_sec: None, scroll: 0.0, seen: Time::ZERO, fit: 0.0, drag: None, selected: Vec::new(), chosen: None, menu_at: None, panel: Rect::NOTHING, drawn_at: None, capture: (false, 1.0) }
+        KeysView { owner: None, view: TimeView::default(), drag: None, selected: Vec::new(), chosen: None, menu_at: None, panel: Rect::NOTHING, drawn_at: None, capture: (false, 1.0) }
     }
 }
 
 /// "Copy this keyframe", or the `n` selected.
-fn copy_label(n: usize) -> String {
+pub fn copy_label(n: usize) -> String {
     if n == 1 { tr!("Copy this keyframe").to_owned() } else { trn!("Copy the {n} selected keyframe", "Copy the {n} selected keyframes", n) }
 }
 
@@ -359,7 +373,7 @@ pub fn delete_label(n: usize) -> String {
     if n == 1 { tr!("Delete this keyframe").to_owned() } else { trn!("Delete the {n} selected keyframe", "Delete the {n} selected keyframes", n) }
 }
 
-fn zoom_out_label(clip: bool) -> &'static str {
+pub fn zoom_out_label(clip: bool) -> &'static str {
     if clip { tr!("Zoom to see the whole clip") } else { tr!("Zoom to see the whole project") }
 }
 
@@ -374,6 +388,7 @@ type Level<'a> = Box<dyn Fn(Time) -> f32 + 'a>;
 /// What a lane shows, read once.
 struct Row {
     id: egui::Id,
+    what: What,
     name: String,
     group: String,
     level: Option<Envelope<f32>>,
@@ -432,23 +447,12 @@ impl<D: Clone> KeysView<D> {
         if self.owner == Some(owner) { self.selected.iter().map(|(_, t)| *t).collect() } else { Vec::new() }
     }
 
-    /// Zooms by `factor` around instant `around` (s from the clip's start).
-    fn zoom_by(&mut self, factor: f32, around: f64) {
-        if self.fit <= 0.0 {
-            return;
-        }
-        let pps = self.px_per_sec.unwrap_or(self.fit);
-        let new = (pps * factor).max(self.fit);
-        self.scroll = (around - (around - self.scroll) * pps as f64 / new as f64).max(0.0);
-        self.px_per_sec = (new > self.fit * 1.0001).then_some(new);
-    }
-
     /// The buttons after those of the panel, together: on a narrow panel they go to a second row as
     /// one group. `here`: what the third one deletes when no key is selected (the keys at the
     /// cursor), `None` if there is nothing. `paste`: keyframes copied can be pasted.
     pub fn buttons(&mut self, ui: &mut egui::Ui, local: Time, clip: bool, here: Option<&str>, paste: bool) -> Option<Press> {
         const GAP: f32 = 8.0;
-        let width = 6.0 * 24.0 + GAP + 2.0 * 6.0;
+        let width = 7.0 * 24.0 + 2.0 * GAP + 2.0 * 7.0;
         if ui.available_size_before_wrap().x < width {
             ui.end_row();
         }
@@ -471,13 +475,17 @@ impl<D: Clone> KeysView<D> {
             }
             ui.add_space(GAP);
             if theme::tool(ui, icons::MINUS, tr!("Zoom out")).clicked() {
-                self.zoom_by(1.0 / 1.6, local.seconds());
+                self.view.zoom_by(1.0 / 1.6, local.seconds());
             }
             if theme::tool(ui, icons::PLUS, tr!("Zoom in")).clicked() {
-                self.zoom_by(1.6, local.seconds());
+                self.view.zoom_by(1.6, local.seconds());
             }
-            if theme::tool_if(ui, self.px_per_sec.is_some(), icons::WHOLE, false, zoom_out_label(clip)).clicked() {
-                self.px_per_sec = None;
+            if theme::tool_if(ui, self.view.is_zoomed(), icons::WHOLE, false, zoom_out_label(clip)).clicked() {
+                self.view.whole();
+            }
+            ui.add_space(GAP);
+            if theme::tool(ui, icons::CURVE, tr!("Show them in the Curves panel, with handles that say how they speed up and slow down")).clicked() {
+                press = Some(Press::Curves);
             }
             press
         })
@@ -487,13 +495,13 @@ impl<D: Clone> KeysView<D> {
     /// Draws the lanes and follows the mouse. `extra`: what the panel adds to the menu of a key
     /// (before "Delete") and of a lane (at the end).
     pub fn show(&mut self, ui: &mut egui::Ui, of: &Timed<D>, extra: &mut dyn FnMut(&mut egui::Ui, Spot, &mut Outcome<D>)) -> Outcome<D> {
-        let mut out = Outcome { value: None, cursor: None, copy: None, paste: None };
+        let mut out = Outcome { value: None, cursor: None, copy: None, paste: None, curves: None };
         self.drawn_at = Some(std::time::Instant::now());
         let (rate, local) = (of.rate, of.local);
         let rows: Vec<Row> = {
             let mut value = of.value.clone();
             let lanes = (of.lanes)(&mut value);
-            lanes.into_iter().map(|l| Row { id: l.id, keys: l.keys.keys(), glides: l.keys.glides(), name: l.name, group: l.group, level: l.level, steps: l.steps }).collect()
+            lanes.into_iter().map(|l| Row { id: l.id, what: l.what, keys: l.keys.keys(), glides: l.keys.glides(), name: l.name, group: l.group, level: l.level, steps: l.steps }).collect()
         };
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), Self::height(rows.len(), of.most)), Sense::hover());
         let ruler = Rect::from_min_max(pos2(area.left() + of.head, area.top()), pos2(area.right(), area.top() + RULER_H));
@@ -507,7 +515,7 @@ impl<D: Clone> KeysView<D> {
         let chosen = self.chosen.take();
         if self.owner != Some(of.owner) {
             let capture = self.capture;
-            *self = KeysView { owner: Some(of.owner), seen: local, panel: self.panel, drawn_at: self.drawn_at, capture, ..KeysView::default() };
+            *self = KeysView { owner: Some(of.owner), panel: self.panel, drawn_at: self.drawn_at, capture, ..KeysView::default() };
         }
         if let Some((_, picked)) = chosen.filter(|c| c.0 == of.owner) {
             self.selected = picked;
@@ -522,54 +530,22 @@ impl<D: Clone> KeysView<D> {
             top = tall.show(&mut inner, |ui| ui.allocate_exact_size(vec2(10.0, LANE_H * rows.len() as f32), Sense::hover()).0.top()).inner;
             lanes.max.x -= 12.0;
         }
-        let inner = (lanes.width() - 2.0 * PAD).max(20.0);
-        let fit = inner / len as f32;
-        self.fit = fit;
+        let lanes_across = (lanes.left(), lanes.width());
         if self.capture != (false, 1.0) {
             if self.capture.0 {
                 self.selected = rows.iter().flat_map(|r| r.keys.iter().map(|k| (r.id, k.0))).collect();
             }
             // As the + button: around the cursor.
-            (self.px_per_sec, self.scroll) = (None, 0.0);
-            self.zoom_by(self.capture.1, local.seconds());
+            self.view.whole();
+            self.view.lay_out(ui, lanes_across, of.length, local, rate, None);
+            self.view.zoom_by(self.capture.1, local.seconds());
             self.capture = (false, 1.0);
         }
-        let most = (rate.fps() as f32 * 60.0).max(fit);
-        let mut pps = self.px_per_sec.unwrap_or(fit).clamp(fit, most);
-        let mut scroll = self.scroll;
         let wheel_here = |p: &Pos2| area.contains(*p) && (rows.len() <= of.most || !head.contains(*p));
-        if let Some(p) = ui.input(|i| i.pointer.hover_pos()).filter(|p| wheel_here(p) && ui.rect_contains_pointer(area)) {
-            let (delta, pinch, shift) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.modifiers.shift));
-            let along = delta.x + if shift { delta.y } else { 0.0 };
-            let factor = pinch * if shift { 1.0 } else { 1.0015f32.powf(delta.y) };
-            if factor != 1.0 {
-                let around = scroll + ((p.x - lanes.left() - PAD) / pps) as f64;
-                let new = (pps * factor).clamp(fit, most);
-                scroll = around - (around - scroll) * pps as f64 / new as f64;
-                pps = new;
-            }
-            if along != 0.0 {
-                scroll -= (along / pps) as f64;
-            }
-            if delta != egui::Vec2::ZERO {
-                // The wheel was for the keyframes, not for the panel around them.
-                ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
-            }
-        }
-        let span = inner as f64 / pps as f64;
-        // A cursor that moves out of sight (playback, a jump) is followed.
-        if local != self.seen && !matches!(self.drag, Some(Drag::Thumb { .. })) {
-            let t = local.seconds();
-            if t < scroll || t > scroll + span {
-                scroll = t - span * 0.1;
-            }
-        }
-        self.seen = local;
-        scroll = scroll.clamp(0.0, (len - span).max(0.0));
-        self.scroll = scroll;
-        self.px_per_sec = (pps > fit * 1.0001).then_some(pps);
-        let x_of = |t: f64| lanes.left() + PAD + ((t - scroll) * pps as f64) as f32;
-        let t_of = |x: f32| Time::from_seconds((scroll + ((x - lanes.left() - PAD) / pps) as f64).clamp(0.0, len));
+        let over = ui.input(|i| i.pointer.hover_pos()).filter(|p| wheel_here(p) && ui.rect_contains_pointer(area));
+        let at = self.view.lay_out(ui, lanes_across, of.length, local, rate, over);
+        let x_of = |t: f64| at.x(t);
+        let t_of = |x: f32| at.time(x);
         let snap = |t: Time| if of.free { t } else { snap_to_frame(t, rate) }.min(of.length);
 
         let painter = ui.painter_at(area);
@@ -577,29 +553,7 @@ impl<D: Clone> KeysView<D> {
         painter.rect_filled(bar, 0.0, BG);
 
         // ---- Ruler ----
-        painter.rect_filled(ruler, 0.0, theme::BAR);
-        let rp = painter.with_clip_rect(ruler);
-        let (label_step, minor) = ruler_steps(rate, pps);
-        let first = ((scroll / minor).floor() * minor).max(0.0);
-        let last = (scroll + span + (PAD / pps) as f64).min(len);
-        let mut n = 0;
-        loop {
-            let t = first + minor * n as f64;
-            if t > last + 1e-9 || n > 5000 {
-                break;
-            }
-            let x = x_of(t);
-            let is_label = ((t / label_step).round() * label_step - t).abs() < minor * 0.01;
-            rp.vline(x, (ruler.bottom() - if is_label { 10.0 } else { 4.0 })..=ruler.bottom(), Stroke::new(1.0, DIM));
-            if is_label {
-                let label = rp.layout_no_wrap(rate.timecode(Time::from_seconds(t)), theme::digits(theme::TINY), DIM);
-                // Whole, or not at all.
-                if x + 3.0 + label.size().x <= ruler.right() {
-                    rp.galley(pos2(x + 3.0, ruler.top() + 2.0), label, DIM);
-                }
-            }
-            n += 1;
-        }
+        time_view::ruler(&painter, ruler, rate, &at);
 
         // ---- Lanes ----
         let lp = painter.with_clip_rect(lanes);
@@ -649,7 +603,7 @@ impl<D: Clone> KeysView<D> {
                 let from = start.max(lanes.left());
                 let mut xs: Vec<f32> = (0..=points).map(|k| from + 2.0 * k as f32).chain(keys.iter().map(|k| x_of(k.0.seconds())).filter(|x| *x > start && *x < end)).collect();
                 xs.sort_by(f32::total_cmp);
-                let curve = xs.into_iter().map(|x| pos2(x, level(Time::from_seconds(scroll + ((x - lanes.left() - PAD) / pps) as f64)))).collect();
+                let curve = xs.into_iter().map(|x| pos2(x, level(Time::from_seconds(at.seconds(x))))).collect();
                 lp.add(egui::Shape::line(curve, Stroke::new(1.5, theme::faded(theme::ACCENT, 0.75))));
             } else if let Some(env) = row.level.as_ref().filter(|_| !row.steps.names.is_empty()) {
                 // A block for each value, with its name.
@@ -743,34 +697,7 @@ impl<D: Clone> KeysView<D> {
         }
 
         // ---- Scroll bar ----
-        painter.rect_filled(bar, 0.0, theme::FIELD);
-        // Zoomed in (not the whole clip, up to the rounding of `fit`).
-        if pps > fit * 1.0001 {
-            let w = ((span / len) as f32 * bar.width()).max(24.0).min(bar.width());
-            let x = bar.left() + (scroll / (len - span)) as f32 * (bar.width() - w);
-            let thumb = Rect::from_min_max(pos2(x, bar.top() + 2.0), pos2(x + w, bar.bottom() - 2.0));
-            let bar_resp = ui.interact(bar, ui.scope_id().with(("keys bar", of.owner)), Sense::click_and_drag());
-            let grabbed = matches!(self.drag, Some(Drag::Thumb { .. }));
-            painter.rect_filled(thumb, 3.0, if grabbed || bar_resp.hovered() { theme::DIM } else { theme::FAINT });
-            let place = |left: f32| ((left - bar.left()) / (bar.width() - w).max(1.0)).clamp(0.0, 1.0) as f64 * (len - span);
-            crate::grip::point(&bar_resp);
-            if bar_resp.drag_started_by(PointerButton::Primary) {
-                if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
-                    self.drag = Some(Drag::Thumb { grab: if thumb.contains(p) { p.x - x } else { w / 2.0 } });
-                }
-            }
-            if let (Some(Drag::Thumb { grab }), Some(p)) = (&self.drag, bar_resp.interact_pointer_pos().filter(|_| bar_resp.dragged())) {
-                self.scroll = place(p.x - grab);
-                ui.ctx().request_repaint();
-            } else if bar_resp.clicked() {
-                if let Some(p) = bar_resp.interact_pointer_pos() {
-                    self.scroll = place(p.x - w / 2.0);
-                }
-            }
-            if bar_resp.drag_stopped() {
-                self.drag = None;
-            }
-        }
+        self.view.bar(ui, ui.scope_id().with(("keys bar", of.owner)), bar, &at);
 
         // ---- Ruler: the cursor ----
         crate::grip::point(&ruler_resp);
@@ -918,10 +845,14 @@ impl<D: Clone> KeysView<D> {
                 // The curve toward the next key, for each one selected; what is on or chosen has none, but values.
                 let curves: Vec<Curve> = rows.iter().filter(|r| r.steps.names.is_empty()).flat_map(|r| r.keys.iter().filter(|k| picked.contains(&(r.id, k.0))).map(|k| k.1)).collect();
                 for c in Curve::ALL.into_iter().filter(|_| !curves.is_empty()) {
-                    if ui.selectable_label(curves.iter().all(|k| *k == c), c.label()).clicked() {
+                    if curve_row(ui, c, curves.iter().all(|k| *k == c), false).clicked() {
                         out.value = Some(of.with(of.value, |lane| lane.keys.set_curve(&on(&picked, lane.id), c)));
                         ui.close();
                     }
+                }
+                if !curves.is_empty() && by_hand_row(ui, curves.iter().all(|c| matches!(c, Curve::Free(_)))) {
+                    out.curves = rows.iter().find(|r| r.id == spot.lane).map(|r| r.what.clone());
+                    ui.close();
                 }
                 if let (Some(row), true) = (rows.iter().find(|r| r.id == spot.lane && !r.steps.names.is_empty()), picked.iter().all(|k| k.0 == spot.lane)) {
                     let held: Vec<f32> = row.level.iter().flat_map(|env| picked.iter().map(|k| env.held_at(k.1))).collect();
@@ -986,8 +917,8 @@ impl<D: Clone> KeysView<D> {
                     self.selected.clear();
                     ui.close();
                 }
-                if ui.add_enabled(self.px_per_sec.is_some(), egui::Button::new(zoom_out_label(of.clip))).clicked() {
-                    self.px_per_sec = None;
+                if ui.add_enabled(self.view.is_zoomed(), egui::Button::new(zoom_out_label(of.clip))).clicked() {
+                    self.view.whole();
                     ui.close();
                 }
                 extra(ui, spot, &mut out);

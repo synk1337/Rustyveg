@@ -49,6 +49,7 @@ use rveg_video::VideoSource;
 use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
 
 use crate::app::{Aimed, FxTarget, Payload, State};
+use crate::curves::{What, Which};
 use crate::dock::Tab;
 use crate::edge_view::{self, Held};
 use crate::file_drop::FileDrag;
@@ -4190,7 +4191,7 @@ fn spot_curve(p: &Project, spot: FadeSpot) -> Option<Curve> {
 }
 
 /// Small drawing of the gain curve (descending for a fade-out), to the left of the choices.
-fn curve_icon(ui: &mut egui::Ui, curve: Curve, selected: bool, falling: bool) {
+fn curve_icon(ui: &mut egui::Ui, way: impl Fn(f64) -> f64, selected: bool, falling: bool) {
     let (r, _) = ui.allocate_exact_size(vec2(26.0, 16.0), Sense::hover());
     let p = ui.painter();
     p.rect_filled(r, 2.0, Color32::from_rgb(28, 30, 36));
@@ -4199,7 +4200,8 @@ fn curve_icon(ui: &mut egui::Ui, curve: Curve, selected: bool, falling: bool) {
     let pts: Vec<Pos2> = (0..=16)
         .map(|k| {
             let u = k as f32 / 16.0;
-            let g = if falling { 1.0 - curve.shape_f32(u) } else { curve.shape_f32(u) };
+            let y = way(u.into()) as f32;
+            let g = if falling { 1.0 - y } else { y };
             pos2(inner.left() + u * inner.width(), inner.bottom() - g * inner.height())
         })
         .collect();
@@ -4207,24 +4209,49 @@ fn curve_icon(ui: &mut egui::Ui, curve: Curve, selected: bool, falling: bool) {
 }
 
 /// A curve to choose in a menu: its shape (`falling`: toward a lower value), then its name.
-fn curve_row(ui: &mut egui::Ui, curve: Curve, selected: bool, falling: bool) -> egui::Response {
+pub(crate) fn curve_row(ui: &mut egui::Ui, curve: Curve, selected: bool, falling: bool) -> egui::Response {
+    shape_row(ui, |x| curve.shape(x), curve.label(), selected, falling)
+}
+
+/// The same for any shape: `way`, the part of the way gone at each part of the time.
+pub(crate) fn shape_row(ui: &mut egui::Ui, way: impl Fn(f64) -> f64, name: &str, selected: bool, falling: bool) -> egui::Response {
     let row = ui.horizontal(|ui| {
-        curve_icon(ui, curve, selected, falling);
-        ui.selectable_label(selected, curve.label())
+        curve_icon(ui, way, selected, falling);
+        ui.selectable_label(selected, name)
     });
     row.inner | row.response.interact(Sense::click())
 }
 
+/// The entry after them, that leads to the Curves panel; `on`: what is there was drawn in it. Whether it is clicked.
+pub(crate) fn by_hand_row(ui: &mut egui::Ui, on: bool) -> bool {
+    let row = ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(26.0, 16.0), Sense::hover());
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, icons::CURVE, theme::font(14.0), if on { HANDLE } else { TEXT });
+        ui.selectable_label(on, tr!("Shape it by hand…"))
+    });
+    (row.inner | row.response.interact(Sense::click())).on_hover_text(tr!("In the Curves panel, with handles")).clicked()
+}
+
+/// What is chosen for a part of an envelope.
+enum Shaped {
+    With(Curve),
+    /// In the Curves panel.
+    ByHand,
+}
+
 /// The curves of the part of `env` that starts at its point `i`, to choose from. Nothing without a
 /// point after it.
-fn curve_rows<T: rveg_core::Lerp + PartialOrd>(ui: &mut egui::Ui, env: &Envelope<T>, i: usize) -> Option<Curve> {
+fn curve_rows<T: rveg_core::Lerp + PartialOrd>(ui: &mut egui::Ui, env: &Envelope<T>, i: usize) -> Option<Shaped> {
     let (key, next) = (env.keys().get(i)?, env.keys().get(i + 1)?);
     let falling = next.value < key.value;
     let mut chosen = None;
     for c in Curve::ALL {
         if curve_row(ui, c, key.curve == c, falling).clicked() {
-            chosen = Some(c);
+            chosen = Some(Shaped::With(c));
         }
+    }
+    if by_hand_row(ui, matches!(key.curve, Curve::Free(_))) {
+        chosen = Some(Shaped::ByHand);
     }
     chosen
 }
@@ -4340,13 +4367,29 @@ fn velocity_number(v: f64) -> String {
 }
 
 /// Speed of a velocity point: "250 %".
-fn velocity_text(v: f64) -> String {
+pub(crate) fn velocity_text(v: f64) -> String {
     tr!("{value}%", value = velocity_number(v))
 }
 
 /// Typed percentage ("250", "37.5 %", "-100"); `None` if it is not a number.
 fn parse_percent(text: &str) -> Option<f64> {
     rveg_core::i18n::parse_decimal(text.trim().trim_end_matches('%'))
+}
+
+/// Opens the Curves panel on the setting `what` of the clip or the track `id`.
+fn shape_by_hand(ui: &mut egui::Ui, st: &mut State, id: Id, what: What) {
+    let p = &st.doc.project;
+    let of = if edit::video_event(p, id).is_some() {
+        FxTarget::Event(id)
+    } else if edit::audio_event(p, id).is_some() {
+        FxTarget::AudioEvent(id)
+    } else if p.video_tracks.iter().any(|t| t.id == id) {
+        FxTarget::VideoTrack(id)
+    } else {
+        FxTarget::AudioTrack(id)
+    };
+    crate::curves_ui::open(st, Which { of, what });
+    ui.close();
 }
 
 /// Menu of a velocity envelope point. At the top, what is used most: the speed to type
@@ -4421,8 +4464,10 @@ fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (t
     if index + 1 < env.keys().len() {
         ui.separator();
         ui.weak(tr!("Curve to next point"));
-        if let Some(c) = curve_rows(ui, &env, index) {
-            change = Some(Box::new(move |env| edit::set_speed_curve(env, index, c)));
+        match curve_rows(ui, &env, index) {
+            Some(Shaped::With(c)) => change = Some(Box::new(move |env| edit::set_speed_curve(env, index, c))),
+            Some(Shaped::ByHand) => shape_by_hand(ui, st, id, What::Speed),
+            None => {}
         }
     }
     if let Some(f) = change {
@@ -4451,14 +4496,18 @@ fn velocity_line_menu(ui: &mut egui::Ui, st: &mut State, (id, t): (Id, Time)) {
     ui.label(egui::RichText::new(format!("{} · {what}", tr!("Velocity"))).strong());
     if let Some(i) = part {
         ui.weak(tr!("Curve between these two points"));
-        if let Some(c) = curve_rows(ui, &env, i) {
-            st.doc.edit(n_("Velocity curve"), |p| {
-                if let Some(Some(env)) = edit::velocity_mut(p, id) {
-                    edit::set_speed_curve(env, i, c);
-                }
-            });
-            st.status = tr!("Velocity: {curve} curve", curve = c.label().to_lowercase());
-            ui.close();
+        match curve_rows(ui, &env, i) {
+            Some(Shaped::With(c)) => {
+                st.doc.edit(n_("Velocity curve"), |p| {
+                    if let Some(Some(env)) = edit::velocity_mut(p, id) {
+                        edit::set_speed_curve(env, i, c);
+                    }
+                });
+                st.status = tr!("Velocity: {curve} curve", curve = c.label().to_lowercase());
+                ui.close();
+            }
+            Some(Shaped::ByHand) => shape_by_hand(ui, st, id, What::Speed),
+            None => {}
         }
     }
     ui.separator();
@@ -4932,6 +4981,15 @@ impl TrackEnv {
         }
     }
 
+    /// In the Curves panel.
+    fn what(self) -> What {
+        match self {
+            TrackEnv::Volume | TrackEnv::Clip => What::Volume,
+            TrackEnv::Pan => What::Pan,
+            TrackEnv::Opacity => What::Opacity,
+        }
+    }
+
     fn default_value(self) -> f32 {
         match self {
             TrackEnv::Volume | TrackEnv::Pan | TrackEnv::Clip => 0.0,
@@ -5307,8 +5365,10 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
             ui.separator();
             if i + 1 < e.keys().len() {
                 ui.label(egui::RichText::new(tr!("Curve to next point")).weak());
-                if let Some(cv) = curve_rows(ui, &e, i) {
-                    change = Some(Box::new(move |env| env.set_curve(i, cv)));
+                match curve_rows(ui, &e, i) {
+                    Some(Shaped::With(cv)) => change = Some(Box::new(move |env| env.set_curve(i, cv))),
+                    Some(Shaped::ByHand) => shape_by_hand(ui, st, c.track, c.env.what()),
+                    None => {}
                 }
                 ui.separator();
             }
@@ -5340,8 +5400,10 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
             ui.label(egui::RichText::new(format!("{} {}", c.env.name(), c.env.text(e.value_at(c.t - origin)))).strong());
             if let Some(i) = part_at(&e, c.t - origin) {
                 ui.weak(tr!("Curve between these two points"));
-                if let Some(cv) = curve_rows(ui, &e, i) {
-                    change = Some(Box::new(move |env| env.set_curve(i, cv)));
+                match curve_rows(ui, &e, i) {
+                    Some(Shaped::With(cv)) => change = Some(Box::new(move |env| env.set_curve(i, cv))),
+                    Some(Shaped::ByHand) => shape_by_hand(ui, st, c.track, c.env.what()),
+                    None => {}
                 }
             }
             ui.separator();

@@ -334,6 +334,10 @@ msgstr ""
 msgid "A ring of very fine rays that never stop moving"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "A setting of an effect that does not move yet: double-click its line to give it keyframes"
+msgstr ""
+
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "A single file, to give to someone: everything it needs is in it"
 msgstr ""
@@ -442,7 +446,7 @@ msgstr ""
 msgid "Add a keyframe at the cursor (animate this setting)"
 msgstr ""
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Add a keyframe here"
 msgstr ""
 
@@ -970,6 +974,10 @@ msgstr ""
 msgid "Another program keeps the microphone for itself"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Another setting"
+msgstr ""
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Another shape in the same place, with its keyframes and its tracking"
 msgstr ""
@@ -1184,7 +1192,7 @@ msgstr ""
 msgid "Audio generator (sound effect)"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs
 msgid "Audio master"
 msgstr ""
 
@@ -1340,6 +1348,10 @@ msgstr ""
 msgid "Back to the settings of the preset"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Back to {value}"
+msgstr ""
+
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Background"
 msgstr ""
@@ -1466,6 +1478,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Better than MP3 at the same size"
+msgstr ""
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Between the selected keyframes; none selected: at the cursor"
 msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
@@ -2412,7 +2428,7 @@ msgstr ""
 msgid "Click a key to change it, + to give one more. Numpad: with Num Lock on."
 msgstr ""
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Click a keyframe first, or draw a frame around several"
 msgstr ""
 
@@ -3023,7 +3039,7 @@ msgstr ""
 msgid "Copy a clip first (Ctrl+C): then its Pan/Crop, its effects, its colors, its speed or its volume can be pasted here, alone or together"
 msgstr ""
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Copy all the keyframes"
 msgstr ""
 
@@ -3043,7 +3059,7 @@ msgstr ""
 msgid "Copy the selected events"
 msgstr ""
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Copy the selected keyframes (Ctrl+C), or all of them if none is selected"
 msgstr ""
 
@@ -3323,11 +3339,11 @@ msgstr ""
 msgid "Curve to next point"
 msgstr ""
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs
 msgid "Curves"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/creative.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/creative.rs
 msgid "Custom"
 msgstr ""
 
@@ -3559,7 +3575,7 @@ msgstr ""
 msgid "Delete keyframe"
 msgstr ""
 
-#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframes"
 msgstr ""
 
@@ -3900,6 +3916,10 @@ msgstr ""
 msgid "Double-click the curve to add a point"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Double-click the line to add a keyframe"
+msgstr ""
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Double-click: add a point"
 msgstr ""
@@ -3992,6 +4012,14 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag a clip past the last track: a new track; a video above the first one: the same"
+msgstr ""
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid ""
+"Drag a keyframe or a handle; Shift: along one direction only; Alt: this handle alone, or new handles pulled out of a keyframe\n"
+"Drag the line: both keyframes around it\n"
+"Double-click: a keyframe that does not change the line; on a keyframe: its usual value\n"
+"Wheel: zoom (Shift: scroll, Ctrl: zoom in height)"
 msgstr ""
 
 #: crates/rustyveg-app/src/tools.rs
@@ -6008,6 +6036,10 @@ msgstr ""
 msgid "Go on without them"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Go through without a corner"
+msgstr ""
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Go to"
 msgstr ""
@@ -6036,6 +6068,10 @@ msgstr ""
 msgid "God rays"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Goes a little too far, then comes back"
+msgstr ""
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Goes back a little on each beat, then forward again"
 msgstr ""
@@ -6058,6 +6094,10 @@ msgstr ""
 
 #: crates/rveg-video/src/title.rs
 msgid "Goes out"
+msgstr ""
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Goes through the selected keyframes without a corner; none selected: through all of them"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
@@ -6875,6 +6915,10 @@ msgstr ""
 msgid "In stops, on real light (before rendering)"
 msgstr ""
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "In the Curves panel, with handles"
+msgstr ""
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "In the folder"
 msgstr ""
@@ -7183,7 +7227,7 @@ msgstr ""
 msgid "Its cuts, speed, effects and transitions stay"
 msgstr ""
 
-#: crates/rustyveg-app/src/fx_keys.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
 msgstr ""
 
@@ -7245,6 +7289,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
+msgstr ""
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Its value: drag, or click to type it"
 msgstr ""
 
 #: crates/rustyveg-app/src/duck_ui.rs
@@ -7435,7 +7483,7 @@ msgstr ""
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr ""
 
-#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Keyframe {time}"
 msgstr ""
 
@@ -7447,7 +7495,7 @@ msgstr ""
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/fx_keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Keyframes"
 msgstr ""
 
@@ -7647,6 +7695,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Leave it as it is"
+msgstr ""
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Leave it in sight behind the others"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -9509,6 +9561,10 @@ msgstr ""
 msgid "Nothing is selected."
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Nothing moves here yet: the key button of a setting of its effects animates it."
+msgstr ""
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Nothing stands out in these recordings: choose the clips yourself"
 msgstr ""
@@ -9811,6 +9867,10 @@ msgstr ""
 msgid "On the processor when the card cannot"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "On the same setting, of this clip or of another one"
+msgstr ""
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "On the timeline, at the project's cursor, which then goes to its end"
 msgstr ""
@@ -10005,7 +10065,7 @@ msgstr ""
 msgid "Only when I ask"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
 msgstr ""
 
@@ -10177,7 +10237,7 @@ msgstr ""
 msgid "Or double-click the clip"
 msgstr ""
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Or press Delete"
 msgstr ""
 
@@ -10333,7 +10393,7 @@ msgstr ""
 msgid "Overlay"
 msgstr ""
 
-#: crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rveg-video/src/animate.rs
 msgid "Overshoot"
 msgstr ""
 
@@ -10357,11 +10417,11 @@ msgstr ""
 msgid "Palette"
 msgstr ""
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs
 msgid "Pan"
 msgstr ""
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "Pan envelope"
 msgstr ""
 
@@ -10393,7 +10453,7 @@ msgstr ""
 msgid "Pan right"
 msgstr ""
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr ""
 
@@ -10521,11 +10581,11 @@ msgstr ""
 msgid "Paste the frame"
 msgstr ""
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Paste the keyframes copied (Ctrl+V)"
 msgstr ""
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Paste the keyframes here"
 msgstr ""
 
@@ -11207,6 +11267,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Pushes the edge outward, or inward (fraction of the frame height)"
+msgstr ""
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Put an effect on the clip: its settings are here."
 msgstr ""
 
 #: crates/rustyveg-app/src/takes_ui.rs
@@ -12425,6 +12489,10 @@ msgstr ""
 msgid "Rows"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Run-up"
+msgstr ""
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Rushes in, then settles: to come out of a cut"
 msgstr ""
@@ -12769,6 +12837,10 @@ msgstr ""
 msgid "Segments"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Select a clip: its speed, its frame, its opacity, its volume and the settings of its effects show here as lines, with handles that say how they speed up and slow down."
+msgstr ""
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select a track (or one of its events) to remove its envelope"
 msgstr ""
@@ -12785,7 +12857,7 @@ msgstr ""
 msgid "Select all"
 msgstr ""
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Select all keyframes"
 msgstr ""
 
@@ -13069,6 +13141,10 @@ msgstr ""
 msgid "Shape iris"
 msgstr ""
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Shape it by hand…"
+msgstr ""
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Shapes the tone in six bands: low cut, lows, two mids, highs, high cut."
 msgstr ""
@@ -13211,6 +13287,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "Show the folder of the recordings"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Show them in the Curves panel, with handles that say how they speed up and slow down"
 msgstr ""
 
 #: crates/rveg-video/src/repair.rs
@@ -13825,7 +13905,7 @@ msgstr ""
 msgid "Speech bubble"
 msgstr ""
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Speed"
 msgstr ""
 
@@ -14103,6 +14183,10 @@ msgstr ""
 msgid "Stencil"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Steps back a little before it goes"
+msgstr ""
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Stereo"
 msgstr ""
@@ -14151,7 +14235,7 @@ msgstr ""
 msgid "Stop and return to where playback started (Esc)"
 msgstr ""
 
-#: crates/rustyveg-app/src/fx_keys.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Stop animating this setting"
 msgstr ""
 
@@ -14253,6 +14337,10 @@ msgstr ""
 
 #: crates/rveg-video/src/flare.rs
 msgid "Stroke length"
+msgstr ""
+
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Strong"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -16659,7 +16747,7 @@ msgstr ""
 msgid "Velocity and Pan/Crop points follow the clip's edges"
 msgstr ""
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "Velocity curve"
 msgstr ""
 
@@ -16731,6 +16819,10 @@ msgstr ""
 msgid "Vertically"
 msgstr ""
 
+#: crates/rustyveg-app/src/curves_ui.rs
+msgid "Very gentle at both ends, very fast in between"
+msgstr ""
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Very heavy at this length: draw a render region of a few seconds."
 msgstr ""
@@ -16763,7 +16855,7 @@ msgstr ""
 msgid "Video generator"
 msgstr ""
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video output"
 msgstr ""
 
@@ -16891,7 +16983,7 @@ msgstr ""
 msgid "Voices are put where you said them by themselves. Some wireless microphones and some programs that change the voice are late without saying so: if yours always lands too late, write here by how much"
 msgstr ""
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/loud_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr ""
 
@@ -16903,7 +16995,7 @@ msgstr ""
 msgid "Volume back to 0 dB"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume envelope"
 msgstr ""
 
@@ -17517,7 +17609,7 @@ msgstr ""
 msgid "Zoom hits"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom in"
 msgstr ""
 
@@ -17529,7 +17621,7 @@ msgstr ""
 msgid "Zoom on a detail"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom out"
 msgstr ""
 
@@ -17629,7 +17721,7 @@ msgstr ""
 msgid "cannot write in {folder}: {error}"
 msgstr ""
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "center"
 msgstr ""
 
@@ -19018,7 +19110,7 @@ msgid_plural "{n} keyframes pasted, at the same times from the start of the clip
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "{n} keyframe selected"
 msgid_plural "{n} keyframes selected"
 msgstr[0] ""
@@ -19444,7 +19536,7 @@ msgstr ""
 msgid "{trouble}: what was said until then is kept"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr ""
 
@@ -19452,11 +19544,11 @@ msgstr ""
 msgid "{value}% (invisible)"
 msgstr ""
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}% left"
 msgstr ""
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}% right"
 msgstr ""
 
@@ -20307,7 +20399,7 @@ msgctxt "tracking"
 msgid "Follows"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr ""

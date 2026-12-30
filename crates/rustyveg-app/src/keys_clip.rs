@@ -11,6 +11,7 @@ use rveg_engine::own_moves::Copied;
 use rveg_engine::{Id, Registry, edit};
 
 use crate::app::{FxTarget, State};
+use crate::curves::{self, Which};
 use crate::fx_keys;
 use crate::timeline::snap_to_frame;
 
@@ -27,6 +28,8 @@ pub struct Setting {
 enum What {
     Frames(Box<Copied>),
     Settings(Vec<Setting>),
+    /// Of the speed, the opacity, the volume or the pan.
+    Line(curves::What, curves::Value),
 }
 
 struct Kept {
@@ -56,7 +59,22 @@ impl KeysClip {
 
     /// Whether keyframes of a Pan/Crop (`frames`), or of effects, can be pasted.
     pub fn holds(&self, frames: bool) -> bool {
-        self.kept.as_ref().is_some_and(|k| matches!(k.what, What::Frames(_)) == frames)
+        self.kept.as_ref().is_some_and(|k| if frames { matches!(k.what, What::Frames(_)) } else { matches!(k.what, What::Settings(_)) })
+    }
+
+    /// Whether those kept are of a line that only the Curves panel and the timeline show.
+    pub fn holds_line(&self) -> bool {
+        self.kept.as_ref().is_some_and(|k| matches!(k.what, What::Line(..)))
+    }
+
+    /// Whether they can be pasted on `which`.
+    pub fn fits(&self, which: &Which) -> bool {
+        self.kept.as_ref().is_some_and(|k| match (&k.what, &which.what) {
+            (What::Frames(_), curves::What::Frame) => true,
+            (What::Settings(_), curves::What::Setting { .. }) => k.from.is_sound() == which.of.is_sound(),
+            (What::Line(what, _), other) => what == other,
+            _ => false,
+        })
     }
 }
 
@@ -94,6 +112,43 @@ pub fn copy_settings(st: &mut State, ctx: &egui::Context, from: FxTarget, settin
         return;
     }
     keep(st, ctx, n, Kept { what: What::Settings(settings), from, whole, away: false });
+}
+
+/// Copies the keyframes at `times` of one setting.
+pub fn copy_line(st: &mut State, ctx: &egui::Context, which: &Which, times: &[Time]) {
+    if let (curves::What::Frame, FxTarget::Event(id)) = (&which.what, which.of) {
+        return copy_frames(st, ctx, id, times);
+    }
+    let Some(value) = curves::read(&st.doc.project, &st.rt, which) else { return };
+    match (&which.what, value) {
+        (curves::What::Setting { fx, name }, curves::Value::Number(env)) => {
+            let Some(chain) = fx_keys::chain(&st.doc.project, which.of) else { return };
+            let nth = chain[..*fx].iter().filter(|f| f.plugin == chain[*fx].plugin).count();
+            let keys: Vec<_> = env.keys().iter().filter(|k| times.contains(&k.time)).cloned().collect();
+            let whole = keys.len() == env.keys().len();
+            let setting = Setting { fx: chain[*fx].clone(), nth, name: name.clone(), keys };
+            copy_settings(st, ctx, which.of, vec![setting], whole);
+        }
+        (curves::What::Mask { .. }, _) => copy_settings(st, ctx, which.of, Vec::new(), false),
+        (what, value) => {
+            let kept = value.only(times);
+            let n = kept.times().len();
+            if n > 0 {
+                keep(st, ctx, n, Kept { whole: n == value.times().len(), what: What::Line(what.clone(), kept), from: which.of, away: false });
+            }
+        }
+    }
+}
+
+/// Pastes the keyframes copied from the Curves panel, which shows `shown`. Returns the settings that got
+/// some, and the instants of the keyframes there.
+pub fn paste_line(st: &mut State, shown: Option<&Which>, place: Place) -> Vec<(Which, Vec<Time>)> {
+    let what = match st.keys_clip.kept.as_ref().map(|k| &k.what) {
+        Some(What::Line(what, _)) => Some(what.clone()),
+        _ => None,
+    };
+    let given = paste(st, shown.map(|w| w.of), place);
+    given.into_iter().filter_map(|(of, times)| Some((Which { of, what: what.clone().or_else(|| shown.map(|w| w.what.clone()))? }, times))).collect()
 }
 
 /// Where the clip the keyframes of `target` belong to starts, and how long it is; `None`: a track,
@@ -164,6 +219,15 @@ fn give(st: &mut State, kept: &Kept, shown: Option<FxTarget>, place: Place) -> V
             let times = match (&kept.what, target) {
                 (What::Frames(copied), FxTarget::Event(id)) => copied.paste_keys(p, &rt, *id, *at),
                 (What::Frames(_), _) => Vec::new(),
+                (What::Line(what, keys), _) => {
+                    let which = Which { of: *target, what: what.clone() };
+                    let value = curves::read(p, &rt, &which);
+                    value.map_or(Vec::new(), |mut value| {
+                        let times = value.paste(keys, *at);
+                        curves::write(p, &which, value);
+                        times
+                    })
+                }
                 (What::Settings(settings), _) => fx_keys::chain_mut(p, *target).map_or(Vec::new(), |chain| paste_settings(&rt.registry, chain, settings, *at)),
             };
             if !times.is_empty() {

@@ -783,6 +783,15 @@ fn is_smooth_curve(c: &Curve) -> bool {
     *c == Curve::Smooth
 }
 
+/// The loudest a clip, a track or an output gets (dB).
+pub const LOUDEST_DB: f32 = 24.0;
+
+/// The volume `v` at the instant `t`, in decibels. A curve drawn by hand may go past its points: never
+/// further than [`LOUDEST_DB`].
+pub fn volume_of(v: &Param, t: Time) -> f32 {
+    v.value_at(t).min(LOUDEST_DB)
+}
+
 impl AudioEvent {
     /// Plays another moment of its media: that of the take that plays only.
     pub fn set_offset(&mut self, offset: Time) {
@@ -851,7 +860,7 @@ impl AudioEvent {
 
     /// Its volume at local time `local`, in decibels.
     pub fn volume_at(&self, local: Time) -> f32 {
-        self.volume.as_ref().map_or(self.gain_db, |v| v.value_at(local))
+        self.volume.as_ref().map_or(self.gain_db, |v| volume_of(v, local))
     }
 
     /// Its volume envelope, made from its gain if it has none.

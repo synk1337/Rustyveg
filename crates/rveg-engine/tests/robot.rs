@@ -268,7 +268,12 @@ impl Robot<'_> {
     }
 
     fn any_curve(&mut self) -> Curve {
-        *self.dice.pick(&Curve::ALL)
+        if !self.dice.once_in(4) {
+            return *self.dice.pick(&Curve::ALL);
+        }
+        // Drawn by hand: anywhere, upright and past its points too.
+        let mut handle = || [*self.dice.pick(&[0.0, 0.2, 0.5, 0.8, 1.0]), self.dice.between(-1.0, 2.0)];
+        Curve::Free(rveg_core::Handles::new(handle(), handle()))
     }
 
     fn envelope<T: rveg_core::Lerp>(&mut self, length: Time, mut value: impl FnMut(&mut Dice) -> T) -> Envelope<T> {
@@ -666,7 +671,7 @@ impl Robot<'_> {
         let env = self.envelope(length, |d| if d.once_in(6) { 0.0 } else { d.between(-4.0, 8.0) });
         // Made here, or in a project of before.
         let env = if self.dice.once_in(3) { env } else { env.even() };
-        let (which, speed, shape) = (self.dice.below(6), self.dice.between(-1.0, 10.0), *self.dice.pick(&Curve::ALL));
+        let (which, speed, shape) = (self.dice.below(6), self.dice.between(-1.0, 10.0), self.any_curve());
         let (preset, every, strength, cursor) = (self.dice.pick(SPEED_PRESETS), self.every(), self.dice.between(0.0, 2.0), self.within(id));
         let place = *self.dice.pick(&[Place::Start, Place::Cursor, Place::Whole]);
         self.journal.note(format!("speed how={how} id={id:?} env={env:?} preset={} every={every:?} strength={strength} cursor={cursor:?} place={place:?} which={which} speed={speed} shape={shape:?}", preset.id));
@@ -1602,7 +1607,7 @@ impl Robot<'_> {
         assert!(!exchange::follows(&settled), "something still follows a cross");
         drop(settled);
         self.journal.note("  it is settled".into());
-        let written = match send(p, &self.rt, &to, &Default::default(), &|_, _| {}, &|plan, coding| coding.code(&rveg_engine::run(plan()))) {
+        let written = match send(p, &self.rt, &to, &Default::default(), &|_, _| {}, &rveg_engine::export::render_coded) {
             Ok(written) => written,
             Err(e) => {
                 assert!(self.clips().is_empty(), "the edit could not be written: {e}");

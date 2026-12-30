@@ -730,10 +730,7 @@ pub(crate) fn set_at(values: &mut ParamValues, id: &str, local: Time, tolerance:
                     let time = env.keys()[i].time;
                     env.move_key(i, time, value);
                 }
-                None => {
-                    let curve = env.keys().iter().rev().find(|k| k.time <= local).map_or(rveg_core::Curve::Linear, |k| k.curve);
-                    env.insert(rveg_core::Keyframe::new(local, value, curve));
-                }
+                None => env.place(local, value),
             }
         }
         _ => {

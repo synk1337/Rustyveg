@@ -13,7 +13,7 @@ use rveg_core::{Curve, Envelope, Keyframe, Param, Time, VelocityMap};
 use serde::{Deserialize, Serialize};
 
 use crate::buses;
-use crate::model::{AudioEvent, AudioTrack, Bus, Id, MediaSource, Project, Shared};
+use crate::model::{AudioEvent, AudioTrack, Bus, Id, MediaSource, Project, Shared, volume_of};
 use crate::runtime::Runtime;
 use crate::timelines::DEEPEST;
 
@@ -205,7 +205,7 @@ fn played(e: &AudioEvent, parts: &[(Time, Time)]) -> Spans {
 /// When someone speaks on a track and is heard.
 fn on_track(p: &Project, l: Line, track: &AudioTrack, depth: usize) -> Spans {
     let bus = buses::of(l.buses, track);
-    let volume = |at: Time| track.volume_db.value_at(at) + bus.map_or(0.0, |b| b.volume_db.value_at(at));
+    let volume = |at: Time| volume_of(&track.volume_db, at) + bus.map_or(0.0, |b| volume_of(&b.volume_db, at));
     let mut out = Vec::new();
     for e in track.on() {
         let loud = |(a, b): &(Time, Time)| [*a, Time((a.0 + b.0) / 2), *b].iter().any(|t| e.volume_at(*t - e.start) + volume(*t) > HEARD);
@@ -291,7 +291,7 @@ impl Print {
     fn volume(&mut self, v: &Param) {
         v.keys().iter().for_each(|k| {
             self.time(k.time);
-            self.add(u64::from(k.value.to_bits()) << 8 | k.curve as u64);
+            self.add(u64::from(k.value.to_bits()) << 8 ^ k.curve.mark());
         });
     }
 }
@@ -322,7 +322,7 @@ fn print(p: &Project, l: Line, depth: usize, h: &mut Print) {
             for k in e.velocity.iter().flat_map(|v| v.keys()) {
                 h.time(k.time);
                 h.add(k.value.to_bits() ^ u64::from(k.glide.to_bits()));
-                h.add((k.curve as u64) << 1 | u64::from(k.even));
+                h.add(k.curve.mark() << 1 ^ u64::from(k.even));
             }
             if depth < DEEPEST && !p.timelines.is_empty() && p.is_timeline(e.media) {
                 line(p, Some(e.media)).into_iter().for_each(|l| print(p, l, depth + 1, h));

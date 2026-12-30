@@ -7,19 +7,45 @@
 use serde::{Deserialize, Serialize};
 
 use crate::velocity::{speed_at_height, speed_height};
-use crate::{Curve, Time};
+use crate::{Curve, Handles, Time};
 
 /// Linearly interpolable value; the curve shape is applied before the call.
 pub trait Lerp: Clone {
+    /// A curve drawn by hand ([`Curve::Free`]) may go past the values of its keyframes. Not a speed: a
+    /// freeze would become a rewind.
+    const PAST: bool = true;
+
     fn lerp(a: Self, b: Self, t: f64) -> Self;
 
     /// The same for a keyframe that is [`even`](Keyframe::even).
     fn lerp_even(a: Self, b: Self, t: f64) -> Self {
         Self::lerp(a, b, t)
     }
+
+    /// How high a number is on the line drawn of it, where a handle is so much above its keyframe
+    /// ([`Handles`]). `None`: not a number, a handle has the way done from a keyframe to the next.
+    fn height(&self) -> Option<f64> {
+        None
+    }
+
+    /// The value at `height` on a curve drawn by hand from `a` to `b`.
+    fn drawn(a: Self, b: Self, height: f64) -> Self {
+        // Well past them, a frame would be anywhere.
+        Self::lerp(a, b, height.clamp(-FAR, 1.0 + FAR))
+    }
+}
+
+/// How far a curve drawn by hand leads past two keyframes that are not numbers (parts of the way).
+const FAR: f64 = 16.0;
+
+/// The heights a curve drawn by hand goes from and to between two keyframes.
+fn heights<T: Lerp>(a: &T, b: &T) -> (f64, f64) {
+    a.height().zip(b.height()).unwrap_or((0.0, 1.0))
 }
 
 impl Lerp for f64 {
+    const PAST: bool = false;
+
     fn lerp(a: f64, b: f64, t: f64) -> f64 {
         a + (b - a) * t
     }
@@ -31,9 +57,29 @@ impl Lerp for f64 {
         }
         speed_at_height(f64::lerp(speed_height(a), speed_height(b), t))
     }
+
+    /// That of a speed.
+    fn height(&self) -> Option<f64> {
+        Some(speed_height(*self))
+    }
+
+    fn drawn(_: f64, _: f64, height: f64) -> f64 {
+        speed_at_height(height)
+    }
 }
 
 impl Envelope<f32> {
+    /// Changes the value of each key in turn, what separates them becoming `k` times as large: the curves
+    /// drawn by hand keep their shape.
+    pub fn each_scaled(&mut self, k: f64, change: impl FnMut(&mut f32)) {
+        for key in &mut self.keys {
+            if let Curve::Free(h) = &mut key.curve {
+                *h = h.scaled(k);
+            }
+        }
+        self.each_value(change);
+    }
+
     /// Its last keyframe reached at instant `t`: nothing between two of them.
     pub fn held_at(&self, t: Time) -> f32 {
         self.keys[self.keys.partition_point(|k| k.time <= t).max(1) - 1].value
@@ -69,6 +115,14 @@ impl Envelope<f32> {
 impl Lerp for f32 {
     fn lerp(a: f32, b: f32, t: f64) -> f32 {
         a + (b - a) * t as f32
+    }
+
+    fn height(&self) -> Option<f64> {
+        Some((*self).into())
+    }
+
+    fn drawn(_: f32, _: f32, height: f64) -> f32 {
+        height as f32
     }
 }
 
@@ -237,6 +291,64 @@ impl<T: Lerp> Envelope<T> {
         }
     }
 
+    /// A key at `t` worth `value`, in the way of the one before it: same curve on both sides. A segment
+    /// drawn by hand is cut there, each side keeps its shape.
+    pub fn place(&mut self, t: Time, value: T) {
+        let before = self.keys.partition_point(|k| k.time <= t).saturating_sub(1);
+        let mut key = Keyframe { time: t, value, ..self.keys[before].clone() };
+        if let (Curve::Free(_), Some((i, x))) = (key.curve, self.part(t)) {
+            (self.keys[i].curve, key.curve) = self.halves(i, x);
+        }
+        self.insert(key);
+    }
+
+    /// A key at `t` that changes nothing at all: what goes through it is what went there before.
+    pub fn cut(&mut self, t: Time) {
+        self.cut_as(t, self.value_at(t));
+    }
+
+    /// [`Envelope::cut`], for what has a `value` of its own there.
+    pub fn cut_as(&mut self, t: Time, value: T) {
+        if let Some((i, x)) = self.part(t) {
+            let (a, b) = self.halves(i, x);
+            let key = Keyframe { time: t, value, curve: b, ..self.keys[i].clone() };
+            self.keys[i].curve = a;
+            self.insert(key);
+        } else {
+            self.place(t, value);
+        }
+    }
+
+    /// The curves on both sides of a key put at the part `x` of the segment that starts at the key `i`.
+    fn halves(&self, i: usize, x: f64) -> (Curve, Curve) {
+        let (a, b) = (&self.keys[i], &self.keys[i + 1]);
+        let (low, high) = heights(&a.value, &b.value);
+        let curve = if T::PAST { a.curve } else { a.curve.within(low, high) };
+        let (left, right) = curve.cut(x, low, high);
+        if a.value.height().is_some() {
+            return (left, right);
+        }
+        // Of what is not a number, each side has its own way. None at all: it goes away and comes back, which
+        // no part of it can say.
+        let middle = curve.shape(x);
+        let own = |c: Curve, way: f64| match c {
+            Curve::Free(h) => {
+                let own = h.scaled(1.0 / way);
+                let said = way != 0.0 && [own.leave(), own.arrive()].iter().all(|y| y[1].abs() <= FAR);
+                Curve::Free(if said { own } else { h })
+            }
+            c => c,
+        };
+        (own(left, middle), own(right, 1.0 - middle))
+    }
+
+    /// The segment `t` is strictly inside of: the number of its first key, and the part of it gone by.
+    fn part(&self, t: Time) -> Option<(usize, f64)> {
+        let i = self.keys.partition_point(|k| k.time <= t).checked_sub(1)?;
+        let (a, b) = (&self.keys[i], self.keys.get(i + 1)?);
+        (a.time < t).then(|| (i, (t - a.time).0 as f64 / (b.time - a.time).0 as f64))
+    }
+
     /// See [`Keyframe::even`].
     pub fn set_even(&mut self, index: usize, even: bool) {
         if let Some(k) = self.keys.get_mut(index) {
@@ -298,9 +410,23 @@ impl<T: Lerp> Envelope<T> {
         }
         let (a, b) = (&keys[i - 1], &keys[i]);
         let x = (t - a.time).0 as f64 / (b.time - a.time).0 as f64;
+        if let Curve::Free(h) = a.curve {
+            return drawn(&a.value, &b.value, h, x);
+        }
         let way = if a.even { T::lerp_even } else { T::lerp };
         way(a.value.clone(), b.value.clone(), a.curve.shape(x))
     }
+}
+
+/// The value at the part `x` of the time from `a` to `b`, as the handles `h` say.
+fn drawn<T: Lerp>(a: &T, b: &T, h: Handles, x: f64) -> T {
+    // On its keyframes, exactly their values.
+    if x <= 0.0 || x >= 1.0 {
+        return if x <= 0.0 { a.clone() } else { b.clone() };
+    }
+    let (low, high) = heights(a, b);
+    let h = if T::PAST { h } else { h.within(low, high) };
+    T::drawn(a.clone(), b.clone(), h.at(low, high, x))
 }
 
 impl<T: Lerp> From<T> for Envelope<T> {
@@ -342,17 +468,101 @@ mod tests {
 
     #[test]
     fn split_is_exact_for_every_curve() {
-        for curve in Curve::ALL {
-            let env = Envelope::from_keys([Keyframe::at(0.0, 0.0f64, curve), Keyframe::at(2.0, 4.0, Curve::Smooth), Keyframe::at(3.0, 1.0, Curve::Linear)]);
+        for curve in Curve::ALL.into_iter().chain(by_hand()) {
+            let env = Envelope::from_keys([Keyframe::at(0.0, 0.0f32, curve), Keyframe::at(2.0, 4.0, Curve::Smooth), Keyframe::at(3.0, 1.0, Curve::Linear)]);
             for cut in [0.0, 0.7, 2.0, 2.5, 3.0, 4.0] {
                 let (left, right) = env.split_at(s(cut));
                 for k in 0..=40 {
                     let t = k as f64 * 0.1;
                     let part = if t <= cut { left.value_at(s(t)) } else { right.value_at(s(t - cut)) };
-                    assert!((part - env.value_at(s(t))).abs() < 1e-12, "{curve:?}, cut {cut}, t {t}");
+                    assert!((part - env.value_at(s(t))).abs() < 1e-6, "{curve:?}, cut {cut}, t {t}");
                 }
             }
         }
+    }
+
+    /// Curves drawn by hand; the last one goes too far and comes back.
+    fn by_hand() -> [Curve; 2] {
+        [([0.8, 0.0], [0.2, 0.0]), ([0.3, 0.4], [0.5, 0.5])].map(|(a, b)| Curve::Free(Handles::new(a, b)))
+    }
+
+    #[test]
+    fn a_key_cut_into_a_curve_changes_nothing() {
+        for curve in Curve::ALL.into_iter().chain(by_hand()) {
+            let before = Envelope::from_keys([Keyframe::at(0.0, 1.0f32, curve), Keyframe::at(2.0, 4.0, Curve::Smooth), Keyframe::at(3.0, 1.0, Curve::Linear)]);
+            for at in [-1.0, 0.0, 0.5, 1.3, 2.0, 2.5, 4.0] {
+                let mut env = before.clone();
+                env.cut(s(at));
+                assert!(env.keys().iter().any(|k| k.time == s(at)) && env.keys().len() == if [0.0, 2.0].contains(&at) { 3 } else { 4 });
+                for t in (0..=80).map(|k| s(k as f64 * 0.05)) {
+                    assert!((env.value_at(t) - before.value_at(t)).abs() < 1e-4, "{curve:?}, cut at {at}, {t:?}: {} for {}", env.value_at(t), before.value_at(t));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_key_placed_takes_the_way_of_the_one_before() {
+        let mut env = Envelope::ramp(s(0.0), 0.0f32, s(2.0), 1.0, Curve::Smooth);
+        env.place(s(1.0), 0.8);
+        assert_eq!(env.keys().iter().map(|k| (k.value, k.curve)).collect::<Vec<_>>(), [(0.0, Curve::Smooth), (0.8, Curve::Smooth), (1.0, Curve::Linear)]);
+        // Drawn by hand: each side keeps its part of the drawing.
+        let mut env = Envelope::ramp(s(0.0), 0.0f32, s(2.0), 1.0, by_hand()[0]);
+        env.place(s(1.0), 0.8);
+        let (a, b) = by_hand()[0].cut(0.5, 0.0, 1.0);
+        assert_eq!(env.keys().iter().map(|k| k.curve).collect::<Vec<_>>(), [a, b, Curve::Linear]);
+        // On a key, its value only; past the last one, the same curve.
+        env.place(s(1.0), 0.2);
+        env.place(s(3.0), 0.5);
+        assert_eq!(env.keys().iter().map(|k| (k.value, k.curve)).collect::<Vec<_>>(), [(0.0, a), (0.2, b), (1.0, Curve::Linear), (0.5, Curve::Linear)]);
+    }
+
+    #[test]
+    fn a_handle_goes_with_its_key_and_makes_a_bump_between_two_alike() {
+        let bump = Curve::Free(Handles::new([0.3, 6.0], [0.7, 6.0]));
+        let env = Envelope::ramp(s(0.0), 2.0f32, s(1.0), 2.0, bump);
+        assert!((env.value_at(s(0.5)) - 6.5).abs() < 1e-5, "{}", env.value_at(s(0.5)));
+        // Louder by 3, the same shape 3 above; twice as large, the same shape twice as large.
+        let (mut up, mut twice) = (env.clone(), env.clone());
+        up.each_value(|v| *v += 3.0);
+        twice.each_scaled(2.0, |v| *v *= 2.0);
+        for t in (0..=20).map(|k| s(k as f64 / 20.0)) {
+            let v = env.value_at(t);
+            assert!((up.value_at(t) - v - 3.0).abs() < 1e-5 && (twice.value_at(t) - 2.0 * v).abs() < 1e-5);
+        }
+    }
+
+    /// What is not a number: the way done, whatever the two values.
+    #[test]
+    fn a_shape_of_what_is_not_a_number_is_a_part_of_the_way() {
+        #[derive(Clone, Debug, PartialEq)]
+        struct Place(f64, f64);
+        impl Lerp for Place {
+            fn lerp(a: Place, b: Place, t: f64) -> Place {
+                Place(f64::lerp(a.0, b.0, t), f64::lerp(a.1, b.1, t))
+            }
+        }
+        for curve in by_hand() {
+            let before = Envelope::ramp(s(0.0), Place(0.0, 10.0), s(2.0), Place(100.0, -10.0), curve);
+            for at in [0.3, 1.0, 1.7] {
+                let mut env = before.clone();
+                env.cut(s(at));
+                for t in (0..=40).map(|k| k as f64 * 0.05) {
+                    let (now, was, way) = (env.value_at(s(t)), before.value_at(s(t)), curve.shape(t / 2.0));
+                    assert!((was.0 - 100.0 * way).abs() < 1e-9 && (was.1 - 10.0 + 20.0 * way).abs() < 1e-9);
+                    assert!((now.0 - was.0).abs() < 1e-3 && (now.1 - was.1).abs() < 1e-3, "{curve:?}, cut at {at}, {t}: {now:?} for {was:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_speed_never_goes_past_its_points() {
+        let (over, way) = (by_hand()[1], |v: f64| (0..=100).map(|i| s(i as f64 / 100.0)).map(move |t| (t, v)));
+        let speed = Envelope::ramp(s(0.0), 1.0f64, s(1.0), 0.0, over);
+        assert!(way(0.0).all(|(t, _)| (0.0..=1.0).contains(&speed.value_at(t))) && way(0.0).all(|(t, _)| (0.0..=1.0).contains(&speed.clone().even().value_at(t))));
+        let volume = Envelope::ramp(s(0.0), 1.0f32, s(1.0), 0.0, over);
+        assert!(way(0.0).any(|(t, _)| volume.value_at(t) > 1.01), "a number may");
     }
 
     #[test]

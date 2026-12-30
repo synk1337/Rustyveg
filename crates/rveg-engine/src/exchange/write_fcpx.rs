@@ -550,6 +550,13 @@ fn faded<T>(name: &str, keys: &Keys<T>, edges: (Option<&Passage>, Option<&Passag
                 Curve::Slow => "easeIn",
                 Curve::Smooth | Curve::Sharp => "easeInOut",
                 Curve::Linear | Curve::Hold => "linear",
+                // Whether it starts and stops gently is all there is to say.
+                Curve::Free(h) => match (h.leave()[1] < 0.5 * h.leave()[0], -h.arrive()[1] < 0.5 * (1.0 - h.arrive()[0])) {
+                    (true, true) => "easeInOut",
+                    (true, false) => "easeIn",
+                    (false, true) => "easeOut",
+                    (false, false) => "linear",
+                },
             };
             format!("<{tag} type=\"{kind}\" duration=\"{}\"/>", time(p.length))
         })

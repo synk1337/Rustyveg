@@ -91,8 +91,7 @@ pub(crate) fn set_at<T: Lerp>(env: &mut Envelope<T>, t: Time, tolerance: Time, v
         let time = env.keys()[i].time;
         env.move_key(i, time, v);
     } else {
-        let curve = env.keys()[env.keys().partition_point(|k| k.time <= t).saturating_sub(1)].curve;
-        env.insert(Keyframe::new(t, v, curve));
+        env.place(t, v);
     }
 }
 
@@ -1954,14 +1953,20 @@ pub(crate) fn fx_target(st: &State) -> Option<FxTarget> {
         FxTarget::Bus(id) => p.bus(id).is_some(),
         FxTarget::VideoOutput | FxTarget::Master => true,
     };
-    st.fx_target.filter(exists).or_else(|| match (st.selection.as_slice(), st.selected_track) {
+    st.fx_target.filter(exists).or_else(|| fx_selected(st))
+}
+
+/// The clip, the track or the bus selected.
+pub(crate) fn fx_selected(st: &State) -> Option<FxTarget> {
+    let p = &st.doc.project;
+    match (st.selection.as_slice(), st.selected_track) {
         ([id], _) if edit::video_event(p, *id).is_some() => Some(FxTarget::Event(*id)),
         ([id], _) if edit::audio_event(p, *id).is_some() => Some(FxTarget::AudioEvent(*id)),
         ([], Some((Kind::Video, i))) => p.video_tracks.get(i).map(|t| FxTarget::VideoTrack(t.id)),
         ([], Some((Kind::Audio, i))) => p.audio_tracks.get(i).map(|t| FxTarget::AudioTrack(t.id)),
         ([], None) => st.selected_bus.map(FxTarget::Bus).or(st.selected_master.then_some(FxTarget::Master)),
         _ => None,
-    })
+    }
 }
 
 /// Other targets, always reachable: the output buses.

@@ -487,9 +487,10 @@ pub fn normal_speed() -> Envelope<f64> {
     Envelope::constant(1.0).key(Time::ZERO, 1.0, Curve::Smooth).even()
 }
 
-/// `env` with the smooth curve at each of its points, but those that hold their speed (freezes).
+/// `env` with the smooth curve at each of its points, but those that hold their speed (freezes) and those
+/// whose curve was drawn by hand.
 pub fn smoothed(env: &Envelope<f64>) -> Envelope<f64> {
-    Envelope::from_keys(env.keys().iter().map(|k| Keyframe { curve: if k.curve == Curve::Hold { Curve::Hold } else { Curve::Smooth }, ..k.clone() })).even()
+    Envelope::from_keys(env.keys().iter().map(|k| Keyframe { curve: if matches!(k.curve, Curve::Hold | Curve::Free(_)) { k.curve } else { Curve::Smooth }, ..k.clone() })).even()
 }
 
 /// Does [`smoothed`] change something in the speed curve `env`?
@@ -511,6 +512,19 @@ pub fn add_speed_point(env: &mut Envelope<f64>, t: Time) {
     }
     if after {
         env.set_even(i, true);
+    }
+}
+
+/// The same, the speed curve going through its new point as it did.
+pub fn cut_speed(env: &mut Envelope<f64>, t: Time) {
+    let exact = env.keys().windows(2).find(|k| k[0].time < t && t < k[1].time).is_none_or(|k| k[0].even || k[0].value.max(k[1].value) <= 1.0);
+    let before = env.clone();
+    add_speed_point(env, t);
+    if exact {
+        let even: Vec<bool> = env.keys().iter().map(|k| k.even).collect();
+        *env = before;
+        env.cut(t);
+        even.into_iter().enumerate().for_each(|(i, even)| env.set_even(i, even));
     }
 }
 
@@ -1345,10 +1359,7 @@ pub(crate) fn place_events(p: &mut Project, rt: &Runtime, media: Id, offset: Tim
 
 /// Adds a key to an envelope, keeping the current value at that time.
 pub fn add_key_keeping_value<T: rveg_core::Lerp>(env: &mut Envelope<T>, t: Time) {
-    let v = env.value_at(t);
-    let before = &env.keys()[env.keys().partition_point(|k| k.time <= t).saturating_sub(1)];
-    let (curve, even) = (before.curve, before.even);
-    env.insert(rveg_core::Keyframe { even, ..rveg_core::Keyframe::new(t, v, curve) });
+    env.place(t, env.value_at(t));
 }
 
 /// The keyframe button of a setting: a key at `t` that changes nothing. Even the only one is a

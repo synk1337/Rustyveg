@@ -14,6 +14,7 @@ use rveg_video::flare;
 use rveg_video::fx::MIX;
 
 use crate::app::{FxTarget, State};
+use crate::curves::What;
 use crate::keys_clip::{self, Place, Setting};
 use crate::keys_view::{Keys, KeysView, Lane, Picked, Press, StepKeys, Steps, Timed, WindowKeys, without};
 use crate::{icons, theme};
@@ -38,8 +39,49 @@ pub fn chain_mut(p: &mut Project, target: FxTarget) -> Option<&mut Chain> {
     }
 }
 
+/// The same, to read it.
+pub fn chain(p: &Project, target: FxTarget) -> Option<&Chain> {
+    Some(match target {
+        FxTarget::Event(id) => &edit::video_event(p, id)?.fx,
+        FxTarget::AudioEvent(id) => &edit::audio_event(p, id)?.fx,
+        FxTarget::VideoTrack(id) => &p.video_tracks.iter().find(|t| t.id == id)?.fx,
+        FxTarget::AudioTrack(id) => &p.audio_tracks.iter().find(|t| t.id == id)?.fx,
+        FxTarget::Bus(id) => &p.bus(id)?.fx,
+        FxTarget::VideoOutput => &p.video_output_fx,
+        FxTarget::Master => &p.master_fx,
+    })
+}
+
+/// The setting `name` of the effect `fx`, as the effect declares it.
+pub fn spec<'a>(registry: &'a Registry, fx: &PluginRef, name: &str) -> Option<&'a ParamSpec> {
+    registry.info(&fx.plugin).and_then(|i| i.params.iter().chain([&MIX]).find(|s| s.id == name)).or_else(|| flare::element_setting(&fx.params, name).map(|s| s.1))
+}
+
+/// What moves in the effects of `target` and has something between two keyframes, and the still settings that `also`
+/// says: what it is, its name and that of its effect.
+pub fn moving(registry: &Registry, p: &Project, target: FxTarget, also: impl Fn(usize, &str) -> bool) -> Vec<(What, String, String)> {
+    // Those never touched are not in the project yet.
+    let declared = |fx: &PluginRef| registry.info(&fx.plugin).map_or(&[][..], |i| i.params);
+    let wanted = |(i, fx): (usize, &PluginRef)| is_animated(fx) || fx.params.keys().any(|name| also(i, name)) || declared(fx).iter().any(|s| also(i, s.id));
+    let Some(mut chain) = chain(p, target).filter(|c| c.iter().enumerate().any(wanted)).cloned() else { return Vec::new() };
+    for (i, fx) in chain.iter_mut().enumerate() {
+        for spec in declared(fx).iter().filter(|s| also(i, s.id)) {
+            fx.params.entry(spec.id.to_owned()).or_insert_with(|| spec.default_value());
+        }
+        for (name, value) in &mut fx.params {
+            if let ParamValue::Float(env) = value
+                && !env.is_animated()
+                && also(i, name)
+            {
+                *env = env.clone().animated();
+            }
+        }
+    }
+    lanes(registry, &mut chain).into_iter().filter(|l| l.steps.names.is_empty()).map(|l| (l.what, l.name, l.group)).collect()
+}
+
 /// When the time of `target` starts, and how long it lasts: its clip's, else the project's.
-fn span(p: &Project, target: FxTarget) -> Option<(Time, Time)> {
+pub fn span(p: &Project, target: FxTarget) -> Option<(Time, Time)> {
     match target {
         FxTarget::Event(id) => edit::video_event(p, id).map(|e| (e.start, e.length)),
         FxTarget::AudioEvent(id) => edit::audio_event(p, id).map(|e| (e.start, e.length)),
@@ -139,7 +181,7 @@ fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
             let level = Some(env.clone());
             if let Some((at, label)) = of_element.get(name) {
                 let ParamValue::Float(env) = value else { continue };
-                settings.push((*at, Lane { id: id(name), name: label.clone(), group: group.clone(), level, steps: Steps::default(), keys: Box::new(env) }));
+                settings.push((*at, Lane { id: id(name), what: What::Setting { fx: i, name: name.clone() }, name: label.clone(), group: group.clone(), level, steps: Steps::default(), keys: Box::new(env) }));
             } else if let Some(at) = place(name) {
                 let spec = info.params.get(at).unwrap_or(&MIX);
                 let steps = steps(info.id, spec);
@@ -148,7 +190,7 @@ fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
                     ParamValue::Float(env) => Box::new(env),
                     _ => continue,
                 };
-                settings.push((at, Lane { id: id(name), name: word_of(info.id, spec.label).to_owned(), group: group.clone(), level, steps, keys }));
+                settings.push((at, Lane { id: id(name), what: What::Setting { fx: i, name: name.clone() }, name: word_of(info.id, spec.label).to_owned(), group: group.clone(), level, steps, keys }));
             }
         }
         settings.sort_by_key(|s| s.0);
@@ -157,7 +199,7 @@ fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
         for (k, w) in fx.mask.iter_mut().enumerate().filter(|(_, w)| moves(w)) {
             let shape = crate::masks::shape_name(w);
             let name = if several { format!("{shape} {}", k + 1) } else { shape.to_owned() };
-            found.push(Lane { id: id(&format!("mask {k}")), name, group: group.clone(), level: None, steps: Steps::default(), keys: Box::new(WindowKeys(w)) });
+            found.push(Lane { id: id(&format!("mask {k}")), what: What::Mask { fx: i, nth: k }, name, group: group.clone(), level: None, steps: Steps::default(), keys: Box::new(WindowKeys(w)) });
         }
     }
     found
@@ -189,6 +231,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
     let Some(mut chain) = chain_mut(&mut st.doc.project, target).cloned() else { return };
     let find = |c: &mut Chain| lanes(&rt.registry, c).iter().map(|l| (l.id, l.keys.keys())).collect::<Vec<_>>();
     let rows = find(&mut chain);
+    let whats: Vec<(egui::Id, What)> = lanes(&rt.registry, &mut chain).into_iter().filter(|l| l.steps.names.is_empty()).map(|l| (l.id, l.what)).collect();
     if rows.is_empty() {
         return;
     }
@@ -226,6 +269,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
                 out.copy = Some(if picked.is_empty() { rows.iter().flat_map(|r| r.1.iter().map(|k| (r.0, k.0))).collect() } else { picked });
             }
             Some(Press::Paste) => usual = true,
+            Some(Press::Curves) => {
+                let lane = st.fx_keys.picked(of.owner).first().map(|k| k.0);
+                out.curves = lane.and_then(|id| whats.iter().find(|w| w.0 == id)).or(whats.first()).map(|w| w.1.clone());
+            }
             _ => {}
         }
         if press == Some(Press::Delete) {
@@ -248,6 +295,9 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
     }
     if let Some(picked) = out.copy {
         copy(st, ui.ctx(), target, &picked);
+    }
+    if let Some(what) = out.curves {
+        crate::curves_ui::open(st, crate::curves::Which { of: target, what });
     }
     if usual || out.paste.is_some() {
         paste(st, out.paste.map_or(Place::Panel, Place::At));
@@ -301,7 +351,7 @@ pub fn automate(p: &mut Project, id: rveg_engine::Id, name: &str) {
     let Some(e) = edit::video_event_mut(p, id) else { return };
     let length = e.length;
     for fx in &mut e.fx {
-        let spec = registry.info(&fx.plugin).and_then(|i| i.params.iter().chain([&MIX]).find(|s| s.id == name)).or_else(|| flare::element_setting(&fx.params, name).map(|s| s.1));
+        let spec = spec(&registry, fx, name);
         let Some(rveg_core::ParamKind::Float { min, max, .. }) = spec.map(|s| s.kind.clone()) else { continue };
         let keys = [(0.05, min), (0.4, max), (0.6, (min + max) / 2.0), (0.95, min)];
         fx.params.insert(name.to_owned(), ParamValue::Float(rveg_core::Envelope::from_keys(keys.map(|(x, v)| rveg_core::Keyframe::at(length.seconds() * x, v, rveg_core::Curve::Smooth)))));

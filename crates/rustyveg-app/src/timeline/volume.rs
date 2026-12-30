@@ -11,7 +11,7 @@ pub(super) const COLOR: Color32 = Color32::from_rgb(236, 247, 255);
 /// What goes down while someone speaks, and when they do.
 const COLOR_LOWERED: Color32 = theme::BUS;
 /// The loudest a clip gets (dB): that of its slider in the properties.
-pub(crate) const LOUDEST: f32 = 24.0;
+pub(crate) const LOUDEST: f32 = rveg_engine::model::LOUDEST_DB;
 
 /// What a drag of the line holds: the clip grabbed and those that follow it, the instant (s) and
 /// the height where it was taken, and whether all of the line moves, points or not.

@@ -96,7 +96,8 @@ Foundational choices that matter for what comes next:
 - **Time in flicks** (`i64`, 1/705,600,000 s): exact for 23.976 → 240 fps and 44.1 → 192 kHz.
   Cutting/moving an event never shifts it by a frame.
 - **A single envelope abstraction** (`Envelope<T>`) for everything: volume, velocity, blur radius,
-  the full Pan/Crop frame. Vegas's six curves (Linear, Fast, Slow, Smooth, Sharp, Hold).
+  the full Pan/Crop frame. Vegas's six curves (Linear, Fast, Slow, Smooth, Sharp, Hold), and a seventh drawn by hand with two
+  handles (`Curve::Free`, § 4.5).
 - **Stateless video FX**: a prerequisite for parallel rendering and random access.
 - **Two-part audio FX** (saved description / DSP processor), like CLAP and VST3: the plug-ins of
   others are effects like ours (§ 5.18).
@@ -919,6 +920,20 @@ cursor: the look of this instant, kept. The panel leaves the room to the setting
 lanes show, the others scroll. Pressing the key button of a setting animates it even with one
 keyframe (`Envelope::is_animated`): the next change made elsewhere adds one. The same panel serves
 the audio effects, the tracks and the outputs, over the whole project.
+
+**Curves drawn by hand** (`rveg_core::handles`, `Curve::Free`). A cubic Bézier between two keyframes. Along the time, a handle is at a part of the
+way from one to the other: a part made longer keeps its shape. Along the values, it is **so much above or below its own keyframe**, in the unit
+of the setting, not at a part of the change: raise a keyframe, and its handles come along; two keyframes with the same value can still make a bump. What
+is not one number (a Pan/Crop frame, the window of a mask) goes by the part of the way done. Numbers and frames may go past their keyframes, inside what
+the setting accepts; **a speed never does**, so a clip told to slow down to 20 % is never slower. The position in the source stays an exact integral
+(`velocity::free_integral`). A keyframe put on a line cuts its curve in two (de Casteljau): nothing moves. The ready-made shapes have handles too, at a
+third and two thirds: pulling one starts from what is seen.
+**The Curves panel** shows them. `curves` is what it knows: a `Line` for each setting of the clip and of the sounds that go with it, read from the
+project and written back, with a scale (`Scale`) that says how high a value is, how it is written and what it may be. A speed is as high as on the
+clip (`speed_height`), a volume goes by decibels. `curves_ui` draws one of them, and others behind it, each on its own heights: only the time is shared.
+The view moves by itself for what no longer fits, never under the hand. The timeline of the keyframes gave its ruler, its zoom and its bar to
+`time_view`, which both use. A gesture starts again from the line as it was when it was taken, so going back undoes it; it is one step of the
+history. Ctrl+C there keeps the keyframes of a speed, of a volume or of an opacity too (`keys_clip`).
 
 An effect's color setting has an **eyedropper**: while it is on, the preview shows the picture
 entering that effect (the green screen, not its key), and a click sets the color. Adding a chroma
