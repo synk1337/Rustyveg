@@ -296,7 +296,8 @@ impl Heard {
     }
 
     /// The gain that brings it to `target` (LUFS) with its peaks under `ceiling` (dBTP). Holding them back
-    /// takes a little loudness away: that is made up for. `None`: there is nothing to hear.
+    /// takes a little loudness away, and what falls into the silence once turned down does not count any
+    /// more: that is made up for. `None`: there is nothing to hear.
     pub fn fit(&self, target: f32, ceiling: f32) -> Option<Fitted> {
         let before = self.reading();
         if !before.loudness.is_finite() {
@@ -310,13 +311,13 @@ impl Heard {
         let mut lacks = target - loudness(&held);
         // What a little more gain gives is less and less: as long as it is worth it.
         for _ in 0..12 {
-            if held.least >= 1.0 || lacks.abs() < 0.02 || gain >= MOST_GAIN {
+            if lacks.abs() < 0.02 || (lacks > 0.0 && gain >= MOST_GAIN) {
                 break;
             }
             let next = (gain + lacks.clamp(-6.0, 6.0)).min(MOST_GAIN);
             let more = with(next);
             let still = target - loudness(&more);
-            if lacks > 0.0 && lacks - still < 0.15 * (next - gain) {
+            if lacks > 0.0 && more.least < 1.0 && lacks - still < 0.15 * (next - gain) {
                 break;
             }
             (gain, held, lacks) = (next, more, still);
@@ -636,6 +637,23 @@ mod tests {
             out.push(b);
         }
         AudioBuffer::from_channels((0..x.channels()).map(|ch| out.iter().flat_map(|b| b.channel(ch)).copied().skip(late).collect()).collect())
+    }
+
+    #[test]
+    fn what_falls_into_the_silence_is_made_up_for() {
+        // Two loud seconds, three softer ones and a long murmur: turned down, the murmur is a silence, and the
+        // softer ones are too far from what is left to count.
+        let parts = [(2.0, -10.0), (3.0, -25.0), (60.0, -65.0)];
+        let energies: Vec<f32> = parts.iter().flat_map(|(long, level)| vec![energy(*level) as f32; (long * 1000.0) as usize]).collect();
+        let heard = Heard { peaks: energies.iter().map(|e| e.sqrt()).collect(), energies };
+        let was = heard.reading().loudness;
+        for target in [-36.0, -30.0, -24.0, -20.0, -16.0, -14.0] {
+            let f = heard.fit(target, -1.0).unwrap();
+            assert!((f.after.loudness - target).abs() < 0.05 && f.held_db.abs() < 0.01, "{target}: {f:?}");
+        }
+        // The difference is one that is heard.
+        let f = heard.fit(-24.0, -1.0).unwrap();
+        assert!((f.gain_db - (-24.0 - was)).abs() > 2.0, "{was}: {f:?}");
     }
 
     /// The minimum requirements of EBU Tech 3341, table 1.
