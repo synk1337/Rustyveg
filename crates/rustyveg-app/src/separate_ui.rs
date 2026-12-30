@@ -186,7 +186,7 @@ fn is_there(st: &State, &Goal { clip, of, split }: &Goal) -> bool {
     !st.rt.lacks_apart(media.id, a.first) && st.rt.resolve(&a.path).is_file() && plays.map(within).all(|t| a.covers(t))
 }
 
-fn media_of(p: &Project, clip: Id) -> Option<Id> {
+pub fn media_of(p: &Project, clip: Id) -> Option<Id> {
     edit::audio_event(p, clip).map(|e| e.media).or_else(|| edit::video_event(p, clip).map(|e| e.media))
 }
 

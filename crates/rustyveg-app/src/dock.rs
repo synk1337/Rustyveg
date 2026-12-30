@@ -120,6 +120,8 @@ impl Tab {
             Tab::Gallery => vec2(440.0, 520.0),
             Tab::Sounds => vec2(360.0, 600.0),
             Tab::Text | Tab::Highlights | Tab::Templates => vec2(420.0, 620.0),
+            // With its folders beside it.
+            Tab::Media => vec2(660.0, 540.0),
             _ => vec2(300.0, 460.0),
         }
     }

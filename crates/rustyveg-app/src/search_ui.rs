@@ -202,6 +202,7 @@ fn kind_of(what: What) -> (&'static str, &'static str, Color32) {
         What::Title => (icons::PENCIL, tr!("Title"), theme::MARK),
         What::Take => (icons::TAKES, tr!("Take"), theme::VIDEO),
         What::Effect => (icons::WAND, tr!("Effect"), theme::GOOD),
+        What::Tag => (icons::TAG, tr!("Tag or note"), theme::ACCENT),
         What::Speech => (icons::CHAT, tr!("Speech"), theme::AUDIO),
         What::Marker => (icons::FLAG, tr!("Marker"), theme::MARK),
         What::Track => (icons::TRACKS, tr!("Track"), theme::DIM),

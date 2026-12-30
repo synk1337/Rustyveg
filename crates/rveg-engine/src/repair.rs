@@ -137,7 +137,8 @@ impl Project {
             let folders = p.folders.iter().chain(p.timelines.iter().flat_map(|t| &t.folders)).map(|f| f.id.0);
             let buses = p.buses.iter().chain(p.timelines.iter().flat_map(|t| &t.buses)).map(|b| b.id.0);
             let markers = p.markers.iter().chain(p.timelines.iter().flat_map(|t| &t.markers)).map(|m| m.id.0);
-            media.chain(video).chain(audio).chain(folders).chain(buses).chain(markers).max().unwrap_or(0)
+            let bins = p.media_folders.iter().map(|f| f.id.0);
+            media.chain(bins).chain(video).chain(audio).chain(folders).chain(buses).chain(markers).max().unwrap_or(0)
         };
         self.next_id = self.next_id.max(largest(self) + 1);
         // Nothing was wrong with those that have none.
@@ -157,6 +158,7 @@ impl Project {
             m.crosses.iter_mut().for_each(|c| own(&mut r, &mut c.id));
             m.cutouts.iter_mut().for_each(|c| own(&mut r, &mut c.id));
         }
+        self.media_folders.iter_mut().for_each(|f| own(&mut r, &mut f.id));
         let mut tracks = |video: &mut [VideoTrack], audio: &mut [AudioTrack]| {
             for t in video {
                 own(&mut r, &mut t.id);
@@ -174,7 +176,7 @@ impl Project {
         self.markers.iter_mut().for_each(|m| own(&mut r, &mut m.id));
         self.timelines.iter_mut().flat_map(|t| &mut Shared::make_mut(t).markers).for_each(|m| own(&mut r, &mut m.id));
         self.next_id = next;
-        r.0 += self.repair_timelines();
+        r.0 += self.repair_timelines() + crate::media_folders::tidy(self);
 
         let known = Registry::builtin();
         self.each_timeline_mut(|p| p.repair_tracks(&mut r, &known, &mut seen));

@@ -1844,7 +1844,7 @@ the previous one. Here a click on a thumbnail opens the media in place of the pr
 taken from it is kept.
 
 **The panel** (`media_ui`, the "Project media" tab). Thumbnails (three sizes) or a list, with a
-search, a filter (videos, images, sounds, generated, not used yet, not found) and four orders. Moving
+search, a list of places (below) and five orders, each of them both ways. Moving
 the mouse over a thumbnail skims through the whole media; a sound shows its waveform. Each tile says
 how long it is and how many times the timeline uses it. Several can be picked, and dragged or placed
 together, one after another. A missing file can be replaced: the others missing are looked for in
@@ -1852,6 +1852,29 @@ the same folder, and the clips keep their place. Importing opens the files in th
 (`Runtime::open_ahead`, then `adopt`), a few at a time; they join the project together, in order, as
 one step of the history. A file already in the project is not added twice; a dropped folder brings
 the media it contains.
+
+**Folders, tags, colors and notes** (`rveg_engine::media_folders`, `media_places`, `labels_ui`). They
+belong to the project (`MediaItem::{tags, color, note, folder}`, `Project::media_folders`) and to its
+history; an older version opens the project without them.
+
+- **One list for all there is to choose from.** Everything, a type, what is not used, what is not
+  found, the folders in a tree, the automatic folders, the tags in use and the colors in use. The panel
+  shows one place at a time, with the search within it. When the panel is narrow the list comes over the
+  tiles, by itself when something is dragged.
+- **A place is also where things go.** Media dragged on a folder, a tag or a color join it, files from
+  Explorer too, and what is imported joins the folder being shown. Something added where it would not
+  be seen changes the place shown (`make_visible`).
+- **An automatic folder is a list of rules** (`Rules`: all of them, or at least one), out of sixteen
+  kinds of `Test`. Nothing is stored about which media are in it: the panel asks again when the project,
+  the open files or the texts of what is said have changed (`Census`), and then only. The facts about each
+  media (`Facts`) are gathered once for all the folders, and only the tiles in sight are prepared: with
+  3,000 media, 20 automatic folders and 47 tags, the panel takes 0.4 ms of a frame, and 9 ms once after
+  a change. A rule about a file that cannot be found, or about something a sound does not have, is not
+  met whichever way it is turned: "less than 30 fps" does not bring the music.
+- **Folders wanted everywhere** are kept in `media_folders.json`, without the rules that only mean
+  something in one project (a folder of it).
+- The search of the timeline looks at the tags and the notes, after the names. A clip shows the color of
+  its media as a line of three pixels under its title, where the color of a camera is.
 
 **The source viewer** (`source_viewer`). The media is rendered by the project's renderer, at its own
 size and frame rate: a project of its own with a single clip, sharing the open files. Under the

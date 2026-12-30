@@ -83,7 +83,7 @@ pub fn note(line: &str) {
 /// A file of the robot's folder, of any kind (people do choose the wrong one); `None`: cancelled.
 pub fn some_file() -> Option<PathBuf> {
     let mut dice = ANSWERS.lock().unwrap_or_else(|e| e.into_inner());
-    let files: Vec<PathBuf> = std::fs::read_dir(FOLDER.get()?.join("files")).ok()?.flatten().map(|f| f.path()).collect();
+    let files: Vec<PathBuf> = std::fs::read_dir(FOLDER.get()?.join("files")).ok()?.flatten().map(|f| f.path()).filter(|f| f.is_file()).collect();
     let file = (!files.is_empty() && !dice.once_in(5)).then(|| dice.pick(&files).clone());
     note(&format!("  the dialog answers {file:?}"));
     file
@@ -201,6 +201,11 @@ fn make_files(ffmpeg: &Path, folder: &Path) {
     make("tall été.mov", "-f lavfi -i testsrc=s=180x320:r=25:d=3 -c:v prores_ks");
     make("photo.png", "-f lavfi -i testsrc2=s=500x700,format=rgba -frames:v 1");
     make("music.wav", "-f lavfi -i aevalsrc=0.4*sin(2*PI*110*t)*lt(mod(t\\,0.5)\\,0.1):d=12");
+    // A folder with another in it, to be dropped whole.
+    let day = folder.join("Day 1");
+    let _ = std::fs::create_dir_all(day.join("Été 2"));
+    let _ = std::fs::copy(folder.join("music.wav"), day.join("noise.wav"));
+    let _ = std::fs::copy(folder.join("photo.png"), day.join("Été 2/map.png"));
     if let Ok(whole) = std::fs::read(folder.join("video.mp4")) {
         let _ = std::fs::write(folder.join("cut short.mp4"), &whole[..whole.len() / 2]);
     }
@@ -306,6 +311,8 @@ pub enum Wish {
     Send(Program),
     /// One of the audio plug-ins, by a number, on what is chosen.
     Plugin(usize),
+    /// Something done to the labels and folders of the media, by a number.
+    Labels(usize),
     /// Its window as it is, to see what became of it.
     Picture(PathBuf),
     Close,
@@ -439,6 +446,10 @@ impl Robot {
         if self.gestures % 50 == 10 && self.dice.once_in(2) {
             note("a plug-in is added");
             return Some(Wish::Plugin(self.dice.next() as usize));
+        }
+        if self.gestures % 25 == 15 {
+            note("the media are put in order");
+            return Some(Wish::Labels(self.dice.next() as usize));
         }
         if self.gestures % 50 == 25 {
             let program = if self.dice.once_in(3) { Program::CapCut } else { *self.dice.pick(&Program::ALL) };

@@ -6,26 +6,34 @@
 //! timeline: only the piece between those points. Ctrl and Shift + click pick several, which are
 //! placed one after another.
 //!
+//! The folders, tags and colors are those of [`crate::media_places`] and [`crate::labels_ui`].
+//!
 //! What the panel looks like is kept in `%APPDATA%\Rustyveg\media.json` (not in capture mode).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use eframe::egui::{self, Align2, Color32, Rect, RichText, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
 use rveg_audio::AudioSource;
-use rveg_core::i18n::{n_, tr, trc};
+use rveg_core::i18n::{n_, tr};
 use rveg_core::{PluginInfo, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind as TrackKind};
+use rveg_engine::markers::MarkerColor;
+use rveg_engine::media_folders::{self as folders, Facts, Kind};
 use rveg_engine::pace::Pace;
 use rveg_engine::pieces::{self, Piece};
+use rveg_engine::search::folded;
 use rveg_engine::{Id, MediaItem, MediaSource, Part, Project};
 use rveg_video::VideoSource;
 
 use crate::keys::{self, Cmd};
 use crate::app::{Payload, State, fps_label};
+use crate::labels_ui::{self, Label};
+use crate::media_places::{self as places, Place};
 use crate::proxies::Status;
 use crate::sound_library::length_text;
 use crate::source_viewer;
@@ -67,46 +75,17 @@ pub enum Where {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-enum Filter {
-    #[default]
-    All,
-    Videos,
-    Images,
-    Sounds,
-    Generated,
-    Timelines,
-    Unused,
-    Offline,
-}
-
-impl Filter {
-    const ALL: [Filter; 8] = [Filter::All, Filter::Videos, Filter::Images, Filter::Sounds, Filter::Generated, Filter::Timelines, Filter::Unused, Filter::Offline];
-
-    fn label(self) -> &'static str {
-        match self {
-            Filter::All => trc("media", "All"),
-            Filter::Videos => trc("media", "Videos"),
-            Filter::Images => trc("media", "Images"),
-            Filter::Sounds => trc("media", "Sounds"),
-            Filter::Generated => trc("media", "Generated"),
-            Filter::Timelines => trc("media", "Timelines"),
-            Filter::Unused => trc("media", "Not used yet"),
-            Filter::Offline => trc("media", "Not found"),
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 enum Sort {
     #[default]
     Added,
     Name,
     Length,
     Kind,
+    Date,
 }
 
 impl Sort {
-    const ALL: [Sort; 4] = [Sort::Added, Sort::Name, Sort::Length, Sort::Kind];
+    const ALL: [Sort; 5] = [Sort::Added, Sort::Name, Sort::Length, Sort::Kind, Sort::Date];
 
     fn label(self) -> &'static str {
         match self {
@@ -114,6 +93,7 @@ impl Sort {
             Sort::Name => tr!("By name"),
             Sort::Length => tr!("By length"),
             Sort::Kind => tr!("By type"),
+            Sort::Date => tr!("By date of the file"),
         }
     }
 }
@@ -149,44 +129,16 @@ impl Look {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-enum Kind {
-    Timeline,
-    Video,
-    Image,
-    Sound,
-    Picture,
-    Effect,
-    /// Not known yet.
-    Opening,
-    Offline,
-}
-
-impl Kind {
-    fn of(st: &State, m: &MediaItem) -> Kind {
-        match &m.source {
-            MediaSource::Timeline => Kind::Timeline,
-            _ if st.rt.is_offline(m.id) => Kind::Offline,
-            _ if st.rt.awaits_picture(m.id) => Kind::Opening,
-            MediaSource::File { .. } if st.rt.has_video(m.id) && st.rt.duration(m.id).is_none() => Kind::Image,
-            MediaSource::File { .. } if st.rt.has_video(m.id) => Kind::Video,
-            MediaSource::File { .. } => Kind::Sound,
-            MediaSource::VideoGenerator { .. } => Kind::Picture,
-            MediaSource::AudioGenerator { .. } => Kind::Effect,
-        }
-    }
-
-    fn icon(self) -> &'static str {
-        match self {
-            Kind::Timeline => icons::TIMELINE,
-            Kind::Video => icons::FILM,
-            Kind::Image => icons::IMAGE,
-            Kind::Sound => icons::MUSIC,
-            Kind::Picture => icons::SHAPES,
-            Kind::Effect => icons::SPEAKER,
-            Kind::Opening => icons::REFRESH,
-            Kind::Offline => icons::WARNING,
-        }
+fn icon(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Timeline => icons::TIMELINE,
+        Kind::Video => icons::FILM,
+        Kind::Image => icons::IMAGE,
+        Kind::Sound => icons::MUSIC,
+        Kind::Picture => icons::SHAPES,
+        Kind::Effect => icons::SPEAKER,
+        Kind::Opening => icons::REFRESH,
+        Kind::Offline => icons::WARNING,
     }
 }
 
@@ -211,8 +163,12 @@ pub struct MediaPanel {
     loaded: bool,
     persist: bool,
     search: String,
-    filter: Filter,
+    /// Which of them are shown.
+    pub places: places::Places,
+    pub drafts: labels_ui::Drafts,
     sort: Sort,
+    /// The other way round.
+    reversed: bool,
     look: Look,
     /// Picked tiles, in the order of the clicks; `State::selected_media` is the last media.
     pub picked: Vec<Item>,
@@ -249,13 +205,15 @@ impl MediaPanel {
         let pick = |key: &str| json[key].as_u64().map(|n| n as usize);
         self.look = pick("look").and_then(|n| Look::ALL.get(n)).copied().unwrap_or_default();
         self.sort = pick("sort").and_then(|n| Sort::ALL.get(n)).copied().unwrap_or_default();
+        self.reversed = json["reversed"].as_bool().unwrap_or(false);
+        self.places.no_column = json["no_folders"].as_bool().unwrap_or(false);
     }
 
-    fn save(&self) {
+    pub fn save(&self) {
         if !self.persist {
             return;
         }
-        let json = serde_json::json!({ "look": Look::ALL.iter().position(|l| *l == self.look), "sort": Sort::ALL.iter().position(|s| *s == self.sort) });
+        let json = serde_json::json!({ "look": Look::ALL.iter().position(|l| *l == self.look), "sort": Sort::ALL.iter().position(|s| *s == self.sort), "reversed": self.reversed, "no_folders": self.places.no_column });
         let path = saved_path();
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
@@ -272,13 +230,7 @@ impl MediaPanel {
         if let Some(s) = &self.shots {
             s.stop.store(true, Ordering::Relaxed);
         }
-        MediaPanel { loaded: self.loaded, persist: self.persist, sort: self.sort, look: self.look, thumbs: self.thumbs, ..Default::default() }
-    }
-
-    /// Files that have just joined the project: picked, and brought into view.
-    pub fn show_new(&mut self, media: &[Id]) {
-        self.picked = media.iter().map(|id| Item::Media(*id)).collect();
-        self.reveal = self.picked.first().copied();
+        MediaPanel { loaded: self.loaded, persist: self.persist, sort: self.sort, reversed: self.reversed, look: self.look, thumbs: self.thumbs, places: self.places.renewed(), ..Default::default() }
     }
 
     /// A video file with a length, and none being looked at.
@@ -292,13 +244,9 @@ impl MediaPanel {
         self.shots.is_some()
     }
 
-    /// For captures: the look (0 list … 3 large), the filter, the search.
+    /// For captures: the look (0 list … 3 large), the search.
     pub fn set_look(&mut self, n: usize) {
         self.look = Look::ALL[n.min(3)];
-    }
-
-    pub fn set_filter(&mut self, n: usize) {
-        self.filter = Filter::ALL[n.min(7)];
     }
 
     pub fn set_search(&mut self, text: &str) {
@@ -329,6 +277,24 @@ pub fn drag_label(ctx: &egui::Context, text: &str) {
     let Some(p) = ctx.pointer_latest_pos() else { return };
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("media drag")));
     theme::dragged_at(&painter, p + vec2(14.0, 14.0), text);
+}
+
+/// Media that have just joined the project: picked, and brought into view.
+pub fn show_new(st: &mut State, media: &[Id]) {
+    places::make_visible(st, media);
+    let words = folders::words(&st.media.search);
+    let found = places::shown(st, |_, f| f.has_words(&words)).iter().filter(|(m, _)| media.contains(&m.id)).count();
+    if found < media.len() {
+        st.media.search.clear();
+    }
+    st.media.picked = media.iter().map(|id| Item::Media(*id)).collect();
+    st.media.reveal = st.media.picked.first().copied();
+}
+
+/// Shows a media among the others, with its panel in front.
+pub fn reveal(st: &mut State, media: Id) {
+    show_new(st, &[media]);
+    st.show_tab(crate::dock::Tab::Media);
 }
 
 // ---- What is placed --------------------------------------------------------------------------
@@ -415,16 +381,19 @@ pub fn place(st: &mut State, list: &[Piece], to: Where) {
     }
 }
 
-/// The files of the folders among `paths`, and the other paths as they are.
-pub fn with_folders(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+/// The files of the folders among `paths`, with the names of the folders that lead to each; and the
+/// other paths as they are.
+pub fn with_folders(paths: Vec<PathBuf>) -> Vec<(PathBuf, Vec<String>)> {
     let mut out = Vec::new();
     for path in paths {
         if !path.is_dir() {
-            out.push(path);
+            out.push((path, Vec::new()));
             continue;
         }
-        let mut todo = vec![path];
-        while let Some(dir) = todo.pop() {
+        let mut todo = vec![(path, Vec::new())];
+        while let Some((dir, mut names)) = todo.pop() {
+            // The root of a disk has none.
+            names.extend(dir.file_name().map(|n| n.to_string_lossy().into_owned()));
             let Ok(entries) = std::fs::read_dir(&dir) else { continue };
             let mut entries: Vec<_> = entries.flatten().collect();
             entries.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
@@ -432,8 +401,8 @@ pub fn with_folders(paths: Vec<PathBuf>) -> Vec<PathBuf> {
             for e in entries {
                 // Not followed: a link could lead back here.
                 match e.file_type() {
-                    Ok(k) if k.is_dir() => folders.push(e.path()),
-                    Ok(k) if k.is_file() && crate::app::is_media_file(&e.path()) && out.len() < MOST_FILES => out.push(e.path()),
+                    Ok(k) if k.is_dir() => folders.push((e.path(), names.clone())),
+                    Ok(k) if k.is_file() && crate::app::is_media_file(&e.path()) && out.len() < MOST_FILES => out.push((e.path(), names.clone())),
                     _ => {}
                 }
             }
@@ -596,15 +565,41 @@ pub fn poll(st: &mut State, ctx: &egui::Context) {
 
 // ---- The panel ---------------------------------------------------------------------------------
 
-/// A media, as its tiles need it.
-struct Entry {
+/// A media of the panel: what it takes to put them all in order.
+struct Entry<'a> {
+    media: &'a MediaItem,
     id: Id,
-    name: String,
+    /// Its place among all the media, by name.
+    rank: usize,
+    name: &'a str,
     kind: Kind,
     length: Option<Time>,
     marks: Option<(Time, Time)>,
     uses: usize,
-    parts: Vec<Part>,
+    parts: Vec<&'a Part>,
+    date: Option<SystemTime>,
+}
+
+impl<'a> Entry<'a> {
+    fn new(st: &State, m: &'a MediaItem, f: &Facts) -> Entry<'a> {
+        let p = &st.doc.project;
+        Entry {
+            media: m,
+            id: m.id,
+            rank: f.rank,
+            name: &m.name,
+            kind: f.kind,
+            length: if p.open_timeline == Some(m.id) { Some(p.duration()) } else { f.length },
+            marks: st.marks.get(&m.id).copied(),
+            uses: f.uses,
+            parts: m.parts.iter().collect(),
+            date: f.date,
+        }
+    }
+}
+
+/// The rest of it, only worked out for those in sight: a project can have thousands of media.
+struct Details {
     path: Option<PathBuf>,
     /// Its format, or why it cannot be read.
     about: String,
@@ -613,12 +608,15 @@ struct Entry {
     /// Its highlights can be looked for.
     recording: bool,
     proxy: Option<Status>,
+    color: Option<MarkerColor>,
+    tags: String,
+    note: String,
+    folder: Option<String>,
 }
 
-impl Entry {
-    fn new(st: &State, m: &MediaItem, uses: &HashMap<Id, usize>) -> Entry {
-        let rt = &st.rt;
-        let kind = Kind::of(st, m);
+impl Details {
+    fn new(st: &State, e: &Entry) -> Details {
+        let (rt, m, kind) = (&st.rt, e.media, e.kind);
         let about = match (kind, rt.error(m.id), rt.video_format(m.id)) {
             (Kind::Offline, e, _) => e.unwrap_or_default().to_owned(),
             (Kind::Opening, ..) => tr!("Reading…").to_owned(),
@@ -632,33 +630,17 @@ impl Entry {
             n if n > 1 => format!("{about} · {}", trn!("{n} sound", "{n} sounds", n)),
             _ => about,
         };
-        Entry {
-            id: m.id,
-            name: m.name.clone(),
-            kind,
-            length: if st.doc.project.open_timeline == Some(m.id) { Some(st.doc.project.duration()) } else { rt.duration(m.id) },
-            marks: st.marks.get(&m.id).copied(),
-            uses: uses.get(&m.id).copied().unwrap_or(0),
-            parts: m.parts.clone(),
+        Details {
             path: if let MediaSource::File { path } = &m.source { Some(rt.resolve(path)) } else { None },
             about,
             video: (rt.has_video(m.id) && kind != Kind::Offline).then(|| rt.video(m.id)),
             audio: rt.audio(m.id),
             recording: crate::highlights_ui::can(st, m.id),
             proxy: st.proxies.status(rt, m.id).cloned(),
-        }
-    }
-
-    fn shown(&self, filter: Filter) -> bool {
-        match filter {
-            Filter::All => true,
-            Filter::Videos => self.kind == Kind::Video,
-            Filter::Images => self.kind == Kind::Image,
-            Filter::Sounds => matches!(self.kind, Kind::Sound | Kind::Effect),
-            Filter::Generated => matches!(self.kind, Kind::Picture | Kind::Effect),
-            Filter::Timelines => self.kind == Kind::Timeline,
-            Filter::Unused => self.uses == 0 && self.kind != Kind::Timeline,
-            Filter::Offline => self.kind == Kind::Offline,
+            color: m.color,
+            tags: m.tags.join(", "),
+            note: m.note.trim().to_owned(),
+            folder: m.folder.and_then(|id| folders::get(&st.doc.project, id)).map(|f| f.name.clone()),
         }
     }
 }
@@ -666,7 +648,7 @@ impl Entry {
 /// A tile: a media, or one of its parts.
 #[derive(Clone, Copy)]
 struct Cell<'a> {
-    entry: &'a Entry,
+    entry: &'a Entry<'a>,
     part: Option<&'a Part>,
 }
 
@@ -676,7 +658,7 @@ impl Cell<'_> {
     }
 
     fn name(&self) -> &str {
-        self.part.map_or(&self.entry.name, |p| &p.name)
+        self.part.map_or(self.entry.name, |p| &p.name)
     }
 
     fn piece(&self) -> Piece {
@@ -719,38 +701,60 @@ enum Action {
     DeleteProxy(Id),
     ClearMarks(Id),
     Remove(Vec<Item>, bool),
+    Label(Vec<Id>, Label),
 }
 
 /// Content of the "Project media" tab.
 pub fn show(ui: &mut egui::Ui, st: &mut State) {
     st.media.load();
+    places::follow(st);
     // The search and the buttons stay in place above the tiles.
     header(ui, st);
-    theme::scroll(ui, "media", |ui| tiles(ui, st));
+    let room = ui.available_rect_before_wrap();
+    let column = places::beside(st, room.width());
+    if column.is_some() {
+        st.media.places.set_drawer(false);
+    }
+    if st.media.places.is_drawer() {
+        theme::scroll(ui, "places", |ui| places::list(ui, st));
+    } else if let Some(width) = column {
+        let (left, right) = room.split_left_right_at_x(room.left() + width);
+        // Each scrolls on its own, a line between them.
+        ui.scope_builder(egui::UiBuilder::new().max_rect(left.with_max_x(left.right() - theme::MARGIN)), |ui| theme::scroll(ui, "places", |ui| places::list(ui, st)));
+        theme::vline(ui.painter(), left.right(), room.y_range(), 1.0, theme::LINE);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(right.with_min_x(right.left() + theme::MARGIN)), |ui| theme::scroll(ui, "media", |ui| tiles(ui, st)));
+    } else {
+        theme::scroll(ui, "media", |ui| tiles(ui, st));
+    }
+    places::settle(ui.ctx(), st);
 }
 
 fn tiles(ui: &mut egui::Ui, st: &mut State) {
-    let uses = pieces::uses(&st.doc.project);
-    let query = st.media.search.trim().to_lowercase();
-    let words: Vec<&str> = query.split_whitespace().collect();
-    let found = |text: &str| {
-        let text = text.to_lowercase();
-        words.iter().all(|w| text.contains(w))
+    let words = folders::words(&st.media.search);
+    let found = |p: &Part| {
+        let name = folded(&p.name);
+        words.iter().all(|w| name.contains(w.as_str()))
     };
-    let mut entries: Vec<Entry> = st.doc.project.media.iter().map(|m| Entry::new(st, m, &uses)).filter(|e| e.shown(st.media.filter)).collect();
-    if !words.is_empty() {
-        for e in &mut entries {
-            if !found(&e.name) {
-                e.parts.retain(|p| found(&p.name));
-            }
+    let shown = places::within(&st.doc.project, &st.media.places, |m, f| f.has_words(&words) || m.parts.iter().any(&found));
+    let mut entries: Vec<Entry> = Vec::with_capacity(shown.len());
+    for (m, f) in shown {
+        let mut e = Entry::new(st, m, f);
+        // By its parts only: those found.
+        if !e.parts.is_empty() && !f.has_words(&words) {
+            e.parts.retain(|p| found(p));
         }
-        entries.retain(|e| found(&e.name) || !e.parts.is_empty());
+        entries.push(e);
     }
     match st.media.sort {
         Sort::Added => {}
-        Sort::Name => entries.sort_by_key(|e| e.name.to_lowercase()),
+        Sort::Name => entries.sort_by_key(|e| e.rank),
         Sort::Length => entries.sort_by_key(|e| std::cmp::Reverse(e.length.unwrap_or(Time::ZERO))),
         Sort::Kind => entries.sort_by_key(|e| e.kind),
+        // The last ones first; what has no file after them.
+        Sort::Date => entries.sort_by_key(|e| std::cmp::Reverse(e.date)),
+    }
+    if st.media.reversed {
+        entries.reverse();
     }
     if entries.is_empty() {
         empty(ui, st);
@@ -761,7 +765,7 @@ fn tiles(ui: &mut egui::Ui, st: &mut State) {
         cells.push(Cell { entry, part: None });
         // While searching, everything found is shown.
         if !st.media.folded.contains(&entry.id) || !words.is_empty() {
-            cells.extend(entry.parts.iter().map(|p| Cell { entry, part: Some(p) }));
+            cells.extend(entry.parts.iter().map(|p| Cell { entry, part: Some(*p) }));
         }
     }
     let open = st.source.item.filter(|_| st.source.shown);
@@ -788,7 +792,7 @@ fn tiles(ui: &mut egui::Ui, st: &mut State) {
         }
         ui.horizontal(|ui| {
             for cell in row {
-                tile(ui, &mut panel, *cell, &cells, size, list, open, &mut actions);
+                tile(ui, st, &mut panel, *cell, &cells, size, list, open, &mut actions);
             }
         });
     }
@@ -817,15 +821,13 @@ fn header(ui: &mut egui::Ui, st: &mut State) {
         });
     });
     ui.horizontal(|ui| {
-        let filter_w = 112.0;
-        let width = ui.available_width() - filter_w - ui.spacing().item_spacing.x;
-        theme::search(ui, &mut st.media.search, tr!("Search a media"), width);
-        theme::combo("media filter").width(filter_w).height(320.0).selected_text(st.media.filter.label()).show_ui(ui, |ui| {
-            for f in Filter::ALL {
-                ui.selectable_value(&mut st.media.filter, f, f.label());
-            }
-        });
+        let room = ui.available_width();
+        let button = places::button_width(st, room);
+        let width = room - button - ui.spacing().item_spacing.x;
+        theme::search(ui, &mut st.media.search, tr!("Search a media"), width).on_hover_text(tr!("In the names, the tags and the notes"));
+        places::button(ui, st, button, room);
     });
+    searching(ui, st);
     if let Some((ready, total)) = st.media.opening {
         ui.horizontal(|ui| {
             ui.spinner();
@@ -874,6 +876,30 @@ fn header(ui: &mut egui::Ui, st: &mut State) {
     ui.add_space(4.0);
 }
 
+/// While something is searched: how many are found, and the search kept as a folder.
+fn searching(ui: &mut egui::Ui, st: &mut State) {
+    let words = folders::words(&st.media.search);
+    if words.is_empty() || st.media.places.is_drawer() {
+        return;
+    }
+    let n = places::shown(st, |_, f| f.has_words(&words)).len();
+    let row = vec2(ui.available_width(), theme::ROW);
+    ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let keep = theme::tool_if(ui, n > 0, icons::FOLDER_AUTO, false, tr!("Keep this search: a folder that fills itself with what it finds, now and later"));
+        if keep.clicked() {
+            let text = std::mem::take(&mut st.media.search);
+            places::keep_search(st, &text);
+        }
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            let text = match &st.media.places.at() {
+                Place::All => trn!("{n} media found", "{n} media found", n),
+                place => trn!("{n} media found in “{name}”", "{n} media found in “{name}”", n, name = place.name(&st.doc.project)),
+            };
+            ui.add(egui::Label::new(theme::note(text)).truncate());
+        });
+    });
+}
+
 /// Asks for the new file of a media.
 fn pick_file(st: &mut State, media: Id) {
     let name = st.doc.project.media_item(media).map_or_else(String::new, |m| m.name.clone());
@@ -908,12 +934,18 @@ fn generators(ui: &mut egui::Ui, st: &mut State) {
         ui.close();
     }
     if let Some((label, info, source)) = add {
-        let mut id = None;
-        st.doc.edit(label, |p| id = Some(p.add_media(tr(info.name), source)));
+        let (mut id, home) = (None, places::home(st));
+        st.doc.edit(label, |p| {
+            let new = p.add_media(tr(info.name), source);
+            if let Some(home) = home {
+                home.take(p, &[new]);
+            }
+            id = Some(new);
+        });
         st.sync_runtime();
         if let Some(id) = id {
             pick_only(st, Item::Media(id));
-            st.media.reveal = Some(Item::Media(id));
+            show_new(st, &[id]);
         }
         ui.close();
     }
@@ -928,6 +960,7 @@ fn options(ui: &mut egui::Ui, st: &mut State) {
     for s in Sort::ALL {
         changed |= ui.radio_value(&mut st.media.sort, s, s.label()).changed();
     }
+    changed |= ui.checkbox(&mut st.media.reversed, tr!("In reverse order")).changed();
     if changed {
         st.media.save();
         ui.close();
@@ -956,7 +989,22 @@ fn options(ui: &mut egui::Ui, st: &mut State) {
 /// Nothing to show: how to bring media in, or why nothing matches.
 fn empty(ui: &mut egui::Ui, st: &mut State) {
     if !st.doc.project.media.is_empty() {
-        theme::empty(ui, icons::SEARCH, tr!("Nothing found"));
+        let place = st.media.places.at().clone();
+        if !st.media.search.trim().is_empty() || place == Place::All {
+            theme::empty(ui, icons::SEARCH, tr!("Nothing found"));
+        } else if places::home(st).is_some() {
+            theme::empty(ui, icons::FOLDER, tr!("This folder is empty: drag media onto its name, or import some here"));
+        } else {
+            theme::empty(ui, icons::FOLDER_AUTO, tr!("Nothing here for now"));
+        }
+        if place != Place::All {
+            ui.add_space(6.0);
+            ui.vertical_centered(|ui| {
+                if ui.button(tr!("Show all the media")).clicked() {
+                    places::go(st, Place::All);
+                }
+            });
+        }
         return;
     }
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 132.0), Sense::click());
@@ -978,8 +1026,9 @@ fn empty(ui: &mut egui::Ui, st: &mut State) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], size: Vec2, list: bool, open: Option<Item>, actions: &mut Vec<Action>) {
+fn tile(ui: &mut egui::Ui, st: &State, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], size: Vec2, list: bool, open: Option<Item>, actions: &mut Vec<Action>) {
     let (item, e) = (cell.item(), cell.entry);
+    let d = &Details::new(st, e);
     let ctx = ui.ctx().clone();
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let id = egui::Id::unique(("media tile", item));
@@ -996,13 +1045,24 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     let back = if picked { theme::faded(theme::CHOSEN, 0.55) } else if hot { theme::RAISED } else { theme::faded(theme::BAR, 0.6) };
     painter.rect_filled(rect, theme::ROUND, back);
     painter.rect_filled(picture, theme::ROUND, BACK);
+    // Its color: around its name, more at the edge.
+    if let Some(color) = d.color.map(crate::markers_ui::color_of) {
+        let (band, edge) = if list {
+            (rect.with_min_x(picture.right()), Rect::from_min_max(rect.min, pos2(rect.left() + 3.0, rect.bottom())))
+        } else {
+            let band = rect.with_min_y(picture.bottom());
+            (band, Rect::from_min_max(band.min, pos2(band.left() + 3.0, band.bottom())))
+        };
+        painter.rect_filled(band, theme::ROUND, theme::faded(color, 0.2));
+        painter.rect_filled(edge, 0.0, color);
+    }
 
     // The picture under the mouse: from one end of the tile to the other, the whole span.
     let (from, to) = cell.span();
     let over = resp.hover_pos().filter(|p| picture.contains(*p) && to > from).map(|p| ((p.x - picture.left()) / picture.width()).clamp(0.0, 1.0));
     let skimmed = over.map(|x| from + (to - from).scale(f64::from((x * SKIM).floor() / SKIM)));
     let inside = painter.with_clip_rect(picture.intersect(ui.clip_rect()));
-    let drawn = match (&e.video, &e.audio) {
+    let drawn = match (&d.video, &d.audio) {
         (Some(v), _) => paint_frame(&ctx, panel.thumbs(), &inside, picture, v, skimmed.unwrap_or(cell.poster())),
         (None, Some(a)) => match waves::get(&ctx, a) {
             Some(wave) => {
@@ -1015,7 +1075,7 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     };
     if !drawn {
         let color = if e.kind == Kind::Offline { theme::BAD } else { theme::FAINT };
-        painter.text(picture.center(), Align2::CENTER_CENTER, e.kind.icon(), theme::font(picture.height() * 0.34), color);
+        painter.text(picture.center(), Align2::CENTER_CENTER, icon(e.kind), theme::font(picture.height() * 0.34), color);
     }
     // Between the in and out points: what will be placed.
     if let (None, Some((a, b)), Some(d)) = (cell.part, e.marks, e.length) {
@@ -1026,7 +1086,7 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
         inside.rect_filled(Rect::from_min_max(pos2(x(a), picture.bottom() - 3.0), pos2(x(b).max(x(a) + 2.0), picture.bottom())), 0.0, MARK);
     }
     // Its proxy: a bar that fills while it is made.
-    if let (None, Some(Status::Making(p))) = (cell.part, &e.proxy) {
+    if let (None, Some(Status::Making(p))) = (cell.part, &d.proxy) {
         let bar = Rect::from_min_max(pos2(picture.left(), picture.bottom() - 3.0), picture.max);
         inside.rect_filled(bar, 0.0, Color32::from_black_alpha(170));
         inside.rect_filled(Rect::from_min_max(bar.min, pos2(bar.left() + bar.width() * p.progress(), bar.bottom())), 0.0, theme::ACCENT);
@@ -1050,7 +1110,7 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
         if cell.part.is_some() {
             theme::badge(&painter, picture.min + vec2(3.0, 3.0), Align2::LEFT_TOP, icons::SCISSORS, MARK);
         } else if e.kind != Kind::Video && drawn {
-            theme::badge(&painter, picture.min + vec2(3.0, 3.0), Align2::LEFT_TOP, e.kind.icon(), theme::BRIGHT);
+            theme::badge(&painter, picture.min + vec2(3.0, 3.0), Align2::LEFT_TOP, icon(e.kind), theme::BRIGHT);
         }
         if cell.part.is_none() && e.uses > 0 {
             theme::badge(&painter, picture.right_top() + vec2(-3.0, 3.0), Align2::RIGHT_TOP, &format!("×{}", e.uses), USED);
@@ -1062,7 +1122,9 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     }
 
     // Its name (being changed: a text field).
-    let text_left = if list { picture.right() + 7.0 } else { rect.left() + 3.0 };
+    let text_left = if list { picture.right() + 7.0 } else if d.color.is_some() { rect.left() + 7.0 } else { rect.left() + 3.0 };
+    let noted = cell.part.is_none() && !d.note.is_empty();
+    let sign = if noted { 14.0 } else { 0.0 };
     let name_rect = if list { Rect::from_min_max(pos2(text_left, rect.top() + 2.0), pos2(rect.right() - 58.0, rect.top() + 19.0)) } else { Rect::from_min_max(pos2(text_left, picture.bottom()), rect.max - vec2(3.0, 0.0)) };
     if let Some(r) = panel.renaming.as_mut().filter(|r| r.item == item) {
         let field = ui.put(name_rect, egui::TextEdit::singleline(&mut r.text).font(theme::font(theme::SMALL)).margin(vec2(2.0, 0.0)));
@@ -1077,14 +1139,22 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
         }
     } else {
         let color = if e.kind == Kind::Offline { theme::BAD } else if picked || hot { theme::BRIGHT } else { theme::TEXT };
-        let name = theme::cut(&painter, cell.name(), theme::font(if list { 12.5 } else { theme::SMALL }), color, name_rect.width());
+        let name = theme::cut(&painter, cell.name(), theme::font(if list { 12.5 } else { theme::SMALL }), color, name_rect.width() - sign);
+        let after = if list { name_rect.left() + name.size().x + 4.0 } else { name_rect.right() - 11.0 };
         painter.galley(name_rect.min + vec2(0.0, 1.0), name, color);
+        if noted {
+            painter.text(pos2(after, name_rect.min.y + 8.5), Align2::LEFT_CENTER, icons::NOTE, theme::font(11.0), theme::MARK);
+        }
     }
     if list {
-        let mut about = icons::with(if cell.part.is_some() { icons::SCISSORS } else { e.kind.icon() }, if cell.part.is_some() { &e.name } else { &e.about });
-        if cell.part.is_none() && e.uses > 0 {
-            about += &format!(" · ×{}", e.uses);
-        }
+        let about = match cell.part {
+            Some(_) => icons::with(icons::SCISSORS, e.name),
+            None => {
+                let uses = if e.uses > 0 { format!("×{}", e.uses) } else { String::new() };
+                let tags = if d.tags.is_empty() { String::new() } else { icons::with(icons::TAG, &d.tags) };
+                icons::with(icon(e.kind), [d.about.clone(), uses, tags].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · "))
+            }
+        };
         painter.galley(pos2(text_left, rect.top() + 18.0), theme::cut(&painter, &about, theme::font(theme::TINY), theme::DIM, rect.right() - text_left - 58.0), theme::DIM);
         let right = pos2(rect.right() - 5.0, rect.top() + 4.0);
         if let Some(text) = &time {
@@ -1105,7 +1175,7 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     if resp.dragged() {
         let list: Vec<(String, Piece)> = if picked { cells.iter().filter(|c| panel.picked.contains(&c.item())).map(|c| (c.name().to_owned(), c.piece())).collect() } else { vec![(cell.name().to_owned(), cell.piece())] };
         resp.dnd_set_drag_payload(Payload::Media(list));
-        let text = if several.len() > 1 { trn!("{n} media", "{n} media", several.len()) } else { icons::with(if cell.part.is_some() { icons::SCISSORS } else { e.kind.icon() }, cell.name()) };
+        let text = if several.len() > 1 { trn!("{n} media", "{n} media", several.len()) } else { icons::with(if cell.part.is_some() { icons::SCISSORS } else { icon(e.kind) }, cell.name()) };
         drag_label(&ctx, &text);
         return;
     }
@@ -1126,7 +1196,7 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     if resp.secondary_clicked() && !picked {
         actions.push(Action::Pick(item, egui::Modifiers::NONE));
     }
-    resp.context_menu(|ui| menu(ui, cell, &several, actions));
+    resp.context_menu(|ui| menu(ui, &st.doc.project, &mut panel.drafts, cell, d, &several, actions));
     // Not over the picture: it would hide the tiles around while skimming through.
     if over.is_some() {
         return;
@@ -1137,16 +1207,27 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
         if cell.part.is_some() {
             ui.label(tr!("Part of “{name}”", name = e.name));
         }
-        if !e.about.is_empty() {
-            ui.label(RichText::new(&e.about).color(if e.kind == Kind::Offline { theme::BAD } else { theme::DIM }));
+        if !d.about.is_empty() {
+            ui.label(RichText::new(&d.about).color(if e.kind == Kind::Offline { theme::BAD } else { theme::DIM }));
         }
-        if e.kind == Kind::Video && e.audio.is_none() {
+        if e.kind == Kind::Video && d.audio.is_none() {
             ui.label(RichText::new(tr!("Without sound")).color(theme::DIM));
         }
         if cell.part.is_none() {
             ui.label(RichText::new(if e.uses == 0 { tr!("Not on the timeline yet").to_owned() } else { trn!("{n} time on the timeline", "{n} times on the timeline", e.uses) }).color(USED));
         }
-        if let (None, Some(status)) = (cell.part, &e.proxy) {
+        if cell.part.is_none() {
+            let place = [(icons::TAG, Some(d.tags.as_str()).filter(|t| !t.is_empty())), (icons::FOLDER, d.folder.as_deref())];
+            for (icon, text) in place {
+                if let Some(text) = text {
+                    ui.label(icons::with(icon, text));
+                }
+            }
+        }
+        if noted {
+            ui.label(RichText::new(icons::with(icons::NOTE, &d.note)).color(theme::MARK));
+        }
+        if let (None, Some(status)) = (cell.part, &d.proxy) {
             let (w, h) = match status {
                 Status::Making(p) | Status::Ready(p) => p.size(),
                 _ => (0, 0),
@@ -1159,13 +1240,13 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
                 Status::Failed(e) => drop(ui.label(theme::warning(tr!("No proxy: {error}", error = e)))),
             }
         }
-        if let Some(p) = &e.path {
+        if let Some(p) = &d.path {
             ui.label(theme::note(p.display().to_string()));
         }
     });
 }
 
-fn menu(ui: &mut egui::Ui, cell: Cell, several: &[Item], actions: &mut Vec<Action>) {
+fn menu(ui: &mut egui::Ui, project: &Project, drafts: &mut labels_ui::Drafts, cell: Cell, d: &Details, several: &[Item], actions: &mut Vec<Action>) {
     let (item, e) = (cell.item(), cell.entry);
     let media = cell.part.is_none();
     let mut push = |ui: &mut egui::Ui, on: bool, text: &str, action: &dyn Fn() -> Action| {
@@ -1186,14 +1267,14 @@ fn menu(ui: &mut egui::Ui, cell: Cell, several: &[Item], actions: &mut Vec<Actio
         ui.separator();
     }
     let recordings = || -> Vec<Id> { several.iter().filter_map(|i| if let Item::Media(id) = i { Some(*id) } else { None }).collect() };
-    push(ui, media && e.recording, tr!("Find the best moments…"), &|| Action::Highlights(recordings()));
+    push(ui, media && d.recording, tr!("Find the best moments…"), &|| Action::Highlights(recordings()));
     let mut together = false;
-    if e.audio.is_some() && recordings().len() > 1 && ui.button(tr!("Create a multicam timeline")).on_hover_text(tr!("A new timeline with a track for each camera, in time with each other: their sounds are compared. A recorder can be one of them")).clicked() {
+    if d.audio.is_some() && recordings().len() > 1 && ui.button(tr!("Create a multicam timeline")).on_hover_text(tr!("A new timeline with a track for each camera, in time with each other: their sounds are compared. A recorder can be one of them")).clicked() {
         together = true;
         ui.close();
     }
     push(ui, one && media && e.kind == Kind::Video, tr!("Find the shots (a part for each)"), &|| Action::Shots(e.id));
-    match e.proxy.as_ref().filter(|_| one && media) {
+    match d.proxy.as_ref().filter(|_| one && media) {
         Some(Status::None | Status::Failed(_)) => push(ui, true, tr!("Make a proxy"), &|| Action::MakeProxy(e.id)),
         Some(Status::Waiting | Status::Making(_)) => push(ui, true, tr!("Stop making its proxy"), &|| Action::DeleteProxy(e.id)),
         Some(Status::Ready(_)) => push(ui, true, tr!("Delete its proxy"), &|| Action::DeleteProxy(e.id)),
@@ -1202,16 +1283,23 @@ fn menu(ui: &mut egui::Ui, cell: Cell, several: &[Item], actions: &mut Vec<Actio
     push(ui, one && media && e.marks.is_some(), tr!("Clear the in and out points"), &|| Action::ClearMarks(e.id));
     push(ui, one, tr!("Rename"), &|| Action::StartRenaming(item));
     push(ui, one && media && e.uses > 0, tr!("Show it on the timeline"), &|| Action::ShowUses(e.id));
-    if let (true, Some(path)) = (one && media, &e.path) {
+    if let (true, Some(path)) = (one && media, &d.path) {
         push(ui, true, tr!("Replace the file…"), &|| Action::Replace(e.id));
         push(ui, path.exists(), tr!("Show in File Explorer"), &|| Action::Explorer(path.clone()));
     }
     ui.separator();
+    // The parts of a media have its labels.
+    let mut label = None;
+    if media {
+        label = labels_ui::menu(ui, project, drafts, &recordings());
+        ui.separator();
+    }
     push(ui, true, if media { tr!("Remove from project") } else { tr!("Remove this part") }, &|| Action::Remove(several.to_vec(), false));
     push(ui, one && media && e.uses > 0, tr!("Remove with its clips on the timeline"), &|| Action::Remove(vec![item], true));
     if together {
         actions.push(Action::Multicam(recordings()));
     }
+    actions.extend(label.map(|l| Action::Label(recordings(), l)));
 }
 
 fn pick_only(st: &mut State, item: Item) {
@@ -1304,6 +1392,7 @@ fn act(ctx: &egui::Context, st: &mut State, action: Action, order: &[Item]) {
         Action::DeleteProxy(id) => st.proxies.delete(&st.rt, id),
         Action::ClearMarks(id) => drop(st.marks.remove(&id)),
         Action::Remove(items, clips) => remove(st, &items, clips),
+        Action::Label(media, label) => labels_ui::apply(st, &media, label),
     }
 }
 
@@ -1396,7 +1485,9 @@ mod tests {
             std::fs::write(dir.join(f), &bytes).unwrap();
         }
         let files = with_folders(vec![PathBuf::from("Z:/alone.wav"), dir.clone()]);
-        assert_eq!(files.iter().map(|f| f.file_name().unwrap().to_string_lossy().into_owned()).collect::<Vec<_>>(), ["alone.wav", "a.wav", "b.wav", "c.WAV"]);
+        assert_eq!(files.iter().map(|f| f.0.file_name().unwrap().to_string_lossy().into_owned()).collect::<Vec<_>>(), ["alone.wav", "a.wav", "b.wav", "c.WAV"]);
+        let top = dir.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(files.iter().map(|f| f.1.clone()).collect::<Vec<_>>(), [vec![], vec![top.clone()], vec![top.clone()], vec![top, "more".into()]]);
         let mut p = Project::new(ProjectSettings::default());
         let a = p.add_media("a.wav", MediaSource::File { path: "Z:/lost/a.wav".into() });
         let b = p.add_media("My sound", MediaSource::File { path: "Z:/lost/b.wav".into() });

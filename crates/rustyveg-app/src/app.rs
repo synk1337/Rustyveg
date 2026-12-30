@@ -845,6 +845,11 @@ struct Import {
     spot: Option<DropSpot>,
     /// Those that go in the montage, without changing it.
     to: Option<To>,
+    /// The folders of the disk that lead to each, the folder of the project one was in, and the one they
+    /// were dropped on.
+    names: Vec<Vec<String>>,
+    home: Option<crate::media_places::Place>,
+    onto: Option<crate::media_places::Place>,
     /// Those opened so far; the ones already in the project are not opened again.
     ready: Vec<Option<rveg_engine::runtime::Ahead>>,
     left: usize,
@@ -1094,8 +1099,9 @@ impl App {
                 // The media panel: its look, its filter, its search; the source viewer: opens the
                 // N-th media, moves in it, sets its points, keeps a part, finds the shots.
                 "mlook" => self.st.media.set_look(n),
-                "mfilter" => self.st.media.set_filter(n),
                 "msearch" => self.st.media.set_search(v),
+                // The folders and labels of the media.
+                "mplace" | "mlabels" | "mlist" | "mrules" | "mcolumn" => crate::media_places::setup(&mut self.st, k, v),
                 "open" => {
                     if let Some(id) = p.media.get(n).map(|m| m.id) {
                         crate::source_viewer::open(&mut self.st, media_ui::Item::Media(id));
@@ -1907,11 +1913,11 @@ impl App {
     /// the timeline, one after another (files dropped on the tracks). A `.rveg` project is opened.
     /// The files are opened in the background: see [`App::poll_imports`].
     fn import_files(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context, spot: Option<DropSpot>) {
-        self.import_for(paths, ctx, spot, None);
+        self.import_for(paths, ctx, spot, None, None);
     }
 
-    /// The same, for the places of the montage (`to`).
-    fn import_for(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context, spot: Option<DropSpot>, to: Option<To>) {
+    /// The same, for the places of the montage (`to`), or dropped on a folder of media (`onto`).
+    fn import_for(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context, spot: Option<DropSpot>, to: Option<To>, onto: Option<crate::media_places::Place>) {
         let (templates, paths): (Vec<PathBuf>, Vec<PathBuf>) = paths.into_iter().partition(|p| crate::templates_ui::is_template(p));
         for path in templates {
             crate::templates_ui::add(&mut self.st, path);
@@ -1933,9 +1939,10 @@ impl App {
         for path in subs {
             self.import_subtitles(Some(path));
         }
-        let mut paths = media_ui::with_folders(paths);
+        let mut found = media_ui::with_folders(paths);
         let mut seen = std::collections::HashSet::new();
-        paths.retain(|p| seen.insert(p.clone()));
+        found.retain(|(p, _)| seen.insert(p.clone()));
+        let (paths, names): (Vec<PathBuf>, Vec<Vec<String>>) = found.into_iter().unzip();
         if paths.is_empty() {
             return;
         }
@@ -1959,7 +1966,8 @@ impl App {
             });
         }
         let placed = to.is_some();
-        self.imports.push(Import { ready: paths.iter().map(|_| None).collect(), paths, spot, to, left, rx });
+        let home = crate::media_places::home(&self.st);
+        self.imports.push(Import { ready: paths.iter().map(|_| None).collect(), paths, spot, to, names, home, onto, left, rx });
         if left > 0 && !placed {
             self.st.show_tab(Tab::Media);
         }
@@ -1995,7 +2003,7 @@ impl App {
 
     /// Files all opened: they join the project, and the timeline if they were dropped there.
     fn finish_import(&mut self, import: Import) {
-        let Import { paths, spot, to, ready, .. } = import;
+        let Import { paths, spot, to, names, home, onto, ready, .. } = import;
         // New project (no media or events): offer to match it to its first media.
         let p = &self.st.doc.project;
         let fresh = p.media.is_empty() && p.video_tracks.iter().all(|t| t.events.is_empty()) && p.audio_tracks.iter().all(|t| t.events.is_empty());
@@ -2024,6 +2032,8 @@ impl App {
             ids.push((id, name));
         }
         let known = self.st.doc.project.media.len() == before.media.len();
+        let named: Vec<(Id, Vec<String>)> = ids.iter().map(|(id, _)| *id).zip(names).collect();
+        crate::media_places::settle_new(&mut self.st.doc.project, &named, home.as_ref(), onto.as_ref());
         self.st.rt = Arc::new(opened);
         self.st.doc.touch();
         self.st.sync_runtime();
@@ -2042,7 +2052,7 @@ impl App {
         self.st.doc.commit(label, before);
         let errors: Vec<String> = ids.iter().filter_map(|(id, name)| rt.error(*id).map(|e| tr!("{name}: {error}", name = name, error = e))).collect();
         self.st.selected_media = ids.last().map(|(id, _)| *id);
-        self.st.media.show_new(&ids.iter().map(|(id, _)| *id).collect::<Vec<_>>());
+        media_ui::show_new(&mut self.st, &ids.iter().map(|(id, _)| *id).collect::<Vec<_>>());
         if !placed.is_empty() {
             self.st.selection = placed.clone();
         }
@@ -3280,14 +3290,15 @@ impl eframe::App for App {
             let keys = ctx.input(|i| i.modifiers);
             let place = at.filter(|_| seen).and_then(|p| self.st.templates.spots.place_at(frame, p)).map(To::Place);
             let place = place.or_else(|| Some(self.timeline.onto(&self.st, at?, keys, seen)?.into()));
-            let spot = at.filter(|_| place.is_none()).and_then(|p| self.timeline.drop_spot(&self.st, p, self.st.snapping != ctx.input(|i| i.modifiers.shift), !seen));
-            self.import_for(dropped, &ctx, spot, place);
+            let folder = at.filter(|_| place.is_none()).and_then(|p| self.st.media.places.under(&self.st.doc.project, frame, p));
+            let spot = at.filter(|_| place.is_none() && folder.is_none()).and_then(|p| self.timeline.drop_spot(&self.st, p, self.st.snapping != ctx.input(|i| i.modifiers.shift), !seen));
+            self.import_for(dropped, &ctx, spot, place, folder);
         }
         if let Some(paths) = self.st.import.take() {
             self.import_files(paths, &ctx, None);
         }
         if let Some((paths, to)) = self.st.placing.take() {
-            self.import_for(paths, &ctx, None, Some(to));
+            self.import_for(paths, &ctx, None, Some(to), None);
         }
         if let Some((name, montage)) = self.st.templates.ready.take() {
             self.use_template(name, montage, &ctx);
@@ -3551,6 +3562,8 @@ impl eframe::App for App {
         self.export.show(&ctx, &mut self.st, || (project.clone(), rt.clone()));
         self.captions.show(&ctx, &mut self.st);
         crate::attributes_ui::show(&mut self.st, &ctx);
+        crate::media_places::window(&mut self.st, &ctx);
+        crate::labels_ui::window(&mut self.st, &ctx);
         self.vertical.poll(&mut self.st, &ctx);
         self.vertical.show(&ctx, &mut self.st, &self.gpu);
         if self.playback.is_playing() && !self.recorder.is_on() {
@@ -3941,6 +3954,7 @@ impl App {
                 }
             }
             Wish::Gather => self.gather_project(ctx),
+            Wish::Labels(n) => crate::media_places::anything(&mut self.st, n),
             Wish::Plugin(n) => {
                 let all = rveg_plugins::all();
                 if let Some(f) = n.checked_rem(all.len()).map(|i| all[i]) {

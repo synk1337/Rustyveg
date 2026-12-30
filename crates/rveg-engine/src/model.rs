@@ -1042,11 +1042,21 @@ pub struct MediaItem {
     /// A voice recorded here ([`crate::voice_over`]): said again, it is another take of its clip.
     #[serde(default, skip_serializing_if = "is_false")]
     pub recorded: bool,
+    /// What the user says of it ([`crate::media_folders`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<crate::markers::MarkerColor>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+    /// The folder it was put in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<Id>,
 }
 
 impl MediaItem {
     pub fn new(id: Id, name: &str, source: MediaSource) -> MediaItem {
-        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), talk: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None, recorded: false }
+        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), talk: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None, recorded: false, tags: Vec::new(), color: None, note: String::new(), folder: None }
     }
 
     /// The files it is made of: its own, and those of its sounds taken apart.
@@ -1184,6 +1194,9 @@ pub struct Project {
     pub settings: ProjectSettings,
     #[serde(default)]
     pub media: Vec<MediaItem>,
+    /// The folders they are in ([`crate::media_folders`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub media_folders: Vec<crate::media_folders::MediaFolder>,
         /// Track 0 = foreground.
     #[serde(default)]
     pub video_tracks: Vec<VideoTrack>,
@@ -1231,6 +1244,7 @@ impl Project {
         Project {
             settings,
             media: Vec::new(),
+            media_folders: Vec::new(),
             video_tracks: Vec::new(),
             audio_tracks: Vec::new(),
             buses: Vec::new(),

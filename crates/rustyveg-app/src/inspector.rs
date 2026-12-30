@@ -1797,6 +1797,8 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
     if let Some(e) = error {
         ui.label(theme::warning(if rt.is_offline(media) { tr!("Offline: {error}", error = e) } else { e }));
     }
+    changed = changed.or(crate::labels_ui::section(ui, st, media));
+    let m = st.doc.project.media.iter_mut().find(|m| m.id == media)?;
     match &mut m.source {
         MediaSource::File { path } => {
             theme::section(ui, tr!("File"));

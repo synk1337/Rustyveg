@@ -408,12 +408,19 @@ impl Runtime {
         (e.video, e.error) = (Some(video), None);
     }
 
+    /// For the tests: media `id` has no picture, not even the one of a file that is not found.
+    #[cfg(test)]
+    pub(crate) fn no_video(&mut self, id: Id) {
+        self.entries.get_mut(&id).expect("known media").video = None;
+    }
+
     /// For the tests: media `id` has these sounds.
     #[cfg(test)]
     pub(crate) fn set_sounds(&mut self, id: Id, sounds: Vec<Sound>) {
         let e = self.entries.get_mut(&id).expect("open media");
         e.own = sounds.len();
         e.sounds = sounds;
+        e.error = None;
         e.choose(e.chosen.clone());
     }
 
@@ -605,6 +612,11 @@ impl Runtime {
     /// How many sounds the file of a media has: those taken apart come after.
     pub fn own_sounds(&self, id: Id) -> usize {
         self.entries.get(&id).map_or(0, |e| e.own)
+    }
+
+    /// When its file was last written.
+    pub fn file_date(&self, id: Id) -> Option<std::time::SystemTime> {
+        self.entries.get(&id)?.stamp?.1
     }
 
         /// The media is unusable (missing or unreadable file…).

@@ -36,6 +36,7 @@ pub mod highlights;
 pub mod loud;
 mod lost;
 pub mod markers;
+pub mod media_folders;
 pub mod model;
 pub mod moves;
 pub mod nested;

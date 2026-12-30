@@ -156,6 +156,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   layouts, with the player's camera above, below or over the game. The wide one stays as it is.
 - **Big projects stay tidy**: put tracks in folders that open, close and mute together, and find
   any clip, title, effect, marker or spoken word with <kbd>Ctrl</kbd>+<kbd>F</kbd>.
+- **Your media sorted the way you think** *(next version)*: folders, tags, colors and notes, on one clip or on fifty at
+  once. And folders that fill themselves: everything at 240 fps or more, what is not on the timeline yet, the videos where a word is
+  said. What you import tomorrow goes in too.
 - **A project you can take with you**: gather it in one folder with its videos, sounds, pictures, LUTs
   and fonts, to archive it or open it on another computer. Long recordings can be cut down to what the edit shows,
   with nothing encoded again.
@@ -321,7 +324,7 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Paste only what you choose from a clip, and turn a clip off without deleting it *(next version)*
 - [x] A curve editor with free handles, for every keyframe *(next version)*
 - [x] The picture alone in full screen, and saved as a photo *(next version)*
-- [ ] Labels, notes and folders that fill themselves in the project media
+- [x] Tags, colors, notes and folders that fill themselves in the project media *(next version)*
 - [ ] Earlier versions of a project, with their picture
 - [ ] Sends, buses inside buses, and live loudness in the mixer
 - [ ] Image sequences, transparency, DNxHR, 4:2:2 on the graphics card, interlaced video, several sound tracks in one file, 5.1

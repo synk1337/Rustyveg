@@ -2097,7 +2097,10 @@ impl Timeline {
                                 let after = crate::cameras_ui::number(painter, pos2(left, r.top() + (STRIP_H - 1.0) / 2.0), k, STRIP_H - 4.0);
                                 clip_name(painter, Rect::from_min_max(pos2(after - 1.0, r.top()), r.max), end, name, &more.join("  "), sel);
                             }
-                            None => clip_name(painter, if mark.is_some() { r.with_min_x(left - 3.0) } else { r }, end, name, &more.join("  "), sel),
+                            None => {
+                                paint_color(painter, project, e.media, r);
+                                clip_name(painter, if mark.is_some() { r.with_min_x(left - 3.0) } else { r }, end, name, &more.join("  "), sel);
+                            }
                         }
                         let fade_name = |t: &Option<PluginRef>| t.as_ref().and_then(|t| st.rt.registry.transition(&t.plugin)).map(|t| tr(t.info().name));
                         let names = [fade_name(&e.fade_in_transition), fade_name(&e.fade_out_transition)];
@@ -2217,6 +2220,7 @@ impl Timeline {
                             veil(painter, r);
                         }
                         painter.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + STRIP_H)), egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, strip);
+                        paint_color(painter, project, e.media, r);
                         self.paint_beats(painter, r, lane_left, &rveg_engine::beats::of_event(project, e));
                         // When a sound effect strikes: what snaps when it is moved.
                         if let Some(k) = self.strike_of(st, e).filter(|_| r.width() > 12.0) {
@@ -4605,6 +4609,12 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
         crate::source_viewer::open_clip(st, id);
         ui.close();
     }
+    if let Some(media) = crate::separate_ui::media_of(&st.doc.project, id) {
+        if ui.button(tr!("Show it among the project media")).clicked() {
+            crate::media_ui::reveal(st, media);
+            ui.close();
+        }
+    }
     if rveg_engine::slots::of_clip(&st.doc.project, &st.rt, id).is_some_and(|s| !s.stays) && ui.button(tr!("Replace the clip…")).on_hover_text(tr!("Another file in its place: its cuts, speed, effects and transitions stay. Or drop one on it with Alt")).clicked() {
         crate::spots_ui::pick_for(st, id);
         ui.close();
@@ -4843,6 +4853,14 @@ fn veil(painter: &egui::Painter, r: Rect) {
             painter.line_segment([pos2(x, r.bottom()), pos2(x + r.height(), r.top())], Stroke::new(1.0, Color32::from_white_alpha(20)));
             x += step;
         }
+    }
+}
+
+/// The color given to a media, under the strip of its clips.
+fn paint_color(painter: &egui::Painter, project: &Project, media: Id, r: Rect) {
+    if let Some(color) = project.media_item(media).and_then(|m| m.color) {
+        let line = Rect::from_min_max(pos2(r.left(), r.top() + STRIP_H - 1.0), pos2(r.right(), r.top() + STRIP_H + 2.0));
+        painter.rect_filled(line, 0.0, crate::markers_ui::color_of(color));
     }
 }
 

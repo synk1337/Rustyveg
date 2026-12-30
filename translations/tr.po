@@ -337,6 +337,14 @@ msgstr "Her kamera için bir izi olan, birbiriyle eşzamanlı yeni bir zaman çi
 msgid "A night shot in broad daylight: dark, bluish, low saturation."
 msgstr "Gündüz çekilmiş bir gece sahnesi: karanlık, mavimsi, düşük doygunluk."
 
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "A note for all of them…"
+msgstr "Hepsi için bir not…"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "A note: what there is in it, what to do with it…"
+msgstr "Bir not: içinde ne var, onunla ne yapılacak…"
+
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "A person, a car, a weapon… Click it in the preview: its outline is found, and followed all along the clip"
 msgstr "Bir kişi, bir araba, bir silah… Önizlemede tıklayın: dış hatları bulunur ve klip boyunca izlenir"
@@ -502,6 +510,10 @@ msgstr "İmlece işaretçi ekle"
 #: crates/rustyveg-app/src/timeline/flags.rs
 msgid "Add a marker here"
 msgstr "Buraya işaretçi ekle"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Add a rule"
+msgstr "Kural ekle"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Add a title at the cursor, on a track of titles above the selected one"
@@ -1039,6 +1051,10 @@ msgstr "Açıklık ızgarası"
 msgid "Applies the grade of the captured shot to the clip (or the selected clips)"
 msgstr "Yakalanan çekimin derecelendirmesini klibe (veya seçili kliplere) uygular"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Apply"
+msgstr "Uygula"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Apply at the cursor"
 msgstr "İmlece uygula"
@@ -1288,6 +1304,14 @@ msgstr "Otomatik (dosyadan)"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Automatic ({space})"
 msgstr "Otomatik ({space})"
+
+#: crates/rustyveg-app/src/media_places.rs crates/rveg-engine/src/media_folders.rs
+msgid "Automatic folder"
+msgstr "Otomatik klasör"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Automatic folders"
+msgstr "Otomatik klasörler"
 
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "Automatic subtitles"
@@ -1970,6 +1994,10 @@ msgid "Bus:"
 msgstr "Çıkış:"
 
 #: crates/rustyveg-app/src/media_ui.rs
+msgid "By date of the file"
+msgstr "Dosya tarihine göre"
+
+#: crates/rustyveg-app/src/media_ui.rs
 msgid "By length"
 msgstr "Süreye göre"
 
@@ -2061,7 +2089,7 @@ msgstr "Değiştirilebilir"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "Eşleştirilemiyor: klibin görüntüsü boş veya saydam."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "İptal"
 
@@ -2240,6 +2268,10 @@ msgstr "Çekim değiştir"
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Change the music"
 msgstr "Müziği değiştir"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "Change the note…"
+msgstr "Notu değiştir…"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Change track"
@@ -2799,7 +2831,7 @@ msgstr "Soğuk yeşil ton, donuk renkler, sert kontrast."
 msgid "Cold, clear light, restrained colors."
 msgstr "Soğuk, berrak ışık, ölçülü renkler."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-engine/src/media_folders.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Color"
 msgstr "Renk"
 
@@ -2870,6 +2902,10 @@ msgstr "Renkli gren"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Color isolated: hue {hue}°, saturation {saturation}%. Adjust the ranges if needed; “Mask: Highlight” shows the selection."
 msgstr "Renk ayrıldı: ton {hue}°, doygunluk %{saturation}. Gerekirse aralıkları ayarlayın; “Maske: Vurgula” seçimi gösterir."
+
+#: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs
+msgid "Color media"
+msgstr "Medyayı renklendir"
 
 #: crates/rveg-video/src/enhance.rs
 msgid "Color noise"
@@ -3283,7 +3319,7 @@ msgstr "Ani yakınlaşma"
 msgid "Crawl (to the left)"
 msgstr "Kayan yazı (sola)"
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/media_places.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Create"
 msgstr "Oluştur"
 
@@ -3531,6 +3567,10 @@ msgstr "Karartma"
 msgid "Dashes from one side to the other on each beat"
 msgstr "Her vuruşta bir yandan öbür yana fırlar"
 
+#: crates/rveg-engine/src/media_folders.rs
+msgid "Date of the file"
+msgstr "Dosya tarihi"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Day for night"
 msgstr "Amerikan gecesi"
@@ -3614,6 +3654,14 @@ msgstr "Sil\tDelete"
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "Delete a bus"
 msgstr "Grubu sil"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Delete a folder of media"
+msgstr "Medya klasörünü sil"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Delete a tag"
+msgstr "Etiketi sil"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "Delete all"
@@ -3730,6 +3778,10 @@ msgstr "Bu öğeyi sil"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Delete this flare"
 msgstr "Bu parlamayı sil"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Delete this folder"
+msgstr "Bu klasörü sil"
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
@@ -5579,6 +5631,10 @@ msgstr "Odak"
 msgid "Focus in"
 msgstr "Netleşerek giriş"
 
+#: crates/rustyveg-app/src/labels_ui.rs crates/rveg-engine/src/media_folders.rs
+msgid "Folder"
+msgstr "Klasör"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Folder for the chosen tracks"
 msgstr "Seçilen parçalar için klasör"
@@ -5591,9 +5647,21 @@ msgstr "Ses klasörü"
 msgid "Folder of tracks"
 msgstr "Parça klasörü"
 
-#: crates/rveg-engine/src/folders.rs
+#: crates/rveg-engine/src/folders.rs crates/rveg-engine/src/media_folders.rs
 msgid "Folder {n}"
 msgstr "Klasör {n}"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Folders"
+msgstr "Klasörler"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid ""
+"Folders, types, tags and colors: what is shown below.\n"
+"Media dropped on one of them go there"
+msgstr ""
+"Klasörler, türler, etiketler ve renkler: aşağıda gösterilen.\n"
+"Birinin üzerine bırakılan medya oraya gider"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Follow a subject"
@@ -5687,6 +5755,12 @@ msgid_plural "For the {n} selected clips"
 msgstr[0] "Seçili {n} klip için"
 msgstr[1] "Seçili {n} klip için"
 
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "For the {n} selected media"
+msgid_plural "For the {n} selected media"
+msgstr[0] "Seçili {n} medya için"
+msgstr[1] "Seçili {n} medya için"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Forget the beat"
 msgstr "Ritmi unut"
@@ -5739,7 +5813,7 @@ msgstr "Otomatik çerçevele…"
 msgid "Frame blending"
 msgstr "Kare karıştırma"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-engine/src/media_folders.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
 msgid "Frame rate"
 msgstr "Kare hızı"
 
@@ -6587,6 +6661,10 @@ msgstr "Bu öğeyi gizle veya göster"
 msgid "Hide the edges"
 msgstr "Kenarları gizle"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Hide the list of folders"
+msgstr "Klasör listesini gizle"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "High cut"
 msgstr "Yüksek kesme"
@@ -7027,6 +7105,14 @@ msgstr "Öncekilerin yerine"
 msgid "In point: the frame shown is the first one taken"
 msgstr "Giriş noktası: gösterilen kare alınan ilk karedir"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "In reverse order"
+msgstr "Ters sırada"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "In seconds, or minutes and seconds: 1:30"
+msgstr "Saniye ya da dakika ve saniye olarak: 1:30"
+
 #: crates/rustyveg-app/src/pitch.rs
 msgid "In semitones: 12 make an octave. The length does not change."
 msgstr "Yarım ton olarak: 12 tanesi bir oktav eder. Süre değişmez."
@@ -7046,6 +7132,10 @@ msgstr "Eğriler panelinde, tutamaçlarla"
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "In the folder"
 msgstr "Klasörde"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "In the names, the tags and the notes"
+msgstr "Adlarda, etiketlerde ve notlarda"
 
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "In the order of the recording"
@@ -7259,6 +7349,10 @@ msgstr "Kendi izlenen hareketi var, {from} ile {to} arasında: taşımak onu bun
 msgid "It has no setting."
 msgstr "Hiç ayarı yok."
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "It holds"
+msgstr "İçeriği"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "Diğerlerinin hepsini içerir: onlarla birlikte her şey iki kez duyulur"
@@ -7367,6 +7461,10 @@ msgstr "Kitaplığı, tek tek öğeleri ve bunların tüm ayarları"
 msgid "Its light stays where you put it, or follows its keyframes, or its object"
 msgstr "Işığı koyduğunuz yerde kalır ya da ana karelerini veya nesnesini izler"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Its media stay in the project"
+msgstr "Medyası projede kalır"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Its middle comes on the cross"
 msgstr "Ortası artının üzerine gelir"
@@ -7374,6 +7472,10 @@ msgstr "Ortası artının üzerine gelir"
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "Its name"
 msgstr "Adı"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Its name and its rules…"
+msgstr "Adı ve kuralları…"
 
 #: crates/rustyveg-app/src/plugins_ui.rs
 msgid "Its own buttons and displays, as its maker drew them. What you do there goes into the project, as from here"
@@ -7534,6 +7636,10 @@ msgstr "Bu öğeyi sakla…"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Keep this part"
 msgstr "Bu parçayı sakla"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Keep this search: a folder that fills itself with what it finds, now and later"
+msgstr "Bu aramayı sakla: şimdi ve ileride bulduklarıyla kendiliğinden dolan bir klasör"
 
 #: crates/rustyveg-app/src/curves_ui.rs
 msgid "Keep this shape…"
@@ -7761,6 +7867,10 @@ msgstr "Lazer"
 msgid "Laser sight"
 msgstr "Lazer nişangâh"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Last 7 days"
+msgstr "Son 7 gün"
+
 #: crates/rustyveg-app/src/edge_view.rs
 msgid "Last frame · {name}"
 msgstr "Son kare · {name}"
@@ -7869,7 +7979,7 @@ msgstr "Solda, kurgu: eklenecek medya, geçişler ve efektler; klibin özellikle
 msgid "Left, everything you drag onto the timeline, with media and effects visible at the same time. Right, everything that adjusts the selected clip in one place; mixer and scopes below."
 msgstr "Solda, zaman çizelgesine sürüklediğiniz her şey; medya ve efektler aynı anda görünür. Sağda, seçili klibi ayarlayan her şey tek bir yerde; mikser ve skoplar altta."
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-engine/src/media_folders.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Length"
 msgstr "Süre"
 
@@ -8210,6 +8320,10 @@ msgstr "Logo ışıltısı"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Long for {size}: the picture will be small. A shorter part would look better."
 msgstr "{size} için uzun: görüntü küçük olacak. Daha kısa bir bölüm daha iyi görünür."
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Long recordings"
+msgstr "Uzun kayıtlar"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Long videos"
@@ -8863,6 +8977,10 @@ msgstr "Fare tekerleği: yakınlaştırma   ·   Ctrl veya parça başlıkların
 msgid "Move"
 msgstr "Taşı"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Move a folder of media"
+msgstr "Medya klasörünü taşı"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Move a keyframe"
 msgstr "Ana kareyi taşı"
@@ -9123,13 +9241,17 @@ msgstr "En iyi 5'im"
 msgid "My {place} {n}"
 msgstr "{place} ayarım {n}"
 
-#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/buses_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/media_places.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Name"
 msgstr "Ad"
 
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "Ön ayarın adı:"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgid "Name, tags or note"
+msgstr "Ad, etiketler ya da not"
 
 #: crates/rustyveg-app/src/search_ui.rs
 msgid "Name, title, effect, words said…"
@@ -9199,6 +9321,14 @@ msgstr "Nötr eğri"
 msgid "Never use them"
 msgstr "Hiç kullanma"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "New automatic folder"
+msgstr "Yeni otomatik klasör"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "New automatic folder…"
+msgstr "Yeni otomatik klasör…"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/buses_ui.rs
 msgid "New bus"
 msgstr "Yeni grup kanalı"
@@ -9210,6 +9340,22 @@ msgstr "Yeni grup kanalı: birkaç parça için tek ses düzeyi ve aynı efektle
 #: crates/rveg-video/src/creative.rs
 msgid "New color"
 msgstr "Yeni renk"
+
+#: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs
+msgid "New folder"
+msgstr "Yeni klasör"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "New folder inside"
+msgstr "İçinde yeni klasör"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "New folder of media"
+msgstr "Yeni medya klasörü"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "New folder that fills itself, by rules: for instance, everything filmed at 240 fps or more"
+msgstr "Kurallara göre kendiliğinden dolan yeni klasör: örneğin 240 fps ve üzeri çekilen her şey"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "New from a template…"
@@ -9238,6 +9384,10 @@ msgstr "Yeni proje: medya içe aktarın veya bir üreteç ekleyin (sol panel)"
 #: crates/rveg-video/src/flare.rs
 msgid "New shapes per second"
 msgstr "Saniyede şekil"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "New tag"
+msgstr "Yeni etiket"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "New timeline"
@@ -9407,6 +9557,10 @@ msgstr "İmlecin altında klip yok"
 msgid "No clip with several cameras here: select them in the project's media, then “{menu}” in their menu"
 msgstr "Burada birden çok kameralı klip yok: bunları proje medyasında seçin, ardından menülerinden “{menu}” komutunu seçin"
 
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "No color"
+msgstr "Renk yok"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "No copy of this project yet"
 msgstr "Bu projenin henüz kopyası yok"
@@ -9446,6 +9600,10 @@ msgstr "Henüz favori yok: bir sesin yıldızına tıkla"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "No flare matches “{query}”"
 msgstr "“{query}” ile eşleşen parlama yok"
+
+#: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs
+msgid "No folder"
+msgstr "Klasörsüz"
 
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "No font found"
@@ -9623,6 +9781,10 @@ msgstr "Yok"
 msgid "None (linear)"
 msgstr "Yok (doğrusal)"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "None yet. Drop a folder from Explorer, or make one with the +"
+msgstr "Henüz yok. Gezgin'den bir klasör bırakın ya da + ile bir tane oluşturun"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Normal playback rate"
 msgstr "Normal oynatma hızı"
@@ -9655,6 +9817,18 @@ msgstr "Solo değil"
 msgid "Notch"
 msgstr "Çentik"
 
+#: crates/rveg-engine/src/media_folders.rs
+msgid "Note"
+msgstr "Not"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "Note of a media"
+msgstr "Medya notu"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "Note: {name}"
+msgstr "Not: {name}"
+
 #: crates/rustyveg-app/src/search_ui.rs crates/rveg-video/src/flare.rs
 msgid "Nothing"
 msgstr "Hiçbir şey"
@@ -9662,6 +9836,10 @@ msgstr "Hiçbir şey"
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/plugins_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Nothing found"
 msgstr "Hiçbir şey bulunamadı"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Nothing here for now"
+msgstr "Şimdilik burada bir şey yok"
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Nothing is cut out"
@@ -9787,7 +9965,7 @@ msgstr "Işın sayısı"
 msgid "Numpad {key}"
 msgstr "Num {key}"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "OK"
 msgstr "Tamam"
 
@@ -9896,6 +10074,14 @@ msgstr "Kapalı: fare tekerleği, çerçeveyi hassas yerleştirmek için görün
 #: crates/rustyveg-app/src/app.rs
 msgid "Off: what you take with the mouse follows it at once, even by one pixel. On: it stays in place until the mouse has clearly moved, against moves by accident."
 msgstr "Kapalı: fareyle tuttuğunuz şey, tek bir piksel bile olsa onu hemen izler. Açık: fare belirgin şekilde hareket edene kadar yerinde kalır; yanlışlıkla taşımayı önler."
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Offer it in my other projects"
+msgstr "Diğer projelerimde de sun"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Offer it no more in my other projects"
+msgstr "Diğer projelerimde artık sunma"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"
@@ -10016,6 +10202,10 @@ msgstr "Kart yapamadığında işlemcide"
 #: crates/rustyveg-app/src/curves_ui.rs
 msgid "On the same setting, of this clip or of another one"
 msgstr "Aynı ayarda, bu klipte veya başka bir klipte"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgid "On the timeline"
+msgstr "Zaman çizelgesinde"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "On the timeline, at the project's cursor, which then goes to its end"
@@ -10174,6 +10364,10 @@ msgstr "Yalnızca bir kez, Hugging Face'ten, {folder} içine. Sesin kendisi bu b
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
 msgstr "Yalnızca solo parçalar çalar (video ve ses ayrı ayrı)"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "Only some of them have it. Take this tag off"
+msgstr "Yalnızca bazılarında var. Bu etiketi kaldır"
 
 #: crates/rveg-engine/src/exchange/program.rs
 msgid "Only the cuts, the crossfades and the speeds, one list for each video track."
@@ -10406,6 +10600,10 @@ msgstr "Sıra, kliplerin uzunluğu"
 #: crates/rveg-video/src/artistic.rs
 msgid "Ordered"
 msgstr "Düzenli"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "Organization"
+msgstr "Düzenleme"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Orientation"
@@ -10664,6 +10862,10 @@ msgstr "Parça {n}"
 #: crates/rveg-video/src/particles.rs
 msgid "Particles"
 msgstr "Parçacıklar"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgid "Parts kept"
+msgstr "Saklanan parçalar"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Party"
@@ -10972,6 +11174,10 @@ msgstr "Görüntüsünü yerleştir"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Place its sound"
 msgstr "Sesini yerleştir"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgid "Place on the disk"
+msgstr "Diskteki yeri"
 
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Place on the timeline"
@@ -11449,7 +11655,7 @@ msgstr "Klibe bir efekt koyun: ayarları burada olur."
 msgid "Put each take on its own track"
 msgstr "Her çekimi kendi parçasına koy"
 
-#: crates/rustyveg-app/src/timeline/tracks.rs
+#: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Put in a folder"
 msgstr "Bir klasöre koy"
 
@@ -11472,6 +11678,10 @@ msgstr "Kliplerini buraya geri koy"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Put its tab away"
 msgstr "Sekmesini kaldır"
+
+#: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs
+msgid "Put media in a folder"
+msgstr "Medyayı bir klasöre koy"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Put the chosen tracks in a folder"
@@ -12169,6 +12379,10 @@ msgstr "Bu klasörü listeden kaldır (dosyaları olduğu yerde kalır)"
 msgid "Remove this part"
 msgstr "Bu parçayı kaldır"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Remove this rule"
+msgstr "Bu kuralı kaldır"
+
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Remove this take. Its media stays in the project"
 msgstr "Bu çekimi kaldır. Medyası projede kalır"
@@ -12233,13 +12447,21 @@ msgstr "Kopyalananlar kaldırılıyor…"
 msgid "Removing what was made…"
 msgstr "Yapılanlar kaldırılıyor…"
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/markers_ui.rs crates/rustyveg-app/src/media_places.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
 msgstr "Yeniden adlandır"
 
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "Rename a bus"
 msgstr "Grubu yeniden adlandır"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Rename a folder of media"
+msgstr "Medya klasörünü yeniden adlandır"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Rename a tag"
+msgstr "Etiketi yeniden adlandır"
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Rename a take"
@@ -12418,6 +12640,10 @@ msgstr "Çerçeveyi sıfırla"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Reset wheel"
 msgstr "Tekerleği sıfırla"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgid "Resolution"
+msgstr "Çözünürlük"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Resonance"
@@ -12672,6 +12898,10 @@ msgstr "Hayalet dizisi"
 #: crates/rveg-video/src/transform.rs
 msgid "Rows"
 msgstr "Satırlar"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Rules of a folder"
+msgstr "Klasör kuralları"
 
 #: crates/rustyveg-app/src/shapes.rs
 msgid "Run-up"
@@ -13061,6 +13291,10 @@ msgstr "Bir video klibi seçin veya imleci birinin üzerine getirin"
 msgid "Select all"
 msgstr "Tümünü seç"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Select all its media"
+msgstr "İçindeki tüm medyayı seç"
+
 #: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Select all keyframes"
 msgstr "Tüm ana kareleri seç"
@@ -13277,7 +13511,7 @@ msgstr "Buraya kaydedilen ayarlar her projede kullanılabilir."
 msgid "Seventies"
 msgstr "Yetmişler"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/labels_ui.rs
 msgid "Several"
 msgstr "Birden fazla"
 
@@ -13466,6 +13700,10 @@ msgid "Show / hide waveforms"
 msgstr "Dalga biçimlerini göster / gizle"
 
 #: crates/rustyveg-app/src/media_ui.rs
+msgid "Show all the media"
+msgstr "Tüm medyayı göster"
+
+#: crates/rustyveg-app/src/media_ui.rs
 msgid "Show all the parts"
 msgstr "Tüm parçaları göster"
 
@@ -13488,6 +13726,10 @@ msgstr "Dosya Gezgini'nde göster"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Show in the preview what the layer affects"
 msgstr "Katmanın neyi etkilediğini önizlemede göster"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Show it among the project media"
+msgstr "Proje medyasında göster"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Show it on the timeline"
@@ -13516,6 +13758,10 @@ msgstr "Eğriler panelinde göster; tutamaçlar nasıl hızlanıp yavaşladıkla
 #: crates/rveg-video/src/repair.rs
 msgid "Show what it removes"
 msgstr "Kaldırılanı göster"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "Shown on its tile and on its clips"
+msgstr "Küçük resminde ve kliplerinde görünür"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shown on the audio track that carries this video's audio"
@@ -13744,6 +13990,10 @@ msgstr "Yavaşla"
 #: crates/rveg-engine/src/speed.rs
 msgid "Slow middle"
 msgstr "Yavaş orta"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Slow motion"
+msgstr "Ağır çekim"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Slow motion on each beat, fast in between"
@@ -13999,7 +14249,7 @@ msgstr "Birisi gülüyor"
 msgid "Someone shouts or gets excited; cheers and applause"
 msgstr "Birisi bağırıyor ya da heyecanlanıyor; tezahürat ve alkış"
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/search_ui.rs crates/rveg-engine/src/exchange/clips.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/search_ui.rs crates/rveg-engine/src/exchange/clips.rs crates/rveg-engine/src/media_folders.rs
 msgid "Sound"
 msgstr "Ses"
 
@@ -14751,6 +15001,22 @@ msgstr "ÜST YAZI"
 msgid "TV wall"
 msgstr "TV duvarı"
 
+#: crates/rveg-engine/src/media_folders.rs
+msgid "Tag"
+msgstr "Etiket"
+
+#: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs
+msgid "Tag media"
+msgstr "Medyayı etiketle"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Tag or note"
+msgstr "Etiket ya da not"
+
+#: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs
+msgid "Tags"
+msgstr "Etiketler"
+
 #: crates/rustyveg-app/src/search_ui.rs
 msgid "Take"
 msgstr "Çekim"
@@ -14759,6 +15025,10 @@ msgstr "Çekim"
 msgid "Take a sentence out of the text, and the video is cut with it. The voice of this track is first to be written down, on this computer."
 msgstr "Metinden bir cümle çıkarın, video da onunla kesilsin. Önce bu parçadaki sesin bu bilgisayarda yazıya dökülmesi gerekir."
 
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "Take a tag off"
+msgstr "Etiketi kaldır"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Take all the clips out"
 msgstr "Tüm klipleri çıkar"
@@ -14766,6 +15036,10 @@ msgstr "Tüm klipleri çıkar"
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Take it or not (X)"
 msgstr "Al ya da alma (X)"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Take it out of the folder it is in"
+msgstr "Bulunduğu klasörden çıkar"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Take off the list"
@@ -14794,6 +15068,14 @@ msgstr "Yeniden medyanın tümünü al"
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Take this key away from it"
 msgstr "Bu tuşu ondan al"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "Take this tag off"
+msgstr "Bu etiketi kaldır"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Take this tag off all the media"
+msgstr "Bu etiketi tüm medyadan kaldır"
 
 #: crates/rustyveg-app/src/takes_ui.rs
 msgid "Take {n} of {count}: “{name}”"
@@ -15142,6 +15424,10 @@ msgstr "Parlama görüntüdeki ışığın rengini alır"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The flares to choose from"
 msgstr "Aralarından seçilecek parlamalar"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "The folder “{name}” fills itself with what this search finds, now and later"
+msgstr "“{name}” klasörü, bu aramanın şimdi ve ileride bulduklarıyla kendiliğinden dolar"
 
 #: crates/rustyveg-app/src/attributes_ui.rs
 msgid "The font, the size, the colors and the animation. Each title keeps its words and its place"
@@ -15769,6 +16055,10 @@ msgstr "Konu baştan sona çerçevenin ortasında. Başka bir yere koymak için 
 msgid "The surroundings"
 msgstr "Çevre"
 
+#: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs
+msgid "The tags in use"
+msgstr "Kullanılan etiketler"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The tall lines on the clip mark the first beat of each bar"
 msgstr "Klipteki uzun çizgiler her ölçünün ilk vuruşunu gösterir"
@@ -15951,6 +16241,10 @@ msgstr "Ayarları projede kalır. Bir eklenti yüklendiğinde, düzenleyiciye d�
 msgid "Their words and their times, in a file that most programs import: they can still be changed"
 msgstr "Sözleri ve zamanları, çoğu programın içe aktardığı bir dosyada: hâlâ değiştirilebilirler"
 
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "Then Enter. Several at once: a comma between two"
+msgstr "Sonra Enter. Aynı anda birkaç tane: aralarına virgül"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Then click in the preview on something that should be gray or white"
 msgstr "Ardından önizlemede gri veya beyaz olması gereken bir şeye tıklayın"
@@ -15970,6 +16264,10 @@ msgstr "Bu adda bir klasör zaten var: bunun adı “{name}” olacak."
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "There is no folder of tracks yet: right-click the header of a track"
 msgstr "Henüz parça klasörü yok: bir parçanın başlığına sağ tıklayın"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "There is no folder yet"
+msgstr "Henüz klasör yok"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "There is no other screen: the picture covers this one (Esc to come back)"
@@ -16059,6 +16357,14 @@ msgstr "Orada değiştirilebilirler; yazı tipi, boyut ve renk onlarla gider, ef
 msgid "They can be made again at any time: no original file is touched"
 msgstr "İstendiğinde yeniden oluşturulabilir: özgün dosyalara dokunulmaz"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "They fill themselves, with what you ask for"
+msgstr "İstediğiniz şeylerle kendiliğinden dolarlar"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "They have different notes: this one will take their place"
+msgstr "Notları farklı: bu not hepsinin yerine geçecek"
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "They take the empty places of the template, in this order"
 msgstr "Şablonun boş yerlerine bu sırayla yerleşirler"
@@ -16130,6 +16436,10 @@ msgstr "Rustyveg'in bu kopyası yapay zekâ motoru olmadan geldi"
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "This file does not say how many frames per second it counts in: {fps} were assumed."
 msgstr "Bu dosya saniyede kaç kare ile saydığını söylemiyor: {fps} varsayıldı."
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "This folder is empty: drag media onto its name, or import some here"
+msgstr "Bu klasör boş: adının üzerine medya sürükleyin ya da buraya içe aktarın"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "This image can't be used as a reference."
@@ -16811,6 +17121,10 @@ msgstr "1 ile 1000 fps arasında bir kare hızı yazın (29,97 · 144 · 1000…
 msgid "Type a percentage, for example 250"
 msgstr "Bir yüzde yazın, örneğin 250"
 
+#: crates/rveg-engine/src/media_folders.rs
+msgid "Type of media"
+msgstr "Medya türü"
+
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Type the new key…"
 msgstr "Yeni tuşa basın…"
@@ -17019,7 +17333,7 @@ msgstr "Hız: klibe sağ tıklayın → zarf; çizgisinde çift tık: nokta; sa�
 msgid "Velocity: {curve} curve"
 msgstr "Hız: {curve} eğri"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-engine/src/media_folders.rs crates/rveg-video/src/transition.rs
 msgid "Vertical"
 msgstr "Dikey"
 
@@ -17062,6 +17376,10 @@ msgstr "Dikey sürüm: %{percent}"
 #: crates/rustyveg-app/src/app.rs
 msgid "Vertical version…"
 msgstr "Dikey sürüm…"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Vertical videos"
+msgstr "Dikey videolar"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Vertically"
@@ -17150,6 +17468,10 @@ msgstr "Video {width}×{height}, {fps} fps"
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "Videos"
 msgstr "Videolar"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Videos without sound"
+msgstr "Sessiz videolar"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Videos, images, sounds ({key}); you can also drop files and folders on the window"
@@ -17423,6 +17745,10 @@ msgstr "Önde olan"
 msgid "What is played of this file: drag it to take another passage"
 msgstr "Bu dosyanın oynatılan bölümü: başka bir bölüm almak için sürükleyin"
 
+#: crates/rveg-engine/src/media_folders.rs
+msgid "What is said"
+msgstr "Söylenenler"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "What is said in the project is written here, and is edited like a text. Put a clip in which someone speaks on the timeline."
 msgstr "Projede söylenenler burada yazılır ve bir metin gibi düzenlenir. Zaman çizelgesine birinin konuştuğu bir klip koyun."
@@ -17466,6 +17792,10 @@ msgstr "Katmanın okuduğu"
 #: crates/rustyveg-app/src/app.rs
 msgid "What the programs have reserved is not free, even where they do not use it yet."
 msgstr "Programların ayırdığı bellek, henüz kullanmasalar bile boş sayılmaz."
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "What there is in it, what to do with it…"
+msgstr "İçinde ne var, onunla ne yapılacak…"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "What this flare is made of, and its settings"
@@ -17518,6 +17848,10 @@ msgstr "CapCut projelerini nerede tutuyor"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where I put it"
 msgstr "Koyduğum yerde"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "Where a new automatic folder is made"
+msgstr "Yeni otomatik klasör oluşturulan yerde"
 
 #: crates/rustyveg-app/src/plugins_ui.rs
 msgid "Where are the plug-ins?"
@@ -17729,6 +18063,10 @@ msgstr "Silinerek çıkış"
 msgid "With Ctrl, Alt or Shift held if you want. Esc: leave it as it is"
 msgstr "İsterseniz Ctrl, Alt veya Shift basılıyken. Esc: olduğu gibi bırak"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "With a note"
+msgstr "Notu olanlar"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "With audio"
 msgstr "Sesli"
@@ -17768,6 +18106,10 @@ msgstr "Kelimeler yerine yükselir"
 #: crates/rveg-video/src/title.rs
 msgid "Words so far"
 msgstr "Şimdiye kadarki kelimeler"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgid "Write a note…"
+msgstr "Not yaz…"
 
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Write the text"
@@ -18073,7 +18415,7 @@ msgstr "ffmpeg: çıktı yok"
 msgid "file not found"
 msgstr "dosya bulunamadı"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_places.rs
 msgid "fps"
 msgstr "fps"
 
@@ -18771,6 +19113,14 @@ msgstr "bekliyor"
 msgid "warning: media “{name}”: {error}"
 msgstr "uyarı: medya “{name}”: {error}"
 
+#: crates/rustyveg-app/src/media_places.rs
+msgid "what matches all the rules"
+msgstr "tüm kurallara uyanlar"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "what matches at least one"
+msgstr "en az birine uyanlar"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "white"
 msgstr "beyaz"
@@ -18875,7 +19225,7 @@ msgstr "{find}: klip, başlık, efekt, işaretçi veya söylenen sözcükleri bu
 msgid "{folder} = the chosen tracks in a folder; its arrow opens and closes it, its M and S are for all its tracks"
 msgstr "{folder} = seçilen parçalar bir klasörde; oku onu açar ve kapatır, M ve S düğmeleri tüm parçaları içindir"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs crates/rveg-engine/src/media_folders.rs
 msgid "{fps} fps"
 msgstr "{fps} fps"
 
@@ -19213,6 +19563,12 @@ msgstr "Bu düzey için {n} dB fazla yüksek."
 msgid "{n} dB too quiet for this level."
 msgstr "Bu düzey için {n} dB fazla alçak."
 
+#: crates/rustyveg-app/src/media_places.rs crates/rveg-engine/src/media_folders.rs
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] "{n} gün"
+msgstr[1] "{n} gün"
+
 #: crates/rustyveg-app/src/plugins_ui.rs
 msgid "{n} does not work here"
 msgid_plural "{n} do not work here"
@@ -19423,7 +19779,7 @@ msgid_plural "{n} markers stay here: this file has none."
 msgstr[0] "{n} işaretçi burada kalır: bu dosyada işaretçi yoktur."
 msgstr[1] "{n} işaretçi burada kalır: bu dosyada işaretçi yoktur."
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
 msgid_plural "{n} media"
 msgstr[0] "{n} medya"
@@ -19448,10 +19804,40 @@ msgstr[0] "{n} medya dosyası araya eklendi: sonrası yer açmak için kaydırı
 msgstr[1] "{n} medya dosyası araya eklendi: sonrası yer açmak için kaydırıldı (dalgalı düzenleme)"
 
 #: crates/rustyveg-app/src/media_ui.rs
+msgid "{n} media found"
+msgid_plural "{n} media found"
+msgstr[0] "{n} medya bulundu"
+msgstr[1] "{n} medya bulundu"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "{n} media found in “{name}”"
+msgid_plural "{n} media found in “{name}”"
+msgstr[0] "“{name}” içinde {n} medya bulundu"
+msgstr[1] "“{name}” içinde {n} medya bulundu"
+
+#: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media is used on the timeline: right-click it to remove it with its clips"
 msgid_plural "{n} media are used on the timeline: right-click them to remove them with their clips"
 msgstr[0] "{n} medya zaman çizelgesinde kullanılıyor: klipleriyle kaldırmak için sağ tıklayın"
 msgstr[1] "{n} medya zaman çizelgesinde kullanılıyor: klipleriyle kaldırmak için sağ tıklayın"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "{n} media matches now"
+msgid_plural "{n} media match now"
+msgstr[0] "Şu anda {n} medya uyuyor"
+msgstr[1] "Şu anda {n} medya uyuyor"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "{n} media out of its folder"
+msgid_plural "{n} media out of their folder"
+msgstr[0] "{n} medya klasöründen çıkarıldı"
+msgstr[1] "{n} medya klasöründen çıkarıldı"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgid "{n} media put in “{name}”"
+msgid_plural "{n} media put in “{name}”"
+msgstr[0] "{n} medya “{name}” içine kondu"
+msgstr[1] "{n} medya “{name}” içine kondu"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media removed from the project"
@@ -19541,7 +19927,7 @@ msgid_plural "All the recordings ({n})"
 msgstr[0] "{n} kayıt"
 msgstr[1] "Tüm kayıtlar ({n})"
 
-#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-engine/src/media_folders.rs
 msgid "{n} s"
 msgstr "{n} sn"
 
@@ -20358,6 +20744,11 @@ msgctxt "camera"
 msgid "Moves"
 msgstr "Hareketler"
 
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "color"
+msgid "None"
+msgstr "Yok"
+
 #: crates/rustyveg-app/src/color_keys.rs
 msgctxt "color wheel"
 msgid "Offset"
@@ -20442,6 +20833,21 @@ msgstr "boş"
 msgctxt "file name"
 msgid "project"
 msgstr "proje"
+
+#: crates/rustyveg-app/src/labels_ui.rs
+msgctxt "folder"
+msgid "None"
+msgstr "Yok"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgctxt "folders"
+msgid "Ready-made"
+msgstr "Hazır olanlar"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgctxt "folders"
+msgid "Yours"
+msgstr "Sizinkiler"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgctxt "framing"
@@ -20528,42 +20934,52 @@ msgctxt "look"
 msgid "None"
 msgstr "Yok"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/media_places.rs
 msgctxt "media"
 msgid "All"
 msgstr "Tümü"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/labels_ui.rs
+msgctxt "media"
+msgid "Color"
+msgstr "Renk"
+
+#: crates/rustyveg-app/src/media_places.rs
+msgctxt "media"
+msgid "Colors"
+msgstr "Renkler"
+
+#: crates/rveg-engine/src/media_folders.rs
 msgctxt "media"
 msgid "Generated"
 msgstr "Üretilen"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rveg-engine/src/media_folders.rs
 msgctxt "media"
 msgid "Images"
 msgstr "Görüntüler"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/media_places.rs
 msgctxt "media"
 msgid "Not found"
 msgstr "Bulunamayan"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/media_places.rs
 msgctxt "media"
 msgid "Not used yet"
 msgstr "Kullanılmayan"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rveg-engine/src/media_folders.rs
 msgctxt "media"
 msgid "Sounds"
 msgstr "Sesler"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rveg-engine/src/media_folders.rs
 msgctxt "media"
 msgid "Timelines"
 msgstr "Zaman çizelgeleri"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rveg-engine/src/media_folders.rs
 msgctxt "media"
 msgid "Videos"
 msgstr "Videolar"
@@ -20622,6 +21038,56 @@ msgstr "Çerçeve"
 msgctxt "ripple editing"
 msgid "Off"
 msgstr "Kapalı"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "rule"
+msgid "at least"
+msgstr "en az"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "rule"
+msgid "before the last"
+msgstr "şundan eski:"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "rule"
+msgid "contains"
+msgstr "şunu içerir:"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "rule"
+msgid "does not contain"
+msgstr "şunu içermez:"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "rule"
+msgid "in the last"
+msgstr "şundan yeni:"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "rule"
+msgid "is"
+msgstr "şu:"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "rule"
+msgid "is not"
+msgstr "şu değil:"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "rule"
+msgid "less than"
+msgstr "şundan az:"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "rule"
+msgid "no"
+msgstr "hayır"
+
+#: crates/rveg-engine/src/media_folders.rs
+msgctxt "rule"
+msgid "yes"
+msgstr "evet"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgctxt "second cross"

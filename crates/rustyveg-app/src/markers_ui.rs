@@ -241,14 +241,7 @@ fn colors(ui: &mut egui::Ui, now: Option<MarkerColor>) -> Option<MarkerColor> {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
         for color in MarkerColor::ALL {
-            let (rect, resp) = ui.allocate_exact_size(vec2(19.0, theme::ROW), Sense::click());
-            let square = Rect::from_center_size(rect.center(), vec2(15.0, 15.0));
-            ui.painter().rect_filled(square, 2.0, color_of(color));
-            let edge = if now == Some(color) { Some(Color32::WHITE) } else { resp.hovered().then_some(theme::DIM) };
-            if let Some(edge) = edge {
-                ui.painter().rect_stroke(square, 2.0, Stroke::new(1.5, edge), StrokeKind::Outside);
-            }
-            if resp.on_hover_text(color.name()).clicked() {
+            if crate::labels_ui::square(ui, Some(color), now == Some(color)) {
                 picked = Some(color);
             }
         }

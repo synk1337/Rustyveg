@@ -576,7 +576,7 @@ pub(crate) mod tests {
 
     /// A recording of this size and length.
     #[derive(Debug)]
-    struct Film(u32, u32, Option<f64>);
+    struct Film(u32, u32, Option<f64>, FrameRate);
 
     impl VideoSource for Film {
         fn is_still(&self) -> bool {
@@ -586,7 +586,7 @@ pub(crate) mod tests {
             (self.0, self.1)
         }
         fn frame_rate(&self) -> FrameRate {
-            FrameRate::FPS_30
+            self.3
         }
         fn duration(&self) -> Option<Time> {
             self.2.map(s)
@@ -609,10 +609,19 @@ pub(crate) mod tests {
         }
 
         pub fn film(&mut self, name: &str, size: (u32, u32), lasts: impl Into<Option<f64>>, sounds: &[&str]) -> Id {
+            self.film_at(FrameRate::FPS_30, name, size, lasts, sounds)
+        }
+
+        /// The same with that many pictures a second; without a size, it is only a sound.
+        pub fn film_at(&mut self, rate: FrameRate, name: &str, size: (u32, u32), lasts: impl Into<Option<f64>>, sounds: &[&str]) -> Id {
             let id = self.p.add_media(name, MediaSource::File { path: format!("Z:/nowhere/{name}").into() });
             self.rt.sync(&self.p);
             let lasts = lasts.into();
-            self.rt.set_video(id, Arc::new(Film(size.0, size.1, lasts)));
+            if size != (0, 0) {
+                self.rt.set_video(id, Arc::new(Film(size.0, size.1, lasts, rate)));
+            } else {
+                self.rt.no_video(id);
+            }
             let sound = |name: &&str| Sound { audio: Arc::new(Clip { sample_rate: 48_000, data: AudioBuffer::new(1, (lasts.unwrap_or(1.0) * 48_000.0) as usize) }), name: (*name).to_owned(), aside: None };
             self.rt.set_sounds(id, sounds.iter().map(sound).collect());
             id

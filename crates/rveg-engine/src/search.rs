@@ -1,5 +1,5 @@
 //! Finding something on the timelines of a project: a clip by the name of its media, by the words of
-//! its title, by its effects or by what is said in it; a marker, a track, a folder of tracks.
+//! its title, by its effects, by the tags and the note of its media or by what is said in it; a marker, a track, a folder of tracks.
 //!
 //! Case and accents do not matter. Several words are looked for in any order in a name; what is said
 //! has to be said in that order.
@@ -25,6 +25,8 @@ pub enum What {
     Take,
     /// By an effect, or the transition that brings it in.
     Effect,
+    /// By a tag, or the note, of its media.
+    Tag,
     /// Words that are said.
     Speech,
     Marker,
@@ -135,6 +137,11 @@ fn on(p: &Project, t: &Tracks, markers: &[Marker], q: &Query, names: &dyn Fn(&Pl
         let all = names(r);
         all.iter().any(|n| q.is_in(n)).then(|| all.first().cloned().unwrap_or_default())
     });
+    let tagged = |media: Id| {
+        let m = p.media_item(media)?;
+        let tag = m.tags.iter().find(|t| q.is_in(t)).cloned();
+        tag.or_else(|| m.note.lines().map(str::trim).find(|l| q.is_in(l)).map(str::to_owned))
+    };
     // The sounds found with their picture: they are not found again on their own.
     let mut heard: HashSet<(Id, What)> = HashSet::new();
     let mut together: HashMap<Id, Vec<&AudioEvent>> = HashMap::new();
@@ -147,11 +154,11 @@ fn on(p: &Project, t: &Tracks, markers: &[Marker], q: &Query, names: &dyn Fn(&Pl
             out.push(Found { what: What::Track, timeline: None, text: track.name.clone(), name: String::new(), at: Time::ZERO, clips: Vec::new(), track: Some((Kind::Video, i)) });
         }
         for e in &track.events {
-            let Some((what, text)) = seen(e, q, name_of(e.media), &take, &effect) else { continue };
+            let Some((what, text)) = seen(e, q, name_of(e.media), &take, &effect).or_else(|| Some((What::Tag, tagged(e.media)?))) else { continue };
             let with = e.group.and_then(|g| together.get(&g)).into_iter().flatten();
             let sounds: Vec<Id> = with.filter(|s| s.start < e.end() && s.end() > e.start).map(|s| s.id).collect();
             heard.extend(sounds.iter().map(|s| (*s, what)));
-            let name = if matches!(what, What::Take | What::Effect) { name_of(e.media).to_owned() } else { String::new() };
+            let name = if matches!(what, What::Take | What::Effect | What::Tag) { name_of(e.media).to_owned() } else { String::new() };
             out.push(Found { what, timeline: None, text, name, at: e.start, clips: std::iter::once(e.id).chain(sounds).collect(), track: Some((Kind::Video, i)) });
         }
     }
@@ -163,7 +170,7 @@ fn on(p: &Project, t: &Tracks, markers: &[Marker], q: &Query, names: &dyn Fn(&Pl
             let name = name_of(e.media);
             let found = |what, text, at| Found { what, timeline: None, text, name: if what == What::Sound { String::new() } else { name.to_owned() }, at, clips: vec![e.id], track: Some((Kind::Audio, i)) };
             let by_name = q.is_in(name).then(|| (What::Sound, name.to_owned()));
-            let by = by_name.or_else(|| take(&e.takes).map(|n| (What::Take, n))).or_else(|| effect(&e.fx.iter().collect::<Vec<_>>()).map(|n| (What::Effect, n)));
+            let by = by_name.or_else(|| take(&e.takes).map(|n| (What::Take, n))).or_else(|| effect(&e.fx.iter().collect::<Vec<_>>()).map(|n| (What::Effect, n))).or_else(|| Some((What::Tag, tagged(e.media)?)));
             if let Some((what, text)) = by {
                 let with = if what == What::Sound { What::Picture } else { what };
                 if !heard.contains(&(e.id, with)) {

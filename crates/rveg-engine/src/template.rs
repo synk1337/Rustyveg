@@ -395,13 +395,14 @@ pub fn pour(p: &mut Project, montage: Project) {
         new.settings = ProjectSettings { frame_rate, sample_rate, channels, hdr, ..new.settings };
     }
     others.append(&mut new.timelines);
-    *p = Project { media: kept.into_iter().chain(new.media).collect(), timelines: others, next_id: new.next_id, ..new };
+    let folders = std::mem::take(&mut p.media_folders).into_iter().chain(std::mem::take(&mut new.media_folders)).collect();
+    *p = Project { media: kept.into_iter().chain(new.media).collect(), media_folders: folders, timelines: others, next_id: new.next_id, ..new };
 }
 
 /// Adds `shift` to every number of a project, media, tracks, clips and crosses, where they are
 /// said and where they are referred to.
 fn renumber(v: &mut serde_json::Value, shift: u64) {
-    const NAMES: [&str; 12] = ["id", "media", "group", "next_id", "cross", "cutout", "second", "track", "open_timeline", "folder", "camera", "playing"];
+    const NAMES: [&str; 13] = ["id", "media", "group", "next_id", "cross", "cutout", "second", "track", "open_timeline", "folder", "parent", "camera", "playing"];
     match v {
         serde_json::Value::Object(all) => {
             for (name, v) in all {
