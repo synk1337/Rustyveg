@@ -1483,12 +1483,13 @@ fn shift_lanes(p: &mut Project, mode: Ripple, tracks: &[(Kind, usize)], at: Time
         if in_scope(mode, tracks, Kind::Audio, ti) {
             ripple_envelope(&mut t.volume_db, at, dt, close);
             ripple_envelope(&mut t.pan, at, dt, close);
+            ripple_envelope(&mut t.around.depth, at, dt, close);
             t.sends.iter_mut().for_each(|s| ripple_envelope(&mut s.level_db, at, dt, close));
         }
     }
     if mode == Ripple::All {
         for b in &mut p.buses {
-            [&mut b.volume_db, &mut b.pan].into_iter().chain(b.sends.iter_mut().map(|s| &mut s.level_db)).for_each(|e| ripple_envelope(e, at, dt, close));
+            [&mut b.volume_db, &mut b.pan, &mut b.around.depth].into_iter().chain(b.sends.iter_mut().map(|s| &mut s.level_db)).for_each(|e| ripple_envelope(e, at, dt, close));
         }
         ripple_envelope(&mut p.master_volume_db, at, dt, close);
         for m in &mut p.markers {

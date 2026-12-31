@@ -226,6 +226,17 @@ pub const MARGIN: f32 = 8.0;
 
 // ---- Text --------------------------------------------------------------------------------------
 
+/// What shows through a transparent picture: squares of two grays.
+pub fn checker(painter: &egui::Painter, rect: Rect) {
+    const SIDE: f32 = 8.0;
+    painter.rect_filled(rect, 0.0, rgb(58, 60, 66));
+    let (across, down) = ((rect.width() / SIDE).ceil() as usize, (rect.height() / SIDE).ceil() as usize);
+    for (x, y) in (0..down).flat_map(|y| (0..across).map(move |x| (x, y))).filter(|(x, y)| (x + y) % 2 == 0) {
+        let at = rect.min + vec2(x as f32, y as f32) * SIDE;
+        painter.rect_filled(Rect::from_min_size(at, Vec2::splat(SIDE)).intersect(rect), 0.0, rgb(82, 84, 91));
+    }
+}
+
 /// A note under a setting: small, set back.
 pub fn note(text: impl Into<String>) -> RichText {
     RichText::new(text).size(SMALL).color(DIM)
@@ -477,7 +488,7 @@ const GUTTER: f32 = 10.0;
 const VALUE: f32 = 70.0;
 
 /// Sliders that leave room, in `width`, for their value and the keyframe buttons.
-fn for_sliders(ui: &mut Ui, width: f32) {
+pub fn for_sliders(ui: &mut Ui, width: f32) {
     ui.spacing_mut().interact_size.x = VALUE;
     ui.spacing_mut().slider_width = (width - VALUE - 60.0).clamp(50.0, 260.0);
 }

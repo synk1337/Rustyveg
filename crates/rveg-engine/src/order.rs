@@ -6,12 +6,13 @@
 //! clips, and its titles are drawn at that size.
 
 use rveg_core::{FrameRate, Time};
-use rveg_media::VideoCodec;
+use rveg_media::{EncodeOptions, Grade, VideoCodec};
 pub use rveg_media::convert::{GIF_RATES, SoundCodec};
 use rveg_video::{Bars, CropRect, Fit};
 
 use crate::render_video::{output_size, plan_frame};
 use crate::{Node, Project, ProjectSettings, Quality, Runtime};
+pub use crate::parts::Parts;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum What {
@@ -91,9 +92,19 @@ pub struct Order {
     pub what: What,
     /// Constant quality (see [`rveg_media::EncodeOptions::crf`]).
     pub quality: u8,
+    /// What takes its place in the formats made to go on editing.
+    pub grade: Grade,
+    /// Where the project shows nothing, neither does the movie, if its format knows how.
+    pub clear: bool,
     /// Encoded by the graphics card, if one can.
     pub fast: bool,
     pub audio_kbps: u32,
+    /// A project on six speakers stays so, where there is room for them.
+    pub around: bool,
+    /// Its sound as home cinemas read it (AC-3), in a movie to watch.
+    pub ac3: bool,
+    /// The sounds that go with the mix.
+    pub parts: Parts,
     pub shape: Shape,
     pub framing: Framing,
     /// What [`Framing::Fill`] keeps, from the left or the top (0) to the right or the bottom (1).
@@ -112,8 +123,13 @@ impl Default for Order {
         Order {
             what: What::Video(VideoCodec::H264),
             quality: 18,
+            grade: Grade::High,
+            clear: false,
             fast: false,
             audio_kbps: 320,
+            around: true,
+            ac3: false,
+            parts: Parts::None,
             shape: Shape::Project,
             framing: Framing::Blur,
             at: 0.5,
@@ -179,6 +195,7 @@ impl Order {
         let bars = match self.framing {
             Framing::Fill => Bars::Empty,
             Framing::Blur => Bars::BLUR,
+            Framing::Black if self.is_clear() => Bars::Empty,
             Framing::Black => Bars::Color([0.0; 3]),
         };
         Making { scale, place: Some((rect, bars, out)) }
@@ -195,9 +212,53 @@ impl Order {
         self.rate.filter(|r| r.fps() < s.frame_rate.fps() - 0.01).unwrap_or(s.frame_rate)
     }
 
+    /// Whether what is transparent stays so.
+    pub fn is_clear(&self) -> bool {
+        self.clear && matches!(self.what, What::Video(codec) if codec.supports_clear())
+    }
+
+    /// Bytes, at most, if it can be made to fit: neither a sound can, nor what is made to go on editing.
+    pub fn limit(&self) -> Option<u64> {
+        let fits = match self.what {
+            What::Video(codec) => codec.grades().is_empty() && !self.is_clear(),
+            What::Gif => true,
+            What::Sound(_) => false,
+        };
+        self.limit.filter(|_| fits)
+    }
+
+    /// The sounds that go with the mix, where there is room for them: a movie that must fit has better to do with it.
+    pub fn parts(&self) -> Parts {
+        let room = match self.what {
+            What::Video(codec) => codec != VideoCodec::Pictures && self.limit().is_none(),
+            What::Gif => false,
+            What::Sound(_) => true,
+        };
+        if room { self.parts } else { Parts::None }
+    }
+
+    /// On how many channels its sound is.
+    pub fn channels(&self, s: &ProjectSettings) -> usize {
+        // An MP3 has two at most; and whoever wants a movie to be light does not listen to it on six speakers.
+        let room = !matches!(self.what, What::Sound(SoundCodec::Mp3) | What::Gif) && self.limit().is_none();
+        if self.around && room { s.channels } else { s.channels.min(2) }
+    }
+
+    /// How much each second of its sound weighs (kb/s): twice as much on six speakers.
+    pub fn kbps(&self, s: &ProjectSettings) -> u32 {
+        if self.channels(s) > 2 { 2 * self.audio_kbps } else { self.audio_kbps }
+    }
+
     /// Whether it comes out in HDR.
     pub fn is_hdr(&self, s: &ProjectSettings) -> bool {
-        s.hdr.is_some() && self.hdr && matches!(self.what, What::Video(_)) && self.limit.is_none()
+        // Some only have the usual range; H.264 too, but whoever asks for both has to be told.
+        let can = matches!(self.what, What::Video(codec) if codec.supports_hdr() || codec == VideoCodec::H264);
+        s.hdr.is_some() && self.hdr && can && self.limit().is_none()
+    }
+
+    /// How a movie of `s`, itself made by [`Order::project`], is encoded in `codec`.
+    pub(crate) fn encoding(&self, codec: VideoCodec, s: &ProjectSettings) -> EncodeOptions {
+        EncodeOptions { codec, grade: self.grade, clear: self.is_clear(), crf: self.quality, fast: self.fast, audio_kbps: self.audio_kbps, ac3: self.ac3, hdr: s.hdr }
     }
 
     /// The project as it is exported: at its frame rate, and in its range.
@@ -213,7 +274,7 @@ impl Order {
     /// The graph of frame `index` of `p`, itself made by [`Order::project`].
     pub(crate) fn plan(&self, p: &Project, rt: &Runtime, index: i64) -> Node {
         let making = self.making(&p.settings);
-        let node = plan_frame(p, rt, index, Quality { scale: making.scale, whole: true, ..Quality::FULL });
+        let node = plan_frame(p, rt, index, Quality { scale: making.scale, whole: true, clear: self.is_clear(), ..Quality::FULL });
         let Some((rect, bars, (width, height))) = making.place else { return node };
         let behind = || {
             let (w, h) = output_size(&p.settings, Quality { scale: making.scale, ..Quality::FULL });
@@ -274,6 +335,8 @@ mod tests {
         assert_eq!(of(None).frame_rate(&s), FrameRate::FPS_60);
         s.hdr = Some(Hdr::default());
         let hevc = Order { what: What::Video(VideoCodec::Hevc), ..Default::default() };
+        assert!(Order { what: What::Video(VideoCodec::ProRes), limit: Some(1), ..hevc }.is_hdr(&s), "nothing makes it fit");
+        assert!([VideoCodec::WebM, VideoCodec::Pictures].iter().all(|c| !Order { what: What::Video(*c), ..hevc }.is_hdr(&s)));
         assert!(hevc.is_hdr(&s) && !Order { hdr: false, ..hevc }.is_hdr(&s) && !Order { limit: Some(1), ..hevc }.is_hdr(&s) && !Order { what: What::Gif, ..hevc }.is_hdr(&s));
     }
 
@@ -322,6 +385,26 @@ mod tests {
             assert!(bar.a > 0.99 && if framing == Framing::Black { bar.r + bar.b < 0.01 } else { bar.r > 0.3 && bar.r < 0.95 }, "{framing:?}: {bar:?}");
         }
         assert_eq!(run(of(Framing::Blur, 0.5).glimpse(&p, &rt, Time::ZERO, 54)).size(), (54, 96));
+    }
+
+    #[test]
+    fn what_the_project_does_not_show_stays_transparent_if_asked() {
+        let mut p = Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() });
+        p.add_video_track("V");
+        let solid = PluginRef::new("rveg.gen.solid", values([("color", [1.0, 0.0, 0.0, 0.5].into())]));
+        let m = p.add_media("Solid", MediaSource::VideoGenerator { generator: solid, width: 160, height: 180 });
+        let id = p.new_id();
+        p.video_tracks[0].add(VideoEvent::new(id, m, Time::ZERO, Time::from_seconds(1.0)));
+        let rt = Runtime::for_project(&p);
+        let of = |codec, clear, shape| run(Order { what: What::Video(codec), clear, shape, framing: Framing::Black, ..Default::default() }.plan(&p, &rt, 3));
+        let clear = of(VideoCodec::ProRes, true, Shape::Project);
+        assert!((clear.get(160, 90).a - 0.5).abs() < 0.01 && clear.get(5, 90).a == 0.0, "{:?} {:?}", clear.get(160, 90), clear.get(5, 90));
+        // Put in another shape, what is around is not black either.
+        assert_eq!(of(VideoCodec::WebM, true, Shape::Square).get(90, 4).a, 0.0);
+        // Over black otherwise, or where the format has no transparency.
+        for f in [of(VideoCodec::ProRes, false, Shape::Project), of(VideoCodec::H264, true, Shape::Project), of(VideoCodec::DnxHr, true, Shape::Square)] {
+            assert!(f.get(2, 2).a == 1.0 && f.get(2, 2).r == 0.0, "{:?}", f.get(2, 2));
+        }
     }
 
     #[test]

@@ -12,7 +12,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use rveg_core::{FrameRate, Id, Param, PluginRef, Time};
+use rveg_core::{FrameRate, Id, Param, PluginRef, Time, tr};
 use rveg_video::color::Grade;
 use serde::Serialize;
 use serde_json::Value;
@@ -634,7 +634,7 @@ impl Reader {
 
     fn tracks(&mut self, a: &Sheet, b: &Sheet) {
         let on = b.media.or(a.media);
-        let names = |s: &Sheet| -> Vec<(Id, String)> { s.video.iter().map(|t| (t.id, t.name.clone())).chain(s.audio.iter().map(|t| (t.id, t.name.clone()))).collect() };
+        let names = |s: &Sheet| -> Vec<(Id, String)> { s.video.iter().enumerate().map(|(i, t)| (t.id, called(&t.name, Row::Video, i))).chain(s.audio.iter().enumerate().map(|(i, t)| (t.id, called(&t.name, Row::Audio, i)))).collect() };
         self.names(on, &names(a), &names(b), What::TracksAdded, What::TracksRemoved);
         let order = |s: &Sheet, other: &Sheet| -> (Vec<Id>, Vec<Id>) {
             let there = other.tracks();
@@ -643,7 +643,7 @@ impl Reader {
         if order(a, b) != order(b, a) {
             self.say(on, What::TracksOrdered, Vec::new(), 1);
         }
-        for now in b.video {
+        for (i, now) in b.video.iter().enumerate() {
             let Some(was) = a.video.iter().find(|t| t.id == now.id) else { continue };
             let has = [
                 (differs(&was.name, &now.name), Has::Name),
@@ -655,15 +655,15 @@ impl Reader {
                 (differs(&was.solo, &now.solo), Has::Solo),
                 (differs(&was.folder, &now.folder), Has::Folder),
             ];
-            self.has(on, &has, |has| What::Track { name: now.name.clone(), has });
+            self.has(on, &has, |has| What::Track { name: called(&now.name, Row::Video, i), has });
         }
-        for now in b.audio {
+        for (i, now) in b.audio.iter().enumerate() {
             let Some(was) = a.audio.iter().find(|t| t.id == now.id) else { continue };
             let has = [
                 (differs(&was.name, &now.name), Has::Name),
                 (differs(&was.fx, &now.fx), Has::Fx),
                 (differs(&was.volume_db, &now.volume_db), Has::Volume),
-                (differs(&was.pan, &now.pan), Has::Balance),
+                (differs(&(&was.pan, &was.around), &(&now.pan, &now.around)), Has::Balance),
                 (differs(&was.muted, &now.muted), Has::Mute),
                 (differs(&was.solo, &now.solo), Has::Solo),
                 (differs(&was.bus, &now.bus), Has::Bus),
@@ -671,27 +671,27 @@ impl Reader {
                 (differs(&was.duck, &now.duck), Has::Ducking),
                 (differs(&was.folder, &now.folder), Has::Folder),
             ];
-            self.has(on, &has, |has| What::Track { name: now.name.clone(), has });
+            self.has(on, &has, |has| What::Track { name: called(&now.name, Row::Audio, i), has });
         }
         if a.folders != b.folders {
             self.say(on, What::TrackFolders, Vec::new(), 1);
         }
-        let names = |s: &Sheet| -> Vec<(Id, String)> { s.buses.iter().map(|t| (t.id, t.name.clone())).collect() };
+        let names = |s: &Sheet| -> Vec<(Id, String)> { s.buses.iter().enumerate().map(|(i, t)| (t.id, called(&t.name, Row::Bus, i))).collect() };
         self.names(on, &names(a), &names(b), What::BusesAdded, What::BusesRemoved);
-        for now in b.buses {
+        for (i, now) in b.buses.iter().enumerate() {
             let Some(was) = a.buses.iter().find(|t| t.id == now.id) else { continue };
             let has = [
                 (differs(&was.name, &now.name), Has::Name),
                 (differs(&was.fx, &now.fx), Has::Fx),
                 (differs(&was.volume_db, &now.volume_db), Has::Volume),
-                (differs(&was.pan, &now.pan), Has::Balance),
+                (differs(&(&was.pan, &was.around), &(&now.pan, &now.around)), Has::Balance),
                 (differs(&was.muted, &now.muted), Has::Mute),
                 (differs(&was.solo, &now.solo), Has::Solo),
                 (differs(&was.bus, &now.bus), Has::Bus),
                 (differs(&sent(&was.sends), &sent(&now.sends)), Has::Sends),
                 (differs(&was.duck, &now.duck), Has::Ducking),
             ];
-            self.has(on, &has, |has| What::Bus { name: now.name.clone(), has });
+            self.has(on, &has, |has| What::Bus { name: called(&now.name, Row::Bus, i), has });
         }
         self.has(on, &[(differs(&a.master_fx, &b.master_fx), Has::Fx), (differs(&a.master_volume, &b.master_volume), Has::Volume), (differs(&a.loudness, &b.loudness), Has::Loudness)], What::Master);
         self.has(on, &[(differs(&a.output_fx, &b.output_fx), Has::Fx), (differs(&a.output_grade, &b.output_grade), Has::Colors)], What::Output);
@@ -746,6 +746,25 @@ pub fn same(a: &Project, b: &Project) -> bool {
 /// What is sent, drawn on the timeline or not.
 fn sent(sends: &[Sent]) -> Vec<Sent> {
     sends.iter().map(|s| Sent { show: false, ..s.clone() }).collect()
+}
+
+#[derive(Copy, Clone)]
+enum Row {
+    Video,
+    Audio,
+    Bus,
+}
+
+/// The name of a track or a bus, the `i`-th of its kind from 0: one without a name is said by its number.
+fn called(name: &str, row: Row, i: usize) -> String {
+    if !name.trim().is_empty() {
+        return name.to_owned();
+    }
+    match row {
+        Row::Video => tr!("Video {n}", n = i + 1),
+        Row::Audio => tr!("Audio {n}", n = i + 1),
+        Row::Bus => tr!("Bus {n}", n = i + 1),
+    }
 }
 
 /// Whether two things differ: a number read back from a file may not be the very one that was
@@ -1058,6 +1077,9 @@ mod tests {
         assert_eq!(after(|p, _| p.video_tracks.swap(0, 1)), [(What::TracksOrdered, 1)]);
         let louder = after(|p, _| (p.audio_tracks[1].volume_db, p.audio_tracks[1].muted) = ((-6.0).into(), true));
         assert_eq!(louder, [(What::Track { name: "Music".into(), has: vec![Has::Volume, Has::Mute] }, 1)]);
+        // Without a name, it is said by its number; placed around who listens, it is as if it was panned.
+        let nameless = after(|p, _| (p.audio_tracks[1].name, p.audio_tracks[1].around.depth) = (" ".into(), 1.0.into()));
+        assert_eq!(nameless, [(What::Track { name: "Audio 2".into(), has: vec![Has::Name, Has::Balance] }, 1)]);
         assert_eq!(after(|p, _| p.master_volume_db = (-3.0).into()), [(What::Master(vec![Has::Volume]), 1)]);
         assert_eq!(after(|p, _| assert!(p.add_marker(Marker::new(s(1.0), "Here")).0 > 0)), [(What::MarkersAdded, 1)]);
         assert_eq!(after(|p, _| assert!(p.add_media("b", MediaSource::File { path: "b.mp4".into() }).0 > 0)), [(What::MediaAdded, 1)]);

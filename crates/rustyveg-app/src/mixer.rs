@@ -96,26 +96,27 @@ struct Needle {
 
 struct Meter {
     key: Option<Id>,
-    needles: [Needle; 2],
+    /// Of its two sides, or of the six speakers.
+    needles: Vec<Needle>,
     clip: bool,
 }
 
 impl Meter {
     fn new(key: Option<Id>) -> Meter {
-        let n = Needle { level: -120.0, hold: -120.0, held_at: Instant::now() };
-        Meter { key, needles: [n; 2], clip: false }
+        Meter { key, needles: vec![Needle { level: -120.0, hold: -120.0, held_at: Instant::now() }; 2], clip: false }
     }
 
-    fn feed(&mut self, peak: [f32; 2], dt: f32, now: Instant) {
+    fn feed(&mut self, peak: &[f32], dt: f32, now: Instant) {
+        self.needles.resize(peak.len(), Needle { level: -120.0, hold: -120.0, held_at: now });
         for (n, p) in self.needles.iter_mut().zip(peak) {
-            let db = to_db(p);
+            let db = to_db(*p);
             n.level = if db >= n.level { db } else { (n.level - DECAY_DB_S * dt).max(db) };
             if db >= n.hold || now.duration_since(n.held_at).as_secs_f32() > HOLD_S {
                 n.hold = db.max(n.level);
                 n.held_at = now;
             }
             // Beyond 0 dBFS, the output clips (it is clipped at the sound card).
-            self.clip |= p > 1.0;
+            self.clip |= *p > 1.0;
         }
     }
 
@@ -124,7 +125,7 @@ impl Meter {
     }
 
     fn hold_db(&self) -> f32 {
-        self.needles[0].hold.max(self.needles[1].hold)
+        self.needles.iter().fold(-120.0, |m, n| m.max(n.hold))
     }
 }
 
@@ -196,6 +197,9 @@ impl Strip {
     }
 }
 
+/// Height of the square that places a sound around who listens.
+const SQUARE_H: f32 = 54.0;
+
 /// Height of the line of a part that is sent.
 const PART_H: f32 = 15.0;
 
@@ -211,16 +215,17 @@ impl Mixer {
         let dt = now.duration_since(self.last).as_secs_f32().min(0.25);
         self.last = now;
         for m in &mut self.meters {
-            let peak = match m.key {
-                None => levels.master,
-                Some(id) => levels.track(id),
-            };
-            m.feed(peak, dt, now);
+            match m.key {
+                // The six of a home cinema: they go down too once nothing is heard.
+                None if levels.around.is_some() || m.needles.len() == 6 => m.feed(&levels.around.unwrap_or_default(), dt, now),
+                None => m.feed(&levels.master, dt, now),
+                Some(id) => m.feed(&levels.track(id), dt, now),
+            }
         }
         for (id, peak) in &levels.tracks {
             if !self.meters.iter().any(|m| m.key == Some(*id)) {
                 let mut m = Meter::new(Some(*id));
-                m.feed(*peak, dt, now);
+                m.feed(peak, dt, now);
                 self.meters.push(m);
             }
         }
@@ -599,8 +604,18 @@ impl Mixer {
             y += self.lines as f32 * PART_H + if low { 0.0 } else { 2.0 };
         }
 
+        // ---- Around who listens, on six speakers, where there is room for it ----
+        let square = pan.is_some() && r.height() - self.lines as f32 * PART_H >= 230.0 && st.doc.project.settings.is_around();
+        if let Some(id) = which.id().filter(|_| square) {
+            let area = Rect::from_min_size(pos2(r.left() + 6.0, y + 1.0), vec2(r.width() - 12.0, SQUARE_H));
+            if let Some(what) = crate::around_ui::square(ui, &mut st.doc.project, id, area, uid, cursor, accent) {
+                st.live(what);
+            }
+            y += SQUARE_H + 6.0;
+        }
+
         // ---- Pan ----
-        if let Some(pan) = pan {
+        if let Some(pan) = pan.filter(|_| !square) {
             let bar = Rect::from_min_size(pos2(r.left() + 8.0, y + 2.0), vec2(r.width() - 16.0, 10.0));
             let resp = ui.interact(bar.expand2(vec2(0.0, 3.0)), uid.with("pan"), Sense::click_and_drag()).on_hover_cursor(CursorIcon::ResizeHorizontal);
             let label = balance_text(pan);
@@ -639,8 +654,11 @@ impl Mixer {
         }
         let y_of = |db: f32| zone.bottom() - pos_of(db) * zone.height();
         let fader_x = zone.left() + 11.0;
-        let meter_w = 7.0;
-        let meter_left = zone.right() - 2.0 * meter_w - 2.0;
+        // Two of them, or the six of a home cinema.
+        let six = which == Strip::Master && st.doc.project.settings.is_around();
+        let (meter_w, apart) = if six { (4.0, 1.0) } else { (7.0, 2.0) };
+        let wide = if six { 6.0 * (meter_w + apart) - apart } else { 2.0 * meter_w + apart };
+        let meter_left = zone.right() - wide;
         let scale_x = meter_left - 3.0;
         // Scale.
         // The levels whose name fits: 0 dB first, then the others where there is room left.
@@ -674,8 +692,18 @@ impl Mixer {
         }
         // Stereo VU meter.
         let meter = self.meter(which.id());
+        // The first time, or once the project has other speakers.
+        if six && meter.needles.len() != 6 {
+            meter.feed(&[0.0; 6], 0.0, Instant::now());
+        } else if !six && meter.needles.len() != 2 {
+            meter.feed(&[0.0; 2], 0.0, Instant::now());
+        }
         for (c, n) in meter.needles.iter().enumerate() {
-            let bar = Rect::from_min_max(pos2(meter_left + c as f32 * (meter_w + 2.0), zone.top()), pos2(meter_left + c as f32 * (meter_w + 2.0) + meter_w, zone.bottom()));
+            let left = meter_left + c as f32 * (meter_w + apart);
+            let bar = Rect::from_min_max(pos2(left, zone.top()), pos2(left + meter_w, zone.bottom()));
+            if six {
+                ui.interact(bar.expand2(vec2(apart / 2.0, 0.0)), uid.with(("speaker", c)), Sense::hover()).on_hover_text(tr!("Speaker: {name}", name = crate::around_ui::speakers()[c]));
+            }
             painter.rect_filled(bar, 1.0, theme::FIELD);
             let level = n.level.min(TOP_DB);
             if level > FLOOR_DB {
@@ -693,7 +721,7 @@ impl Mixer {
             }
         }
         // Clipping indicator (click: clears it).
-        let clip_r = Rect::from_min_size(pos2(meter_left, zone.top() - 8.0), vec2(2.0 * meter_w + 2.0, 5.0));
+        let clip_r = Rect::from_min_size(pos2(meter_left, zone.top() - 8.0), vec2(wide, 5.0));
         let clip_resp = ui.interact(clip_r.expand(2.0), uid.with("clip"), Sense::click()).on_hover_text(tr!("Clipping (above 0 dB): click to clear"));
         painter.rect_filled(clip_r, 1.0, if meter.clip { Color32::from_rgb(240, 50, 40) } else { Color32::from_rgb(60, 30, 30) });
         if clip_resp.clicked() {
@@ -809,11 +837,11 @@ mod tests {
     fn meter_falls_holds_and_clips() {
         let mut m = Meter::new(None);
         let t0 = Instant::now();
-        m.feed([0.5, 1.2], 0.016, t0);
+        m.feed(&[0.5, 1.2], 0.016, t0);
         assert!((m.needles[0].level - to_db(0.5)).abs() < 1e-4);
         assert!(m.clip, "above 1.0: clipping");
         // Silence: the needle falls at 24 dB/s, the peak stays.
-        m.feed([0.0, 0.0], 0.5, t0);
+        m.feed(&[0.0, 0.0], 0.5, t0);
         assert!((m.needles[0].level - (to_db(0.5) - 12.0)).abs() < 1e-3);
         assert!((m.needles[0].hold - to_db(0.5)).abs() < 1e-4);
         assert!(m.hold_db() > 1.0);

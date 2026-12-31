@@ -391,6 +391,24 @@ podcast, −23 and −24 for the television in Europe and in the United States, 
 - **Each timeline has its own**; inside another one it sounds as it was mixed, or it would be brought to a level twice. Other programs are not
   given it: the report of the export says so.
 
+**On six speakers** (`rveg_audio::around`, `Around`, `around_ui`). A project has two channels, or the six of a home cinema, in the order of
+files and sound cards: left, right, center, low, left and right behind.
+- **A place, not six faders.** A track or a bus has its pan and how far behind it is (`Around::depth`, an envelope), how much of its front
+  comes from the center, and how loud its lowest sounds go to their speaker (under 120 Hz, a fourth-order slope). The power stays the same
+  from the front to the back; and whatever comes from the center, two speakers play the same thing. In the mixer it is a point in a square seen from above, whose speakers light up as much as they play.
+- **Stereo stays what it was.** A track of stereo sounds is mixed on two channels, with the code of before, and only goes on six when it is
+  placed: the volumes, the effects and the plug-ins work as in a stereo project. One with a sound of six channels, and every bus, works on
+  the six. Folded into two, a sound that was not placed is the same to the last bit; the tests say so.
+- **Effects that tie two sides together** (an echo from side to side, a reverb, the plug-ins of others) run once for the front, once for the
+  center and the low one, once for what is behind (`around::by_sides`): what is in front never leaks behind. The others know any number
+  of channels. The tests give each effect six different sounds.
+- **One fold for all** (`around::lay`): playback on two speakers, a stereo export, the measure of the loudness and the listening for voices
+  all hear the same one, that of televisions: the center and what is behind 3 dB lower, without the low one. A card with four, six or eight
+  outputs gets them where its speakers are.
+- **The loudness** follows BS.1770: what is behind counts 1.5 dB more, the low one not at all.
+- A project with a sound placed around does not open in an older Rustyveg: it would lose the places in silence. Other programs get the stereo
+  one, and the report says so.
+
 **The volume of a clip is on the clip** (`timeline/volume.rs`): a line over the whole length of each
 sound, at the height of its volume on the scale of the faders, dragged up and down (Shift: finer;
 it stops for a moment at 0 dB); the other selected sounds move by as many dB. A double-click makes it
@@ -2348,6 +2366,24 @@ samples of its encoder: Y'CbCr with the colors halved, in 8 or 10 bits (`nv12`, 
 the GPU, `yuv_out.wgsl`; on the CPU, the same computation (tested one against the other). The chroma
 is reduced by a cubic across and an average of two lines, with the siting players expect. An odd
 size is made even by doubling the last column or line, instead of a black edge.
+
+**What is transparent** (`Coding::CLEAR`). WebM (VP9), ProRes 4444 and PNG can keep it. The frame is then turned into 16-bit R'G'B' with
+its opacity, the colors no longer multiplied by it: the format does the rest. The output has no background to begin with, so nothing
+has to be keyed. When the frame under the cursor has no transparent pixel, the window says it before an hour is spent on the movie. WebM hides
+its opacity in a second stream that FFmpeg's own decoder does not read: ours asks for libvpx when the file says it has one.
+
+**Formats to go on editing** have a grade instead of a quality (`Grade`): the five of ProRes, the five of DNxHR (LB to 444), 8 or 16 bits for
+PNG. What the project needs decides first: transparency takes 4444, HDR takes 10 bits. The window says what a minute weighs, computed from
+the size of the picture, and the tests compare it with real files.
+
+**Several sounds** (`parts`, `render_audio::of_tracks`). Each bus, or each track, can have its own sound after the mix. A part is the mix with the
+other tracks left out, not muted: it goes through the same buses, the same reverb and the master bus, and what lowers the music still hears the
+voices. Added up, the parts are the mix to the rounding (without a limiter on the master). They get the gain of the mix when it is
+brought to a loudness. In a movie they are tracks with a name, and only the mix is played by default; for a sound alone they are files.
+
+**Six channels** (§ 4.2) stay six in every format but MP3 and GIF: AAC, AC-3 if asked (it is what goes through the cable of a television),
+Opus, PCM and FLAC. A test writes a pitch for each speaker in each of them, and finds it back in its place. A movie that has to fit in a size is
+in stereo: the picture needs the room.
 
 **Who encodes** (`rveg_media::cards`). *Fast*: the graphics card, NVIDIA (NVENC), AMD (AMF) or Intel
 (Quick Sync); *Best*: the processor (x264, x265, SVT-AV1; always, for ProRes). A card is not taken

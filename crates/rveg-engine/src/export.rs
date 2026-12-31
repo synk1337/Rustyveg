@@ -5,7 +5,8 @@
 //! there is work ahead ([`in_order`]). The export reads a copy of the project: you can keep editing
 //! while it runs. [`export_with`] renders the frames with another engine (the editor passes the GPU).
 //!
-//! What comes out is an [`Order`]: a movie, a GIF or the sound alone. A movie that must fit in a given
+//! What comes out is an [`Order`]: a movie, numbered pictures, a GIF or the sound alone. The sound may come with its
+//! [parts], in the same movie or as so many files. A movie that must fit in a given
 //! size, and a GIF, are made in a second time from the movie of the first
 //! ([`rveg_media::convert`]). Everything is written beside the file asked for, which is replaced at
 //! the very end: a canceled export does not cost the one of the day before.
@@ -17,18 +18,21 @@ use std::sync::{Arc, OnceLock, Condvar, Mutex, MutexGuard};
 use std::thread::{Scope, Thread};
 use std::time::{Duration, Instant};
 
+use rveg_audio::AudioBuffer;
 use rveg_audio::fx::unless;
 use rveg_audio::loud::{Fitted as Leveled, Leveler, Meter};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_media::convert::{self, Fit, Fitted};
-use rveg_media::{EncodeOptions, Encoder, Ender, Mix};
-pub use rveg_media::{Device, VideoCodec, cards};
+use rveg_media::{EncodeOptions, Encoder, Ender, Mix, Track};
+pub use rveg_media::{Device, Grade, VideoCodec, cards};
 use rveg_video::Coding;
 
 use crate::{duck, loud};
 use crate::order::{Lines, Order, What};
-use crate::render_audio::render_audio_to;
+use crate::parts::{self, Part};
+use crate::render_audio::{AudioRenderer, render_with};
+use crate::template::clean;
 use crate::{Node, Project, Runtime, run};
 
 /// Progress shared with the interface (read from another thread).
@@ -124,8 +128,10 @@ impl Progress {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Report {
-    /// Where it is: beside the file asked for, if that one could not be replaced.
+    /// Where it is: beside the file asked for, if that one could not be replaced. The folder of numbered pictures.
     pub path: PathBuf,
+    /// The files written besides: the parts of a sound.
+    pub others: Vec<PathBuf>,
     /// 0: the sound alone.
     pub frames: i64,
     pub seconds: f64,
@@ -364,6 +370,23 @@ const SURE: i64 = 200;
 pub(crate) struct Draft(pub PathBuf);
 
 impl Draft {
+    /// The same for a folder, which is made.
+    fn folder(out: &Path) -> Result<Draft, String> {
+        let stem = out.file_stem().unwrap_or_default().to_string_lossy();
+        let path = out.with_file_name(format!("{stem}.partial-{}", std::process::id()));
+        std::fs::create_dir(&path).map_err(|e| tr!("{path}: {error}", path = path.display(), error = e))?;
+        Ok(Draft(path))
+    }
+
+    /// Puts a folder at `to`, or under a free name beside it: what is in the one that is there may be dear.
+    fn settle_new(self, to: &Path) -> Result<PathBuf, String> {
+        let name = to.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let others = (2..10_000).map(|n| to.with_file_name(format!("{name} ({n})")));
+        let free = std::iter::once(to.to_path_buf()).chain(others).find(|p| !p.exists()).ok_or_else(|| tr!("the file could not be written ({error})", error = name))?;
+        std::fs::rename(&self.0, &free).map_err(|e| tr!("the file could not be written ({error})", error = e))?;
+        Ok(free)
+    }
+
     /// Beside `out`, for `what`.
     pub(crate) fn new(out: &Path, what: &str, extension: &str) -> Draft {
         let stem = out.file_stem().unwrap_or_default().to_string_lossy();
@@ -387,8 +410,80 @@ impl Draft {
 
 impl Drop for Draft {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        // A folder only has what was put in it since it was made.
+        let _ = if self.0.is_dir() { std::fs::remove_dir_all(&self.0) } else { std::fs::remove_file(&self.0) };
     }
+}
+
+/// The folder where the pictures of an export to `out` go: "Trip.png" gives "Trip/Trip_0001.png" and the others.
+pub fn folder_of(out: &Path) -> PathBuf {
+    out.with_extension("")
+}
+
+/// The file of a part of the sound exported to `out`: "Trip - Voices.wav".
+pub fn file_of(out: &Path, part: &Part) -> PathBuf {
+    let (stem, extension) = (out.file_stem().unwrap_or_default().to_string_lossy(), out.extension().unwrap_or_default().to_string_lossy());
+    out.with_file_name(format!("{stem} - {}", clean(&format!("{}.{extension}", part.name))))
+}
+
+/// The parts of the sound that an export of `range` has besides the mix.
+pub fn parts_of(project: &Project, order: &Order, range: Option<(Time, Time)>) -> Vec<Part> {
+    parts::of(project, order.parts(), range.map_or((Time::ZERO, project.ends()), |(a, b)| (a.min(b), a.max(b))))
+}
+
+/// Sounds mixed at the same time: beside their decoders, each takes one processor.
+fn sounds_at_once() -> usize {
+    std::thread::available_parallelism().map_or(4, |n| n.get() / 2).clamp(2, 8)
+}
+
+/// Mixes what is heard of `project` from `from` to `to`: the whole first, then each of `parts`, brought to its
+/// loudness with it. On two speakers, a project on six is what they play of it.
+fn sounds(project: &Project, rt: &Runtime, order: &Order, parts: &[Part], (from, to): (Time, Time), progress: &Progress) -> Result<(Vec<Track>, Option<Leveled>), String> {
+    let s = &project.settings;
+    let channels = order.channels(s);
+    // What goes down while someone speaks: all the voices have to be known.
+    let Some((spoken, voices)) = duck::ready(project, rt, &|_| !progress.is_cancelled()) else { return Err(tr(CANCELLED).to_owned()) };
+    let spoken = loud::as_mixed(&spoken);
+    // It is known once the sound is whole.
+    let level = project.loudness.as_ref().filter(|l| l.on);
+    let meter = Mutex::new(level.map(|_| Meter::new(s.sample_rate, channels)));
+    let mixes = at_once(1 + parts.len(), sounds_at_once(), progress, &|n, stop| {
+        let part = n.checked_sub(1).map(|n| &parts[n]);
+        let renderer = part.map_or_else(AudioRenderer::new, |p| AudioRenderer::of_tracks(&p.tracks));
+        let mut meter = if part.is_none() { Some(meter.lock().unwrap_or_else(|e| e.into_inner())) } else { None };
+        unless(&|| stop.asked(), || {
+            let mut laid = AudioBuffer::default();
+            Mix::record(s.sample_rate, channels, |write| {
+                render_with(renderer, &spoken, &voices, (from, to), |block| {
+                    stop.go_on()?;
+                    let block = if block.channels() == channels {
+                        block
+                    } else {
+                        laid.resize(channels, block.frames());
+                        rveg_audio::around::lay(block, &mut laid);
+                        &laid
+                    };
+                    if let Some(m) = meter.as_mut().and_then(|m| m.as_mut()) {
+                        m.push(block);
+                    }
+                    write(block)
+                })
+            })
+        })
+    })?;
+    let fitted = level.zip(meter.into_inner().unwrap_or_else(|e| e.into_inner())).and_then(|(l, meter)| Some((meter.finish().fit(l.target, l.ceiling)?, l.ceiling)));
+    if let Some((f, ceiling)) = &fitted {
+        at_once(mixes.len(), sounds_at_once(), progress, &|n, stop| {
+            let mut leveler = Leveler::new(s.sample_rate, channels);
+            mixes[n].rework(leveler.late(), |block| {
+                stop.go_on()?;
+                leveler.level(block, f.gain_db, *ceiling);
+                Ok(())
+            })
+        })?;
+    }
+    let names = std::iter::once(tr!("Mix").to_owned()).chain(parts.iter().map(|p| p.name.clone()));
+    Ok((names.zip(mixes).map(|(name, sound)| Track { name, sound }).collect(), fitted.map(|(f, _)| f)))
 }
 
 /// Quality of the movie a GIF is made from.
@@ -406,13 +501,16 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     {
         return Err(tr(rveg_media::NO_HDR_H264).into());
     }
-    if is_a_source(project, rt, out) {
+    let pictures = order.what == What::Video(VideoCodec::Pictures);
+    let parts = parts_of(project, order, range);
+    let beside: Vec<PathBuf> = if matches!(order.what, What::Sound(_)) { parts.iter().map(|p| file_of(out, p)).collect() } else { Vec::new() };
+    if !pictures && beside.iter().map(PathBuf::as_path).chain([out]).any(|file| is_a_source(project, rt, file)) {
         return Err(tr(IS_A_SOURCE).into());
     }
     let frames = frame_range(own, range);
     let (from, to) = (s.frame_rate.time_of_frame(frames.start), s.frame_rate.time_of_frame(frames.end));
     let seconds = (to - from).seconds();
-    let limit = order.limit.filter(|_| !matches!(order.what, What::Sound(_)));
+    let limit = order.limit();
     if limit.is_some_and(|l| order.what != What::Gif && !convert::can_fit(l, seconds)) {
         return Err(tr(convert::TOO_LONG).into());
     }
@@ -423,52 +521,53 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     progress.total.store(total, Ordering::Relaxed);
     let cancelled = || progress.go_on();
     cancelled()?;
-    let mut report = Report { path: out.to_path_buf(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate, without_ai: 0, plugins: Vec::new(), loud: None };
+    let mut report = Report { path: out.to_path_buf(), others: Vec::new(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate, without_ai: 0, plugins: Vec::new(), loud: None };
     let missed = crate::between::missed();
-    // What goes down while someone speaks: all the voices have to be known.
-    let Some((spoken, voices)) = duck::ready(own, rt, &|_| !progress.cancel.load(Ordering::Relaxed)) else { return Err(tr(CANCELLED).to_owned()) };
-    // Brought to its loudness once it is known whole; nobody hears a GIF.
-    let level = own.loudness.as_ref().filter(|l| l.on && order.what != What::Gif);
-    let mut meter = level.map(|_| Meter::new(s.sample_rate, s.channels));
-    let sound = unless(&|| progress.is_cancelled(), || {
-        Mix::record(s.sample_rate, s.channels, |write| {
-            render_audio_to(&loud::as_mixed(&spoken), &voices, from, to, |block| {
-                cancelled()?;
-                if let Some(m) = &mut meter {
-                    m.push(block);
-                }
-                write(block)
-            })
-        })
-    })?;
-    if let (Some(l), Some(meter)) = (level, meter) {
-        report.loud = meter.finish().fit(l.target, l.ceiling);
-        if let Some(f) = &report.loud {
-            let mut leveler = Leveler::new(s.sample_rate, s.channels);
-            sound.rework(leveler.late(), |block| {
-                cancelled()?;
-                leveler.level(block, f.gain_db, l.ceiling);
-                Ok(())
-            })?;
-        }
+    // Nobody hears a GIF, nor pictures.
+    let silent = order.what == What::Gif || pictures;
+    let sounds = if silent {
+        Vec::new()
+    } else {
+        let (sounds, loud) = sounds(own, rt, order, &parts, (from, to), progress)?;
+        report.loud = loud;
+        report.plugins = crate::plugins::told_since(own, started);
+        sounds
+    };
+    if pictures {
+        let folder = Draft::folder(out)?;
+        let digits = total.to_string().len().max(4);
+        let name = rveg_media::numbered::names(&folder.0, &out.file_stem().unwrap_or_default().to_string_lossy(), digits);
+        film(own, rt, &name, order, frames.start, total, Vec::new(), progress, render)?;
+        report.path = folder.settle_new(&folder_of(out))?;
+        let files = std::fs::read_dir(&report.path).into_iter().flatten().flatten();
+        report.bytes = files.filter_map(|f| f.metadata().ok()).map(|m| m.len()).sum();
+        report.seconds = started.elapsed().as_secs_f64();
+        report.without_ai = crate::between::missed().saturating_sub(missed).min(total.max(0) as u64);
+        return Ok(report);
     }
-    // A GIF has no sound to be told about.
-    report.plugins = if order.what == What::Gif { Vec::new() } else { crate::plugins::told_since(own, started) };
     let done = Draft::new(out, "partial", order.what.extension());
+    let mut others = Vec::new();
     match order.what {
-        What::Sound(codec) => convert::write_sound(&sound, &done.0, codec, order.audio_kbps, &mut progress.tell())?,
+        What::Sound(codec) => {
+            let all = sounds.len() as f32;
+            for (n, track) in sounds.iter().enumerate() {
+                let to = if n == 0 { &done } else { others.push(Draft::new(&beside[n - 1], "partial", codec.extension())); &others[n - 1] };
+                let mut tell = progress.tell();
+                convert::write_sound(&track.sound, &to.0, codec, order.kbps(&project.settings), &mut |p| tell((n as f32 + p) / all))?;
+            }
+        }
         What::Gif => {
             // Made twice as large, for its colors, which a movie keeps at half its size.
             let (w, h) = report.size;
             let master = Order { what: What::Video(VideoCodec::H264), quality: FOR_GIF, fast: true, limit: None, lines: Lines::Exactly(w.min(h) * 2), ..*order };
             let movie = Draft::new(out, "master", "mp4");
-            film(own, rt, &movie.0, &master, frames.start, total, None, progress, render)?;
+            film(own, rt, &movie.0, &master, frames.start, total, Vec::new(), progress, render)?;
             report.size = convert::gif(&movie.0, &done.0, report.size, limit, seconds, &mut progress.tell())?;
         }
         What::Video(codec) => {
             // First as if it could weigh anything, on the card if there is one: it may well fit.
             let first = Order { fast: order.fast || limit.is_some(), ..*order };
-            report.device = film(own, rt, &done.0, &first, frames.start, total, Some(sound.clone()), progress, render)?;
+            report.device = film(own, rt, &done.0, &first, frames.start, total, sounds.clone(), progress, render)?;
             if let Some(limit) = limit.filter(|l| std::fs::metadata(&done.0).is_ok_and(|m| m.len() > *l)) {
                 let movie = Draft::new(out, "master", codec.extension());
                 std::fs::rename(&done.0, &movie.0).map_err(|e| e.to_string())?;
@@ -476,7 +575,7 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
                 let maker = cards::encoders(codec, false, size, order.fast, &|| progress.go_on().is_err()).into_iter().next();
                 progress.go_on()?;
                 let maker = maker.ok_or_else(|| tr(cards::NO_AV1))?;
-                let fit = Fit { from: &movie.0, to: &done.0, sound: &sound, limit, size, rate: s.frame_rate, codec, maker };
+                let fit = Fit { from: &movie.0, to: &done.0, sound: &sounds[0].sound, limit, size, rate: s.frame_rate, codec, maker };
                 let Fitted { size, rate } = convert::fit(&fit, &mut progress.tell())?;
                 (report.size, report.rate, report.device) = (size, rate, maker.device());
             }
@@ -484,6 +583,7 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     }
     progress.after.store(1000, Ordering::Relaxed);
     report.path = done.settle(out)?;
+    report.others = others.into_iter().zip(&beside).map(|(draft, to)| draft.settle(to)).collect::<Result<_, _>>()?;
     report.bytes = std::fs::metadata(&report.path).map_or(0, |m| m.len());
     report.seconds = started.elapsed().as_secs_f64();
     report.without_ai = crate::between::missed().saturating_sub(missed).min(total.max(0) as u64);
@@ -492,11 +592,11 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
 
 /// Makes the movie `order` of `total` frames of `project` from `first`, and says who encoded it.
 #[allow(clippy::too_many_arguments)]
-fn film(project: &Project, rt: &Runtime, out: &Path, order: &Order, first: i64, total: i64, sound: Option<std::sync::Arc<Mix>>, progress: &Progress, render: &Render) -> Result<Device, String> {
+fn film(project: &Project, rt: &Runtime, out: &Path, order: &Order, first: i64, total: i64, sounds: Vec<Track>, progress: &Progress, render: &Render) -> Result<Device, String> {
     let s = &project.settings;
     let What::Video(codec) = order.what else { return Err(tr!("nothing to encode").into()) };
-    let opts = EncodeOptions { codec, crf: order.quality, fast: order.fast, audio_kbps: order.audio_kbps, hdr: s.hdr };
-    let reel = Reel { out, size: order.size(s), rate: s.frame_rate, opts, total, sound, may_stand: false, shared: false };
+    let opts = order.encoding(codec, s);
+    let reel = Reel { out, size: order.size(s), rate: s.frame_rate, opts, total, sounds, may_stand: false, shared: false };
     // The last one is only done once the file is.
     let step = |made: i64| {
         progress.done.store(made.min(total - 1), Ordering::Relaxed);
@@ -531,12 +631,18 @@ impl Stop<'_> {
     }
 }
 
-/// What `make` makes of each number up to `total`, several at the same time. The first one that fails stops the others.
+/// What `make` makes of each number up to `total`, several movies at the same time. The first one that fails stops
+/// the others.
 pub(crate) fn together<T: Send>(total: usize, progress: &Progress, make: &(dyn Fn(usize, &Stop) -> Result<T, String> + Sync)) -> Result<Vec<T>, String> {
+    at_once(total, LANES, progress, make)
+}
+
+/// The same with `lanes` of them at the same time.
+fn at_once<T: Send>(total: usize, lanes: usize, progress: &Progress, make: &(dyn Fn(usize, &Stop) -> Result<T, String> + Sync)) -> Result<Vec<T>, String> {
     let stop = Stop { progress, failed: OnceLock::new() };
     let mut all = Vec::with_capacity(total);
     let one = |i: i64| stop.go_on().and_then(|()| make(i as usize, &stop)).map_err(|e| _ = stop.failed.set(e));
-    match in_order(total as i64, LANES, &one, |_, made| made.map(|m| all.push(m))) {
+    match in_order(total as i64, lanes, &one, |_, made| made.map(|m| all.push(m))) {
         Ok(()) => Ok(all),
         Err(()) => Err(stop.failed.into_inner().unwrap_or_default()),
     }
@@ -549,7 +655,7 @@ pub(crate) struct Reel<'a> {
     pub rate: FrameRate,
     pub opts: EncodeOptions,
     pub total: i64,
-    pub sound: Option<std::sync::Arc<Mix>>,
+    pub sounds: Vec<Track>,
     /// Its pictures may well all be the same one: it is then not made.
     pub may_stand: bool,
     /// Others are made at the same time: it takes its share of the memory only.
@@ -561,7 +667,7 @@ pub(crate) struct Reel<'a> {
 /// another one starts again.
 pub(crate) fn film_of(reel: &Reel, plan: &(dyn Fn(i64) -> Node + Sync), step: &dyn Fn(i64), cancel: &(dyn Fn() -> bool + Sync), render: &Render) -> Result<Option<Device>, String> {
     let (opts, codec, total, (w, h)) = (&reel.opts, reel.opts.codec, reel.total, reel.size);
-    let coding = codec.coding(opts.hdr);
+    let coding = opts.coding();
     let share = if reel.shared { LANES } else { 1 };
     let ahead = (AHEAD / share / coding.bytes(w, h).max(1)).clamp(4, 3 * std::thread::available_parallelism().map_or(8, |n| n.get()).max(2));
     // Beside its sources, a frame takes at least a picture of the size of the output.
@@ -574,7 +680,7 @@ pub(crate) fn film_of(reel: &Reel, plan: &(dyn Fn(i64) -> Node + Sync), step: &d
     let guard = Guard::default();
     std::thread::scope(|s| loop {
         let _over = guard.watch(s, cancel);
-        let start = || Encoder::start_with(encoder, reel.out, w, h, reel.rate, reel.sound.clone(), opts).inspect(|e| guard.takes(e.ender()));
+        let start = || Encoder::start_with(encoder, reel.out, w, h, reel.rate, reel.sounds.clone(), opts).inspect(|e| guard.takes(e.ender()));
         let mut enc = if reel.may_stand { None } else { Some(start()?) };
         // The first picture, as long as those that follow are the same.
         let mut first: Option<Vec<u8>> = None;
@@ -675,7 +781,7 @@ mod tests {
     use super::*;
     use crate::model::*;
     use crate::{Quality, plan_frame};
-    use crate::order::{Framing, Shape, SoundCodec};
+    use crate::order::{Framing, Parts, Shape, SoundCodec};
     use rveg_core::PluginRef;
     use rveg_core::params::values;
 
@@ -1021,7 +1127,7 @@ mod tests {
             }
             let (rt, total, out) = (Runtime::for_project(&p), 2 * still, dir.join("small.mp4"));
             let opts = EncodeOptions { fast: true, ..Default::default() };
-            let reel = Reel { out: &out, size: (width, height), rate, opts, total, sound: None, may_stand, shared: false };
+            let reel = Reel { out: &out, size: (width, height), rate, opts, total, sounds: Vec::new(), may_stand, shared: false };
             let made = film_of(&reel, &|i| plan_frame(&p, &rt, i, Quality::FULL), &|_| {}, &|| false, &render_coded);
             assert!(matches!(made, Ok(Some(_))), "{width} x {height}: {made:?}");
             assert_eq!(rveg_media::probe(&out).unwrap().video.unwrap().frame_count(), total);
@@ -1086,6 +1192,139 @@ mod tests {
             assert!((r.loudness + 18.0).abs() < 0.3 && r.peak < -1.5, "{name}: {r:?}");
         }
         assert_eq!(export(&p, &rt, &dir.join("loud.gif"), &gif, second, &Progress::default()).unwrap().loud, None);
+    }
+
+    /// Two sounds under a picture that is transparent on its right half, half a second long.
+    fn overlay() -> (Project, Runtime) {
+        let mut p = Project::new(ProjectSettings { width: 256, height: 144, ..Default::default() });
+        p.add_video_track("V");
+        let solid = PluginRef::new("rveg.gen.solid", values([("color", [0.2, 0.8, 0.4, 0.6].into())]));
+        let m = p.add_media("Solid", MediaSource::VideoGenerator { generator: solid, width: 128, height: 144 });
+        let id = p.new_id();
+        let mut e = VideoEvent::new(id, m, Time::ZERO, Time::from_seconds(0.5));
+        e.pan_crop = Some(rveg_video::PanCrop::new(rveg_core::Envelope::constant(rveg_video::CropRect::full(256, 144).centered_at(128.0, 72.0))));
+        p.video_tracks[0].add(e);
+        for (i, (name, freq)) in [("Voices", 300.0), ("Game", 900.0)].into_iter().enumerate() {
+            let tone = p.add_media(name, MediaSource::AudioGenerator { generator: PluginRef::new("rveg.gen.tone", values([("freq", freq.into()), ("level", (-12.0).into())])) });
+            p.add_audio_track(name);
+            let id = p.new_id();
+            p.audio_tracks[i].add(AudioEvent::new(id, tone, Time::ZERO, Time::from_seconds(0.5)));
+        }
+        let rt = Runtime::for_project(&p);
+        (p, rt)
+    }
+
+    fn place(name: &str) -> Option<(PathBuf, Gone)> {
+        if rveg_media::tools().is_none() {
+            eprintln!("FFmpeg missing: test skipped");
+            return None;
+        }
+        let dir = std::env::temp_dir().join(format!("rustyveg-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Some((dir.clone(), Gone(dir)))
+    }
+
+    #[test]
+    fn a_transparent_movie_comes_back_transparent_with_its_sounds() {
+        let Some((dir, _gone)) = place("clear") else { return };
+        let (p, rt) = overlay();
+        std::thread::scope(|s| {
+            for (codec, clear) in [(VideoCodec::ProRes, true), (VideoCodec::WebM, true), (VideoCodec::WebM, false), (VideoCodec::DnxHr, true)] {
+                let (dir, p, rt) = (&dir, &p, &rt);
+                s.spawn(move || {
+                    let what = format!("{codec:?} {clear}");
+                    let out = dir.join(format!("{clear}-{codec:?}.{}", codec.extension()));
+                    let order = Order { what: What::Video(codec), clear, parts: Parts::Tracks, lines: Lines::Exactly(144), ..Default::default() };
+                    let report = export(p, rt, &out, &order, None, &Progress::default()).unwrap_or_else(|e| panic!("{what}: {e}"));
+                    assert_eq!((report.path.as_path(), report.frames, report.others.len()), (out.as_path(), 15, 0), "{what}");
+                    let back = rveg_media::open(&out, 48_000, 2, p.settings.frame_rate).unwrap();
+                    let video = back.video.unwrap();
+                    let kept = clear && codec != VideoCodec::DnxHr;
+                    assert_eq!(rveg_media::probe(&out).unwrap().video.unwrap().has_alpha(), kept, "{what}");
+                    let (f, want) = (video.frame(7), run(order.plan(&order.project(p), rt, 7)));
+                    for (x, y) in [(90, 72), (100, 20), (10, 72), (250, 100)] {
+                        let (a, b) = (f.get(x, y), want.get(x, y));
+                        let near = |a: f32, b: f32| (a - b).abs() < 0.02;
+                        assert!(near(a.a, if kept { b.a } else { 1.0 }) && near(a.r, b.r) && near(a.g, b.g) && near(a.b, b.b), "{what} at {x}, {y}: {a:?} instead of {b:?}");
+                    }
+                    assert_eq!(f.get(250, 100).a, if kept { 0.0 } else { 1.0 }, "{what}");
+                    // The mix, which players take, then each track.
+                    let info = rveg_media::probe(&out).unwrap();
+                    assert_eq!(info.audio.iter().map(|a| (a.name.as_str(), a.default)).collect::<Vec<_>>(), [("Mix", true), ("Voices", false), ("Game", false)], "{what}");
+                    let level = |n: usize| {
+                        let mut b = rveg_audio::AudioBuffer::new(back.sounds[n].audio.channels(), 9600);
+                        back.sounds[n].audio.read(4800, &mut b);
+                        b.channel(0).iter().fold(0.0f32, |m, x| m.max(x.abs()))
+                    };
+                    assert!((level(1) - 0.25).abs() < 0.03 && (level(2) - 0.25).abs() < 0.03 && (level(0) - 0.385).abs() < 0.03, "{what}: {} {} {}", level(0), level(1), level(2));
+                });
+            }
+        });
+        assert_eq!(names(&dir).len(), 4, "{:?}", names(&dir));
+    }
+
+    #[test]
+    fn numbered_pictures_go_in_a_folder_of_their_own() {
+        let Some((dir, _gone)) = place("numbered") else { return };
+        let (p, rt) = overlay();
+        // A folder of that name is there already, and something is in it.
+        std::fs::create_dir(dir.join("50% off")).unwrap();
+        std::fs::write(dir.join("50% off").join("dear.txt"), "dear").unwrap();
+        for (grade, clear, folder, format) in [(Grade::High, true, "50% off (2)", "rgba"), (Grade::Full, false, "50% off (3)", "rgb48be")] {
+            let order = Order { what: What::Video(VideoCodec::Pictures), grade, clear, parts: Parts::Tracks, ..Default::default() };
+            let report = export(&p, &rt, &dir.join("50% off.png"), &order, None, &Progress::default()).unwrap();
+            assert_eq!((report.path.clone(), report.frames), (dir.join(folder), 15));
+            let files = names(&report.path);
+            assert_eq!((files.len(), files[0].as_str(), files[14].as_str()), (15, "50% off_0001.png", "50% off_0015.png"));
+            assert!(report.bytes > 15 * 100);
+            let first = report.path.join(&files[0]);
+            assert_eq!(rveg_media::probe(&first).unwrap().video.unwrap().pix_fmt, format);
+            let still = rveg_media::open(&first, 48_000, 2, p.settings.frame_rate).unwrap().video.unwrap().frame(0);
+            let want = run(order.plan(&p, &rt, 0));
+            for (x, y) in [(128, 72), (250, 100)] {
+                let (a, b) = (still.get(x, y), want.get(x, y));
+                assert!([a.r - b.r, a.g - b.g, a.b - b.b, a.a - b.a].iter().all(|d| d.abs() < 0.004), "{folder} at {x}, {y}: {a:?} instead of {b:?}");
+            }
+        }
+        assert_eq!(names(&dir), ["50% off", "50% off (2)", "50% off (3)"]);
+        assert_eq!(names(&dir.join("50% off")), ["dear.txt"]);
+        // Given up, nothing of it stays.
+        let progress = Progress::default();
+        let render: &Render = &|plan, coding| {
+            progress.cancel.store(true, Ordering::Relaxed);
+            render_coded(plan, coding)
+        };
+        let order = Order { what: What::Video(VideoCodec::Pictures), ..Default::default() };
+        assert_eq!(export_with(&p, &rt, &dir.join("gone.png"), &order, None, &progress, render), Err(tr(CANCELLED).to_owned()));
+        assert_eq!(names(&dir).len(), 3);
+    }
+
+    #[test]
+    fn the_parts_of_a_sound_are_files_beside_it_as_loud_as_in_the_mix() {
+        let Some((dir, _gone)) = place("parts") else { return };
+        let (mut p, _) = overlay();
+        p.audio_tracks[1].name = "Game: 2".into();
+        p.loudness = Some(crate::loud::Loudness { target: -20.0, ..Default::default() });
+        let rt = Runtime::for_project(&p);
+        let order = Order { what: What::Sound(SoundCodec::Wav), parts: Parts::Tracks, ..Default::default() };
+        let report = export(&p, &rt, &dir.join("trip.wav"), &order, None, &Progress::default()).unwrap();
+        assert_eq!(names(&dir), ["trip - Game_ 2.wav", "trip - Voices.wav", "trip.wav"]);
+        assert_eq!(report.others, [dir.join("trip - Voices.wav"), dir.join("trip - Game_ 2.wav")]);
+        let gain = f64::from(rveg_audio::db_to_gain(report.loud.unwrap().gain_db));
+        let sound = |name: &str| rveg_media::open(&dir.join(name), 48_000, 2, p.settings.frame_rate).unwrap().sounds[0].audio.clone();
+        let mut all = ["trip.wav", "trip - Voices.wav", "trip - Game_ 2.wav"].map(|name| {
+            let mut b = rveg_audio::AudioBuffer::new(2, 12_000);
+            sound(name).read(6000, &mut b);
+            b
+        });
+        let peak = |b: &rveg_audio::AudioBuffer| b.channel(0).iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!((f64::from(peak(&all[1])) - 0.2512 * gain).abs() < 0.005, "{} with a gain of {gain}", peak(&all[1]));
+        let (parts, whole) = { let [whole, a, b] = &mut all; a.add_from(b, 1.0); (a, whole) };
+        let apart = parts.channel(0).iter().zip(whole.channel(0)).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+        assert!(apart < 1e-3, "{apart} apart");
+        // A part that would take the place of a file of the project.
+        p.add_media("used", MediaSource::File { path: dir.join("trip - Voices.wav") });
+        assert_eq!(export(&p, &rt, &dir.join("trip.wav"), &order, None, &Progress::default()), Err(tr(IS_A_SOURCE).to_owned()));
     }
 
     #[test]

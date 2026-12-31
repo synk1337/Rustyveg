@@ -14,9 +14,13 @@
 //! Some effects answer late, for they have to hear what comes next. Nothing is late for all that: each
 //! effect asks the one before it, and in the end the clips, for the sound it needs, ahead ([`Pass`]). A sound that
 //! goes to several places may be asked for at a different moment by each: it is kept for a while ([`Kept`]).
+//!
+//! In a project on six speakers, a track whose clips have one or two channels works on two up to its volume, where it
+//! takes its place around who listens ([`Around`]); one with a sound made for six works on all of them, like the buses.
 
 use std::collections::HashMap;
 
+use rveg_audio::around::{self, AROUND, LOW, Lows, Place};
 use rveg_audio::loud::{Leveler, Moment};
 use rveg_audio::stretch::{Map, Stretch, Taped, tape};
 use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, AudioSource, db_to_gain};
@@ -27,7 +31,7 @@ use crate::beats;
 use crate::buses::{self, Way};
 use crate::duck::Lowered;
 use crate::loud::Loudness;
-use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project, Sent, volume_of};
+use crate::model::{Around, AudioEvent, AudioTrack, Id, Pitch, Project, Sent, volume_of};
 use crate::runtime::Runtime;
 
 /// Default block size (≈ 10.7 ms at 48 kHz).
@@ -58,6 +62,16 @@ type Chain = Vec<Option<Link>>;
 struct Node {
     fx: Chain,
     kept: Kept,
+    lows: Option<Deep>,
+}
+
+/// What the speaker of the lowest sounds gets of a track or a bus, before its volume.
+struct Deep {
+    lows: Lows,
+    /// The sample that goes on from what it heard.
+    next: i64,
+    /// What comes out of the effects.
+    sound: AudioBuffer,
 }
 
 /// What came out of the effects of a track or a bus lately, for the places where it goes: one of them may have an
@@ -137,8 +151,8 @@ impl Level {
 
 #[derive(Default)]
 pub struct AudioRenderer {
-        /// Signature of the structure the processors were created for.
-    layout: Vec<(Id, Vec<String>)>,
+        /// Signature of the structure the processors were created for: on how many channels, and which.
+    layout: Layout,
     format: (u32, usize),
     /// Which plug-ins of others there were ([`rveg_plugins::edition`]).
     edition: u64,
@@ -146,6 +160,8 @@ pub struct AudioRenderer {
     routes: Vec<(Id, Option<Id>)>,
     /// See [`AudioRenderer::of_the_editor`].
     shown: bool,
+    /// See [`AudioRenderer::of_tracks`].
+    only: Option<Vec<Id>>,
     /// The tracks, then the buses.
     nodes: Vec<Node>,
     master_fx: Chain,
@@ -186,8 +202,10 @@ struct Voice {
 /// Peaks (maximum absolute value, per left / right channel) for the mixer's VU meters.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Levels {
-        /// Master bus output, after its volume (above 1.0: clipping).
+    /// Master bus output, after its volume (above 1.0: clipping).
     pub master: [f32; 2],
+    /// The same for each of the six speakers, in a project that has them.
+    pub around: Option<[f32; AROUND]>,
         /// Each audio track and each bus (by identifier), after effects, volume and pan.
     pub tracks: Vec<(Id, [f32; 2])>,
     /// How loud the whole is, when that is measured while it plays.
@@ -200,6 +218,10 @@ impl Levels {
         for c in 0..2 {
             self.master[c] = self.master[c].max(other.master[c]);
         }
+        self.around = match (self.around, other.around) {
+            (Some(a), Some(b)) => Some(std::array::from_fn(|c| a[c].max(b[c]))),
+            (was, now) => now.or(was),
+        };
         self.loud = other.loud.or(self.loud);
         for (id, peak) in &other.tracks {
             match self.tracks.iter_mut().find(|(i, _)| i == id) {
@@ -225,22 +247,39 @@ fn note(levels: &mut Vec<(Id, [f32; 2])>, id: Id, peak: [f32; 2]) {
     }
 }
 
-/// Peak of a buffer, in stereo (a mono buffer gives the same value to both sides).
-fn peaks(buf: &AudioBuffer) -> [f32; 2] {
+/// Peaks of a buffer: in stereo (a mono buffer gives the same value to both sides), and of each of the six speakers.
+fn peaks(buf: &AudioBuffer) -> ([f32; 2], Option<[f32; AROUND]>) {
     let peak = |ch: usize| buf.channel(ch).iter().fold(0.0f32, |m, x| m.max(x.abs()));
     match buf.channels() {
-        0 => [0.0; 2],
-        1 => [peak(0); 2],
-        _ => [peak(0), peak(1)],
+        0 => ([0.0; 2], None),
+        1 => ([peak(0); 2], None),
+        AROUND => {
+            let all = std::array::from_fn(peak);
+            (around::sides(&all), Some(all))
+        }
+        _ => ([peak(0), peak(1)], None),
     }
 }
 
-fn layout_of(project: &Project) -> Vec<(Id, Vec<String>)> {
+/// The chains of effects of a project: whose they are, on how many channels they work, and what they are made of.
+type Layout = Vec<(Id, usize, Vec<String>)>;
+
+/// On how many channels a track works.
+fn width(project: &Project, rt: &Runtime, track: &AudioTrack) -> usize {
+    let all = project.settings.channels;
+    let wide = || track.events.iter().any(|e| rt.sound_channels(e.media, e.stream) > 2);
+    if all == AROUND && !wide() { 2 } else { all }
+}
+
+fn layout_of(project: &Project, rt: &Runtime) -> Layout {
     let ids = |chain: &[PluginRef]| chain.iter().map(|r| r.plugin.clone()).collect();
-    let mut l: Vec<_> = project.audio_tracks.iter().map(|t| (t.id, ids(&t.fx))).collect();
-    l.extend(project.buses.iter().map(|b| (b.id, ids(&b.fx))));
-    l.push((Id(0), ids(&project.master_fx)));
-    l.extend(project.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| !e.fx.is_empty()).map(|e| (e.id, ids(&e.fx))));
+    let all = project.settings.channels;
+    let widths: Vec<usize> = project.audio_tracks.iter().map(|t| width(project, rt, t)).collect();
+    let tracks = || project.audio_tracks.iter().zip(&widths);
+    let mut l: Vec<_> = tracks().map(|(t, w)| (t.id, *w, ids(&t.fx))).collect();
+    l.extend(project.buses.iter().map(|b| (b.id, all, ids(&b.fx))));
+    l.push((Id(0), all, ids(&project.master_fx)));
+    l.extend(tracks().flat_map(|(t, w)| t.events.iter().filter(|e| !e.fx.is_empty()).map(|e| (e.id, *w, ids(&e.fx)))));
     l
 }
 
@@ -252,6 +291,13 @@ impl AudioRenderer {
     /// The one that is listened to while editing: the plug-ins it plays with are those that their windows show.
     pub fn of_the_editor() -> Self {
         Self { shown: true, ..Self::default() }
+    }
+
+    /// Only what is heard of the sound of these tracks, in the buses they go through too: all the tracks of a
+    /// project shared out between several, the sum of what each one gives is the whole mix (an effect that
+    /// changes with how loud it gets, a compressor on the master bus, hears less at a time).
+    pub(crate) fn of_tracks(only: &[Id]) -> Self {
+        Self { only: Some(only.to_vec()), ..Self::default() }
     }
 
     /// A track that goes elsewhere: the effects of the buses it leaves and of those it joins have already
@@ -280,7 +326,7 @@ impl AudioRenderer {
         /// Recreates the processors if the project's structure changed.
     fn prepare(&mut self, project: &Project, rt: &Runtime) {
         let format = (project.settings.sample_rate, project.settings.channels);
-        let layout = layout_of(project);
+        let layout = layout_of(project, rt);
         // A plug-in that was missing may have been found.
         let edition = rveg_plugins::edition();
         if layout == self.layout && format == self.format && edition == self.edition {
@@ -291,13 +337,15 @@ impl AudioRenderer {
         // happened elsewhere.
         let alone = |fx: Chain| Node { fx, ..Node::default() };
         let nodes = self.nodes.drain(..).chain([alone(std::mem::take(&mut self.master_fx))]).chain(self.clips.event_fx.drain(..).map(|e| alone(e.1)));
-        let mut old: HashMap<Id, (Vec<String>, Node)> = self.layout.drain(..).zip(nodes).map(|((id, names), node)| (id, (names, node))).collect();
+        let mut old: HashMap<Id, (usize, Vec<String>, Node)> = self.layout.drain(..).zip(nodes).map(|((id, width, names), node)| (id, (width, names, node))).collect();
         if format != self.format {
             old.clear();
             self.level = None;
         }
+        let widths: HashMap<Id, usize> = layout.iter().map(|l| (l.0, l.1)).collect();
         let mut build = |id: Id, chain: &[PluginRef]| -> Node {
-            let (mut names, node) = old.remove(&id).unwrap_or_default();
+            let width = widths.get(&id).copied().unwrap_or(format.1);
+            let (_, mut names, node) = old.remove(&id).filter(|o| o.0 == width).unwrap_or_default();
             if names.iter().eq(chain.iter().map(|r| &r.plugin)) && node.fx.iter().all(Option::is_some) {
                 return node;
             }
@@ -310,7 +358,7 @@ impl AudioRenderer {
                     names.remove(i);
                     links.remove(i)
                 });
-                kept.or_else(|| rt.registry.audio_fx(&r.plugin).map(|fx| Link::new(fx.instantiate(format.0, format.1))))
+                kept.or_else(|| rt.registry.audio_fx(&r.plugin).map(|fx| Link::new(fx.instantiate(format.0, width))))
             };
             alone(chain.iter().map(one).collect())
         };
@@ -320,7 +368,7 @@ impl AudioRenderer {
         self.clips.event_fx = events.map(|e| (e.id, build(e.id, &e.fx).fx)).collect();
         if self.shown {
             let chains = self.nodes.iter_mut().map(|n| &mut n.fx).chain([&mut self.master_fx]).chain(self.clips.event_fx.iter_mut().map(|e| &mut e.1));
-            for ((owner, _), chain) in layout.iter().zip(chains) {
+            for ((owner, ..), chain) in layout.iter().zip(chains) {
                 for (i, link) in chain.iter_mut().enumerate() {
                     if let Some(link) = link {
                         link.proc.placed(owner.0, i);
@@ -334,7 +382,10 @@ impl AudioRenderer {
 
         /// Forgets the effects' state (to call after a playback jump).
     pub fn reset(&mut self) {
-        self.nodes.iter_mut().for_each(|n| n.kept.forget());
+        for n in &mut self.nodes {
+            n.kept.forget();
+            n.lows = None;
+        }
         let clips = self.clips.event_fx.iter_mut().map(|(_, chain)| chain);
         self.nodes.iter_mut().map(|n| &mut n.fx).chain([&mut self.master_fx]).chain(clips).flatten().flatten().for_each(Link::reset);
         self.level = None;
@@ -363,14 +414,18 @@ impl AudioRenderer {
         if out.channels() != s.channels {
             out.resize(s.channels, n);
         }
-        let AudioRenderer { nodes, master_fx, level, lowered, clips, spare, .. } = self;
+        let AudioRenderer { nodes, master_fx, level, lowered, clips, spare, layout, .. } = self;
         let pass = |chain| Pass { project, start: Time::ZERO, rt, chain, sample_rate: sr, scrub: clips.scrub };
         let master = pass(&project.master_fx);
-        let tracks = project.audio_tracks.iter().map(|t| Source { id: t.id, volume: &t.volume_db, pan: &t.pan, sends: &t.sends, pass: pass(&t.fx), track: Some(t) });
-        let sources: Vec<Source> = tracks.chain(project.buses.iter().map(|b| Source { id: b.id, volume: &b.volume_db, pan: &b.pan, sends: &b.sends, pass: pass(&b.fx), track: None })).collect();
+        let tracks = project.audio_tracks.iter().map(|t| Source { id: t.id, volume: &t.volume_db, pan: &t.pan, around: &t.around, sends: &t.sends, pass: pass(&t.fx), track: Some(t) });
+        let sources: Vec<Source> = tracks.chain(project.buses.iter().map(|b| Source { id: b.id, volume: &b.volume_db, pan: &b.pan, around: &b.around, sends: &b.sends, pass: pass(&b.fx), track: None })).collect();
         // What is not heard has no level.
         let mut levels = Levels { tracks: sources.iter().map(|s| (s.id, [0.0; 2])).collect(), ..Levels::default() };
-        let mut mix = Mix { ways: buses::playing(&project.audio_tracks, &project.buses), sources, nodes, clips, lowered, levels: &mut levels.tracks, spare };
+        let mut ways = buses::playing(&project.audio_tracks, &project.buses);
+        if let Some(only) = &self.only {
+            ways = buses::taken(ways, &project.audio_tracks, only);
+        }
+        let mut mix = Mix { ways, sources, layout, nodes, clips, lowered, levels: &mut levels.tracks, spare };
         let mut mixed = |at: i64, out: &mut AudioBuffer| {
             master.pull(master_fx, at, out, &mut |at, out| mix.arrives(None, at, out));
             let (ctx, n) = (master.context(at), out.frames());
@@ -392,7 +447,7 @@ impl AudioRenderer {
                 mixed(start, out);
             }
         }
-        levels.master = peaks(out);
+        (levels.master, levels.around) = peaks(out);
         self.levels.merge(&levels);
     }
 }
@@ -402,6 +457,7 @@ struct Source<'a> {
     id: Id,
     volume: &'a Param,
     pan: &'a Param,
+    around: &'a Around,
     sends: &'a [Sent],
     pass: Pass<'a>,
     /// `None`: it is a bus.
@@ -414,6 +470,8 @@ struct Mix<'a, 'b> {
     ways: Vec<Way>,
     /// The tracks, then the buses, as [`AudioRenderer::nodes`].
     sources: Vec<Source<'a>>,
+    /// On how many channels each one works: it begins with them.
+    layout: &'b Layout,
     nodes: &'b mut [Node],
     clips: &'b mut Clips,
     lowered: &'b Lowered,
@@ -431,7 +489,10 @@ impl Mix<'_, '_> {
                 continue;
             }
             let mut sound = self.spare.pop().unwrap_or_default();
-            sound.resize(out.channels(), out.frames());
+            let (width, around) = (self.layout[way.from].1, out.channels() == AROUND);
+            // What the speaker of the lowest sounds gets comes along, after the others.
+            let low = self.sources[way.from].around.lows().filter(|_| around);
+            sound.resize(width + usize::from(low.is_some()), out.frames());
             self.leaves(way.from, at, &mut sound);
             let s = &self.sources[way.from];
             let ctx = s.pass.context(at);
@@ -439,15 +500,20 @@ impl Mix<'_, '_> {
             let volume = |t: Time| db_to_gain(volume_of(s.volume, t) + lowered.map_or(0.0, |l| l.value_at(t)));
             match way.sent.map(|i| &s.sends[i]) {
                 None => {
-                    let peak = apply_volume_pan((&volume, Some(s.pan)), &sound, out, &ctx);
+                    let peak = if around { spread(&volume, &|t| s.around.place(s.pan, t), low, (&sound, width), out, &ctx) } else { apply_volume_pan((&volume, Some(s.pan)), &sound, out, &ctx) };
                     note(self.levels, s.id, peak);
                 }
                 Some(sent) => {
                     let level = |t: Time| db_to_gain(volume_of(&sent.level_db, t));
-                    if sent.before {
+                    let both = |t: Time| volume(t) * level(t);
+                    if around && sent.before {
+                        spread(&level, &|_| Place::default(), None, (&sound, width), out, &ctx);
+                    } else if around {
+                        spread(&both, &|t| s.around.place(s.pan, t), low, (&sound, width), out, &ctx);
+                    } else if sent.before {
                         apply_volume_pan((&level, None), &sound, out, &ctx);
                     } else {
-                        apply_volume_pan((&|t| volume(t) * level(t), Some(s.pan)), &sound, out, &ctx);
+                        apply_volume_pan((&both, Some(s.pan)), &sound, out, &ctx);
                     }
                 }
             }
@@ -455,25 +521,44 @@ impl Mix<'_, '_> {
         }
     }
 
-    /// What comes out of the effects of a track or a bus, before its volume.
+    /// What comes out of the effects of a track or a bus, before its volume. With one more channel than it works on:
+    /// its lowest sounds, all together.
     fn leaves(&mut self, n: usize, at: i64, out: &mut AudioBuffer) {
         let several = self.ways.iter().filter(|w| w.from == n).count() > 1;
         // It is there again before it is asked for again: nothing goes round in circles.
-        let Node { mut fx, mut kept } = std::mem::take(&mut self.nodes[n]);
+        let Node { mut fx, mut kept, mut lows } = std::mem::take(&mut self.nodes[n]);
+        let width = self.layout[n].1;
         let Pass { project, rt, .. } = self.sources[n].pass;
         let (pass, track, first_bus) = (self.sources[n].pass, self.sources[n].track, self.sources.len() - project.buses.len());
         let mut goes_in = |at: i64, buf: &mut AudioBuffer| match track {
             Some(t) => self.clips.mix(project, rt, t, at, buf),
             None => self.arrives(Some(n - first_bus), at, buf),
         };
+        if out.channels() == width {
+            lows = None;
+        }
+        let mut comes_out = |at: i64, buf: &mut AudioBuffer| {
+            if buf.channels() == width {
+                return pass.pull(&mut fx, at, buf, &mut goes_in);
+            }
+            let Deep { lows, next, sound } = lows.get_or_insert_with(|| Deep { lows: Lows::new(pass.sample_rate), next: at, sound: AudioBuffer::default() });
+            if *next != at {
+                lows.reset();
+            }
+            sound.resize(width, buf.frames());
+            pass.pull(&mut fx, at, sound, &mut goes_in);
+            (0..width).for_each(|ch| buf.channel_mut(ch).copy_from_slice(sound.channel(ch)));
+            lows.of(sound, buf.channel_mut(width));
+            *next = at + buf.frames() as i64;
+        };
         // It no longer goes to several places, but one of them was ahead: what there is first.
         if several || kept.holds(at) {
-            kept.read(at, out, &mut |at, buf| pass.pull(&mut fx, at, buf, &mut goes_in));
+            kept.read(at, out, &mut comes_out);
         } else {
             kept.forget();
-            pass.pull(&mut fx, at, out, &mut goes_in);
+            comes_out(at, out);
         }
-        self.nodes[n] = Node { fx, kept };
+        self.nodes[n] = Node { fx, kept, lows };
     }
 }
 
@@ -556,7 +641,7 @@ impl Clips {
     }
 }
 
-/// The sound of an event from its sample `at`, at the channels of `out` (a mono source on all of them),
+/// The sound of an event from its sample `at`, on the channels of `out` ([`around::lay`]: a mono source on both sides),
 /// before its effects.
 #[allow(clippy::too_many_arguments)]
 fn read_event(event: &AudioEvent, src: &dyn AudioSource, sr: u32, scrub: bool, voices: &mut Vec<Voice>, buf: &mut AudioBuffer, at: i64, out: &mut AudioBuffer) {
@@ -592,9 +677,7 @@ fn read_event(event: &AudioEvent, src: &dyn AudioSource, sr: u32, scrub: bool, v
             }
         }
     }
-    for ch in 0..out.channels() {
-        out.channel_mut(ch).copy_from_slice(buf.channel(ch.min(src_channels - 1)));
-    }
+    around::lay(buf, out);
 }
 
 /// A sound going through a chain of effects.
@@ -684,21 +767,7 @@ impl Pass<'_> {
     }
 }
 
-/// Pan of a stereo sample, `pan` from −1 (left) to +1 (right).
-///
-/// As in Vegas ("add channels" mode, the default), the side being left folds
-/// into the other instead of disappearing: a lone guitar on the right stays audible when you
-/// pull the track left. Vegas adds without compensating, so a centered (mono) sound rises
-/// +6 dB at full left and clips quickly (measured on Vegas Pro 2026); here everything is divided by
-/// `√(1 + pan²)`, which keeps the power of a centered sound exactly (+3 dB on the chosen side,
-/// same perceived loudness). At center, unity gain.
-fn balance(l: f32, r: f32, pan: f32) -> (f32, f32) {
-    let u = pan.abs().min(1.0);
-    let g = 1.0 / (1.0 + u * u).sqrt();
-    if pan < 0.0 { ((l + u * r) * g, (1.0 - u) * r * g) } else { ((1.0 - u) * l * g, (r + u * l) * g) }
-}
-
-/// Adds a sound to `out`, with the gain it has at each instant and its pan ([`balance`]), ramped over the block to avoid
+/// Adds a sound to `out`, with the gain it has at each instant and its pan ([`around::balance`]), ramped over the block to avoid
 /// clicks when an envelope moves. Returns the peak of what it adds (left, right).
 fn apply_volume_pan((gain, pan): (&dyn Fn(Time) -> f32, Option<&Param>), src: &AudioBuffer, out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
     let n = src.frames();
@@ -711,7 +780,7 @@ fn apply_volume_pan((gain, pan): (&dyn Fn(Time) -> f32, Option<&Param>), src: &A
     for i in 0..n {
         let k = i as f32 / n as f32;
         let (v, p) = (v0 + (v1 - v0) * k, p0 + (p1 - p0) * k);
-        let lr = stereo.then(|| balance(src.channel(0)[i], src.channel(1)[i], p));
+        let lr = stereo.then(|| around::balance(src.channel(0)[i], src.channel(1)[i], p));
         for ch in 0..out.channels() {
             let x = v * match (lr, ch) {
                 (Some((l, _)), 0) => l,
@@ -727,6 +796,40 @@ fn apply_volume_pan((gain, pan): (&dyn Fn(Time) -> f32, Option<&Param>), src: &A
         peak[1] = peak[0];
     }
     peak
+}
+
+/// The same on six speakers: `sound`, on `width` channels, goes where `place` says at each instant. With `low`, that
+/// one gets the lowest sounds too, at this level (dB): they are the channel that follows.
+fn spread(gain: &dyn Fn(Time) -> f32, place: &dyn Fn(Time) -> Place, low: Option<f32>, (sound, width): (&AudioBuffer, usize), out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
+    let n = sound.frames();
+    let end = ctx.end(n);
+    let (v0, v1) = (gain(ctx.time), gain(end));
+    let (from, to) = (place(ctx.time).ways(width), place(end).ways(width));
+    let mut peaks = [0.0f32; AROUND];
+    let mut line = [0.0f32; BLOCK];
+    for (speaker, peak) in peaks.iter_mut().enumerate() {
+        let lows = low.filter(|_| speaker == LOW).map(|db| (width, db_to_gain(db), db_to_gain(db)));
+        let mut comes = (0..width).map(|ch| (ch, from[speaker][ch], to[speaker][ch])).chain(lows).filter(|w| w.1 != 0.0 || w.2 != 0.0).peekable();
+        if comes.peek().is_none() {
+            continue;
+        }
+        let comes: Vec<_> = comes.collect();
+        for first in (0..n).step_by(BLOCK) {
+            let line = &mut line[..BLOCK.min(n - first)];
+            line.fill(0.0);
+            for (ch, a, b) in &comes {
+                let (a, b) = (a * v0, b * v1);
+                for (i, (x, s)) in line.iter_mut().zip(&sound.channel(*ch)[first..]).enumerate() {
+                    *x += s * (a + (b - a) * (first + i) as f32 / n as f32);
+                }
+            }
+            for (x, y) in out.channel_mut(speaker)[first..].iter_mut().zip(&*line) {
+                *x += y;
+                *peak = peak.max(y.abs());
+            }
+        }
+    }
+    around::sides(&peaks)
 }
 
 /// Renders all the audio between `start` and `end` (offline, in blocks of [`BLOCK`]).
@@ -745,10 +848,14 @@ pub fn render_audio(project: &Project, rt: &Runtime, start: Time, end: Time) -> 
 
 /// [`render_audio`], block after block: `take` receives each one, and stops everything with an
 /// error.
-pub fn render_audio_to<E>(project: &Project, rt: &Runtime, start: Time, end: Time, mut take: impl FnMut(&AudioBuffer) -> Result<(), E>) -> Result<(), E> {
+pub fn render_audio_to<E>(project: &Project, rt: &Runtime, start: Time, end: Time, take: impl FnMut(&AudioBuffer) -> Result<(), E>) -> Result<(), E> {
+    render_with(AudioRenderer::new(), project, rt, (start, end), take)
+}
+
+/// The same with this renderer, which is new.
+pub(crate) fn render_with<E>(mut renderer: AudioRenderer, project: &Project, rt: &Runtime, (start, end): (Time, Time), mut take: impl FnMut(&AudioBuffer) -> Result<(), E>) -> Result<(), E> {
     let s = &project.settings;
     let (mut pos, last) = (start.to_samples(s.sample_rate), end.to_samples(s.sample_rate));
-    let mut renderer = AudioRenderer::new();
     let mut block = AudioBuffer::new(s.channels, BLOCK);
     while pos < last {
         let len = BLOCK.min((last - pos) as usize);
@@ -991,6 +1098,161 @@ mod tests {
         assert!((l.track(p.audio_tracks[1].id)[0] - 0.25).abs() < 5e-3);
         assert!((l.master[0] - 0.25).abs() < 5e-3 && (l.master[1] - 0.25).abs() < 5e-3);
         assert_eq!(r.take_levels().master, [0.0; 2], "reset after reading");
+    }
+
+    /// What two speakers play of it.
+    fn on_two(sound: &AudioBuffer) -> AudioBuffer {
+        let mut two = AudioBuffer::new(2, sound.frames());
+        around::lay(sound, &mut two);
+        two
+    }
+
+    fn apart(a: &AudioBuffer, b: &AudioBuffer) -> f32 {
+        assert_eq!((a.channels(), a.frames()), (b.channels(), b.frames()));
+        (0..a.channels()).flat_map(|c| a.channel(c).iter().zip(b.channel(c))).fold(0.0, |m, (a, b)| m.max((a - b).abs()))
+    }
+
+    /// A sound for a home cinema: each speaker says its own number, and the last one nothing after a second.
+    fn film(p: &mut Project) -> (Id, impl Fn(&mut Runtime) + use<>) {
+        let id = p.add_media("film", MediaSource::File { path: "film.wav".into() });
+        let n = 3 * SR as usize;
+        let data = AudioBuffer::from_channels((0..AROUND).map(|c| (0..n).map(|i| if c == 5 && i >= SR as usize { 0.0 } else { 0.1 * (c + 1) as f32 }).collect()).collect());
+        let clip = std::sync::Arc::new(rveg_audio::source::Clip { sample_rate: SR, data });
+        (id, move |rt: &mut Runtime| rt.set_sounds(id, vec![rveg_media::Sound::alone(clip.clone())]))
+    }
+
+    #[test]
+    fn a_project_laid_on_six_speakers_is_the_same_on_two() {
+        let (mut p, bus) = through_a_bus();
+        p.audio_tracks[0].pan = rveg_core::Envelope::ramp(s(0.0), -1.0, s(1.0), 0.7, Curve::Linear);
+        p.audio_tracks[1].volume_db = rveg_core::Envelope::ramp(s(0.0), -20.0, s(1.0), 3.0, Curve::Smooth);
+        p.audio_tracks[2].fx = vec![PluginRef::new("rveg.delay", values([("time", 0.05.into())])), PluginRef::new("rveg.reverb", Default::default())];
+        let far = crate::buses::make(&mut p, &[], "Far");
+        p.audio_tracks[0].sends.push(Sent { before: true, ..Sent::new(far, -3.0) });
+        p.audio_tracks[2].sends.push(Sent::new(far, -9.0));
+        let b = p.bus_mut(bus).unwrap();
+        (b.fx, b.pan) = (vec![PluginRef::new("rveg.stereo", values([("width", 1.6.into())]))], 0.4.into());
+        p.master_fx = vec![PluginRef::new("rveg.compressor", values([("threshold", (-20.0).into())])), PluginRef::new("rveg.limiter", Default::default())];
+        let whole = |p: &Project| render_audio(p, &Runtime::for_project(p), Time::ZERO, s(1.5));
+        let two = whole(&p);
+        p.settings.channels = AROUND;
+        let six = whole(&p);
+        assert_eq!(six.channels(), AROUND);
+        assert!((2..6).all(|c| peak(&six, c, 0.0, 1.5) == 0.0), "all of it is in front");
+        assert!(peak(&two, 0, 0.1, 1.4) > 0.05 && apart(&two, &on_two(&six)) < 1e-5, "{}", apart(&two, &on_two(&six)));
+        // From the speaker in the middle, what is in the middle is heard the same too.
+        let (mut middle, tone, _) = project();
+        let id = middle.new_id();
+        middle.audio_tracks[0].add(AudioEvent::new(id, tone, Time::ZERO, s(2.0)));
+        let two = whole(&middle);
+        middle.settings.channels = AROUND;
+        middle.audio_tracks[0].around.center = 1.0;
+        let six = whole(&middle);
+        assert!(peak(&six, 0, 0.0, 1.0) == 0.0 && (peak(&six, around::CENTER, 0.1, 1.0) - 0.5 * 2f32.sqrt()).abs() < 5e-3);
+        assert!(apart(&two, &on_two(&six)) < 1e-5);
+    }
+
+    #[test]
+    fn a_sound_made_for_six_speakers_comes_out_of_the_six() {
+        let mut p = Project::new(ProjectSettings { width: 32, height: 18, channels: AROUND, ..Default::default() });
+        let (film, open) = film(&mut p);
+        let id = p.new_id();
+        p.add_audio_track("A1").add(AudioEvent::new(id, film, Time::ZERO, s(3.0)));
+        let mut rt = Runtime::for_project(&p);
+        open(&mut rt);
+        let at = |p: &Project, rt: &Runtime| {
+            let out = render_audio(p, rt, Time::ZERO, s(0.5));
+            (0..out.channels()).map(|c| (out.channel(c)[9000] * 1000.0).round() / 1000.0).collect::<Vec<_>>()
+        };
+        assert_eq!(at(&p, &rt), [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+        // Its volume is that of all; its effects hear them all; a bus takes them all.
+        p.audio_tracks[0].volume_db = (-6.0206).into();
+        let track = p.audio_tracks[0].id;
+        let bus = crate::buses::make(&mut p, &[track], "Films");
+        assert_eq!(at(&p, &rt), [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]);
+        p.audio_tracks[0].fx = vec![PluginRef::new("rveg.gain", values([("gain", 6.0206.into())]))];
+        assert_eq!(at(&p, &rt), [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+        // On the left, then behind, by its bus: the lowest sounds stay.
+        p.bus_mut(bus).unwrap().pan = (-1.0).into();
+        let left = at(&p, &rt);
+        assert!([1, 2, 5].iter().all(|c| left[*c] == 0.0) && left[3] == 0.4 && left[0] > 0.3, "{left:?}");
+        let b = p.bus_mut(bus).unwrap();
+        (b.pan, b.around.depth) = (0.0.into(), 1.0.into());
+        let behind = at(&p, &rt);
+        assert!([0, 1, 2].iter().all(|c| behind[*c] == 0.0) && behind[3] == 0.4 && behind[4] > 0.6, "{behind:?}");
+        // On two speakers, what they play of it: the voices are there.
+        p.settings.channels = 2;
+        p.buses[0].around = Around::default();
+        assert_eq!(at(&p, &rt), [0.666, 0.836]);
+    }
+
+    #[test]
+    fn a_track_goes_around_who_listens_and_its_lowest_sounds_to_their_speaker() {
+        let (mut p, tone, _) = project();
+        p.settings.channels = AROUND;
+        let low = p.add_media("low", MediaSource::AudioGenerator { generator: PluginRef::new("rveg.gen.tone", values([("freq", 40.0.into()), ("level", (-6.0206).into()), ("length", 3.0.into())])) });
+        let (a, b) = (p.new_id(), p.new_id());
+        p.audio_tracks[0].add(AudioEvent::new(a, tone, Time::ZERO, s(2.0)));
+        p.audio_tracks[0].around.depth = rveg_core::Envelope::ramp(s(0.5), 0.0, s(1.5), 1.0, Curve::Linear);
+        p.add_audio_track("A2").add(AudioEvent::new(b, low, Time::ZERO, s(2.0)));
+        p.audio_tracks[1].muted = true;
+        let rt = Runtime::for_project(&p);
+        let out = render_audio(&p, &rt, Time::ZERO, s(2.0));
+        let level = |c: usize, t: f64| peak(&out, c, t, t + 0.01);
+        assert!((level(0, 0.3) - 0.5).abs() < 5e-3 && level(4, 0.3) == 0.0, "in front");
+        assert!((level(0, 1.0) - 0.5 * 0.5f32.sqrt()).abs() < 0.01 && (level(4, 1.0) - level(0, 1.0)).abs() < 0.01, "on its way");
+        assert!(level(0, 1.6) == 0.0 && (level(5, 1.6) - 0.5).abs() < 5e-3, "behind");
+        // It goes there without a step.
+        let step = out.channel(4).windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+        assert!(step < 0.5 * std::f32::consts::TAU * 1000.0 / SR as f32 * 1.05, "{step}");
+
+        // The low one: nothing for its speaker until it is asked; then its share, by its volume and to its level.
+        (p.audio_tracks[0].muted, p.audio_tracks[1].muted) = (true, false);
+        let lows = |p: &Project| {
+            let out = render_audio(p, &rt, Time::ZERO, s(2.0));
+            [0, around::LOW].map(|c| peak(&out, c, 1.0, 1.9))
+        };
+        assert_eq!(lows(&p)[1], 0.0);
+        p.audio_tracks[1].around.low = true;
+        let [front, under] = lows(&p);
+        assert!((front - 0.5).abs() < 5e-3 && (under - 0.5).abs() < 0.02, "{front} {under}");
+        (p.audio_tracks[1].around.low_db, p.audio_tracks[1].volume_db) = (-6.0206, (-6.0206).into());
+        assert!((lows(&p)[1] - 0.125).abs() < 0.01);
+        // What is sent of it, at two places at once: the lowest sounds go on without a break.
+        let far = crate::buses::make(&mut p, &[], "Far");
+        p.bus_mut(far).unwrap().fx = vec![PluginRef::new("rveg.limiter", Default::default())];
+        p.audio_tracks[1].sends.push(Sent::new(far, 0.0));
+        p.audio_tracks[1].around.low_db = 0.0;
+        p.audio_tracks[1].around.low = true;
+        let [front, under] = lows(&p);
+        assert!((front - 0.5).abs() < 0.01 && (under - 0.5).abs() < 0.02, "{front} {under}");
+        // Taken before its volume, it has no place yet.
+        (p.audio_tracks[1].sends[0].before, p.audio_tracks[1].volume_db, p.audio_tracks[1].around.depth) = (true, (-100.0).into(), 1.0.into());
+        let [front, under] = lows(&p);
+        assert!((front - 0.5).abs() < 0.01 && under < 1e-3, "{front} {under}");
+    }
+
+    #[test]
+    fn the_peaks_of_each_speaker_are_told_and_those_of_each_side() {
+        let (mut p, tone, track) = project();
+        let id = p.new_id();
+        p.audio_tracks[0].add(AudioEvent::new(id, tone, Time::ZERO, s(2.0)));
+        let levels = |p: &Project| {
+            let (mut r, mut block) = (AudioRenderer::new(), AudioBuffer::new(p.settings.channels, BLOCK));
+            r.render(p, &Runtime::for_project(p), 4 * BLOCK as i64, &mut block);
+            r.take_levels()
+        };
+        assert_eq!(levels(&p).around, None);
+        p.settings.channels = AROUND;
+        (p.audio_tracks[0].pan, p.audio_tracks[0].around.depth) = (1.0.into(), 1.0.into());
+        let l = levels(&p);
+        let all = l.around.unwrap();
+        assert!(all[..5].iter().all(|v| *v == 0.0) && all[5] > 0.6 && l.master == [0.0, all[5]]);
+        assert!(l.tracks.iter().any(|(id, v)| *id == track && v[0] == 0.0 && (v[1] - all[5]).abs() < 1e-6));
+        // They are not forgotten when nothing new was mixed since.
+        let mut kept = l.clone();
+        kept.merge(&Levels::default());
+        assert_eq!(kept.around, l.around);
     }
 
     /// The tone on three tracks, at −6 dB each, the first two on a bus.
@@ -1279,15 +1541,15 @@ mod tests {
     fn balance_moves_the_sound_without_getting_louder() {
         for k in 0..=20 {
             let pan = -1.0 + k as f32 / 10.0;
-            let (l, r) = balance(0.5, 0.5, pan);
+            let (l, r) = around::balance(0.5, 0.5, pan);
             assert!((l * l + r * r - 0.5).abs() < 1e-6, "centered sound, pan {pan}: {l} {r}");
         }
-        assert_eq!(balance(0.3, -0.2, 0.0), (0.3, -0.2), "unity gain at the center");
+        assert_eq!(around::balance(0.3, -0.2, 0.0), (0.3, -0.2), "unity gain at the center");
         // Full left: the right alone ends up on the left, nothing comes out on the right.
-        let (l, r) = balance(0.0, 0.5, -1.0);
+        let (l, r) = around::balance(0.0, 0.5, -1.0);
         assert!((l - 0.5 / 2f32.sqrt()).abs() < 1e-6 && r == 0.0);
         // Vegas: half-left = (L + R/2, R/2); here the same split, compensated.
-        let (l, r) = balance(0.5, 0.5, -0.5);
+        let (l, r) = around::balance(0.5, 0.5, -0.5);
         assert!((l / r - 3.0).abs() < 1e-5);
     }
 

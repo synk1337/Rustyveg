@@ -8,7 +8,7 @@ use rveg_audio::fx::unless;
 use rveg_core::i18n::{tr, trc};
 use rveg_core::{Time, tr};
 use rveg_media::convert::{SoundCodec, write_sound};
-use rveg_media::{EncodeOptions, Mix, VideoCodec};
+use rveg_media::{EncodeOptions, Mix, Track, VideoCodec};
 
 use super::bake::{called, file_name};
 use crate::document::write_atomic;
@@ -34,6 +34,7 @@ pub(super) fn write(p: &Project, rt: &Runtime, folder: &Path, texts: bool, progr
     let mut p = p.playing().into_owned();
     // Each clip is a part of the whole: it is not brought to a loudness of its own.
     p.loudness = None;
+    p.settings.channels = p.settings.channels.min(2);
     let mut files = Vec::new();
     let mut cues = Vec::new();
     if texts {
@@ -73,9 +74,9 @@ pub(super) fn write(p: &Project, rt: &Runtime, folder: &Path, texts: bool, progr
         let out = folder.join(format!("{:03} {}.{}", n + 1, shot.name, codec.extension()));
         free(&out)?;
         let draft = Draft::new(&out, "partial", codec.extension());
-        let sound = if with.is_empty() { None } else { Some(record(&own, rate.time_of_frame(shot.from), rate.time_of_frame(shot.to))?) };
-        let opts = EncodeOptions { codec, crf: QUALITY, fast: true, audio_kbps: 320, hdr: s.hdr };
-        let reel = Reel { out: &draft.0, size: output_size(s, Quality::FULL), rate, opts, total: shot.to - shot.from, sound, may_stand: false, shared: true };
+        let sounds = if with.is_empty() { Vec::new() } else { vec![Track::only(record(&own, rate.time_of_frame(shot.from), rate.time_of_frame(shot.to))?)] };
+        let opts = EncodeOptions { codec, crf: QUALITY, fast: true, hdr: s.hdr, ..Default::default() };
+        let reel = Reel { out: &draft.0, size: output_size(s, Quality::FULL), rate, opts, total: shot.to - shot.from, sounds, may_stand: false, shared: true };
         let counted = std::cell::Cell::new(0);
         film_of(&reel, &|i| plan_frame(&p, rt, shot.from + i, Quality::FULL), &|made| progress.add(made - counted.replace(made)), &|| stop.asked(), render)?;
         draft.settle(&out)

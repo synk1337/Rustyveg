@@ -70,10 +70,11 @@ pub fn describe(p: &Project, facts: &HashMap<Id, Facts>, of: &HashMap<Id, Id>, b
     d.sequence((p.open_timeline, None), name);
     let left = &mut d.out.left;
     left.loudness = p.loudness.as_ref().is_some_and(|l| l.on);
+    left.around = p.settings.is_around();
     left.bare = !can.looks && !list;
     if list {
         // Said once for all.
-        *left = Left { list, loudness: false, stretched: 0, pans: 0, loud: 0, ..std::mem::take(left) };
+        *left = Left { list, loudness: false, around: false, stretched: 0, pans: 0, loud: 0, ..std::mem::take(left) };
     }
     d.out
 }

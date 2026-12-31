@@ -178,7 +178,7 @@ impl Timeline {
             }
             let p = &st.doc.project;
             let (top, bottom) = env_band(row);
-            if env_shown(p, row.kind, row.id).iter().any(|e| *e != TrackEnv::Pan) {
+            if env_shown(p, row.kind, row.id).iter().any(|e| !matches!(e, TrackEnv::Pan | TrackEnv::Depth)) {
                 lane_painter.hline(r.x_range(), env_y(TrackEnv::Volume, 0.0, top, bottom).round(), Stroke::new(1.0, LEVEL));
             }
             // How much lower it is while someone speaks.

@@ -267,6 +267,7 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
     for t in &mut p.audio_tracks {
         t.volume_db = t.volume_db.retimed(|t| map.at(t));
         t.pan = t.pan.retimed(|t| map.at(t));
+        t.around = t.around.moved(|e| e.retimed(|t| map.at(t)));
         t.sends.iter_mut().for_each(|s| s.level_db = s.level_db.retimed(|t| map.at(t)));
         effects_go(&mut t.fx, map);
         t.sort();
@@ -274,6 +275,7 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
     for b in &mut p.buses {
         b.volume_db = b.volume_db.retimed(|t| map.at(t));
         b.pan = b.pan.retimed(|t| map.at(t));
+        b.around = b.around.moved(|e| e.retimed(|t| map.at(t)));
         b.sends.iter_mut().for_each(|s| s.level_db = s.level_db.retimed(|t| map.at(t)));
         effects_go(&mut b.fx, map);
     }

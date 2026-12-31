@@ -28,7 +28,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use rveg_audio::AudioBuffer;
+use rveg_audio::{AudioBuffer, around};
 use rveg_audio::loud::Live;
 use rveg_core::{Time, tr, trn};
 use rveg_engine::render_audio::BLOCK;
@@ -587,7 +587,9 @@ fn render_loop(shared: &Shared, device_rate: u32) {
 #[derive(Default)]
 struct Mixdown {
     renderer: AudioRenderer,
-    /// (first sample, mixed block), the most recent last.
+    /// The block that comes out of the mix.
+    mix: AudioBuffer,
+    /// (first sample, what the speakers there are play of it), the most recent last.
     blocks: Vec<(i64, AudioBuffer)>,
     /// Last rendered block: is the next one contiguous (effects without a cut)?
     last: Option<i64>,
@@ -605,8 +607,8 @@ impl Mixdown {
         self.live = None;
     }
 
-    /// Sample `i` of channel `ch` of the mix (silence before the start).
-    fn sample(&mut self, project: &Project, rt: &Runtime, levels: &mut Levels, i: i64, ch: usize) -> f32 {
+    /// Sample `i` of what the speaker `ch`, of `speakers`, plays of the mix (silence before the start).
+    fn sample(&mut self, project: &Project, rt: &Runtime, levels: &mut Levels, i: i64, (ch, speakers): (usize, usize)) -> f32 {
         if i < 0 {
             return 0.0;
         }
@@ -618,45 +620,40 @@ impl Mixdown {
                 if self.last != Some(start - BLOCK as i64) {
                     self.renderer.reset();
                 }
-                let mut buf = if self.blocks.len() >= 3 { self.blocks.remove(0).1 } else { AudioBuffer::new(project.settings.channels, BLOCK) };
-                self.renderer.render(project, rt, start, &mut buf);
+                self.mix.resize(project.settings.channels, BLOCK);
+                self.renderer.render(project, rt, start, &mut self.mix);
                 levels.merge(&self.renderer.take_levels());
                 if self.measured {
-                    let (rate, channels) = (project.settings.sample_rate, buf.channels());
+                    let (rate, channels) = (project.settings.sample_rate, self.mix.channels());
                     let live = self.live.take().filter(|l| l.fits(rate, channels)).unwrap_or_else(|| Live::new(rate, channels));
-                    levels.loud = Some(self.live.insert(live).push(&buf));
+                    levels.loud = Some(self.live.insert(live).push(&self.mix));
                 }
                 self.last = Some(start);
-                self.blocks.push((start, buf));
+                let mut heard = if self.blocks.len() >= 3 { self.blocks.remove(0).1 } else { AudioBuffer::default() };
+                heard.resize(speakers, BLOCK);
+                around::lay(&self.mix, &mut heard);
+                self.blocks.push((start, heard));
                 self.blocks.len() - 1
             }
         };
-        let block = &self.blocks[k].1;
-        if ch < block.channels() { block.channel(ch)[(i - start) as usize] } else { 0.0 }
+        self.blocks[k].1.channel(ch)[(i - start) as usize]
     }
 
     /// Fills `out` (interleaved frames over `out_channels`) from `pos`, which advances by `step`
     /// project samples per frame. Silent if `audible` is false (fast shuttle).
     #[allow(clippy::too_many_arguments)]
     fn chunk(&mut self, project: &Project, rt: &Runtime, pos: &mut f64, step: f64, audible: bool, out: &mut [f32], out_channels: usize, levels: &mut Levels) {
-        let channels = project.settings.channels;
         self.renderer.scrub(step < 0.0);
         for frame in out.chunks_exact_mut(out_channels) {
             if audible {
                 let i = pos.floor() as i64;
                 let t = (*pos - i as f64) as f32;
                 let mut at = |ch: usize| {
-                    let a = self.sample(project, rt, levels, i, ch);
-                    let b = self.sample(project, rt, levels, i + 1, ch);
+                    let a = self.sample(project, rt, levels, i, (ch, out_channels));
+                    let b = self.sample(project, rt, levels, i + 1, (ch, out_channels));
                     a + (b - a) * t
                 };
-                if out_channels == 1 && channels >= 2 {
-                    frame[0] = 0.5 * (at(0) + at(1));
-                } else {
-                    for (oc, v) in frame.iter_mut().enumerate() {
-                        *v = if oc < channels { at(oc) } else { 0.0 };
-                    }
-                }
+                frame.iter_mut().enumerate().for_each(|(ch, v)| *v = at(ch));
             } else {
                 frame.fill(0.0);
             }

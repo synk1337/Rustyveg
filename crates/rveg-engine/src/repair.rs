@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::beats::{MAX_BPM, MIN_BPM};
 use crate::edit::{MAX_RATE, MIN_RATE};
-use crate::model::{AudioTrack, Fade, Id, MAX_SEMITONES, MediaItem, MediaSource, Project, ProjectSettings, Shared, Takes, VideoTrack};
+use crate::model::{Around, AudioTrack, Fade, Id, MAX_SEMITONES, MediaItem, MediaSource, Project, ProjectSettings, Shared, Takes, VideoTrack};
 use crate::registry::Registry;
 
 /// Instants and identifiers beyond three years are damage: brought back to eleven days, so that
@@ -325,6 +325,7 @@ impl Project {
         for t in &mut self.audio_tracks {
             r.values(&mut t.volume_db, |v| v.min(LOUD));
             r.values(&mut t.pan, |v| v.clamp(-1.0, 1.0));
+            around(r, &mut t.around);
             t.sends.iter_mut().for_each(|s| r.values(&mut s.level_db, |v| v.min(LOUD)));
             r.keep(&mut t.events, |e| e.length > Time::ZERO);
             t.sort();
@@ -332,6 +333,7 @@ impl Project {
         for b in &mut self.buses {
             r.values(&mut b.volume_db, |v| v.min(LOUD));
             r.values(&mut b.pan, |v| v.clamp(-1.0, 1.0));
+            around(r, &mut b.around);
             b.sends.iter_mut().for_each(|s| r.values(&mut s.level_db, |v| v.min(LOUD)));
         }
         r.values(&mut self.master_volume_db, |v| v.min(LOUD));
@@ -369,6 +371,12 @@ fn rate(r: f64) -> f64 {
 /// The same for the speed at a point of a velocity curve, backwards too.
 fn speed(v: f64) -> f64 {
     if v.abs() > 1e3 { v.clamp(-MAX_RATE, MAX_RATE) } else { v }
+}
+
+fn around(r: &mut Repair, a: &mut Around) {
+    r.values(&mut a.depth, |v| v.clamp(0.0, 1.0));
+    r.set(&mut a.center, |v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 });
+    r.set(&mut a.low_db, |v| if v.is_nan() { 0.0 } else { v.min(LOUD) });
 }
 
 fn settings(r: &mut Repair, s: &mut ProjectSettings) {

@@ -32,15 +32,12 @@ impl AudioSource for Together {
 
     fn read(&self, start: i64, out: &mut AudioBuffer) {
         out.clear();
-        let mut one = AudioBuffer::default();
+        let (mut one, mut laid) = (AudioBuffer::default(), AudioBuffer::new(out.channels(), out.frames()));
         for src in &self.0 {
             one.resize(src.channels().max(1), out.frames());
             src.read(start, &mut one);
-            for ch in 0..out.channels() {
-                // A mono sound is heard on every channel.
-                let from = one.channel(ch.min(one.channels() - 1));
-                out.channel_mut(ch).iter_mut().zip(from).for_each(|(d, s)| *d += s);
-            }
+            crate::around::lay(&one, &mut laid);
+            out.add_from(&laid, 1.0);
         }
     }
 }

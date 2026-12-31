@@ -123,6 +123,21 @@ pub(crate) fn playing(tracks: &[AudioTrack], buses: &[Bus]) -> Vec<Way> {
     all
 }
 
+/// Of these ways, those that the sound of the tracks `only` takes: a reverb gives what it makes of them, and
+/// nothing else.
+pub(crate) fn taken(mut ways: Vec<Way>, tracks: &[AudioTrack], only: &[Id]) -> Vec<Way> {
+    let mut on: HashSet<usize> = (0..tracks.len()).filter(|i| only.contains(&tracks[*i].id)).collect();
+    loop {
+        let more: Vec<usize> = ways.iter().filter(|w| on.contains(&w.from)).filter_map(|w| w.to).map(|b| tracks.len() + b).filter(|b| !on.contains(b)).collect();
+        if more.is_empty() {
+            break;
+        }
+        on.extend(more);
+    }
+    ways.retain(|w| on.contains(&w.from));
+    ways
+}
+
 /// Whether a track is heard, among those of a timeline: where it goes, or somewhere it is sent.
 pub fn heard(tracks: &[AudioTrack], buses: &[Bus]) -> impl Fn(&AudioTrack) -> bool + use<> {
     let mut all: Vec<Id> = playing(tracks, buses).iter().filter_map(|w| tracks.get(w.from)).map(|t| t.id).collect();
@@ -184,7 +199,7 @@ fn is(e: &Envelope<f32>, value: f32) -> bool {
 
 /// A bus that changes nothing of what goes through it, and sends nothing elsewhere.
 pub fn is_plain(b: &Bus) -> bool {
-    b.fx.is_empty() && b.sends.is_empty() && is(&b.volume_db, 0.0) && is(&b.pan, 0.0) && !b.muted && !b.solo && !b.duck.as_ref().is_some_and(|d| d.on)
+    b.fx.is_empty() && b.sends.is_empty() && is(&b.volume_db, 0.0) && is(&b.pan, 0.0) && b.around.does_nothing() && !b.muted && !b.solo && !b.duck.as_ref().is_some_and(|d| d.on)
 }
 
 /// Whether what a track, or a bus it goes through, sends besides is heard.

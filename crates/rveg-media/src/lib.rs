@@ -37,7 +37,7 @@ use rveg_video::{Reading, VideoSource};
 pub use audio::{Sound, heard, likely_sounds};
 pub use by_card::allow as decode_on_card;
 pub use cards::Device;
-pub use encode::{EncodeOptions, Encoder, Ender, Mix, NO_HDR_H264, VideoCodec, even};
+pub use encode::{EncodeOptions, Encoder, Ender, Grade, Mix, NO_HDR_H264, SURROUND, Track, VideoCodec, even};
 pub use feed::kills;
 pub use numbered::Series;
 pub use probe::{AudioInfo, MediaInfo, VideoInfo, Woven, probe, probe_as};
@@ -145,7 +145,7 @@ mod tests {
         check_every_seek(&lavfi, 75);
         // File from our own export (different timebase and edit list).
         let ours = d.join("rampe-export.mp4");
-        let mut enc = Encoder::start(&ours, 64, 48, FrameRate::FPS_25, None, &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
+        let mut enc = Encoder::start(&ours, 64, 48, FrameRate::FPS_25, Vec::new(), &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
         for n in 0..60 {
             let g = (16.0 + 3.0 * n as f32) / 255.0;
             enc.write_frame(&Frame::filled(64, 48, Rgba::rgb(g, g, g))).unwrap();
@@ -197,7 +197,7 @@ mod tests {
         check_every_seek(&lavfi, 75);
         // Our export at 1000 fps reads back at 1000 fps, frame by frame.
         let ours = d.join("rampe-export-1000.mp4");
-        let mut enc = Encoder::start(&ours, 64, 48, FrameRate::new(1000, 1), None, &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
+        let mut enc = Encoder::start(&ours, 64, 48, FrameRate::new(1000, 1), Vec::new(), &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
         for n in 0..60 {
             let g = (16.0 + 3.0 * n as f32) / 255.0;
             enc.write_frame(&Frame::filled(64, 48, Rgba::rgb(g, g, g))).unwrap();
@@ -519,6 +519,60 @@ mod tests {
         assert!((rms - 0.125 / 2f32.sqrt()).abs() < 0.005, "rms {rms}");
     }
 
+    /// A sound of another pitch for each speaker, in the files of each format: read again, each one is where it was.
+    #[test]
+    fn each_speaker_of_a_home_cinema_has_its_own_sound_in_every_format() {
+        let Some(d) = dir() else { return };
+        const RATE: u32 = 48_000;
+        // The low one is under what its speaker keeps in the formats that shorten it.
+        let pitch = [500.0, 900.0, 1300.0, 60.0, 2100.0, 2900.0f32];
+        let tone = |ch: usize, i: i64| (std::f32::consts::TAU * pitch[ch] * i as f32 / RATE as f32).sin() * 0.25;
+        let mut six = AudioBuffer::new(6, 2 * RATE as usize);
+        for ch in 0..6 {
+            six.channel_mut(ch).iter_mut().enumerate().for_each(|(i, s)| *s = tone(ch, i as i64));
+        }
+        let sound = Mix::record(RATE, 6, |write| write(&six)).unwrap();
+        let films = |codec: VideoCodec, ac3: bool| EncodeOptions { codec, ac3, fast: false, ..Default::default() };
+        let films = [("aac.mp4", films(VideoCodec::H264, false)), ("ac3.mp4", films(VideoCodec::H264, true)), ("opus.webm", films(VideoCodec::WebM, false)), ("pcm.mov", films(VideoCodec::DnxHr, false))];
+        let mut made: Vec<PathBuf> = Vec::new();
+        for (name, opts) in &films {
+            let to = d.join(format!("six-{name}"));
+            let mut enc = Encoder::start(&to, 256, 144, FrameRate::FPS_25, vec![Track::only(sound.clone())], opts).unwrap();
+            for _ in 0..50 {
+                enc.write_frame(&Frame::filled(256, 144, Rgba::rgb(0.2, 0.3, 0.4))).unwrap();
+            }
+            enc.finish().unwrap();
+            made.push(to);
+        }
+        for (name, codec) in [("wav.wav", convert::SoundCodec::Wav), ("flac.flac", convert::SoundCodec::Flac), ("aac.m4a", convert::SoundCodec::Aac)] {
+            let to = d.join(format!("six-{name}"));
+            convert::write_sound(&sound, &to, codec, 320, &mut |_| true).unwrap();
+            made.push(to);
+        }
+        for path in &made {
+            let audio = open(path, RATE, 6, FrameRate::FPS_25).unwrap().sounds[0].audio.clone();
+            assert_eq!(audio.channels(), 6, "{}", path.display());
+            let mut back = AudioBuffer::new(6, RATE as usize / 2);
+            audio.read(i64::from(RATE / 2), &mut back);
+            for ch in 0..6 {
+                // How much of each pitch this speaker has.
+                let heard = pitch.map(|f| {
+                    let (mut re, mut im) = (0.0f64, 0.0f64);
+                    for (i, s) in back.channel(ch).iter().enumerate() {
+                        let a = std::f64::consts::TAU * f64::from(f) * i as f64 / f64::from(RATE);
+                        re += f64::from(*s) * a.cos();
+                        im += f64::from(*s) * a.sin();
+                    }
+                    2.0 * re.hypot(im) / back.frames() as f64
+                });
+                for (other, level) in heard.iter().enumerate() {
+                    let wanted = if other == ch { 0.25 } else { 0.0 };
+                    assert!((level - wanted).abs() < 0.02, "{}: speaker {ch}: {heard:?}", path.display());
+                }
+            }
+        }
+    }
+
     /// When the beeps of a sound start (seconds).
     fn beeps(src: &dyn rveg_audio::AudioSource) -> Vec<f64> {
         let mut all = AudioBuffer::new(src.channels(), (src.duration().unwrap().seconds() * 48_000.0) as usize);
@@ -697,14 +751,14 @@ mod tests {
     #[test]
     fn export_then_reimport() {
         let Some(d) = dir() else { return };
-        for (codec, w, h) in [(VideoCodec::H264, 64, 48), (VideoCodec::H264, 63, 47), (VideoCodec::ProRes, 64, 48)] {
+        for (codec, w, h) in [(VideoCodec::H264, 64, 48), (VideoCodec::H264, 63, 47), (VideoCodec::ProRes, 64, 48), (VideoCodec::WebM, 64, 48), (VideoCodec::DnxHr, 256, 120)] {
             let path = d.join(format!("export-{w}.{}", codec.extension()));
             let mut audio = AudioBuffer::new(2, 48_000);
             for (i, s) in audio.channel_mut(0).iter_mut().enumerate() {
                 *s = 0.25 * (i as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin();
             }
             let opts = EncodeOptions { codec, ..Default::default() };
-            let mut enc = Encoder::start(&path, w, h, FrameRate::FPS_30, Some(Mix::of(&audio, 48_000).unwrap()), &opts).unwrap();
+            let mut enc = Encoder::start(&path, w, h, FrameRate::FPS_30, vec![Track::only(Mix::of(&audio, 48_000).unwrap())], &opts).unwrap();
             for n in 0..30 {
                 let g = (16.0 + 6.0 * n as f32) / 255.0;
                 enc.write_frame(&Frame::filled(w, h, Rgba::rgb(g, g, g))).unwrap();
@@ -744,15 +798,15 @@ mod tests {
         let check = &|codec: VideoCodec, hdr: Option<Hdr>, maker: cards::Maker| {
             let what = format!("{codec:?} {:?} hdr {}", maker.device(), hdr.is_some());
             let path = d.join(format!("card-{codec:?}-{:?}-{}.{}", maker.device(), hdr.is_some(), codec.extension()));
-            let mut enc = Encoder::start_with(maker, &path, w, h, FrameRate::FPS_30, None, &EncodeOptions { codec, hdr, ..Default::default() }).unwrap();
+            let mut enc = Encoder::start_with(maker, &path, w, h, FrameRate::FPS_30, Vec::new(), &EncodeOptions { codec, hdr, ..Default::default() }).unwrap();
             for n in 0..20 {
                 enc.write_frame(&moving(w, h, n)).unwrap();
             }
             enc.finish().unwrap_or_else(|e| panic!("{what}: {e}"));
             let v = probe(&path).unwrap().video.unwrap();
-            // Even sizes, where the colors are halved.
-            assert_eq!((v.width, v.height, v.frame_count()), (642, if codec == VideoCodec::ProRes { 361 } else { 362 }, 20), "{what}");
-            assert_eq!(v.deep(), hdr.is_some() || matches!(codec, VideoCodec::Av1 | VideoCodec::ProRes), "{what}");
+            // Even sizes, where the colors are halved both ways.
+            assert_eq!((v.width, v.height, v.frame_count()), (642, if codec.grades().is_empty() { 362 } else { 361 }, 20), "{what}");
+            assert_eq!(v.deep(), hdr.is_some() || matches!(codec, VideoCodec::Av1 | VideoCodec::ProRes | VideoCodec::DnxHr), "{what}");
             let tags = if hdr.is_some() { ("smpte2084", "bt2020") } else { ("bt709", "bt709") };
             assert_eq!((v.transfer.as_str(), v.primaries.as_str(), v.full_range), (tags.0, tags.1, false), "{what}");
             let film = FfmpegVideo::new(&path, v);
@@ -771,23 +825,82 @@ mod tests {
             what
         };
         let tested: Vec<String> = std::thread::scope(|s| {
-            let all = VideoCodec::ALL.map(|codec| {
+            let all = VideoCodec::ALL.into_iter().filter(|c| *c != VideoCodec::Pictures).map(|codec| {
                 s.spawn(move || {
                     let outputs = [None, Some(pq)].into_iter().filter(|h| h.is_none() || codec.supports_hdr());
                     outputs.flat_map(|hdr| cards::encoders(codec, hdr.is_some(), (1920, 1080), true, &|| false).into_iter().map(move |m| check(codec, hdr, m))).collect::<Vec<_>>()
                 })
             });
-            all.into_iter().flat_map(|t| t.join().expect("an encoder failed")).collect()
+            all.collect::<Vec<_>>().into_iter().flat_map(|t| t.join().expect("an encoder failed")).collect()
         });
         eprintln!("{}", tested.join("\n"));
         assert!(tested.len() >= 4, "{tested:?}");
     }
 
     #[test]
+    fn a_format_to_go_on_editing_has_the_grade_and_the_weight_it_says() {
+        let Some(d) = dir() else { return };
+        let (w, h) = (640, 360);
+        // Grain, for a weight like that of a film.
+        let mut seed = 3u32;
+        let frames: Vec<Frame> = (0..12)
+            .map(|n| {
+                let mut f = moving(w, h, n);
+                for p in f.pixels_mut() {
+                    seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    let v = ((seed >> 16) as f32 / 65535.0 - 0.5) * 0.12;
+                    (p.r, p.g, p.b) = (p.r + v, p.g + v, p.b + v);
+                }
+                f
+            })
+            .collect();
+        let of = |codec: VideoCodec, grade: Grade| {
+            let path = d.join(format!("grade-{codec:?}-{grade:?}.mov"));
+            let opts = EncodeOptions { codec, grade, ..Default::default() };
+            let mut enc = Encoder::start(&path, w, h, FrameRate::FPS_30, Vec::new(), &opts).unwrap();
+            frames.iter().for_each(|f| enc.write_frame(f).unwrap());
+            enc.finish().unwrap();
+            let v = probe(&path).unwrap().video.unwrap();
+            let t = tools().unwrap();
+            let said = tools::command(&t.ffprobe).args(["-v", "error", "-show_entries", "stream=profile", "-of", "csv=p=0"]).arg(&path).output().unwrap().stdout;
+            let film = FfmpegVideo::new(&path, v.clone());
+            let (got, want) = (film.frame(5), &frames[5]);
+            let off = got.pixels().iter().zip(want.pixels()).map(|(a, b)| (a.g - b.g).abs()).sum::<f32>() / (w * h) as f32;
+            (String::from_utf8_lossy(&said).trim().to_uppercase(), v.pix_fmt, std::fs::metadata(&path).unwrap().len() as f64 / 0.4, off)
+        };
+        let all: Vec<_> = std::thread::scope(|s| {
+            let work: Vec<_> = [VideoCodec::ProRes, VideoCodec::DnxHr].into_iter().flat_map(|c| c.grades().iter().map(move |g| (c, *g))).map(|(c, (g, name))| (c, g, name, s.spawn(move || of(c, g)))).collect();
+            work.into_iter().map(|(c, g, name, t)| (c, g, name, t.join().unwrap())).collect()
+        });
+        for (codec, grade, name, (profile, format, weighs, off)) in &all {
+            let what = format!("{codec:?} {name}: {profile}, {format}, {weighs:.0} bytes a second, {off:.4} off");
+            eprintln!("{what}");
+            let word = match (codec, *name) {
+                (VideoCodec::ProRes, "422") => "STANDARD",
+                (_, name) => name.trim_start_matches("422 "),
+            };
+            assert!(profile.ends_with(&word.to_uppercase()), "{what}");
+            let layout = match (codec, grade) {
+                (_, Grade::Full) => if codec == &VideoCodec::ProRes { "yuv444p12le" } else { "yuv444p10le" },
+                (VideoCodec::DnxHr, Grade::Proxy | Grade::Light | Grade::Normal) => "yuv422p",
+                _ => "yuv422p10le",
+            };
+            assert_eq!(format, layout, "{what}");
+            let expected = codec.weight(*grade, (w, h), 30.0).unwrap();
+            assert!((0.5..1.8).contains(&(weighs / expected)), "{what}: {expected:.0} expected");
+            assert!(*off < 0.03, "{what}");
+        }
+        // Heavier and closer from one to the next.
+        assert!(all.windows(2).all(|p| p[0].0 != p[1].0 || p[1].3.2 > p[0].3.2 * 0.99 && p[1].3.3 < p[0].3.3 * 1.01));
+        assert_eq!((VideoCodec::H264.weight(Grade::High, (w, h), 30.0), VideoCodec::Pictures.weight(Grade::High, (w, h), 30.0)), (None, None));
+        assert_eq!((VideoCodec::ProRes.grade(Grade::Proxy, false, true), VideoCodec::DnxHr.grade(Grade::Proxy, true, false), VideoCodec::Pictures.grade(Grade::Light, false, false)), (Grade::Full, Grade::High, Grade::High));
+    }
+
+    #[test]
     fn lossless_keeps_every_sample() {
         let Some(d) = dir() else { return };
         let path = d.join("lossless.mp4");
-        let mut enc = Encoder::start(&path, 66, 50, FrameRate::FPS_30, None, &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
+        let mut enc = Encoder::start(&path, 66, 50, FrameRate::FPS_30, Vec::new(), &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
         let coded: Vec<Vec<u8>> = (0..5).map(|n| enc.coding().code(&moving(66, 50, n))).collect();
         for c in &coded {
             enc.write(c).unwrap();

@@ -92,4 +92,4 @@ pub use generator::{VideoGenerator, VideoSource};
 pub use pancrop::{Bars, CropRect, Fit, Follow, PanCrop, Placing, positions};
 pub use reading::{Fields, Reading};
 pub use transition::{Direction, Opening, Transition, TransitionFx};
-pub use yuv::{Coding, Picture, Planes};
+pub use yuv::{Coding, Colors, Picture, Planes};

@@ -127,7 +127,7 @@ impl AudioFx for Fx {
     }
 
     fn instantiate(&self, sample_rate: u32, channels: usize) -> Box<dyn AudioProcessor> {
-        Box::new(Voice::new(self.0, sample_rate, channels))
+        rveg_audio::around::by_sides(channels, |n| Box::new(Voice::new(self.0, sample_rate, n)))
     }
 }
 

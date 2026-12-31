@@ -65,6 +65,15 @@ pub fn without_number(path: &Path) -> Option<String> {
     Some(format!("{before}\0{after}").to_lowercase())
 }
 
+fn plain(s: &str) -> String {
+    s.replace('%', "%%")
+}
+
+/// The names of new numbered pictures, as FFmpeg is told them: "Trip_0001.png" and those that follow, in `dir`.
+pub fn names(dir: &Path, stem: &str, digits: usize) -> PathBuf {
+    PathBuf::from(plain(&dir.to_string_lossy())).join(format!("{}_%0{digits}d.png", plain(stem)))
+}
+
 impl Series {
     /// The whole series `path` is one of; `None`: it is alone, or its neighbors are too few for their
     /// numbers to be those of frames.
@@ -185,9 +194,8 @@ impl Series {
         if self.missing() > 0 || last > MOST || self.numbers.first() != Some(&self.start) {
             return None;
         }
-        let safe = |s: &str| s.replace('%', "%%");
-        let name = format!("{}%0{}d{}", safe(&self.before), self.digits, safe(&self.after));
-        Some((format!("{}{}{name}", safe(self.dir.to_str()?), std::path::MAIN_SEPARATOR), (self.start + n.max(0) as u64).min(last)))
+        let name = format!("{}%0{}d{}", plain(&self.before), self.digits, plain(&self.after));
+        Some((format!("{}{}{name}", plain(self.dir.to_str()?), std::path::MAIN_SEPARATOR), (self.start + n.max(0) as u64).min(last)))
     }
 
     /// The same as a list for FFmpeg, from frame `n` on: each picture and how long it stays, in frames of

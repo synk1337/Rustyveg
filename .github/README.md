@@ -213,6 +213,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   in their own window, with their real buttons. What you do there is saved in the project, can be animated, and is undone like the rest.
   They follow the beats found in your music. Each library runs in a program of its own: if one crashes, your edit goes on. If one is
   not on this computer, the editor says so when the project opens, and gives it its place back once it is installed.
+- **Sound all around, in 5.1** *(next version)*: drag a dot in a small square, and the sound comes from in front, from behind or from
+  the side. It can move with time. No home cinema at your desk? On two speakers, you hear what they would play of it.
 - **The right loudness for YouTube, podcasts or the television**: one box, and the whole edit is measured and
   brought to the level they expect, without distortion. You hear it at once, and a graph shows where it is too quiet.
   In the mixer, you see how loud it is while it plays *(next version)*.
@@ -242,6 +244,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - Ready-to-publish exports for YouTube, TikTok, Shorts, Reels and Discord (never over the size limit), with
   presets of your own and a queue that works while you edit.
 - MP4 (H.264, HEVC, AV1), MOV (ProRes), GIF, or the sound alone, in SDR or HDR.
+- **Exports made for what comes next** *(next version)*: a title without its background, to lay over a stream or another video (WebM,
+  ProRes, PNG); DNxHR, which editing programs read without effort; and the voice, the game and the music as sounds of their own in
+  the same file, next to the mix.
 - Projects open at once, even with hours of recordings, and their sound does not fill the memory.
 - **A RAM preview that shares**: it plays any passage smoothly, always leaves memory to your other
   programs, and gives some back when a game needs it.
@@ -339,7 +344,7 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Earlier versions of a project, with their picture and what changed *(next version)*
 - [x] Sends, buses inside buses, and live loudness in the mixer *(next version)*
 - [x] Image sequences, interlaced video, and 4:2:2 read by the graphics card *(next version)*
-- [ ] Exports with transparency, in DNxHR, with several sound tracks in one file, and in 5.1
+- [x] Exports with transparency, in DNxHR, with several sound tracks in one file, and in 5.1 *(next version)*
 - [ ] Automatic file names, YouTube chapters, subtitles inside the file
 
 #### 0.14 · Professional picture

@@ -22,7 +22,7 @@ use rveg_core::i18n::n_;
 use serde::{Deserialize, Serialize};
 
 use crate::duck;
-use crate::model::{AudioEvent, AudioTrack, Bus, Id, Project, Sent, Timeline};
+use crate::model::{Around, AudioEvent, AudioTrack, Bus, Id, Project, Sent, Timeline};
 use crate::render_audio::render_audio_to;
 use crate::runtime::Runtime;
 
@@ -196,17 +196,23 @@ impl Print {
         sends.iter().filter(|s| !s.off).for_each(|s| self.say(&(s.to, &s.level_db, s.before)));
     }
 
+    fn around(&mut self, a: &Around) {
+        self.say(&(&a.depth, a.center, a.lows()));
+    }
+
     /// The tracks of a timeline and what they go through. Returns the media they play.
     fn line(&mut self, tracks: &[AudioTrack], buses: &[Bus]) -> Vec<Id> {
         for t in tracks {
-            let AudioTrack { id, name: _, events, fx, volume_db, pan, muted, solo, show_volume: _, show_pan: _, folder: _, bus, sends, duck } = t;
+            let AudioTrack { id, name: _, events, fx, volume_db, pan, around, muted, solo, show_volume: _, show_pan: _, folder: _, bus, sends, duck } = t;
             let events: Vec<&AudioEvent> = events.iter().filter(|e| !e.off).collect();
             self.say(&(id, events, fx, volume_db, pan, muted, solo, bus, duck));
+            self.around(around);
             self.sent(None, sends);
         }
         for b in buses {
-            let Bus { id, name: _, fx, volume_db, pan, muted, solo, show_volume: _, show_pan: _, bus, sends, duck } = b;
+            let Bus { id, name: _, fx, volume_db, pan, around, muted, solo, show_volume: _, show_pan: _, bus, sends, duck } = b;
             self.say(&(id, fx, volume_db, pan, muted, solo, duck));
+            self.around(around);
             self.sent(*bus, sends);
         }
         tracks.iter().flat_map(|t| t.on()).map(|e| e.media).collect()

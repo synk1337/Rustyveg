@@ -4986,6 +4986,8 @@ fn icon_fx(painter: &egui::Painter, r: Rect, on: bool, hot: bool) {
 enum TrackEnv {
     Volume,
     Pan,
+    /// In a project on six speakers: from the front, at the top, to behind who listens.
+    Depth,
     Send(Id),
     Opacity,
     Clip,
@@ -4998,7 +5000,7 @@ impl TrackEnv {
     fn of(kind: Kind) -> &'static [TrackEnv] {
         match kind {
             Kind::Video => &[TrackEnv::Opacity],
-            Kind::Audio => &[TrackEnv::Volume, TrackEnv::Pan],
+            Kind::Audio => &[TrackEnv::Volume, TrackEnv::Pan, TrackEnv::Depth],
         }
     }
 
@@ -5006,6 +5008,7 @@ impl TrackEnv {
         tr(match self {
             TrackEnv::Volume | TrackEnv::Clip => n_("Volume"),
             TrackEnv::Pan => n_("Pan"),
+            TrackEnv::Depth => n_("Front / back"),
             TrackEnv::Send(_) => n_("Part sent"),
             TrackEnv::Opacity => n_("Opacity"),
         })
@@ -5024,6 +5027,7 @@ impl TrackEnv {
         match self {
             TrackEnv::Volume => n_("Volume envelope"),
             TrackEnv::Pan => n_("Pan envelope"),
+            TrackEnv::Depth => n_("Front / back envelope"),
             TrackEnv::Send(_) => n_("Level of a send"),
             TrackEnv::Opacity => n_("Opacity envelope"),
             TrackEnv::Clip => n_("Clip volume"),
@@ -5034,6 +5038,7 @@ impl TrackEnv {
         tr(match self {
             TrackEnv::Volume | TrackEnv::Clip => n_("Volume envelope\tV"),
             TrackEnv::Pan => n_("Pan envelope\tP"),
+            TrackEnv::Depth => n_("Front / back envelope"),
             TrackEnv::Send(_) => n_("Part sent"),
             TrackEnv::Opacity => n_("Opacity envelope\tV"),
         })
@@ -5043,6 +5048,7 @@ impl TrackEnv {
         match self {
             TrackEnv::Volume | TrackEnv::Opacity => Color32::from_rgb(90, 170, 255),
             TrackEnv::Pan => Color32::from_rgb(255, 130, 90),
+            TrackEnv::Depth => crate::around_ui::COLOR,
             TrackEnv::Send(_) => Color32::from_rgb(110, 214, 160),
             TrackEnv::Clip => volume::COLOR,
         }
@@ -5053,6 +5059,7 @@ impl TrackEnv {
         match self {
             TrackEnv::Volume | TrackEnv::Clip => What::Volume,
             TrackEnv::Pan => What::Pan,
+            TrackEnv::Depth => What::Depth,
             TrackEnv::Send(to) => What::Send(to),
             TrackEnv::Opacity => What::Opacity,
         }
@@ -5060,7 +5067,7 @@ impl TrackEnv {
 
     fn default_value(self) -> f32 {
         match self {
-            TrackEnv::Volume | TrackEnv::Pan | TrackEnv::Send(_) | TrackEnv::Clip => 0.0,
+            TrackEnv::Volume | TrackEnv::Pan | TrackEnv::Depth | TrackEnv::Send(_) | TrackEnv::Clip => 0.0,
             TrackEnv::Opacity => 1.0,
         }
     }
@@ -5071,6 +5078,7 @@ impl TrackEnv {
         match self {
             TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip => crate::mixer::pos_of(v),
             TrackEnv::Pan => 1.0 - (v.clamp(-1.0, 1.0) + 1.0) / 2.0,
+            TrackEnv::Depth => 1.0 - v.clamp(0.0, 1.0),
             TrackEnv::Opacity => v.clamp(0.0, 1.0),
         }
     }
@@ -5097,6 +5105,16 @@ impl TrackEnv {
                 let v = (1.0 - f) * 2.0 - 1.0;
                 if v.abs() < 0.04 && caught(0.0) { 0.0 } else { (v * 100.0).round() / 100.0 }
             }
+            TrackEnv::Depth => {
+                let v = 1.0 - f;
+                if v < 0.015 && caught(0.0) {
+                    0.0
+                } else if v > 0.985 && caught(1.0) {
+                    1.0
+                } else {
+                    (v * 100.0).round() / 100.0
+                }
+            }
             TrackEnv::Opacity => {
                 if f > 0.985 && caught(1.0) {
                     1.0
@@ -5116,6 +5134,7 @@ impl TrackEnv {
             TrackEnv::Pan if v.abs() < 0.005 => tr!("center").to_owned(),
             TrackEnv::Pan if v < 0.0 => tr!("{value}% left", value = format!("{:.0}", -v * 100.0)),
             TrackEnv::Pan => tr!("{value}% right", value = format!("{:.0}", v * 100.0)),
+            TrackEnv::Depth => crate::around_ui::depth_text(v),
             TrackEnv::Opacity => tr!("{value}%", value = format!("{:.0}", v * 100.0)),
         }
     }
@@ -5150,6 +5169,7 @@ fn track_env(p: &Project, kind: Kind, track: Id, env: TrackEnv) -> Option<&Envel
         (Kind::Audio, TrackEnv::Volume) if track == buses::MASTER => Some(&p.master_volume_db),
         (Kind::Audio, TrackEnv::Volume) => p.audio_tracks.iter().find(|t| t.id == track).map(|t| &t.volume_db).or_else(|| p.bus(track).map(|b| &b.volume_db)),
         (Kind::Audio, TrackEnv::Pan) => p.audio_tracks.iter().find(|t| t.id == track).map(|t| &t.pan).or_else(|| p.bus(track).map(|b| &b.pan)),
+        (Kind::Audio, TrackEnv::Depth) => crate::around_ui::of(p, track).map(|(_, a)| &a.depth),
         (Kind::Audio, TrackEnv::Send(to)) => crate::buses_ui::sent(p, track, to).map(|s| &s.level_db),
         (Kind::Audio, TrackEnv::Clip) => edit::audio_event(p, track)?.volume.as_ref(),
         _ => None,
@@ -5167,6 +5187,7 @@ fn track_env_mut(p: &mut Project, kind: Kind, track: Id, env: TrackEnv) -> Optio
             };
             Some(if env == TrackEnv::Pan { pan } else { volume })
         }
+        (Kind::Audio, TrackEnv::Depth) => crate::around_ui::of_mut(p, track).map(|(_, a)| &mut a.depth),
         (Kind::Audio, TrackEnv::Send(to)) => crate::buses_ui::sent_mut(p, track, to).map(|s| &mut s.level_db),
         (Kind::Audio, TrackEnv::Clip) => edit::audio_event_mut(p, track).map(AudioEvent::volume_mut),
         _ => None,
@@ -5217,16 +5238,16 @@ fn env_shown(p: &Project, kind: Kind, track: Id) -> Vec<TrackEnv> {
     match kind {
         Kind::Video => p.video_tracks.iter().find(|t| t.id == track).filter(|t| t.show_opacity).map(|_| vec![TrackEnv::Opacity]).unwrap_or_default(),
         Kind::Audio => {
-            let list = |volume: bool, pan: bool, sends: &[Sent]| -> Vec<TrackEnv> {
-                let own = [(volume, TrackEnv::Volume), (pan, TrackEnv::Pan)].into_iter().filter(|e| e.0).map(|e| e.1);
+            let list = |volume: bool, pan: bool, depth: bool, sends: &[Sent]| -> Vec<TrackEnv> {
+                let own = [(volume, TrackEnv::Volume), (pan, TrackEnv::Pan), (depth && p.settings.is_around(), TrackEnv::Depth)].into_iter().filter(|e| e.0).map(|e| e.1);
                 own.chain(sends.iter().filter(|s| s.show).map(|s| TrackEnv::Send(s.to))).collect()
             };
             if let Some(t) = p.audio_tracks.iter().find(|t| t.id == track) {
-                list(t.show_volume, t.show_pan, &t.sends)
+                list(t.show_volume, t.show_pan, t.around.show, &t.sends)
             } else if let Some(b) = p.bus(track) {
-                list(b.show_volume, b.show_pan, &b.sends)
+                list(b.show_volume, b.show_pan, b.around.show, &b.sends)
             } else {
-                list(track == buses::MASTER && p.show_master, false, &[])
+                list(track == buses::MASTER && p.show_master, false, false, &[])
             }
         }
     }
@@ -5249,6 +5270,7 @@ fn show_env(p: &mut Project, kind: Kind, id: Id, env: TrackEnv, on: bool) {
     match (kind, env) {
         (Kind::Video, _) => p.video_tracks.iter_mut().filter(|t| t.id == id).for_each(|t| t.show_opacity = on),
         (_, TrackEnv::Send(to)) => crate::buses_ui::sent_mut(p, id, to).into_iter().for_each(|s| s.show = on),
+        (_, TrackEnv::Depth) => crate::around_ui::of_mut(p, id).into_iter().for_each(|(_, a)| a.show = on),
         (_, TrackEnv::Volume) if id == buses::MASTER => p.show_master = on,
         _ => {
             let tracks = p.audio_tracks.iter_mut().filter(|t| t.id == id).map(|t| (&mut t.show_volume, &mut t.show_pan));
@@ -5262,7 +5284,7 @@ fn show_env(p: &mut Project, kind: Kind, id: Id, env: TrackEnv, on: bool) {
 /// The lines of a menu that show the envelopes of a track or of a bus on the timeline: the one to show or to hide,
 /// once clicked.
 fn env_entries(ui: &mut egui::Ui, p: &Project, kind: Kind, id: Id) -> Option<(TrackEnv, bool)> {
-    let own = TrackEnv::of(kind).iter().copied().filter(|env| id != buses::MASTER || *env == TrackEnv::Volume);
+    let own = TrackEnv::of(kind).iter().copied().filter(|env| (id != buses::MASTER || *env == TrackEnv::Volume) && (*env != TrackEnv::Depth || p.settings.is_around()));
     let sends = p.sends(id).unwrap_or_default().iter().map(|s| TrackEnv::Send(s.to));
     let shown = env_shown(p, kind, id);
     let mut out = None;
@@ -5446,7 +5468,7 @@ pub fn nudge_track(st: &mut State, pan: bool, dir: f32) {
             let v = e.value_at(t);
             let v = match env {
                 TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip => (if v <= crate::mixer::FLOOR_DB && dir > 0.0 { crate::mixer::FLOOR_DB } else { v } + dir).clamp(SILENCE_DB, crate::mixer::TOP_DB),
-                TrackEnv::Opacity => (v + 0.05 * dir).clamp(0.0, 1.0),
+                TrackEnv::Opacity | TrackEnv::Depth => (v + 0.05 * dir).clamp(0.0, 1.0),
                 TrackEnv::Pan => (v + 0.05 * dir).clamp(-1.0, 1.0),
             };
             // Rounded to the notch: 1 dB, 5 %.
@@ -5489,6 +5511,7 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
             let presets: Vec<(String, f32)> = match c.env {
                 TrackEnv::Volume | TrackEnv::Send(_) | TrackEnv::Clip => vec![("0 dB".to_owned(), 0.0), ("−6 dB".to_owned(), -6.0), ("−12 dB".to_owned(), -12.0), (tr!("Silence (−∞)").to_owned(), SILENCE_DB)],
                 TrackEnv::Pan => vec![(tr!("Center").to_owned(), 0.0), (tr!("Left").to_owned(), -1.0), (tr!("Right").to_owned(), 1.0)],
+                TrackEnv::Depth => vec![(tr!("In front").to_owned(), 0.0), (tr!("Beside").to_owned(), 0.5), (tr!("Behind").to_owned(), 1.0)],
                 TrackEnv::Opacity => vec![(tr!("{value}%", value = 100), 1.0), (tr!("{value}%", value = 50), 0.5), (tr!("{value}% (invisible)", value = 0), 0.0)],
             };
             for (label, v) in presets {
@@ -5738,15 +5761,16 @@ mod tests {
         for (env, values) in [
             (TrackEnv::Volume, &[-40.0, -12.0, -6.0, -3.5, 0.0, 4.0, 12.0][..]),
             (TrackEnv::Pan, &[-1.0, -0.5, 0.0, 0.25, 1.0][..]),
+            (TrackEnv::Depth, &[0.0, 0.3, 0.64, 1.0][..]),
             (TrackEnv::Opacity, &[0.0, 0.3, 0.64, 1.0][..]),
         ] {
             for &v in values {
                 let back = env.value_of_frac(env.frac(v), 1.0);
                 assert!((back - v).abs() < 0.11, "{env:?} {v} → {back}");
             }
-            // Higher = louder / more opaque; pan goes up toward the left.
+            // Higher = louder / more opaque; pan goes up toward the left, and what is in front is above what is behind.
             let (lo, hi) = (env.frac(values[0]), env.frac(values[values.len() - 1]));
-            assert!(if env == TrackEnv::Pan { lo > hi } else { lo < hi });
+            assert!(if matches!(env, TrackEnv::Pan | TrackEnv::Depth) { lo > hi } else { lo < hi });
         }
         // The bottom of the volume envelope is silence; 0 dB, the center, 100 % snap.
         assert_eq!(TrackEnv::Volume.value_of_frac(0.0, 1.0), SILENCE_DB);

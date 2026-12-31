@@ -7,6 +7,7 @@
 //! An animated setting is edited at the cursor instant (a keyframe is created if needed,
 //! as in Vegas).
 
+use rveg_audio::around::AROUND;
 use rveg_core::i18n::{self, n_};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, ParamKind, ParamValue, ParamValues, PluginInfo, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
@@ -1702,6 +1703,7 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
             theme::title(ui, icons::TRACKS, &tr!("Audio track {number}", number = track + 1), "");
             let (project, mut to) = (&mut st.doc.project, None);
             grid(ui, "piste_a", |ui| {
+                let around = project.settings.is_around();
                 let tr = &mut project.audio_tracks[track];
                 theme::name(ui, tr!("Name"));
                 if ui.text_edit_singleline(&mut tr.name).changed() {
@@ -1721,6 +1723,9 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                     changed = Some(n_("Pan"));
                 }
                 ui.end_row();
+                if around {
+                    changed = crate::around_ui::rows(ui, &mut tr.around, t, rate).or(changed);
+                }
                 theme::name(ui, tr!("Goes to")).on_hover_text(tr!("A bus gathers several tracks under one volume and the same effects, before the master bus"));
                 to = crate::buses_ui::choice(ui, project, id);
                 ui.end_row();
@@ -1856,7 +1861,7 @@ fn project_ui(ui: &mut egui::Ui, st: &mut State) {
         None => theme::title(ui, icons::PROJECT, tr!("Project"), ""),
     };
     ui.label(theme::note(tr!("Nothing is selected.")));
-    theme::line(ui, RichText::new(tr!("{width}×{height} · {fps} fps · {rate} Hz", width = s.width, height = s.height, fps = fps_label(s.frame_rate), rate = s.sample_rate)));
+    theme::line(ui, RichText::new(format!("{}{}", tr!("{width}×{height} · {fps} fps · {rate} Hz", width = s.width, height = s.height, fps = fps_label(s.frame_rate), rate = s.sample_rate), if s.is_around() { " · 5.1" } else { "" })));
     if ui.button(tr!("Project properties…")).on_hover_text(keys::with_key(tr!("Format, frame rate, audio, output FX"), Cmd::ProjectProperties)).clicked() {
         st.show_tab(Tab::Project);
     }
@@ -2155,11 +2160,22 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
         }
         ui.end_row();
         theme::name(ui, tr!("Audio"));
-        theme::combo("frequence").selected_text(format!("{} Hz", s.sample_rate)).show_ui(ui, |ui| {
-            for r in [44_100, 48_000, 96_000] {
-                if ui.selectable_value(&mut s.sample_rate, r, format!("{r} Hz")).changed() {
-                    changed = Some(n_("Sample rate"));
+        ui.horizontal(|ui| {
+            theme::combo("frequence").selected_text(format!("{} Hz", s.sample_rate)).show_ui(ui, |ui| {
+                for r in [44_100, 48_000, 96_000] {
+                    if ui.selectable_value(&mut s.sample_rate, r, format!("{r} Hz")).changed() {
+                        changed = Some(n_("Sample rate"));
+                    }
                 }
+            });
+            let options = [
+                (2, tr!("Stereo"), tr!("Two speakers or headphones: for nearly everything that is watched online")),
+                (AROUND, "5.1", tr!("Six speakers around who listens, for a home cinema: each track is placed in front or behind too, in the mixer. On two speakers, you hear what they would play of it")),
+            ];
+            let mut channels = if s.is_around() { AROUND } else { 2 };
+            if theme::choice(ui, &mut channels, &options) {
+                s.channels = channels;
+                changed = Some(n_("Speakers of the project"));
             }
         });
         ui.end_row();

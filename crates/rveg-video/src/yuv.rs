@@ -293,9 +293,20 @@ pub struct Coding {
     /// Chroma halved across only (4:2:2) instead of both ways (4:2:0).
     pub tall: bool,
     pub hdr: Option<Hdr>,
-    /// With its transparency: red, green, blue and alpha of each pixel in 16 bits, the colors as they are
-    /// where the picture is whole. The rest says nothing then.
-    pub alpha: bool,
+    pub colors: Colors,
+}
+
+/// How the colors of a [`Coding`] go.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Colors {
+    /// As luma and chroma, the chroma halved.
+    #[default]
+    Halved,
+    /// All of them: red, green, blue and alpha of each pixel in 16 bits, whatever `deep` and `tall` say. The
+    /// picture is over black, and its alpha full.
+    Whole,
+    /// The same with its transparency, the colors as they are where the picture is whole.
+    Clear,
 }
 
 /// How much of the pixels around goes into the chroma of a pair, by their offset from the first of
@@ -304,9 +315,16 @@ pub struct Coding {
 const TAPS: [(i32, f32); 5] = [(-3, -1.0 / 32.0), (-1, 9.0 / 32.0), (0, 0.5), (1, 9.0 / 32.0), (3, -1.0 / 32.0)];
 
 impl Coding {
+    /// Eight bits, all the colors, and what is transparent: for a picture alone.
+    pub const CLEAR: Coding = Coding { deep: false, tall: false, hdr: None, colors: Colors::Clear };
+
+    fn is_whole(&self) -> bool {
+        self.colors != Colors::Halved
+    }
+
     /// The name FFmpeg gives this layout.
     pub fn ffmpeg(&self) -> &'static str {
-        if self.alpha {
+        if self.is_whole() {
             return "rgba64le";
         }
         match (self.tall, self.deep) {
@@ -319,7 +337,7 @@ impl Coding {
 
     /// The size of the picture once coded.
     pub fn size(&self, w: u32, h: u32) -> (u32, u32) {
-        if self.alpha {
+        if self.is_whole() {
             return (w, h);
         }
         (w.next_multiple_of(2), if self.tall { h } else { h.next_multiple_of(2) })
@@ -329,7 +347,7 @@ impl Coding {
     pub fn bytes(&self, w: u32, h: u32) -> usize {
         let (w, h) = self.size(w, h);
         let samples = w as usize * h as usize;
-        if self.alpha {
+        if self.is_whole() {
             return 8 * samples;
         }
         (samples + if self.tall { samples } else { samples / 2 }) * if self.deep { 2 } else { 1 }
@@ -351,10 +369,10 @@ impl Coding {
 
     /// `frame` (over black, unless it keeps its transparency) as the encoder takes it.
     pub fn code(&self, frame: &Frame) -> Vec<u8> {
-        if self.alpha {
+        if self.is_whole() {
             let whole = |v: f32| (v.clamp(0.0, 1.0) * 65535.0 + 0.5) as u16;
             let one = |p: &Rgba| {
-                let a = p.a.clamp(0.0, 1.0);
+                let a = if self.colors == Colors::Clear { p.a.clamp(0.0, 1.0) } else { 1.0 };
                 let color = if a > 0.0 { [p.r, p.g, p.b].map(|v| v / a) } else { [0.0; 3] };
                 let [r, g, b] = self.hdr.map_or(color, |hdr| hdr.encode(color));
                 [r, g, b, a].map(whole)
@@ -418,7 +436,8 @@ impl Coding {
             Some(HdrTransfer::Pq) => 1.0,
             Some(HdrTransfer::Hlg) => 2.0,
         };
-        let mut p = vec![w as f32, h as f32, cw as f32, ch as f32, f32::from(u8::from(self.deep)), f32::from(u8::from(self.tall)), mode, 0.0, kr, kb];
+        let colors = f32::from(self.colors as u8);
+        let mut p = vec![w as f32, h as f32, cw as f32, ch as f32, f32::from(u8::from(self.deep)), f32::from(u8::from(self.tall)), mode, colors, kr, kb];
         p.extend(self.hdr.unwrap_or_default().params());
         p
     }
@@ -451,7 +470,7 @@ mod tests {
     #[test]
     fn plain_colors_have_their_published_codes() {
         // Rec.709 bars at 100 %: white, yellow, cyan, green, magenta, red, blue, black.
-        let coding = Coding { deep: false, tall: false, hdr: None, alpha: false };
+        let coding = Coding { deep: false, tall: false, hdr: None, colors: Colors::Halved };
         for (c, code) in [
             ([1.0, 1.0, 1.0], [235, 128, 128]),
             ([1.0, 1.0, 0.0], [219, 16, 138]),
@@ -464,12 +483,12 @@ mod tests {
         ] {
             let bytes = coding.code(&Frame::filled(4, 2, Rgba::rgb(c[0], c[1], c[2])));
             assert_eq!((bytes.len(), [bytes[0], bytes[8], bytes[9]]), (12, code), "{c:?}");
-            let deep = Coding { deep: true, tall: true, hdr: None, alpha: false }.code(&Frame::filled(4, 2, Rgba::rgb(c[0], c[1], c[2])));
+            let deep = Coding { deep: true, tall: true, hdr: None, colors: Colors::Halved }.code(&Frame::filled(4, 2, Rgba::rgb(c[0], c[1], c[2])));
             let at = |i: usize| f32::from(u16::from_le_bytes([deep[2 * i], deep[2 * i + 1]]) >> 6) / 4.0;
             assert!(deep.len() == 32 && [0, 8, 9].iter().zip(code).all(|(i, v)| (at(*i) - f32::from(v)).abs() <= 0.75), "{c:?} in 10 bits");
         }
         // PQ: the reference white (203 cd/m²) is 58 % of the signal.
-        let bytes = Coding { deep: true, tall: false, hdr: Some(Hdr::default()), alpha: false }.code(&Frame::filled(2, 2, Rgba::WHITE));
+        let bytes = Coding { deep: true, tall: false, hdr: Some(Hdr::default()), colors: Colors::Halved }.code(&Frame::filled(2, 2, Rgba::WHITE));
         let luma = f32::from(u16::from_le_bytes([bytes[0], bytes[1]]) >> 6);
         assert!(((luma - 64.0) / 876.0 - 0.5807).abs() < 1.5e-3, "{luma}");
     }
@@ -477,7 +496,7 @@ mod tests {
     #[test]
     fn a_coded_picture_decodes_to_itself() {
         let src = picture(64, 36);
-        for coding in [Coding { deep: false, tall: false, hdr: None, alpha: false }, Coding { deep: true, tall: false, hdr: None, alpha: false }, Coding { deep: true, tall: true, hdr: None, alpha: false }] {
+        for coding in [Coding { deep: false, tall: false, hdr: None, colors: Colors::Halved }, Coding { deep: true, tall: false, hdr: None, colors: Colors::Halved }, Coding { deep: true, tall: true, hdr: None, colors: Colors::Halved }] {
             let back = decoded(&coding, 64, 36, &coding.code(&src)).to_frame();
             // Away from the edge of the disc, the picture itself.
             let far = src.pixels().iter().zip(back.pixels()).filter(|(a, b)| (a.g - b.g).abs() > 0.02).count();
@@ -486,14 +505,14 @@ mod tests {
         }
         // A gray picture: exact to the level, in every layout a file can have.
         let gray = Frame::from_fn(48, 20, |x, _| { let v = (x * 5) as f32 / 255.0; Rgba::rgb(v, v, v) });
-        let coding = Coding { deep: true, tall: false, hdr: None, alpha: false };
+        let coding = Coding { deep: true, tall: false, hdr: None, colors: Colors::Halved };
         let back = decoded(&coding, 48, 20, &coding.code(&gray)).to_frame();
         assert!(gray.pixels().iter().zip(back.pixels()).all(|(a, b)| (a.r - b.r).abs() < 0.0012 && (a.b - b.b).abs() < 0.0012));
     }
 
     #[test]
     fn odd_sizes_double_their_last_line_and_column() {
-        let coding = Coding { deep: false, tall: false, hdr: None, alpha: false };
+        let coding = Coding { deep: false, tall: false, hdr: None, colors: Colors::Halved };
         let src = picture(7, 5);
         let bytes = coding.code(&src);
         assert_eq!((coding.size(7, 5), bytes.len()), ((8, 6), 8 * 6 * 3 / 2));

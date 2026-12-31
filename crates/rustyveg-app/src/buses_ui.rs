@@ -422,6 +422,7 @@ pub fn settings(ui: &mut egui::Ui, st: &mut State, id: Id) -> Option<&'static st
     let p = &mut st.doc.project;
     theme::title(ui, icons::SPEAKER, &p.bus(id)?.name, tr!("Audio bus"));
     theme::grid(ui, "bus", |ui| {
+        let around = p.settings.is_around();
         let Some(bus) = p.bus_mut(id) else { return };
         theme::name(ui, tr!("Name"));
         if ui.text_edit_singleline(&mut bus.name).changed() {
@@ -441,6 +442,9 @@ pub fn settings(ui: &mut egui::Ui, st: &mut State, id: Id) -> Option<&'static st
             changed = Some(n_("Pan"));
         }
         ui.end_row();
+        if around {
+            changed = crate::around_ui::rows(ui, &mut bus.around, t, rate).or(changed);
+        }
         theme::name(ui, tr!("Goes to")).on_hover_text(tr!("Another bus takes it with others under one more volume: footsteps and shots in “Game”, then “Game” and the music together"));
         to = choice(ui, p, id);
         ui.end_row();

@@ -108,8 +108,7 @@ fn save(shot: &Shot, to: &Path, clear: bool, gpu: &gpu::Shared) -> Result<(), St
     let kind = kind_of(to);
     if clear && kind == PhotoKind::Png {
         let quality = Quality { clear: true, ..Quality::FULL };
-        let coding = Coding { deep: false, tall: false, hdr: None, alpha: true };
-        let pixels = gpu.render_coded(&|| plan_frame(&shot.project, &shot.rt, shot.frame, quality), &coding);
+        let pixels = gpu.render_coded(&|| plan_frame(&shot.project, &shot.rt, shot.frame, quality), &Coding::CLEAR);
         let s = &shot.project.settings;
         return write_picture(&pixels, (s.width, s.height), to);
     }

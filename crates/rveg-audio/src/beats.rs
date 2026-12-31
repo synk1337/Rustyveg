@@ -44,11 +44,7 @@ fn mono(src: &dyn AudioSource, start: i64, n: usize) -> Vec<f32> {
     let channels = src.channels().max(1);
     let mut buf = AudioBuffer::new(channels, n);
     src.read(start, &mut buf);
-    let mut out = vec![0.0; n];
-    for ch in 0..channels {
-        out.iter_mut().zip(buf.channel(ch)).for_each(|(o, x)| *o += x / channels as f32);
-    }
-    out
+    crate::around::mono(&buf)
 }
 
 /// Magnitude in each band, frame by frame (frame `n` is centered on sample `start + n · hop`).

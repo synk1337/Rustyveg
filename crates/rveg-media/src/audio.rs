@@ -1,6 +1,6 @@
 //! Audio decoding: whole tracks, as 32-bit float, at the project's sample rate and channel
 //! count. FFmpeg resamples and downmixes multichannel; mono sound stays mono, for the engine to
-//! play on every channel (FFmpeg would lower it by 3 dB).
+//! play on both sides (FFmpeg would lower it by 3 dB). In a project on six speakers, stereo stays stereo too.
 //!
 //! A recording may hold several tracks (the game, the microphone, the chat…): each is a sound of
 //! its own, decoded at the same time as the others.
@@ -41,9 +41,13 @@ pub fn heard(sounds: &[Sound], chosen: &[usize]) -> Option<Arc<dyn AudioSource>>
     if playing.len() > 1 { Some(Arc::new(Together(playing))) } else { playing.pop() }
 }
 
-/// The channels a track is decoded to: a mono sound stays so.
+/// The channels a track is decoded to: a mono sound stays so, and a stereo one, for the engine to place it.
 fn channels_for(info: &AudioInfo, channels: usize) -> usize {
-    if info.channels == 1 { 1 } else { channels.max(1) }
+    match info.channels {
+        1 => 1,
+        2 if channels > 2 => 2,
+        _ => channels.max(1),
+    }
 }
 
 /// Decodes the track `info` of a file, up to `end` seconds, on `channels` channels. It starts with

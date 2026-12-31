@@ -12,7 +12,7 @@ use std::time::Duration;
 use rveg_core::i18n::n_;
 use rveg_video::color::Hdr;
 
-use crate::encode::{VideoCodec, filters, input_args, video_args};
+use crate::encode::{EncodeOptions, VideoCodec, filters, input_args, video_args};
 use crate::tools::{command, tools};
 
 /// Who encodes.
@@ -79,16 +79,15 @@ const OFTEN: Duration = Duration::from_millis(10);
 /// Encodes a few frames for nothing. `None`: given up before the end.
 fn try_out(codec: VideoCodec, hdr: bool, maker: Maker, cancel: Cancel) -> Option<bool> {
     let Some(tools) = tools() else { return Some(false) };
-    let hdr = hdr.then(Hdr::default);
+    let opts = EncodeOptions { codec, hdr: hdr.then(Hdr::default), ..Default::default() };
     let mut cmd = command(&tools.ffmpeg);
-    let coding = codec.coding(hdr);
     let child = cmd
         .env("SVT_LOG", "1")
         .args(["-v", "error", "-nostdin"])
-        .args(input_args(maker, hdr.as_ref()))
-        .args(["-f", "lavfi", "-i", &format!("color=c=gray:s=640x360:r=30,format={}", coding.ffmpeg()), "-frames:v", "6"])
-        .args(["-vf", &filters(codec, maker, hdr.as_ref())])
-        .args(video_args(codec, maker, 20.0, hdr.as_ref(), (640, 360), 30.0))
+        .args(input_args(maker, opts.hdr.as_ref()))
+        .args(["-f", "lavfi", "-i", &format!("color=c=gray:s=640x360:r=30,format={}", opts.coding().ffmpeg()), "-frames:v", "6"])
+        .args(["-vf", &filters(&opts, maker)])
+        .args(video_args(&opts, maker, 20.0, (640, 360), 30.0))
         .args(["-f", "null", "-"])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -135,7 +134,7 @@ fn ask(codec: VideoCodec, hdr: bool, device: Device, cancel: Cancel) -> Option<M
             return Some(best);
         }
         Device::Processor => &[best],
-        _ if codec.is_prores() => &[],
+        _ if !codec.on_cards() => &[],
         _ => &[best, Maker { plain: true, ..best }],
     };
     let mut found = None;

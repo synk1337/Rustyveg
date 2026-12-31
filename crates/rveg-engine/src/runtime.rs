@@ -570,6 +570,11 @@ impl Runtime {
         self.sounds(id).get(stream).map(|s| s.audio.clone())
     }
 
+    /// On how many channels it is.
+    pub fn sound_channels(&self, id: Id, stream: usize) -> usize {
+        self.sounds(id).get(stream).map_or(0, |s| s.audio.channels())
+    }
+
     /// The numbers of the sounds a media brings on the timeline.
     pub fn placed_sounds(&self, id: Id) -> Vec<usize> {
         self.entries.get(&id).map_or(Vec::new(), Entry::placed)
@@ -651,8 +656,13 @@ pub(crate) fn open_file(path: &Path, reading: Reading, sample_rate: u32, channel
             return Ok(OpenedFile { video: None, decoder: None, sounds: f.sounds, warning: f.warning });
         }
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-        // An exotic WAV (64-bit float, ADPCM…) goes through FFmpeg.
+        // An exotic WAV (64-bit float, ADPCM…) goes through FFmpeg; and one on more channels than two that is not on
+        // the six of a home cinema, which knows where each is, if it is there.
         if let Ok(clip) = decode_wav(&bytes) {
+            let known = matches!(clip.data.channels(), 1 | 2 | rveg_audio::around::AROUND) || rveg_media::tools().is_none();
+            if !known && let Ok(f) = rveg_media::open(path, sample_rate, channels, frame_rate) {
+                return Ok(OpenedFile { video: None, decoder: None, sounds: f.sounds, warning: f.warning });
+            }
             return Ok(OpenedFile { video: None, decoder: None, sounds: vec![Sound::alone(Arc::new(resample(&clip, sample_rate)))], warning: None });
         }
     }

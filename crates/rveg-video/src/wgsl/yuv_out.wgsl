@@ -37,7 +37,10 @@ fn hlg(e: vec3<f32>) -> vec3<f32> {
 /// The signal of a pixel, its place kept within the picture (`Hdr::encode` in HDR).
 fn signal(x: i32, y: i32) -> vec3<f32> {
     let w = i32(pu(0u));
-    let c = pixels[clamp(y, 0, i32(pu(1u)) - 1) * w + clamp(x, 0, w - 1)].rgb;
+    return signal_of(pixels[clamp(y, 0, i32(pu(1u)) - 1) * w + clamp(x, 0, w - 1)].rgb);
+}
+
+fn signal_of(c: vec3<f32>) -> vec3<f32> {
     let mode = pu(6u);
     if (mode == 0u) { return clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)); }
     let peak = pf(19u);
@@ -74,13 +77,30 @@ fn chroma(x: i32, y: i32) -> vec2<u32> {
     return vec2<u32>(uv * 224.0 + 128.5);
 }
 
+/// Half of a pixel with all its colors, and its transparency if it is kept: red and green, then blue and alpha.
+fn whole(i: u32) -> u32 {
+    let at = i >> 1u;
+    if (at >= pu(0u) * pu(1u)) { return 0u; }
+    var a = 1.0;
+    if (pu(7u) == 2u) { a = clamp(pixels[at].a, 0.0, 1.0); }
+    var c = vec3<f32>(0.0);
+    if (a > 0.0) { c = signal_of(pixels[at].rgb / a); }
+    let v = vec4<u32>(vec4<f32>(c, a) * 65535.0 + 0.5);
+    if ((i & 1u) == 0u) { return v.r | (v.g << 16u); }
+    return v.b | (v.a << 16u);
+}
+
 /// Parameters: 0 and 1 size of the picture, 2 and 3 once coded, 4 in 10 bits, 5 chroma halved across
-/// only, 6 signal (0 SDR, 1 PQ, 2 HLG), 8 and 9 weights of the red and the blue, 10 to 18 matrix to
+/// only, 6 signal (0 SDR, 1 PQ, 2 HLG), 7 colors (0 halved, 1 all of them, 2 and what is transparent), 8 and 9 weights of the red and the blue, 10 to 18 matrix to
 /// Rec.2020 in cd/m², 19 peak, 20 HLG gamma. One call per word: `id.x` + `id.y` × 1024.
 @compute @workgroup_size(16, 16)
 fn yuv_out(@builtin(global_invocation_id) id: vec3<u32>) {
     let word = id.y * 1024u + id.x;
     if (id.x >= 1024u || word >= arrayLength(&samples)) { return; }
+    if (pf(7u) > 0.0) {
+        samples[word] = whole(word);
+        return;
+    }
     let w = pu(2u);
     let total = w * pu(3u);
     let per = select(4u, 2u, pf(4u) > 0.0);

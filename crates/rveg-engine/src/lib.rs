@@ -47,6 +47,7 @@ pub mod operator;
 pub mod order;
 pub mod own_moves;
 pub mod pace;
+pub mod parts;
 pub mod pieces;
 pub mod plugins;
 pub mod prints;

@@ -73,6 +73,7 @@ pub struct ProjectSettings {
     pub height: u32,
     pub frame_rate: FrameRate,
     pub sample_rate: u32,
+    /// 2, or 6: on six speakers ([`rveg_audio::around`]).
     pub channels: usize,
         /// Motion blur (`None` = disabled).
     #[serde(default)]
@@ -80,6 +81,13 @@ pub struct ProjectSettings {
         /// HDR output (Rec.2020 PQ or HLG); `None`: SDR Rec.709.
     #[serde(default)]
     pub hdr: Option<Hdr>,
+}
+
+impl ProjectSettings {
+    /// Whether its sound is made for six speakers around who listens (5.1).
+    pub fn is_around(&self) -> bool {
+        self.channels == rveg_audio::around::AROUND
+    }
 }
 
 impl Default for ProjectSettings {
@@ -914,6 +922,8 @@ pub struct AudioTrack {
     pub volume_db: Param,
         /// −1 (left) .. 1 (right).
     pub pan: Param,
+    #[serde(default, skip_serializing_if = "Around::is_plain")]
+    pub around: Around,
     #[serde(default)]
     pub muted: bool,
         /// Solo: if at least one audio track is soloed, only those are heard.
@@ -936,6 +946,66 @@ pub struct AudioTrack {
     /// It goes down while someone speaks on the others ([`crate::duck`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duck: Option<Duck>,
+}
+
+/// Where the sound of a track or a bus is around who listens, in a project on six speakers: besides its pan, which is
+/// its left and right ([`rveg_audio::around`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Around {
+    /// 0 (in front) .. 1 (behind).
+    #[serde(default = "nowhere")]
+    pub depth: Param,
+    /// How much of what is in front comes from the speaker in the middle: 0 .. 1.
+    #[serde(default, skip_serializing_if = "is_nothing")]
+    pub center: f32,
+    /// The speaker of the lowest sounds plays those of this one, this loud (dB): kept while it does not.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub low: bool,
+    #[serde(default, skip_serializing_if = "is_nothing")]
+    pub low_db: f32,
+    /// Its depth drawn on the timeline (display only).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub show: bool,
+}
+
+fn nowhere() -> Param {
+    0.0.into()
+}
+
+fn is_nothing(v: &f32) -> bool {
+    *v == 0.0
+}
+
+impl Default for Around {
+    fn default() -> Around {
+        Around { depth: nowhere(), center: 0.0, low: false, low_db: 0.0, show: false }
+    }
+}
+
+impl Around {
+    /// In front, as in a project on two speakers.
+    pub fn is_plain(&self) -> bool {
+        *self == Around::default()
+    }
+
+    /// It plays as if it was not there: only shown on the timeline, perhaps.
+    pub fn does_nothing(&self) -> bool {
+        Around { show: false, low_db: if self.low { self.low_db } else { 0.0 }, ..self.clone() }.is_plain()
+    }
+
+    /// How loud its lowest sounds are given to their speaker (dB), if they are.
+    pub fn lows(&self) -> Option<f32> {
+        self.low.then_some(self.low_db)
+    }
+
+    /// The same, all of its keyframes put elsewhere.
+    pub(crate) fn moved(&self, to: impl Fn(&Param) -> Param) -> Around {
+        Around { depth: to(&self.depth), ..self.clone() }
+    }
+
+    pub fn place(&self, pan: &Param, t: Time) -> rveg_audio::around::Place {
+        rveg_audio::around::Place { pan: pan.value_at(t), depth: self.depth.value_at(t), center: self.center }
+    }
 }
 
 /// A part of the sound of a track or of a bus, that a bus gets besides where it all goes: as much of each voice
@@ -972,6 +1042,8 @@ pub struct Bus {
     pub volume_db: Param,
     /// −1 (left) .. 1 (right).
     pub pan: Param,
+    #[serde(default, skip_serializing_if = "Around::is_plain")]
+    pub around: Around,
     #[serde(default, skip_serializing_if = "is_false")]
     pub muted: bool,
     /// Solo: only the tracks that go to it are heard, with those soloed themselves.
@@ -995,13 +1067,13 @@ pub struct Bus {
 
 impl Bus {
     pub fn new(id: Id, name: &str) -> Bus {
-        Bus { id, name: name.to_owned(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, bus: None, sends: Vec::new(), duck: None }
+        Bus { id, name: name.to_owned(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), around: Around::default(), muted: false, solo: false, show_volume: false, show_pan: false, bus: None, sends: Vec::new(), duck: None }
     }
 }
 
 impl AudioTrack {
     pub fn new(id: Id, name: &str) -> AudioTrack {
-        AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, folder: None, bus: None, sends: Vec::new(), duck: None }
+        AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), around: Around::default(), muted: false, solo: false, show_volume: false, show_pan: false, folder: None, bus: None, sends: Vec::new(), duck: None }
     }
 
     /// The clips that are not off.

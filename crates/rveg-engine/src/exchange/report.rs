@@ -94,6 +94,8 @@ pub struct Left {
     pub loud: usize,
     /// Clips whose sound has more than two channels.
     pub channels: usize,
+    /// Its sounds are around who listens, which these files cannot say.
+    pub around: bool,
     /// The sound was brought to a loudness, which these files cannot say.
     pub loudness: bool,
     /// It is an edit decision list, which knows neither the frame, nor the opacity, nor the volume.
@@ -145,6 +147,7 @@ impl Left {
         say(self.pans, &|n| trn!("{n} audio track is not in the middle: check it, few programs read it.", "{n} audio tracks are not in the middle: check them, few programs read it.", n));
         say(self.loud, &|n| trn!("{n} clip is louder than +12 dB: it stays at +12.", "{n} clips are louder than +12 dB: they stay at +12.", n));
         say(usize::from(self.loudness), &|_| tr!("The loudness is not in this file: bring the sound to its level in the other program.").to_owned());
+        say(usize::from(self.around), &|_| tr!("The sound is in stereo in this file: what comes from behind, from the middle or from the low speaker is to be placed again in the other program.").to_owned());
         say(self.off, &|n| trn!("{n} clip that is off is left out.", "{n} clips that are off are left out.", n));
         say(self.muted, &|n| trn!("{n} muted track is left out.", "{n} muted tracks are left out.", n));
         say(self.markers, &|n| trn!("{n} marker stays here: this file has none.", "{n} markers stay here: this file has none.", n));

@@ -4,7 +4,7 @@
 //! rustyveg-render [PROJECT.rveg] [--out DIR] [--video]
 //! rustyveg-render EDIT.xml --save PROJECT.rveg
 //! rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl
-//! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]
+//! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|webm|prores|dnxhr|png] [--grade G] [--transparent] [--sounds buses|tracks] [--stereo] [--ac3] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]
 //! ```
 //!
 //! Without a project, renders the built-in demo and also saves it as `demo.rveg` (to open in
@@ -16,8 +16,12 @@
 //! - `video.y4m`     : with `--video`, the complete uncompressed video (VLC, mpv).
 //!
 //! With `--export`, only encodes the movie (picture and sound) through FFmpeg: H.264 by default,
-//! ProRes if the file ends in `.mov`, a GIF if it ends in `.gif`, the sound alone in `.mp3`, `.m4a`,
-//! `.wav` or `.flac`; `--fast` encodes on the graphics card, if it can. `--lines` is the size of the
+//! ProRes if the file ends in `.mov`, WebM in `.webm`, a folder of numbered pictures in `.png`, a GIF if it ends in
+//! `.gif`, the sound alone in `.mp3`, `.m4a`, `.wav` or `.flac`; `--fast` encodes on the graphics card, if it can.
+//! `--grade` is how much ProRes, DNxHR and the pictures keep (proxy, light, normal, high, full), `--transparent`
+//! leaves out the background (WebM, ProRes, pictures), and `--sounds` adds each bus or each track apart, after
+//! the mix. The sound of a 5.1 project stays so, as AC-3 with `--ac3` (H.264, HEVC, AV1), or is what two
+//! speakers play of it with `--stereo`. `--lines` is the size of the
 //! picture (1080: Full HD), `--shape` its proportions (9:16, 4:5, 1:1, 16:9; the picture whole over
 //! blurred edges), `--max-mb` what the file may weigh. `--from` / `--to` (in seconds; `--de` / `--a`
 //! also work) export only a part; `--region`, the render region saved in the project.
@@ -42,8 +46,8 @@ use rveg_ai::Engine;
 use rveg_ai::between::{Finder, looked_at};
 use rveg_core::{FrameRate, Time, VelocityMap, tr, trn};
 use rveg_engine::exchange::{Form, Program, Sending};
-use rveg_engine::export::{Progress, VideoCodec};
-use rveg_engine::order::{Lines, Order, Shape, SoundCodec, What};
+use rveg_engine::export::{Grade, Progress, VideoCodec};
+use rveg_engine::order::{Lines, Order, Parts, Shape, SoundCodec, What};
 use rveg_engine::{Project, Quality, Runtime, demo, document, exchange, loud, plugins, render_audio, render_frames};
 use rveg_plugins::Known;
 use rveg_video::between::Ways;
@@ -104,8 +108,28 @@ fn main() -> ExitCode {
                 Some("hevc" | "h265") => codec = Some(VideoCodec::Hevc),
                 Some("prores") => codec = Some(VideoCodec::ProRes),
                 Some("av1") => codec = Some(VideoCodec::Av1),
-                _ => return usage(tr!("--codec expects h264, hevc, av1 or prores")),
+                Some("webm") => codec = Some(VideoCodec::WebM),
+                Some("dnxhr") => codec = Some(VideoCodec::DnxHr),
+                Some("png") => codec = Some(VideoCodec::Pictures),
+                _ => return usage(tr!("--codec expects h264, hevc, av1, webm, prores, dnxhr or png")),
             },
+            "--grade" => match args.next().as_deref() {
+                Some("proxy") => order.grade = Grade::Proxy,
+                Some("light") => order.grade = Grade::Light,
+                Some("normal") => order.grade = Grade::Normal,
+                Some("high") => order.grade = Grade::High,
+                Some("full") => order.grade = Grade::Full,
+                _ => return usage(tr!("--grade expects proxy, light, normal, high or full")),
+            },
+            "--transparent" => order.clear = true,
+            "--sounds" => match args.next().as_deref() {
+                Some("mix") => order.parts = Parts::None,
+                Some("buses") => order.parts = Parts::Buses,
+                Some("tracks") => order.parts = Parts::Tracks,
+                _ => return usage(tr!("--sounds expects mix, buses or tracks")),
+            },
+            "--stereo" => order.around = false,
+            "--ac3" => order.ac3 = true,
             "--fast" => order.fast = true,
             "--crf" => match args.next().and_then(|v| v.parse::<u8>().ok()).filter(|v| *v <= 51) {
                 Some(v) => order.quality = v,
@@ -158,8 +182,16 @@ fn main() -> ExitCode {
             order.what = match SoundCodec::ALL.into_iter().find(|c| c.extension() == extension) {
                 Some(sound) => What::Sound(sound),
                 None if extension == "gif" => What::Gif,
-                None => What::Video(codec.unwrap_or(if extension == "mov" { VideoCodec::ProRes } else { VideoCodec::H264 })),
+                None => What::Video(codec.unwrap_or(match extension.as_str() {
+                    "mov" => VideoCodec::ProRes,
+                    "webm" => VideoCodec::WebM,
+                    "png" => VideoCodec::Pictures,
+                    _ => VideoCodec::H264,
+                })),
             };
+            if order.clear && !order.is_clear() {
+                return usage(tr!("--transparent needs webm, prores or png"));
+            }
             export_film(project_path.as_deref(), &file, order, codec.is_some(), (from, to), region)
         }
         None => run(project_path.as_deref(), &out_dir, video),
@@ -183,7 +215,7 @@ fn usage(error: &str) -> ExitCode {
     }
     eprintln!(
         "{}",
-        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render EDIT.xml --save PROJECT.rveg\n       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.fcpxml|EDIT.otio|EDIT.edl [--for PROGRAM] [--no-render]\n       rustyveg-render PROJECT.rveg --for capcut --save FOLDER\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
+        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render EDIT.xml --save PROJECT.rveg\n       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.fcpxml|EDIT.otio|EDIT.edl [--for PROGRAM] [--no-render]\n       rustyveg-render PROJECT.rveg --for capcut --save FOLDER\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|webm|prores|dnxhr|png] [--grade G] [--transparent] [--sounds buses|tracks] [--stereo] [--ac3] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
     );
     if error.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
@@ -338,6 +370,7 @@ fn export_film(project_path: Option<&Path>, file: &Path, mut order: Order, chose
     })?;
     if report.frames == 0 {
         println!("  {}", tr!("{size} MB in {seconds} s → {file}", size = format!("{:.1}", report.bytes as f64 / 1e6), seconds = format!("{:.1}", report.seconds), file = report.path.display()));
+        report.others.iter().for_each(|f| println!("  {}", tr!("wrote {file}", file = f.display())));
         if let Some(l) = &report.loud {
             say_loudness(l.after.loudness, l.gain_db, l.held_db);
         }

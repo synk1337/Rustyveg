@@ -2,6 +2,7 @@
 
 use std::path::Path;
 use std::process::Stdio;
+use std::sync::OnceLock;
 
 use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, Time};
@@ -317,8 +318,37 @@ fn look(path: &Path) -> Result<MediaInfo, String> {
     }
     if let Some(video) = &mut info.video {
         video.before = before;
+        if let Some(reader) = clear_reader(video) {
+            // The usual one leaves the transparency out.
+            if knows(&tools.ffmpeg, reader) {
+                video.before.extend(["-c:v".into(), reader.into()]);
+            } else {
+                video.pix_fmt = "yuv420p".into();
+            }
+        }
     }
     Ok(info)
+}
+
+/// The decoder of FFmpeg that reads the transparency of a WebM video, which is a second picture beside the first
+/// one.
+fn clear_reader(video: &VideoInfo) -> Option<&'static str> {
+    let reader = match video.codec.as_str() {
+        "vp9" => "libvpx-vp9",
+        "vp8" => "libvpx",
+        _ => return None,
+    };
+    video.has_alpha().then_some(reader)
+}
+
+/// Whether this FFmpeg has that decoder, asked once.
+fn knows(ffmpeg: &Path, decoder: &str) -> bool {
+    static ALL: OnceLock<String> = OnceLock::new();
+    let all = ALL.get_or_init(|| {
+        let out = command(ffmpeg).args(["-v", "quiet", "-decoders"]).stdin(Stdio::null()).output();
+        out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+    });
+    all.split_whitespace().any(|word| word == decoder)
 }
 
 /// See [`VideoInfo::lead`]. A camcorder's file, or that of a television, says nowhere where its pictures are:
@@ -459,7 +489,12 @@ pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
                 primaries: s["color_primaries"].as_str().unwrap_or("").to_owned(),
                 matrix: s["color_space"].as_str().unwrap_or("").to_owned(),
                 full_range: s["color_range"] == "pc",
-                pix_fmt: s["pix_fmt"].as_str().unwrap_or("").to_owned(),
+                pix_fmt: match s["pix_fmt"].as_str().unwrap_or("") {
+                    // Its transparency goes beside it, which the format does not tell.
+                    "yuv420p" if ["alpha_mode", "ALPHA_MODE"].iter().any(|k| s["tags"][k] == "1") => "yuva420p",
+                    own => own,
+                }
+                .to_owned(),
                 bits: num(&s["bits_per_raw_sample"]).unwrap_or(0.0) as u32,
                 stored,
                 woven,

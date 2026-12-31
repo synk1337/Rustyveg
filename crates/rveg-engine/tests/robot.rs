@@ -130,6 +130,8 @@ struct Robot<'a> {
     level: Dice,
     /// Those of what is sent from a track or a bus to another.
     sent: Dice,
+    /// Those of where a sound is around who listens.
+    place: Dice,
     watched: Option<Watched>,
     /// The project some steps ago.
     former: Project,
@@ -143,7 +145,7 @@ impl Robot<'_> {
         let mut dice = Dice(seed);
         let project = if dice.once_in(3) { demo::build() } else { Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() }) };
         let rt = Runtime::for_project(&project);
-        let mut robot = Robot { dice, former: project.clone(), doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, settings: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), sent: Dice(seed.rotate_left(48) ^ 0x5e4d), watched: None };
+        let mut robot = Robot { dice, former: project.clone(), doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, settings: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), sent: Dice(seed.rotate_left(48) ^ 0x5e4d), place: Dice(seed.rotate_left(24) ^ 0xa20d), watched: None };
         let _ = std::fs::create_dir_all(&robot.folder);
         for _ in 0..4 {
             robot.new_media();
@@ -578,6 +580,7 @@ impl Robot<'_> {
                 self.tracks();
                 self.buses();
                 self.sends();
+                self.around();
                 self.voices();
                 self.loudness();
             }
@@ -948,6 +951,33 @@ impl Robot<'_> {
                             (s.before, s.off) = (flag, flag && b == 0);
                         }
                     }
+                }
+            });
+        }
+    }
+
+    /// Tracks and buses placed around who listens, in projects on two speakers and on six.
+    fn around(&mut self) {
+        for _ in 0..self.place.below(4) {
+            let (how, a) = (self.place.below(6), self.place.below(12));
+            let (amount, level, on, moves) = (self.place.between(0.0, 1.0) as f32, self.place.between(-60.0, 24.0) as f32, self.place.once_in(2), self.place.once_in(3));
+            self.journal.note(format!("around how={how} a={a} amount={amount} level={level} on={on} moves={moves}"));
+            self.doc.edit("Around", |p| {
+                if how == 0 {
+                    p.settings.channels = if on { 6 } else { 2 };
+                    return;
+                }
+                let all: Vec<Id> = p.buses.iter().map(|b| b.id).chain(p.audio_tracks.iter().map(|t| t.id)).collect();
+                let Some(id) = all.get(a % all.len().max(1)).copied() else { return };
+                let around = match p.audio_tracks.iter_mut().find(|t| t.id == id) {
+                    Some(t) => &mut t.around,
+                    None => &mut p.bus_mut(id).unwrap().around,
+                };
+                match how {
+                    1 | 2 => around.depth = if moves { Envelope::ramp(Time::from_seconds(1.0), 0.0, Time::from_seconds(4.0), amount, Curve::Smooth) } else { amount.into() },
+                    3 => around.center = amount,
+                    4 => (around.low, around.low_db) = (on, level),
+                    _ => around.show = on,
                 }
             });
         }
@@ -1817,6 +1847,12 @@ fn faults(p: &Project) -> Vec<String> {
             all.push(format!("bus {:?} is there twice", b.id));
         }
         all.extend(curve(&b.volume_db, |v| v.is_finite()).into_iter().chain(curve(&b.pan, |v| (-1.0..=1.0).contains(v))).map(|m| format!("bus {:?}: {m}", b.id)));
+    }
+    for (id, around) in p.audio_tracks.iter().map(|t| (t.id, &t.around)).chain(p.buses.iter().map(|b| (b.id, &b.around))) {
+        all.extend(curve(&around.depth, |v| (0.0..=1.0).contains(v)).map(|m| format!("{id:?} around: {m}")));
+        if !(0.0..=1.0).contains(&around.center) || !around.low_db.is_finite() {
+            all.push(format!("{id:?} around: {around:?}"));
+        }
     }
     if let Some(l) = &p.loudness
         && (!(-36.0..=-6.0).contains(&l.target) || !(-9.0..=0.0).contains(&l.ceiling) || l.found.is_some_and(|f| !f.gain_db.is_finite() || f.gain_db > 30.0))

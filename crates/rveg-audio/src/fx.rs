@@ -531,14 +531,14 @@ impl AudioFx for Reverb {
     fn info(&self) -> &'static PluginInfo {
         &Self::INFO
     }
-    fn instantiate(&self, sample_rate: u32, _: usize) -> Box<dyn AudioProcessor> {
+    fn instantiate(&self, sample_rate: u32, channels: usize) -> Box<dyn AudioProcessor> {
         let k = sample_rate as f32 / 44_100.0;
         let scaled = |n: usize| ((n as f32 * k) as usize).max(1);
         let make = |spread: usize| Lane {
             combs: COMBS.iter().map(|n| Comb::new(scaled(n + spread))).collect(),
             allpasses: ALLPASSES.iter().map(|n| Allpass::new(scaled(n + spread))).collect(),
         };
-        Box::new(ReverbProc { lanes: [make(0), make(SPREAD)] })
+        crate::around::by_sides(channels, |_| Box::new(ReverbProc { lanes: [make(0), make(SPREAD)] }))
     }
 }
 

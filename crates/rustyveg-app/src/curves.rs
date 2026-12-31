@@ -31,6 +31,8 @@ pub enum What {
     Opacity,
     Volume,
     Pan,
+    /// How far behind who listens, on six speakers.
+    Depth,
     /// How much of a track or of a bus this bus gets.
     Send(Id),
     /// The setting `name` of the effect number `fx`.
@@ -73,6 +75,8 @@ pub enum Scale {
     Opacity,
     /// From −1, the left, to 1.
     Pan,
+    /// From 0, in front, to 1, behind.
+    Depth,
     /// `plugin`: it is a plug-in of others that says how it is written.
     Setting { min: f32, max: f32, step: f32, usual: f32, unit: &'static str, plugin: Option<(&'static str, &'static str)> },
     Way,
@@ -131,6 +135,7 @@ impl Scale {
     pub fn bounds(&self) -> (f64, f64) {
         match self {
             Scale::Speed | Scale::Opacity | Scale::Way => (0.0, 1.0),
+            Scale::Depth => (-1.0, 0.0),
             Scale::Volume(top) => (SILENCE_DB.into(), (*top).into()),
             Scale::Pan => (-1.0, 1.0),
             Scale::Setting { min, max, .. } => ((*min).into(), (*max).into()),
@@ -145,7 +150,7 @@ impl Scale {
     fn height(&self, value: f64) -> f64 {
         match self {
             Scale::Speed => speed_height(value),
-            Scale::Pan => -value,
+            Scale::Pan | Scale::Depth => -value,
             _ => value,
         }
     }
@@ -153,7 +158,7 @@ impl Scale {
     fn value(&self, height: f64) -> f64 {
         match self {
             Scale::Speed => speed_at_height(height),
-            Scale::Pan => -height,
+            Scale::Pan | Scale::Depth => -height,
             _ => height,
         }
     }
@@ -161,14 +166,14 @@ impl Scale {
     /// The height of what is written `n`: percents for the parts of 1.
     pub fn height_of(&self, n: f64) -> f64 {
         match self {
-            Scale::Speed | Scale::Opacity | Scale::Pan => self.height(n / 100.0),
+            Scale::Speed | Scale::Opacity | Scale::Pan | Scale::Depth => self.height(n / 100.0),
             _ => n,
         }
     }
 
     pub fn shown(&self, height: f64) -> f64 {
         match self {
-            Scale::Speed | Scale::Opacity | Scale::Pan | Scale::Way => self.value(height) * 100.0,
+            Scale::Speed | Scale::Opacity | Scale::Pan | Scale::Depth | Scale::Way => self.value(height) * 100.0,
             _ => height,
         }
     }
@@ -176,7 +181,7 @@ impl Scale {
     /// What follows the number.
     pub fn unit(&self) -> String {
         match self {
-            Scale::Speed | Scale::Opacity | Scale::Pan | Scale::Way => trc("unit suffix", "%").to_owned(),
+            Scale::Speed | Scale::Opacity | Scale::Pan | Scale::Depth | Scale::Way => trc("unit suffix", "%").to_owned(),
             Scale::Volume(_) => " dB".to_owned(),
             Scale::Setting { plugin: Some(_), .. } => String::new(),
             Scale::Setting { unit: "", .. } => String::new(),
@@ -187,7 +192,7 @@ impl Scale {
     pub fn decimals(&self) -> usize {
         match self {
             Scale::Speed | Scale::Volume(_) => 1,
-            Scale::Opacity | Scale::Pan | Scale::Way => 0,
+            Scale::Opacity | Scale::Pan | Scale::Depth | Scale::Way => 0,
             Scale::Setting { step, .. } if *step > 0.0 && step.fract() == 0.0 => 0,
             // As the sliders of the effects.
             Scale::Setting { min, max, .. } => (3 - (max - min).max(1e-3).log10().floor() as i32).clamp(1, 4) as usize,
@@ -202,6 +207,7 @@ impl Scale {
             Scale::Pan if height.abs() < 0.005 => tr!("center").to_owned(),
             Scale::Pan if height > 0.0 => tr!("{value}% left", value = format!("{:.0}", height * 100.0)),
             Scale::Pan => tr!("{value}% right", value = format!("{:.0}", -height * 100.0)),
+            Scale::Depth => crate::around_ui::depth_text(-height as f32),
             Scale::Opacity | Scale::Way => tr!("{value}%", value = format!("{:.0}", height * 100.0 + 0.0)),
             Scale::Setting { plugin: Some((id, setting)), .. } => rveg_plugins::text(id, setting, height as f32).unwrap_or_else(|| i18n::decimal(height, 2)),
             Scale::Setting { .. } => format!("{}{}", i18n::decimal(height + 0.0, self.decimals()), self.unit()),
@@ -227,7 +233,7 @@ impl Scale {
         match self {
             Scale::Speed => Some(speed_height(1.0)),
             Scale::Opacity => Some(1.0),
-            Scale::Volume(_) | Scale::Pan => Some(0.0),
+            Scale::Volume(_) | Scale::Pan | Scale::Depth => Some(0.0),
             Scale::Setting { usual, .. } => Some((*usual).into()),
             Scale::Way => None,
         }
@@ -245,7 +251,7 @@ impl Scale {
     pub fn round(&self, height: f64) -> f64 {
         let to = |v: f64, step: f64| (v / step).round() * step;
         let rounded = match self {
-            Scale::Speed | Scale::Opacity | Scale::Pan => self.height(to(self.value(height), 0.01)),
+            Scale::Speed | Scale::Opacity | Scale::Pan | Scale::Depth => self.height(to(self.value(height), 0.01)),
             Scale::Volume(_) => to(height, 0.1),
             Scale::Setting { step, min, .. } if *step > 0.0 => f64::from(*min) + to(height - f64::from(*min), (*step).into()),
             Scale::Setting { .. } => to(height, 0.1f64.powi(self.decimals() as i32)),
@@ -305,6 +311,7 @@ impl What {
             What::Opacity => n_("Opacity"),
             What::Volume => n_("Volume envelope"),
             What::Pan => n_("Pan envelope"),
+            What::Depth => n_("Front / back envelope"),
             What::Send(_) => n_("Level of a send"),
             What::Setting { .. } | What::Mask { .. } | What::Window { .. } => n_("Keyframes"),
             What::Color { .. } => n_("Color setting"),
@@ -637,7 +644,7 @@ impl Line {
         let (a, b) = (*self.keys.get(i)?, *self.keys.get(i + 1)?);
         let unit = match self.scale {
             Scale::Way => b.at - a.at,
-            Scale::Pan => -1.0,
+            Scale::Pan | Scale::Depth => -1.0,
             _ => 1.0,
         };
         Some(Part { a, b, unit, way: self.scale == Scale::Way, within: self.scale == Scale::Speed })
@@ -819,6 +826,7 @@ pub fn read(p: &Project, rt: &Runtime, which: &Which) -> Option<Value> {
         (What::Volume, FxTarget::Master) => Value::Number(p.master_volume_db.clone()),
         (What::Pan, FxTarget::AudioTrack(id)) => Value::Number(p.audio_tracks.iter().find(|t| t.id == id)?.pan.clone()),
         (What::Pan, FxTarget::Bus(id)) => Value::Number(p.bus(id)?.pan.clone()),
+        (What::Depth, FxTarget::AudioTrack(id) | FxTarget::Bus(id)) => Value::Number(crate::around_ui::of(p, id)?.1.depth.clone()),
         (What::Send(to), FxTarget::AudioTrack(id) | FxTarget::Bus(id)) => Value::Number(crate::buses_ui::sent(p, id, *to)?.level_db.clone()),
         (What::Setting { fx, name }, of) => {
             let fx = chain(of)?.get(*fx)?;
@@ -872,6 +880,11 @@ pub fn write(p: &mut Project, which: &Which, value: Value) {
             }
         }
         (What::Volume, FxTarget::Master, Value::Number(v)) => p.master_volume_db = v,
+        (What::Depth, FxTarget::AudioTrack(id) | FxTarget::Bus(id), Value::Number(v)) => {
+            if let Some((_, around)) = crate::around_ui::of_mut(p, id) {
+                around.depth = v;
+            }
+        }
         (What::Send(to), FxTarget::AudioTrack(id) | FxTarget::Bus(id), Value::Number(v)) => {
             if let Some(s) = crate::buses_ui::sent_mut(p, id, *to) {
                 s.level_db = v;
@@ -925,7 +938,10 @@ pub fn lines(p: &Project, rt: &Runtime, all: &[FxTarget], also: Option<&Which>) 
                 speed.into_iter().chain([(What::Volume, Scale::Volume(LOUDEST_DB), tr!("Volume"))]).collect()
             }
             FxTarget::VideoTrack(_) => vec![(What::Opacity, Scale::Opacity, tr!("Opacity"))],
-            FxTarget::AudioTrack(_) | FxTarget::Bus(_) => vec![(What::Volume, Scale::Volume(TOP_DB), tr!("Volume")), (What::Pan, Scale::Pan, tr!("Pan"))],
+            FxTarget::AudioTrack(_) | FxTarget::Bus(_) => {
+                let depth = p.settings.is_around().then(|| (What::Depth, Scale::Depth, tr!("Front / back")));
+                [(What::Volume, Scale::Volume(TOP_DB), tr!("Volume")), (What::Pan, Scale::Pan, tr!("Pan"))].into_iter().chain(depth).collect()
+            }
             FxTarget::Master => vec![(What::Volume, Scale::Volume(TOP_DB), tr!("Volume"))],
             FxTarget::VideoOutput => Vec::new(),
         };
@@ -988,6 +1004,7 @@ mod tests {
             line(Scale::Opacity, numbers(0.2, 1.0)),
             line(Scale::Volume(24.0), numbers(-40.0, 3.0)),
             line(Scale::Pan, numbers(-0.5, 0.7)),
+            line(Scale::Depth, numbers(0.2, 0.9)),
             line(Scale::Speed, Value::Speed(Some(speed))),
             line(Scale::Way, Value::Frame(Box::new(PanCrop::new(frame)))),
         ]
@@ -1194,7 +1211,7 @@ mod tests {
         assert_eq!(Scale::Speed.round(speed_height(1.2345)), speed_height(1.23));
         assert_eq!(PERCENT.round(130.0), 100.0);
         // Typed and shown.
-        for (scale, n) in [(Scale::Speed, 250.0), (Scale::Pan, -30.0), (Scale::Opacity, 40.0), (Scale::Volume(24.0), -7.5)] {
+        for (scale, n) in [(Scale::Speed, 250.0), (Scale::Pan, -30.0), (Scale::Depth, 60.0), (Scale::Opacity, 40.0), (Scale::Volume(24.0), -7.5)] {
             assert!((scale.shown(scale.height_of(n)) - n).abs() < 1e-9, "{scale:?}");
         }
     }

@@ -15,7 +15,7 @@ use rveg_core::{Envelope, Time, tr};
 use crate::duck::{self, Duck};
 use crate::{buses, cameras};
 use crate::edit::{self, Kind};
-use crate::model::{AudioEvent, AudioTrack, BlendMode, Bus, Id, MediaItem, MediaSource, Project, Sent, Shared, Takes, Timeline, VideoEvent, VideoTrack};
+use crate::model::{Around, AudioEvent, AudioTrack, BlendMode, Bus, Id, MediaItem, MediaSource, Project, Sent, Shared, Takes, Timeline, VideoEvent, VideoTrack};
 use crate::runtime::Runtime;
 use crate::takes;
 
@@ -522,7 +522,7 @@ fn plain_video(p: &Project, t: &VideoTrack) -> bool {
 
 /// `alone`: what goes down by itself on it is no matter.
 fn plain_audio(t: &AudioTrack, alone: bool) -> bool {
-    t.fx.is_empty() && is(&t.volume_db, 0.0) && is(&t.pan, 0.0) && !t.muted && !t.solo && (alone || !t.duck.as_ref().is_some_and(|d| d.on))
+    t.fx.is_empty() && is(&t.volume_db, 0.0) && is(&t.pan, 0.0) && t.around.does_nothing() && !t.muted && !t.solo && (alone || !t.duck.as_ref().is_some_and(|d| d.on))
 }
 
 /// Where the sounds of the tracks `on` go together. The bus that the clip which takes their place goes to; what is
@@ -531,7 +531,7 @@ fn together(p: &Project, on: &[usize]) -> (Option<Id>, Vec<Sent>, Vec<Id>) {
     let tracks = || on.iter().map(|i| &p.audio_tracks[*i]);
     let Some(first) = tracks().next() else { return Default::default() };
     // The same ways for all: they stay outside. What is taken before the volume of a track must not find it changed.
-    let bare = |t: &AudioTrack| is(&t.volume_db, 0.0) && is(&t.pan, 0.0) && !t.duck.as_ref().is_some_and(|d| d.on);
+    let bare = |t: &AudioTrack| is(&t.volume_db, 0.0) && is(&t.pan, 0.0) && t.around.does_nothing() && !t.duck.as_ref().is_some_and(|d| d.on);
     if tracks().all(|t| t.bus == first.bus && t.sends == first.sends && (bare(t) || t.sends.iter().all(|s| !s.before))) {
         return (first.bus, first.sends.clone(), Vec::new());
     }
@@ -648,7 +648,7 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
     for mut b in p.buses.iter().filter(|b| copies.contains_key(&b.id)).cloned().collect::<Vec<_>>() {
         by_points(p, b.id, (&mut b.volume_db, &mut b.duck));
         let (bus, sends) = ways(b.bus, &b.sends);
-        inside.push(Bus { id: copies[&b.id], fx: edit::params_from(&b.fx, start), volume_db: from_there(&b.volume_db), pan: from_there(&b.pan), solo: false, bus, sends, ..b });
+        inside.push(Bus { id: copies[&b.id], fx: edit::params_from(&b.fx, start), volume_db: from_there(&b.volume_db), pan: from_there(&b.pan), around: b.around.moved(from_there), solo: false, bus, sends, ..b });
     }
     for i in &on_audio {
         let id = p.new_id();
@@ -659,7 +659,7 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
         there.insert(old.id, id);
         let (moved, stay): (Vec<AudioEvent>, Vec<AudioEvent>) = std::mem::take(&mut old.events).into_iter().partition(|e| ids.contains(&e.id));
         old.events = stay;
-        let mut new = AudioTrack { id, events: moved, fx: edit::params_from(&old.fx, start), volume_db: from_there(&volume), pan: from_there(&old.pan), solo: false, folder: None, bus, sends, duck, ..old.clone() };
+        let mut new = AudioTrack { id, events: moved, fx: edit::params_from(&old.fx, start), volume_db: from_there(&volume), pan: from_there(&old.pan), around: old.around.moved(from_there), solo: false, folder: None, bus, sends, duck, ..old.clone() };
         new.events.iter_mut().for_each(|e| e.start -= start);
         audio.push(new);
     }
@@ -801,7 +801,7 @@ fn outside(p: &mut Project, lines: &[Bus], ends: &(Option<Id>, Vec<Sent>), broug
         let (bus, sends) = outside(p, lines, ends, brought, (own.bus, &own.sends));
         let own = Bus { bus, sends, ..own.clone() };
         // One just like it is there already: the one it was copied from, most often.
-        let same = p.buses.iter().find(|b| Bus { id: own.id, show_volume: own.show_volume, show_pan: own.show_pan, ..(*b).clone() } == own).map(|b| b.id);
+        let same = p.buses.iter().find(|b| Bus { id: own.id, show_volume: own.show_volume, show_pan: own.show_pan, around: Around { show: own.around.show, ..b.around.clone() }, ..(*b).clone() } == own).map(|b| b.id);
         let there = same.unwrap_or(own.id);
         if same.is_none() {
             p.buses.push(own);
@@ -893,7 +893,7 @@ pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
         }
         for b in &mut lines {
             edit::shift_params(&mut b.fx, shift);
-            (b.volume_db, b.pan) = (b.volume_db.shifted(shift), b.pan.shifted(shift));
+            (b.volume_db, b.pan, b.around) = (b.volume_db.shifted(shift), b.pan.shifted(shift), b.around.moved(|e| e.shifted(shift)));
             b.sends.iter_mut().for_each(|s| s.level_db = s.level_db.shifted(shift));
         }
         let mut brought = HashMap::new();
@@ -917,7 +917,7 @@ pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
             } else if !events.is_empty() {
                 t.events = events;
                 edit::shift_params(&mut t.fx, shift);
-                (t.volume_db, t.pan) = (t.volume_db.shifted(shift), t.pan.shifted(shift));
+                (t.volume_db, t.pan, t.around) = (t.volume_db.shifted(shift), t.pan.shifted(shift), t.around.moved(|e| e.shifted(shift)));
                 t.duck = t.duck.or_else(|| duck.clone());
                 p.audio_tracks.insert(below, t);
                 below += 1;

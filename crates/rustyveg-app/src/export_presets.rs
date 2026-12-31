@@ -4,8 +4,8 @@
 
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, tr};
-use rveg_engine::export::VideoCodec;
-use rveg_engine::order::{Framing, Lines, Order, Shape, SoundCodec, What};
+use rveg_engine::export::{Grade, VideoCodec};
+use rveg_engine::order::{Framing, Lines, Order, Parts, Shape, SoundCodec, What};
 use serde_json::{Value, json};
 
 use crate::{icons, user_file};
@@ -26,12 +26,14 @@ pub enum Place {
     /// TikTok, Shorts, Reels: upright.
     Upright,
     Discord,
+    /// Without its background.
+    Overlay,
     Gif,
     Sound,
 }
 
 impl Place {
-    pub const ALL: [Place; 6] = [Place::File, Place::YouTube, Place::Upright, Place::Discord, Place::Gif, Place::Sound];
+    pub const ALL: [Place; 7] = [Place::File, Place::YouTube, Place::Upright, Place::Discord, Place::Overlay, Place::Gif, Place::Sound];
 
     fn key(self) -> &'static str {
         match self {
@@ -39,6 +41,7 @@ impl Place {
             Place::YouTube => "youtube",
             Place::Upright => "upright",
             Place::Discord => "discord",
+            Place::Overlay => "overlay",
             Place::Gif => "gif",
             Place::Sound => "sound",
         }
@@ -54,6 +57,7 @@ impl Place {
             Place::YouTube => icons::SCREEN,
             Place::Upright => icons::PHONE,
             Place::Discord => icons::CHAT,
+            Place::Overlay => icons::LAYERS,
             Place::Gif => icons::IMAGE,
             Place::Sound => icons::MUSIC,
         }
@@ -65,6 +69,7 @@ impl Place {
             Place::YouTube => "YouTube",
             Place::Upright => "TikTok, Shorts, Reels",
             Place::Discord => "Discord",
+            Place::Overlay => tr(n_("Transparent overlay")),
             Place::Gif => tr(n_("Animated GIF")),
             Place::Sound => tr(n_("Sound only")),
         }
@@ -77,6 +82,7 @@ impl Place {
             Place::YouTube => n_("At least 1440p: YouTube keeps much more detail from it, even in a movie edited in 1080p."),
             Place::Upright => n_("Upright, for the three of them. Shorts stop at 3 minutes."),
             Place::Discord => n_("The best picture that fits in the size allowed: 20 MB without a subscription."),
+            Place::Overlay => n_("A title or an animation without its background, to lay over a stream, a web page or another video."),
             Place::Gif => n_("Plays by itself, in a loop, without sound. For a few seconds."),
             Place::Sound => n_("The mix of the project, without its picture."),
         })
@@ -85,7 +91,7 @@ impl Place {
     /// Added to the name of the project, so that one export does not replace another.
     pub fn suffix(self) -> &'static str {
         match self {
-            Place::File | Place::Gif | Place::Sound => "",
+            Place::File | Place::Overlay | Place::Gif | Place::Sound => "",
             Place::YouTube => " - YouTube",
             Place::Upright => " - TikTok",
             Place::Discord => " - Discord",
@@ -99,9 +105,11 @@ impl Place {
             Place::File => video,
             // Encoded again there: a little less than for a file to keep, and half as long to send.
             Place::YouTube => Order { quality: 20, lines: Lines::AtLeast(1440), audio_kbps: 384, ..video },
-            Place::Upright => Order { shape: Shape::Tall, framing: Framing::Blur, lines: Lines::Exactly(1080), hdr: false, ..video },
+            Place::Upright => Order { shape: Shape::Tall, framing: Framing::Blur, lines: Lines::Exactly(1080), hdr: false, around: false, ..video },
             // The card first makes a movie of high quality; the processor makes it fit.
             Place::Discord => Order { lines: Lines::AtMost(1080), limit: Some(20 * MB), fast: false, hdr: false, ..video },
+            // What streams and web pages read; a few seconds of it, that the processor makes in no time.
+            Place::Overlay => Order { what: What::Video(VideoCodec::WebM), clear: true, hdr: false, ..video },
             Place::Gif => Order { what: What::Gif, lines: Lines::AtMost(360), rate: Some(FrameRate::FPS_25), hdr: false, ..video },
             Place::Sound => Order { what: What::Sound(SoundCodec::Mp3), ..video },
         }
@@ -123,11 +131,14 @@ pub const LIMITS: [(&str, u64); 5] = [(n_("the former limit"), 10), (n_("free ac
 // ---------------------------------------------------------------------------------------------
 // In a file
 
-const CODECS: [(&str, What); 9] = [
+const CODECS: [(&str, What); 12] = [
     ("h264", What::Video(VideoCodec::H264)),
     ("hevc", What::Video(VideoCodec::Hevc)),
     ("av1", What::Video(VideoCodec::Av1)),
     ("prores", What::Video(VideoCodec::ProRes)),
+    ("dnxhr", What::Video(VideoCodec::DnxHr)),
+    ("webm", What::Video(VideoCodec::WebM)),
+    ("pictures", What::Video(VideoCodec::Pictures)),
     ("gif", What::Gif),
     ("mp3", What::Sound(SoundCodec::Mp3)),
     ("aac", What::Sound(SoundCodec::Aac)),
@@ -135,6 +146,8 @@ const CODECS: [(&str, What); 9] = [
     ("flac", What::Sound(SoundCodec::Flac)),
 ];
 const SHAPES: [(&str, Shape); 5] = [("project", Shape::Project), ("16:9", Shape::Wide), ("9:16", Shape::Tall), ("4:5", Shape::Portrait), ("1:1", Shape::Square)];
+const GRADES: [(&str, Grade); 5] = [("proxy", Grade::Proxy), ("light", Grade::Light), ("normal", Grade::Normal), ("high", Grade::High), ("full", Grade::Full)];
+const PARTS: [(&str, Parts); 3] = [("mix", Parts::None), ("buses", Parts::Buses), ("tracks", Parts::Tracks)];
 const FRAMINGS: [(&str, Framing); 3] = [("fill", Framing::Fill), ("blur", Framing::Blur), ("black", Framing::Black)];
 
 fn key_of<T: PartialEq>(all: &[(&'static str, T)], value: T) -> &'static str {
@@ -171,8 +184,13 @@ fn to_json(o: &Order) -> Value {
     json!({
         "what": key_of(&CODECS, o.what),
         "quality": o.quality,
+        "grade": key_of(&GRADES, o.grade),
+        "transparent": o.clear,
         "fast": o.fast,
         "audio": o.audio_kbps,
+        "surround": o.around,
+        "ac3": o.ac3,
+        "sounds": key_of(&PARTS, o.parts),
         "shape": key_of(&SHAPES, o.shape),
         "framing": key_of(&FRAMINGS, o.framing),
         "at": o.at,
@@ -190,8 +208,13 @@ fn from_json(v: &Value, first: Order) -> Order {
     Order {
         what: of_key(&CODECS, &v["what"]).unwrap_or(first.what),
         quality: whole(&v["quality"]).map(|q| q as u8).filter(|q| QUALITY.contains(q)).unwrap_or(first.quality),
+        grade: of_key(&GRADES, &v["grade"]).unwrap_or(first.grade),
+        clear: v["transparent"].as_bool().unwrap_or(first.clear),
         fast: v["fast"].as_bool().unwrap_or(first.fast),
         audio_kbps: whole(&v["audio"]).filter(|k| (32..=512).contains(k)).unwrap_or(first.audio_kbps),
+        around: v["surround"].as_bool().unwrap_or(first.around),
+        ac3: v["ac3"].as_bool().unwrap_or(first.ac3),
+        parts: of_key(&PARTS, &v["sounds"]).unwrap_or(first.parts),
         shape: of_key(&SHAPES, &v["shape"]).unwrap_or(first.shape),
         framing: of_key(&FRAMINGS, &v["framing"]).unwrap_or(first.framing),
         at: v["at"].as_f64().map_or(first.at, |a| a.clamp(0.0, 1.0) as f32),
@@ -266,8 +289,8 @@ impl Presets {
         user_file::save(FILE, &self.text());
     }
 
-    /// Settings in one line: a place, then a format, 0 or 1 for the card, a quality, or a limit in
-    /// bytes ("h264,1,18", "discord,3000000").
+    /// Settings in one line: a place, then a format, 0 or 1 for the card, a quality or a grade, what goes with the
+    /// mix, "clear", "stereo" or "ac3", or a limit in bytes ("h264,1,18", "discord,3000000", "prores,clear,tracks").
     pub fn apply(&mut self, text: &str) {
         let mut parts = text.trim().split(',').peekable();
         if let Some(place) = parts.peek().and_then(|k| Place::of_key(k)) {
@@ -278,6 +301,11 @@ impl Presets {
         for (i, part) in parts.enumerate() {
             match (of_key(&CODECS, &json!(part)), part.parse::<u64>()) {
                 (Some(what), _) if self.place.takes(&Order { what, ..*o }) => o.what = what,
+                _ if part == "clear" => o.clear = true,
+                _ if part == "stereo" => o.around = false,
+                _ if part == "ac3" => (o.around, o.ac3) = (true, true),
+                _ if of_key(&GRADES, &json!(part)).is_some() => o.grade = of_key(&GRADES, &json!(part)).unwrap_or_default(),
+                _ if of_key(&PARTS, &json!(part)).is_some() => o.parts = of_key(&PARTS, &json!(part)).unwrap_or_default(),
                 (_, Ok(n)) if n >= MB / 10 => o.limit = Some(n),
                 (_, Ok(n)) if n < 2 && i < 2 => o.fast = n == 1,
                 (_, Ok(n)) if n <= 51 && QUALITY.contains(&(n as u8)) => o.quality = n as u8,
@@ -353,6 +381,9 @@ mod tests {
         p.order.at = 0.75;
         p.changed();
         assert_eq!((p.named.as_deref(), p.first().at), (Some("Clips"), 0.25), "a preset changes when it is saved");
+        p.choose(Place::Overlay);
+        p.order = Order { what: What::Video(VideoCodec::ProRes), grade: Grade::Light, clear: false, parts: Parts::Buses, ..p.order };
+        p.changed();
         p.choose(Place::Sound);
         p.choose_own("Clips");
         assert_eq!(p.order.at, 0.25);
@@ -362,6 +393,8 @@ mod tests {
         assert_eq!(q, p);
         q.choose(Place::Discord);
         assert_eq!(q.order.limit, Some(50 * MB));
+        q.choose(Place::Overlay);
+        assert_eq!((q.order.grade, q.order.clear, q.order.parts), (Grade::Light, false, Parts::Buses));
         q.choose_own("Clips");
         q.remove("Clips");
         assert!(q.own.is_empty() && q.named.is_none() && q.place == Place::Upright);
@@ -394,6 +427,8 @@ mod tests {
         assert_eq!(p.order.what, What::Sound(SoundCodec::Wav));
         p.apply("file,hevc,0,20");
         assert_eq!((p.order.what, p.order.fast, p.order.quality), (What::Video(VideoCodec::Hevc), false, 20));
+        p.apply("file,dnxhr,light,tracks,clear");
+        assert_eq!((p.order.what, p.order.grade, p.order.parts, p.order.clear), (What::Video(VideoCodec::DnxHr), Grade::Light, Parts::Tracks, true));
         p.apply("gif,h264");
         assert_eq!(p.order.what, What::Gif, "not in a GIF");
     }

@@ -694,6 +694,12 @@ icons! {
         p.line(&lid(-1.0));
         p.disc(12.0, 12.0, 2.9);
     }
+    /// Sheets laid over one another.
+    LAYERS = p => {
+        p.line(&[(12.0, 3.6), (20.6, 8.4), (12.0, 13.2), (3.4, 8.4), (12.0, 3.6)]);
+        p.line(&[(3.4, 12.4), (12.0, 17.2), (20.6, 12.4)]);
+        p.line(&[(3.4, 16.2), (12.0, 21.0), (20.6, 16.2)]);
+    }
 }
 
 /// Units of the font for one unit of the grid.

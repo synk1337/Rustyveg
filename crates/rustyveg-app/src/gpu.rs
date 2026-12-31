@@ -394,7 +394,8 @@ impl Gpu {
         self.failed.lock().expect("GPU state").clone()
     }
 
-    /// Renders a graph to a float frame (what keeps its transparency, tests).
+    /// Renders a graph to a float frame.
+    #[cfg(test)]
     pub fn render(&self, node: Node) -> Result<Frame, String> {
         let (w, h, data) = self.frame(node, |x, img| {
             let (w, h) = (img.w, img.h);
@@ -426,10 +427,6 @@ impl Gpu {
     /// Renders a graph to the samples an encoder takes: converted here, a frame weighs a tenth of its
     /// floating-point pixels to read back.
     pub fn render_coded(&self, node: Node, coding: &Coding) -> Result<Vec<u8>, String> {
-        // Rare enough to be taken as it is.
-        if coding.alpha {
-            return self.render(node).map(|frame| coding.code(&frame));
-        }
         self.frame(node, |x, img| {
             let bytes = coding.bytes(img.w, img.h);
             let words = (bytes as u64).next_multiple_of(4);
@@ -2079,7 +2076,7 @@ mod tests {
     #[test]
     fn samples_match_the_cpu_both_ways() {
         use rveg_video::color::HdrTransfer;
-        use rveg_video::yuv::{Layout, Matrix};
+        use rveg_video::yuv::{Colors, Layout, Matrix};
         let Some(g) = gpu() else { return };
         // Samples without any order: every weight and every edge counts.
         let mut seed = 7u32;
@@ -2099,20 +2096,24 @@ mod tests {
         }
         // A picture with highlights for the HDR outputs, colored edges everywhere.
         let codings = [
-            Coding { deep: false, tall: false, hdr: None, alpha: false },
-            Coding { deep: true, tall: false, hdr: None, alpha: false },
-            Coding { deep: true, tall: true, hdr: None, alpha: false },
-            Coding { deep: true, tall: false, hdr: Some(Hdr::default()), alpha: false },
-            Coding { deep: true, tall: true, hdr: Some(Hdr { transfer: HdrTransfer::Hlg, peak: 1000.0 }), alpha: false },
+            Coding { deep: false, tall: false, hdr: None, colors: Colors::Halved },
+            Coding { deep: true, tall: false, hdr: None, colors: Colors::Halved },
+            Coding { deep: true, tall: true, hdr: None, colors: Colors::Halved },
+            Coding { deep: true, tall: false, hdr: Some(Hdr::default()), colors: Colors::Halved },
+            Coding { deep: true, tall: true, hdr: Some(Hdr { transfer: HdrTransfer::Hlg, peak: 1000.0 }), colors: Colors::Halved },
+            Coding { deep: false, tall: false, hdr: None, colors: Colors::Whole },
+            Coding::CLEAR,
+            Coding { deep: true, tall: true, hdr: Some(Hdr::default()), colors: Colors::Clear },
         ];
         for coding in codings {
             for (w, h) in [(96, 54), (51, 33), (2, 2)] {
                 let top = if coding.hdr.is_some() { 2.0 } else { 1.2 };
-                let px: Vec<Rgba> = (0..w * h).map(|_| [(); 3].map(|_| noise() as f32 / 65535.0 * top - 0.1)).map(|c| Rgba::rgb(c[0], c[1], c[2])).collect();
+                let px: Vec<Rgba> = (0..w * h).map(|_| [(); 3].map(|_| noise() as f32 / 65535.0 * top - 0.1)).map(|c| Rgba { a: ((c[0] + c[1]) * 0.7).clamp(0.0, 1.0), ..Rgba::rgb(c[0], c[1], c[2]) }).collect();
                 let frame = Frame::from_pixels(w, h, px);
                 let (cpu, gpu) = (coding.code(&frame), g.render_coded(Node::Image(frame), &coding).unwrap());
                 assert_eq!(cpu.len(), gpu.len());
-                let step = if coding.deep { 2 } else { 1 };
+                // On a scale of 1024 at most for what has 16 bits: neither counts as finely as that.
+                let step = if coding.deep || coding.colors != Colors::Halved { 2 } else { 1 };
                 let codes = |b: &[u8]| -> Vec<i32> { b.chunks_exact(step).map(|b| if step == 2 { i32::from(u16::from_le_bytes([b[0], b[1]]) >> 6) } else { i32::from(b[0]) }).collect() };
                 let off: Vec<i32> = codes(&cpu).iter().zip(codes(&gpu)).map(|(a, b)| (a - b).abs()).collect();
                 let (most, count) = (off.iter().max().unwrap(), off.iter().filter(|d| **d > 0).count());

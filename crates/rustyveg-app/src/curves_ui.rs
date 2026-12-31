@@ -173,6 +173,7 @@ fn colors(lines: &[Line]) -> Vec<Color32> {
             What::Opacity => Color32::from_rgb(90, 170, 255),
             What::Volume => Color32::from_rgb(236, 247, 255),
             What::Pan => Color32::from_rgb(255, 130, 90),
+            What::Depth => crate::around_ui::COLOR,
             What::Send(_) => Color32::from_rgb(110, 214, 160),
             What::Frame => theme::MARK,
             What::Setting { .. } | What::Mask { .. } | What::Color { .. } | What::Wheel { .. } | What::Window { .. } => {
@@ -312,7 +313,7 @@ fn fit(line: &Line, length: Time) -> (f64, f64) {
     let least = match &line.scale {
         Scale::Speed => 0.2,
         Scale::Volume(_) => 18.0,
-        Scale::Opacity | Scale::Way => 1.0,
+        Scale::Opacity | Scale::Depth | Scale::Way => 1.0,
         Scale::Pan => 2.0,
         // What does not move: all it can be.
         Scale::Setting { .. } if !line.moves() => high - low,

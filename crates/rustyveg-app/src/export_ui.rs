@@ -9,11 +9,13 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Align2, Color32, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
 use rveg_core::i18n::{decimal, n_, tr, trc};
 use rveg_core::{FrameRate, Time, tr, trn};
-use rveg_engine::export::{Device, Report, VideoCodec, cards};
+use rveg_engine::export::{self, Device, Grade, Report, VideoCodec, cards};
 use rveg_engine::loud::Loudness;
-use rveg_engine::order::{Framing, GIF_RATES, Lines, Order, Shape, SoundCodec, What};
+use rveg_engine::parts::Part;
+use rveg_engine::order::{Framing, GIF_RATES, Lines, Order, Parts, Shape, SoundCodec, What};
 use rveg_engine::{Project, ProjectSettings, Runtime, plugins};
 use rveg_media::convert;
+use rveg_video::Coding;
 
 use crate::app::{State, fps_label};
 use crate::export_presets::{LIMITS, MB, Place, Presets, QUALITY};
@@ -24,9 +26,11 @@ const WIDTH: f32 = 780.0;
 /// The list of places.
 const LEFT: f32 = 206.0;
 /// The same whatever is chosen: the window does not jump.
-const HEIGHT: f32 = 424.0;
+const HEIGHT: f32 = 484.0;
 /// Room for the picture.
 const PICTURE: Vec2 = vec2(216.0, 124.0);
+/// The menus, one under the other.
+const CHOICE: f32 = 178.0;
 /// An export in the list.
 const JOB: f32 = 26.0;
 
@@ -36,7 +40,10 @@ fn codec_note(codec: VideoCodec) -> &'static str {
         VideoCodec::H264 => n_("plays everywhere"),
         VideoCodec::Hevc => n_("smaller files, 4K and HDR"),
         VideoCodec::Av1 => n_("the smallest files, recent devices"),
-        VideoCodec::ProRes | VideoCodec::ProResAlpha => n_("to go on editing, large files"),
+        VideoCodec::WebM => n_("web and streams, can be transparent"),
+        VideoCodec::ProRes => n_("to go on editing, can be transparent"),
+        VideoCodec::DnxHr => n_("to go on editing, in any program"),
+        VideoCodec::Pictures => n_("one file for each picture, no sound"),
     })
 }
 
@@ -59,6 +66,12 @@ fn quality_label(crf: u8) -> &'static str {
 
 fn size_label((w, h): (u32, u32)) -> String {
     format!("{w}×{h}")
+}
+
+/// "1.6 GB per minute".
+fn pace_label(bytes_a_second: f64) -> String {
+    let mb = bytes_a_second * 60.0 / MB as f64;
+    if mb < 1000.0 { tr!("{size} MB per minute", size = decimal(mb, 0)) } else { tr!("{size} GB per minute", size = decimal(mb / 1000.0, 1)) }
 }
 
 /// "20 MB", "3.5 MB".
@@ -115,11 +128,12 @@ impl Target {
         self.folder.join(format!("{}{suffix}.{extension}", self.stem))
     }
 
+    /// Whether there is a file at `path`, or a folder.
     fn is_there(&mut self, path: &Path) -> bool {
         match &self.seen {
             Some((p, at, there)) if p == path && at.elapsed() < Duration::from_secs(1) => *there,
             _ => {
-                let there = path.is_file();
+                let there = path.exists();
                 self.seen = Some((path.to_path_buf(), Instant::now(), there));
                 there
             }
@@ -127,14 +141,16 @@ impl Target {
     }
 }
 
-/// What a glimpse shows: the instant, the project, and the shape of its picture.
-type Seen = (Time, u64, Option<(Shape, Framing)>);
+/// What a glimpse shows: the instant, the project, the shape of its picture, and whether it is transparent.
+type Seen = (Time, u64, Option<(Shape, Framing)>, bool);
 
 /// The picture at the cursor as it will come out, made on a thread.
 #[derive(Default)]
 struct Glimpse {
     texture: Option<egui::TextureHandle>,
     shown: Option<Seen>,
+    /// Nothing shows through it.
+    full: bool,
     job: Option<(Seen, Receiver<egui::ColorImage>)>,
 }
 
@@ -143,6 +159,8 @@ impl Glimpse {
         if let Some((seen, rx)) = &self.job {
             match rx.try_recv() {
                 Ok(image) => {
+                    // But for its edges, that a smaller size softens.
+                    self.full = image.pixels().iter().filter(|c| c.a() < 250).count() * 100 < image.pixels().len();
                     self.texture = Some(ctx.load_texture("export picture", image, egui::TextureOptions::LINEAR));
                     (self.shown, self.job) = (Some(*seen), None);
                 }
@@ -153,20 +171,32 @@ impl Glimpse {
         let s = &st.doc.project.settings;
         // Cut: the whole picture is shown, with what is kept of it.
         let reshaped = order.reshapes(s) && order.framing != Framing::Fill;
-        let seen = (st.cursor, st.content(), reshaped.then_some((order.shape, order.framing)));
+        let clear = order.is_clear();
+        let seen = (st.cursor, st.content(), reshaped.then_some((order.shape, order.framing)), clear);
         if self.shown == Some(seen) || self.job.is_some() {
             return;
         }
         let (tx, rx) = channel();
-        let small = Order { shape: if reshaped { order.shape } else { Shape::Project }, what: What::Video(VideoCodec::Hevc), limit: None, hdr: true, ..*order };
+        let what = if clear { order.what } else { What::Video(VideoCodec::Hevc) };
+        let small = Order { shape: if reshaped { order.shape } else { Shape::Project }, what, limit: None, hdr: true, ..*order };
         let (w, h) = small.size(s);
         // Sharp on a dense screen.
         let k = (PICTURE.x / w as f32).min(PICTURE.y / h as f32) * ctx.pixels_per_point().max(1.0) * 1.25;
         let lines = ((w.min(h) as f32 * k).round() as u32).max(16);
         let (project, rt, gpu, at) = (st.doc.project.clone(), st.rt.clone(), gpu.clone(), st.cursor);
         let work = move || {
+            let plan = || small.glimpse(&project, &rt, at, lines);
+            if clear {
+                let (w, h) = Order { lines: Lines::Exactly(lines), ..small }.size(&project.settings);
+                let pixels: Vec<u8> = gpu.render_coded(&plan, &Coding::CLEAR).chunks_exact(2).map(|v| v[1]).collect();
+                let size = [w as usize, h as usize];
+                if pixels.len() == 4 * size[0] * size[1] {
+                    let _ = tx.send(egui::ColorImage::from_rgba_unmultiplied(size, &pixels));
+                }
+                return;
+            }
             let hdr = project.settings.hdr;
-            let _ = tx.send(gpu.picture(&|| small.glimpse(&project, &rt, at, lines), hdr.as_ref()));
+            let _ = tx.send(gpu.picture(&plan, hdr.as_ref()));
         };
         if std::thread::Builder::new().name("export picture".into()).spawn(work).is_ok() {
             self.job = Some((seen, rx));
@@ -184,8 +214,14 @@ impl Glimpse {
         let (w, h) = if cut { (s.width, s.height) } else { out };
         let k = (room.width() / w.max(1) as f32).min(room.height() / h.max(1) as f32);
         let image = Rect::from_center_size(room.center(), vec2(w as f32 * k, h as f32 * k));
+        if order.is_clear() {
+            theme::checker(&p, image);
+        }
         if let Some(texture) = &self.texture {
             p.image(texture.id(), image, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        } else if self.job.is_some() {
+            // Some take seconds: effects that look around each frame, under motion blur.
+            p.text(image.center(), Align2::CENTER_CENTER, format!("{}…", tr!("Computing")), theme::font(theme::SMALL), theme::DIM);
         }
         if !cut {
             p.rect_stroke(image, 0.0, Stroke::new(1.0, Color32::from_white_alpha(22)), StrokeKind::Inside);
@@ -338,7 +374,7 @@ impl ExportDialog {
             ui.set_width(WIDTH);
             let title = crate::timelines_ui::open_name(&st.doc.project).map_or_else(|| tr!("Export").to_owned(), |name| tr!("Export “{name}”", name = name));
             closed = theme::window_head(ui, icons::EXPORT, &title, true);
-            let (area, _) = ui.allocate_exact_size(vec2(WIDTH, HEIGHT), Sense::hover());
+            let (area, _) = ui.allocate_exact_size(vec2(WIDTH, HEIGHT + if st.doc.project.settings.is_around() { theme::ROW + 6.0 } else { 0.0 }), Sense::hover());
             let side = |ui: &mut egui::Ui, rect: Rect, id: &str| ui.new_child(egui::UiBuilder::new().id_salt(id).max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
             let line = area.left() + LEFT + 10.0;
             self.places(&mut side(ui, Rect::from_min_max(area.min, pos2(area.left() + LEFT, area.bottom())), "places"));
@@ -443,6 +479,7 @@ impl ExportDialog {
         let before = self.presets.order;
         let length = range.map_or(st.doc.project.ends(), |(a, b)| b - a);
         let is_sound = matches!(before.what, What::Sound(_));
+        let parts = export::parts_of(&st.doc.project, &before, range);
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 14.0;
             if is_sound {
@@ -465,8 +502,11 @@ impl ExportDialog {
             let order = &mut self.presets.order;
             match order.what {
                 What::Video(_) => format_row(ui, order, s),
-                What::Sound(codec) => sound_rows(ui, order, codec),
+                What::Sound(codec) => sound_rows(ui, order, s, codec),
                 What::Gif => {}
+            }
+            if matches!(order.what, What::Video(c) if c.supports_clear()) {
+                background_row(ui, order);
             }
             if !is_sound {
                 shape_rows(ui, order, s, self.presets.place);
@@ -475,13 +515,18 @@ impl ExportDialog {
             if let What::Video(codec) = settled(order, s).what {
                 encoding_rows(ui, order, codec, s);
             }
-            if order.what != What::Gif {
+            if order.what != What::Gif && order.what != What::Video(VideoCodec::Pictures) {
+                if s.is_around() {
+                    speakers_row(ui, order, s);
+                }
                 *loudness = crate::loud_ui::row(ui, &st.doc.project);
+                parts_row(ui, order, &st.doc.project, &parts);
             }
-            if order.what == What::Gif || matches!(order.what, What::Video(c) if c != VideoCodec::ProRes) {
+            // Even if it is not set: what else is chosen may forbid it.
+            if (Order { limit: Some(MB), ..*order }).limit().is_some() {
                 limit_row(ui, order, self.presets.place);
             }
-            self.file_row(ui, s);
+            self.file_row(ui, st, length, &parts);
         });
         if self.presets.order != before {
             self.presets.changed();
@@ -502,7 +547,7 @@ impl ExportDialog {
         ui.add(egui::Label::new(theme::strong(head)).truncate());
         let about = match (order.what, &s.hdr) {
             (What::Sound(codec), _) if codec.is_exact() => tr!("{rate} Hz, 24-bit: nothing is lost", rate = s.sample_rate),
-            (What::Sound(_), _) => tr!("{rate} Hz, {kbps} kb/s", rate = s.sample_rate, kbps = order.audio_kbps),
+            (What::Sound(_), _) => tr!("{rate} Hz, {kbps} kb/s", rate = s.sample_rate, kbps = order.kbps(s)),
             (_, Some(h)) if order.is_hdr(s) => tr!("{hdr}, Rec.2020, 10-bit", hdr = h.label()),
             (_, Some(_)) => tr!("SDR, Rec.709 (the project is in HDR)").into(),
             (What::Gif, None) => tr!("256 colors, no sound").into(),
@@ -511,11 +556,12 @@ impl ExportDialog {
         ui.add(egui::Label::new(theme::note(about)).truncate());
         ui.add_space(3.0);
         let seconds = length.seconds();
-        let warning = match (self.presets.place, order.limit) {
+        let warning = match (self.presets.place, order.limit()) {
             _ if seconds <= 0.0 => None,
             (_, Some(l)) if order.what != What::Gif && !convert::can_fit(l, seconds) => Some(tr!("Too long for {size}: export a shorter part, or allow a larger file.", size = weight_label(l))),
             (_, Some(l)) if order.what != What::Gif && (l as f64) * 8.0 / seconds < 900e3 => Some(tr!("Long for {size}: the picture will be small. A shorter part would look better.", size = weight_label(l))),
             (Place::Upright, _) if seconds > 180.0 => Some(tr!("Over 3 minutes: YouTube will not take it as a Short.").into()),
+            _ if order.is_clear() && self.glimpse.full && self.glimpse.shown.is_some_and(|seen| seen.3) => Some(tr!("At the cursor, clips cover the whole picture: nothing would show through. Mute the tracks of the background first.").into()),
             (Place::Gif, _) if seconds > 20.0 => Some(tr!("Very heavy at this length: draw a render region of a few seconds.").into()),
             _ => None,
         };
@@ -538,16 +584,33 @@ impl ExportDialog {
         ui.end_row();
     }
 
-    fn file_row(&mut self, ui: &mut egui::Ui, s: &ProjectSettings) {
+    fn file_row(&mut self, ui: &mut egui::Ui, st: &State, length: Time, parts: &[Part]) {
+        let s = &st.doc.project.settings;
         theme::name(ui, tr!("File"));
         let path = self.path(s);
+        let order = self.presets.order;
+        let pictures = order.what == What::Video(VideoCodec::Pictures);
         let mut browse = false;
         ui.horizontal(|ui| {
             browse = ui.button(icons::with(icons::FOLDER, tr!("Browse…"))).clicked();
-            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            let there = self.target.is_there(&path);
-            let text = if there { theme::note(tr!("{name} (will be replaced)", name = name)).color(theme::WARN) } else { theme::note(name) };
-            ui.add(egui::Label::new(text).truncate()).on_hover_text(format!("{}\n{}", tr!("Output file"), path.display()));
+            let shown = if pictures { export::folder_of(&path) } else { path.clone() };
+            let name = shown.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let there = self.target.is_there(&shown);
+            let mut tip = format!("{}\n{}", if pictures { tr!("Output folder") } else { tr!("Output file") }, shown.display());
+            let text = match (pictures, there) {
+                (true, false) => {
+                    let n = order.frame_rate(s).frame_at(length).max(1);
+                    theme::note(trn!("{name}: a folder of {n} picture", "{name}: a folder of {n} pictures", n, name = name))
+                }
+                // Nothing is ever taken out of a folder.
+                (true, true) => theme::note(tr!("{name} is there already: a new folder goes beside it", name = name)),
+                (_, true) => theme::note(tr!("{name} (will be replaced)", name = name)).color(theme::WARN),
+                (_, false) => theme::note(name),
+            };
+            if matches!(order.what, What::Sound(_)) {
+                parts.iter().for_each(|part| tip += &format!("\n{}", export::file_of(&path, part).display()));
+            }
+            ui.add(egui::Label::new(text).truncate()).on_hover_text(tip);
         });
         ui.end_row();
         if !browse {
@@ -597,13 +660,13 @@ impl ExportDialog {
             return false;
         }
         let (order, first) = (self.presets.order, self.presets.first());
-        if let Some(text) = plugins::warning(&st.doc.project).filter(|_| order.what != What::Gif) {
+        if let Some(text) = plugins::warning(&st.doc.project).filter(|_| order.what != What::Gif && order.what != What::Video(VideoCodec::Pictures)) {
             ui.add_space(6.0);
             ui.add(egui::Label::new(theme::warning(text)).wrap());
         }
         let length = range.map_or(st.doc.project.ends(), |(a, b)| b - a);
         let opening = st.rt.opening() > 0;
-        let fits = matches!(order.what, What::Sound(_) | What::Gif) || order.limit.is_none_or(|l| convert::can_fit(l, length.seconds()));
+        let fits = order.what == What::Gif || order.limit().is_none_or(|l| convert::can_fit(l, length.seconds()));
         let text = if self.is_running() { tr!("Add to the queue") } else { tr!("Export") };
         theme::buttons(ui, |ui| {
             let button = theme::main_button(ui, !opening && fits && length > Time::ZERO, &icons::with(icons::EXPORT, text));
@@ -623,21 +686,21 @@ fn format_row(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings) {
     let What::Video(codec) = settled(order, s).what else { return };
     theme::name(ui, tr!("Format"));
     ui.horizontal(|ui| {
-        theme::combo("export_codec").selected_text(codec.label()).width(168.0).show_ui(ui, |ui| {
+        theme::combo("export_codec").selected_text(codec.label()).width(CHOICE).show_ui(ui, |ui| {
             for c in VideoCodec::ALL {
                 let text = theme::entry(&format!("{}\t{}", c.label(), codec_note(c)));
-                let ok = !order.is_hdr(s) || c.supports_hdr();
+                let ok = c != VideoCodec::H264 || !order.is_hdr(s);
                 let entry = ui.add_enabled_ui(ok, |ui| ui.add(egui::Button::selectable(codec == c, text).min_size(vec2(380.0, 0.0)))).inner;
-                if entry.on_disabled_hover_text(tr!("H.264 can't carry HDR: use HEVC, AV1 or ProRes.")).clicked() {
+                if entry.on_disabled_hover_text(tr!("H.264 can't carry HDR: use HEVC, AV1, ProRes or DNxHR.")).clicked() {
                     order.what = What::Video(c);
-                    if c == VideoCodec::ProRes {
-                        // It has one quality, and weighs what it weighs.
+                    if !c.grades().is_empty() {
+                        // It weighs what it weighs.
                         order.limit = None;
                     }
                 }
             }
         });
-        if s.hdr.is_some() && order.limit.is_none() {
+        if s.hdr.is_some() && codec.supports_hdr() && order.limit().is_none() {
             theme::choice(ui, &mut order.hdr, &[(true, "HDR", tr!("The range of light of the project, for the screens that have it")), (false, "SDR", tr!("The usual range, for every screen"))]);
         } else {
             ui.add(egui::Label::new(theme::note(codec_note(codec))).truncate());
@@ -646,7 +709,75 @@ fn format_row(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings) {
     ui.end_row();
 }
 
-fn sound_rows(ui: &mut egui::Ui, order: &mut Order, codec: SoundCodec) {
+/// What there is where the project shows nothing.
+fn background_row(ui: &mut egui::Ui, order: &mut Order) {
+    theme::name(ui, tr!("Background"));
+    let options = [
+        (false, trc("background", "Black"), tr!("Where nothing is on the timeline, the movie is black")),
+        (true, trc("background", "Transparent"), tr!("Where nothing is on the timeline, what the movie is laid over shows through")),
+    ];
+    if theme::choice(ui, &mut order.clear, &options) && order.clear {
+        order.limit = None;
+    }
+    ui.end_row();
+}
+
+/// The sounds that go with the mix.
+fn parts_row(ui: &mut egui::Ui, order: &mut Order, p: &Project, parts: &[Part]) {
+    theme::name(ui, tr!("Sounds"));
+    let alone = matches!(order.what, What::Sound(_));
+    let can = Order { parts: Parts::Tracks, ..*order }.parts() != Parts::None;
+    let several = p.audio_tracks.len() > 1;
+    ui.horizontal(|ui| {
+        let tip = if alone { tr!("Beside the mix, each part of it in a file of its own, as loud as it is in the mix") } else { tr!("In the same movie, after the mix, each part of it apart, as loud as it is in the mix. Players play the mix; an editing program opens them all") };
+        let options = [
+            (Parts::None, trc("sounds", "The mix"), tr!("Everything together")),
+            (Parts::Buses, trc("sounds", "+ each bus"), tip),
+            (Parts::Tracks, trc("sounds", "+ each track"), tip),
+        ];
+        let why = if several { tr!("Not in a file of a limited size: the picture needs the room") } else { tr!("There is only one audio track") };
+        let mut chosen = order.parts();
+        ui.add_enabled_ui(can && several, |ui| {
+            if theme::choice(ui, &mut chosen, &options) {
+                order.parts = chosen;
+            }
+        })
+        .response
+        .on_disabled_hover_text(why);
+        if !parts.is_empty() {
+            let names = parts.iter().map(|part| part.name.as_str()).collect::<Vec<_>>().join(", ");
+            let text = trn!("and {n} more: {names}", "and {n} more: {names}", parts.len(), names = names);
+            ui.add(egui::Label::new(theme::note(&text)).truncate()).on_hover_text(names);
+        }
+    });
+    ui.end_row();
+}
+
+/// On which speakers it plays: for a project on six.
+fn speakers_row(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings) {
+    theme::name(ui, tr!("Speakers"));
+    let can = Order { around: true, ..*order }.channels(s) > 2;
+    ui.horizontal(|ui| {
+        let options = [(true, "5.1", tr!("The six speakers of a home cinema")), (false, tr!("Stereo"), tr!("What two speakers play of it: nothing is lost but the low one"))];
+        let mut around = order.around && can;
+        ui.add_enabled_ui(can, |ui| {
+            if theme::choice(ui, &mut around, &options) {
+                order.around = around;
+            }
+        })
+        .response
+        .on_disabled_hover_text(if order.what == What::Sound(SoundCodec::Mp3) { tr!("An MP3 only has two channels") } else { tr!("Not in a file of a limited size: the picture needs the room") });
+        // The formats made to go on editing, and those of web pages, have a sound of their own.
+        if around && matches!(order.what, What::Video(VideoCodec::H264 | VideoCodec::Hevc | VideoCodec::Av1)) {
+            ui.add_space(8.0);
+            let options = [(false, "AAC", tr!("What the web and computers read")), (true, "AC-3", tr!("Dolby Digital: what televisions and home cinema amplifiers read through their cable"))];
+            theme::choice(ui, &mut order.ac3, &options);
+        }
+    });
+    ui.end_row();
+}
+
+fn sound_rows(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings, codec: SoundCodec) {
     theme::name(ui, tr!("Format"));
     let mut chosen = codec;
     let tip = |c: SoundCodec| match c {
@@ -662,7 +793,7 @@ fn sound_rows(ui: &mut egui::Ui, order: &mut Order, codec: SoundCodec) {
     ui.end_row();
     if !chosen.is_exact() {
         theme::name(ui, tr!("Bitrate"));
-        let label = |k: u32| tr!("{kbps} kb/s", kbps = k);
+        let label = |k: u32| tr!("{kbps} kb/s", kbps = Order { audio_kbps: k, ..*order }.kbps(s));
         theme::combo("export_bitrate").selected_text(label(order.audio_kbps)).show_ui(ui, |ui| {
             for k in [320, 256, 192, 128, 96] {
                 ui.selectable_value(&mut order.audio_kbps, k, label(k));
@@ -691,7 +822,7 @@ fn shape_rows(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings, place: 
         let options = [
             (Framing::Blur, trc("framing", "Blurred edges"), tr!("The whole picture, over itself enlarged and blurred")),
             (Framing::Fill, trc("framing", "Fill"), tr!("The picture covers everything: drag it above to choose what is kept")),
-            (Framing::Black, trc("framing", "Black bars"), tr!("The whole picture, over black")),
+            if order.is_clear() { (Framing::Black, trc("framing", "Transparent bars"), tr!("The whole picture, and nothing around it")) } else { (Framing::Black, trc("framing", "Black bars"), tr!("The whole picture, over black")) },
         ];
         theme::choice(ui, &mut order.framing, &options);
         ui.end_row();
@@ -716,7 +847,7 @@ fn shape_rows(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings, place: 
     all.extend(exact.iter().map(|n| Lines::Exactly(*n)));
     let mut chosen = order.lines;
     ui.horizontal(|ui| {
-        theme::combo("export_size").selected_text(name(chosen)).width(168.0).show_ui(ui, |ui| {
+        theme::combo("export_size").selected_text(name(chosen)).width(CHOICE).show_ui(ui, |ui| {
             for lines in all {
                 let text = theme::entry(&format!("{}\t{}", name(lines), size(lines)));
                 if ui.add(egui::Button::selectable(chosen == lines, text).min_size(vec2(250.0, 0.0))).clicked() {
@@ -747,7 +878,7 @@ fn rate_row(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings) {
     // One asked for that the project does not reach: the project's.
     let mut chosen = order.rate.filter(|_| order.frame_rate(s) != s.frame_rate);
     let before = chosen;
-    theme::combo("export_rate").selected_text(chosen.map_or(own.clone(), label)).width(168.0).show_ui(ui, |ui| {
+    theme::combo("export_rate").selected_text(chosen.map_or(own.clone(), label)).width(CHOICE).show_ui(ui, |ui| {
         ui.selectable_value(&mut chosen, None, own);
         for r in rates(s.frame_rate, order.what == What::Gif) {
             ui.selectable_value(&mut chosen, Some(r), label(r));
@@ -760,9 +891,66 @@ fn rate_row(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings) {
 }
 
 fn encoding_rows(ui: &mut egui::Ui, order: &mut Order, codec: VideoCodec, s: &ProjectSettings) {
-    if codec == VideoCodec::ProRes {
-        return;
+    if !codec.grades().is_empty() {
+        return grade_row(ui, order, codec, s);
     }
+    if codec.on_cards() {
+        maker_row(ui, order, codec, s);
+    }
+    theme::name(ui, tr!("Quality"));
+    if order.limit().is_some() {
+        ui.label(theme::note(tr!("the best that fits in the size below")));
+    } else {
+        let label = quality_label(order.quality);
+        // To the right, better quality (lower CRF).
+        let label_width = ui.painter().layout_no_wrap(label.to_owned(), theme::font(theme::BODY), theme::TEXT).size().x;
+        ui.spacing_mut().slider_width = (ui.available_width() - 86.0 - label_width).clamp(80.0, 170.0);
+        crate::grip::slider(ui, &mut order.quality, *QUALITY.end()..=*QUALITY.start(), |s| s.text(label))
+            .on_hover_text(tr!("Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."));
+    }
+    ui.end_row();
+}
+
+/// What is kept of the picture in a format made to go on editing.
+fn grade_note(codec: VideoCodec, grade: Grade) -> &'static str {
+    tr(match (codec, grade) {
+        (VideoCodec::Pictures, Grade::Full) => n_("for color grading"),
+        (VideoCodec::Pictures, _) => n_("enough most of the time"),
+        (_, Grade::Proxy) => n_("a draft, to edit on a slow computer"),
+        (_, Grade::Light) => n_("good, half the size"),
+        (_, Grade::Normal) => n_("very good"),
+        (VideoCodec::DnxHr, Grade::High) => n_("nothing lost to the eye, 10-bit"),
+        (_, Grade::High) => n_("nothing lost to the eye"),
+        (_, Grade::Full) => n_("all the colors: titles, effects"),
+    })
+}
+
+fn grade_row(ui: &mut egui::Ui, order: &mut Order, codec: VideoCodec, s: &ProjectSettings) {
+    theme::name(ui, tr!("Quality"));
+    let (hdr, clear, size, fps) = (order.is_hdr(s), order.is_clear(), order.size(s), order.frame_rate(s).fps());
+    let now = codec.grade(order.grade, hdr, clear);
+    let name = |g: Grade| codec.grades().iter().find(|(own, _)| *own == g).map_or("", |(_, name)| *name);
+    let weight = |g: Grade| codec.weight(g, size, fps).map(pace_label);
+    ui.horizontal(|ui| {
+        theme::combo("export_grade").selected_text(name(now)).width(CHOICE).show_ui(ui, |ui| {
+            for (g, name) in codec.grades() {
+                let can = codec.grade(*g, hdr, clear) == *g;
+                let text = weight(*g).map_or_else(|| format!("{name}\t{}", grade_note(codec, *g)), |w| format!("{name}\t{} · {w}", grade_note(codec, *g)));
+                let entry = ui.add_enabled_ui(can, |ui| ui.add(egui::Button::selectable(now == *g, theme::entry(&text)).min_size(vec2(400.0, 0.0)))).inner;
+                let why = if clear { tr!("This one has no transparency") } else { tr!("HDR needs 10 bits") };
+                if entry.on_disabled_hover_text(why).clicked() {
+                    order.grade = *g;
+                }
+            }
+        });
+        let text = weight(now).unwrap_or_else(|| grade_note(codec, now).to_owned());
+        ui.add(egui::Label::new(theme::note(text)).truncate());
+    });
+    ui.end_row();
+}
+
+/// Who encodes.
+fn maker_row(ui: &mut egui::Ui, order: &mut Order, codec: VideoCodec, s: &ProjectSettings) {
     theme::name(ui, tr!("Encoding"));
     let known = cards::known(codec, order.is_hdr(s));
     ui.horizontal(|ui| {
@@ -789,18 +977,6 @@ fn encoding_rows(ui: &mut egui::Ui, order: &mut Order, codec: VideoCodec, s: &Pr
         };
         ui.add(egui::Label::new(theme::note(&who)).truncate()).on_hover_text(who);
     });
-    ui.end_row();
-    theme::name(ui, tr!("Quality"));
-    if order.limit.is_some() {
-        ui.label(theme::note(tr!("the best that fits in the size below")));
-    } else {
-        let label = quality_label(order.quality);
-        // To the right, better quality (lower CRF).
-        let label_width = ui.painter().layout_no_wrap(label.to_owned(), theme::font(theme::BODY), theme::TEXT).size().x;
-        ui.spacing_mut().slider_width = (ui.available_width() - 86.0 - label_width).clamp(80.0, 170.0);
-        crate::grip::slider(ui, &mut order.quality, *QUALITY.end()..=*QUALITY.start(), |s| s.text(label))
-            .on_hover_text(tr!("Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."));
-    }
     ui.end_row();
 }
 
@@ -860,6 +1036,7 @@ fn job_row(ui: &mut egui::Ui, job: &Job) -> bool {
             let weight = weight_label(r.bytes);
             let took = decimal(r.seconds, 1);
             tip = r.path.display().to_string();
+            r.others.iter().for_each(|other| tip += &format!("\n{}", other.display()));
             if r.frames == 0 {
                 (level(tr!("{size} in {secs} s", size = weight, secs = took), r), theme::TEXT)
             } else {
@@ -944,6 +1121,8 @@ mod tests {
         s.hdr = Some(Hdr::default());
         assert_eq!(settled(&order, &s).what, What::Video(VideoCodec::Hevc));
         assert_eq!(settled(&Place::Discord.order(), &s).what, What::Video(VideoCodec::H264), "made in SDR");
+        let overlay = Order { hdr: true, ..Place::Overlay.order() };
+        assert!(settled(&overlay, &s) == overlay && !overlay.is_hdr(&s), "transparent before all");
     }
 
     #[test]
@@ -953,5 +1132,6 @@ mod tests {
         assert_eq!(rates(FrameRate::FPS_30, true), [FrameRate::FPS_25, FrameRate::new(20, 1), FrameRate::new(10, 1)]);
         assert_eq!(weight_label(20 * MB), "20 MB");
         assert_eq!(weight_label(3_460_000), "3.5 MB");
+        assert_eq!((pace_label(28e6), pace_label(5.6e6)), ("1.7 GB per minute".into(), "336 MB per minute".into()));
     }
 }

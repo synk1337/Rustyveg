@@ -157,7 +157,7 @@ fn mono(src: &dyn AudioSource, at: i64, len: usize) -> Vec<f32> {
     let n = src.channels().max(1);
     let mut buf = AudioBuffer::new(n, len);
     src.read(at, &mut buf);
-    (0..len).map(|i| (0..n).map(|c| buf.channel(c)[i]).sum::<f32>() / n as f32).collect()
+    crate::around::mono(&buf)
 }
 
 fn db(power: f32) -> f32 {

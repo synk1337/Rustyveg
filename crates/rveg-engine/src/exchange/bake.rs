@@ -16,7 +16,7 @@ use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, Param, ParamValue, PluginRef, Time, tr};
 use rveg_media::convert::{SoundCodec, write_picture, write_sound};
 use rveg_media::{EncodeOptions, Mix, VideoCodec, even};
-use rveg_video::Coding;
+use rveg_video::{Coding, Colors};
 
 use super::build::Facts;
 use super::describe::{Need, Poor};
@@ -489,15 +489,15 @@ fn film(p: &Project, rt: &Runtime, job: &Picture, name: &str, how: &Baking, stop
     };
     let quality = Quality { clear, ..Quality::FULL };
     let size = output_size(s, quality);
-    let codec = if clear { VideoCodec::ProResAlpha } else { fitting(how.movie, s.hdr.is_some(), size) };
-    let opts = EncodeOptions { codec, crf: QUALITY, fast: true, audio_kbps: 0, hdr: s.hdr };
+    let codec = if clear { VideoCodec::ProRes } else { fitting(how.movie, s.hdr.is_some(), size) };
+    let opts = EncodeOptions { codec, clear, crf: QUALITY, fast: true, hdr: s.hdr, ..Default::default() };
     let out = how.folder.join(format!("{name}.{}", codec.extension()));
     if is_a_source(p, rt, &out) {
         return Err(tr(IS_A_SOURCE).into());
     }
     let draft = Draft::new(&out, "partial", codec.extension());
     let may_stand = clips.iter().all(|e| rt.is_still(e.media) || p.is_adjustment(e.media));
-    let reel = Reel { out: &draft.0, size, rate: s.frame_rate, opts, total, sound: None, may_stand, shared: true };
+    let reel = Reel { out: &draft.0, size, rate: s.frame_rate, opts, total, sounds: Vec::new(), may_stand, shared: true };
     let plan = |i: i64| plan_frame(&project, rt, first + i, quality);
     let counted = std::cell::Cell::new(0);
     let step = |made: i64| how.progress.add(made - counted.replace(made));
@@ -507,7 +507,7 @@ fn film(p: &Project, rt: &Runtime, job: &Picture, name: &str, how: &Baking, stop
         return Ok((draft.settle(&out)?, facts(if clear { size } else { even(size) }, false)));
     }
     // The same picture from one end to the other.
-    let coding = Coding { alpha: true, ..codec.coding(s.hdr) };
+    let coding = Coding { colors: Colors::Clear, ..opts.coding() };
     let out = out.with_extension("png");
     if is_a_source(p, rt, &out) {
         return Err(tr(IS_A_SOURCE).into());
@@ -534,7 +534,7 @@ fn shows_through(project: &Project, rt: &Runtime, frames: Range<i64>, how: &Baki
     let total = frames.end - frames.start;
     let looks = (total / 10).clamp(3, 16).min(total);
     let quality = Quality { scale: (240.0 / project.settings.height.max(1) as f32).min(1.0), motion_blur: false, whole: false, clear: true, copies: Copies::Any, ..Quality::FULL };
-    let coding = Coding { deep: false, tall: false, hdr: None, alpha: true };
+    let coding = Coding::CLEAR;
     let look = |k: i64| {
         if stop.asked() {
             return Vec::new();
@@ -632,6 +632,8 @@ fn heard_alone(p: &Project, job: &Sound, can: &Skills) -> Project {
     if can.looks {
         s.master_volume_db = 0.0.into();
     }
+    // The other programs place their sounds themselves.
+    s.settings.channels = s.settings.channels.min(2);
     s.audio_tracks = vec![t];
     s
 }

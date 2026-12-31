@@ -233,7 +233,7 @@ fn make_files(ffmpeg: &Path, folder: &Path) {
     let _ = std::fs::write(folder.join("cut short.rveg"), &demo[..demo.len() / 3]);
 }
 
-/// The demo, whose sounds say something: a text to edit.
+/// The demo, whose sounds say something: a text to edit. In 5.1, its sounds all around.
 fn spoken() -> rveg_engine::Project {
     use rveg_core::Time;
     use rveg_engine::speech::{EDITION, Sound, Transcript, Word};
@@ -249,6 +249,11 @@ fn spoken() -> rveg_engine::Project {
     // One of them goes down while someone speaks on the others.
     if let Some(id) = p.audio_tracks.last().map(|t| t.id) {
         rveg_engine::duck::turn(&mut p, id, true);
+    }
+    p.settings.channels = rveg_audio::around::AROUND;
+    for (k, t) in p.audio_tracks.iter_mut().enumerate() {
+        t.around.depth = if k % 2 == 0 { rveg_core::Envelope::ramp(Time::ZERO, 0.0, Time::from_seconds(6.0), 1.0, rveg_core::Curve::Smooth) } else { 0.5.into() };
+        (t.around.center, t.around.low, t.around.show) = (0.3, k % 2 == 0, true);
     }
     p
 }

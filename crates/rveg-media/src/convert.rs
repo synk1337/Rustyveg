@@ -9,7 +9,7 @@ use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, tr};
 
 use crate::cards::Maker;
-use crate::encode::{Mix, VideoCodec, filters, video_args};
+use crate::encode::{EncodeOptions, Mix, VideoCodec, ending, filters, video_args};
 use crate::tools::{NO_FFMPEG, command, first_error, tools};
 
 /// Told how far along a conversion is, from 0 to 1; it stops when this returns `false`.
@@ -345,6 +345,7 @@ pub fn fit(f: &Fit, tell: Tell) -> Result<Fitted, String> {
     let seconds = f.sound.seconds();
     let kbps = sound_share(f.limit, seconds).ok_or_else(|| tr(TOO_LONG))?;
     let draft = Draft(beside(f.to, "try"));
+    let opts = EncodeOptions { codec: f.codec, audio_kbps: kbps, ..Default::default() };
     let rate = |r: Rung| if r.halved { FrameRate::new(f.rate.num, f.rate.den * 2) } else { f.rate };
     let lines = f.size.0.min(f.size.1);
     let mut turn = 0;
@@ -363,11 +364,11 @@ pub fn fit(f: &Fit, tell: Tell) -> Result<Fitted, String> {
             if size != f.size {
                 vf += &format!("scale={}:{}:flags=lanczos,", size.0, size.1);
             }
-            vf += &filters(f.codec, f.maker, None);
+            vf += &filters(&opts, f.maker);
             cmd.args(["-map", "0:v:0", "-map", "1:a:0", "-vf", &vf]);
-            cmd.args(video_args(f.codec, f.maker, quality, None, size, fps.fps()));
+            cmd.args(video_args(&opts, f.maker, quality, size, fps.fps()));
             cmd.args(["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]);
-            cmd.args(["-c:a", "aac", "-b:a", &format!("{kbps}k"), "-movflags", "+faststart"]).arg(&draft.0);
+            cmd.args(opts.sound_args(f.sound.channels())).args(ending(f.codec)).arg(&draft.0);
         })?;
         weight_of(&draft.0)
     };

@@ -88,8 +88,8 @@ msgid "(deleted cross)"
 msgstr "(silinmiş artı)"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "--codec expects h264, hevc, av1 or prores"
-msgstr "--codec için h264, hevc, av1 veya prores gerekir"
+msgid "--codec expects h264, hevc, av1, webm, prores, dnxhr or png"
+msgstr "--codec için h264, hevc, av1, webm, prores, dnxhr veya png gerekir"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "--crf expects a number from 0 (lossless) to 51"
@@ -106,6 +106,10 @@ msgstr "--for şunlardan birini bekler: {names}"
 #: crates/rustyveg-cli/src/main.rs
 msgid "--fps expects a whole number of frames per second"
 msgstr "--fps saniyedeki kare sayısını tam sayı olarak bekler"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--grade expects proxy, light, normal, high or full"
+msgstr "--grade için proxy, light, normal, high veya full gerekir"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "--lines expects the size of the short side, in pixels (e.g. 1080)"
@@ -131,6 +135,14 @@ msgstr "--save bir dosya bekler (project.rveg, edit.xml, edit.fcpxml, edit.otio 
 msgid "--shape expects 16:9, 9:16, 4:5 or 1:1"
 msgstr "--shape 16:9, 9:16, 4:5 veya 1:1 bekler"
 
+#: crates/rustyveg-cli/src/main.rs
+msgid "--sounds expects mix, buses or tracks"
+msgstr "--sounds için mix, buses veya tracks gerekir"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--transparent needs webm, prores or png"
+msgstr "--transparent için webm, prores veya png gerekir"
+
 #: crates/rustyveg-app/src/color_keys.rs
 msgid "0 = black and white; luminance is preserved"
 msgstr "0 = siyah beyaz; luminans korunur"
@@ -138,6 +150,10 @@ msgstr "0 = siyah beyaz; luminans korunur"
 #: crates/rustyveg-app/src/path_ui.rs
 msgid "0%: a sharp turn · 100%: a curve"
 msgstr "%0: keskin dönüş · %100: eğri"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "0: in front · 1: behind who listens"
+msgstr "0: önde · 1: dinleyenin arkasında"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "1 bar each"
@@ -428,6 +444,10 @@ msgstr "Bu adda bir şablon var: üzerine yazılacak"
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "A timecode, or minutes and seconds: 1:30"
 msgstr "Bir zaman kodu ya da dakika ve saniye: 1:30"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "A title or an animation without its background, to lay over a stream, a web page or another video."
+msgstr "Bir yayının, bir web sayfasının veya başka bir videonun üzerine koymak için, arka planı olmayan bir başlık veya animasyon."
 
 #: crates/rustyveg-app/src/library.rs
 msgid "A transition on {n} cut"
@@ -921,6 +941,10 @@ msgstr "Genlik"
 msgid "An EDL only says the cuts, the crossfades and the speeds: for the frame, the opacity, the volumes and the titles, export an XML."
 msgstr "Bir EDL yalnızca kesmeleri, çapraz geçişleri ve hızları söyler: kadraj, opaklık, ses düzeyleri ve başlıklar için XML dışa aktarın."
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "An MP3 only has two channels"
+msgstr "MP3 yalnızca iki kanallıdır"
+
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "An OTIO file only says the cuts and the crossfades: for the rest to be there too, let what the other program does not have be rendered."
 msgstr "Bir OTIO dosyası yalnızca kesmeleri ve çapraz geçişleri içerir: gerisinin de orada olması için diğer programda olmayanların işlenmesine izin verin."
@@ -1237,6 +1261,10 @@ msgstr "İmleçte"
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "İmleçte (gerekirse orada bir ana kare oluşturulur)"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "At the cursor, clips cover the whole picture: nothing would show through. Mute the tracks of the background first."
+msgstr "İmleçte klipler resmin tamamını kaplıyor: hiçbir yer saydam olmaz. Önce arka planın izlerini sessize alın."
+
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "At the level of:"
 msgstr "Şunun düzeyinde:"
@@ -1329,7 +1357,7 @@ msgstr "Ses parçası {number}"
 msgid "Audio track {number} · {name}"
 msgstr "Ses parçası {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/takes.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/parts.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/takes.rs crates/rveg-engine/src/timelines.rs
 msgid "Audio {n}"
 msgstr "Ses {n}"
 
@@ -1477,7 +1505,7 @@ msgstr "Ön ayarın ayarlarına dön"
 msgid "Back to {value}"
 msgstr "{value} değerine dön"
 
-#: crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Background"
 msgstr "Arka plan"
 
@@ -1581,13 +1609,25 @@ msgstr "Bir şablonla başla: birini seçin, sonra kliplerinizi verin"
 msgid "Begin with a template…"
 msgstr "Bir şablonla başla…"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Behind"
+msgstr "Arkada"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Bell"
 msgstr "Çan"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Beside"
+msgstr "Yanda"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Beside the axis, in % of the height of the picture"
 msgstr "Eksenin yanında, görüntü yüksekliğinin %'si olarak"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Beside the mix, each part of it in a file of its own, as loud as it is in the mix"
+msgstr "Miksin yanında, her bölümü kendi dosyasında, mikste olduğu kadar yüksek"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Best (full + blur)"
@@ -2021,7 +2061,7 @@ msgstr "Grup efektleri (ses)"
 msgid "Bus volume"
 msgstr "Grup ses düzeyi"
 
-#: crates/rveg-engine/src/buses.rs
+#: crates/rveg-engine/src/buses.rs crates/rveg-engine/src/parts.rs
 msgid "Bus {n}"
 msgstr "Grup {n}"
 
@@ -2308,6 +2348,10 @@ msgstr "Nesneye ortala"
 #: crates/rveg-video/src/flare.rs
 msgid "Center or edges"
 msgstr "Merkez / kenarlar"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "Center speaker"
+msgstr "Merkez hoparlör"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Center the view on the cursor"
@@ -4119,6 +4163,10 @@ msgstr "Sola yerleştir"
 msgid "Dock right"
 msgstr "Sağa yerleştir"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Dolby Digital: what televisions and home cinema amplifiers read through their cable"
+msgstr "Dolby Digital: televizyonların ve ev sineması amplifikatörlerinin kablodan okuduğu ses"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Don't recover"
 msgstr "Kurtarma"
@@ -5056,6 +5104,10 @@ msgstr "Tüm ses en son buradan geçer. Ayarları için tıklayın"
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "Everything happens on this computer: no sound is sent anywhere."
 msgstr "Her şey bu bilgisayarda olur: hiçbir ses gönderilmez."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Everything together"
+msgstr "Hepsi bir arada"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Evolution speed"
@@ -6085,6 +6137,14 @@ msgstr "Kopyalanan kliplerin ilki olan “{name}” klibinden"
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
 msgstr "−%100 (ters) ile %1000 arası: sınıra çekilir"
 
+#: crates/rustyveg-app/src/around_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
+msgid "Front / back"
+msgstr "Ön / arka"
+
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
+msgid "Front / back envelope"
+msgstr "Ön / arka zarfı"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Frost"
 msgstr "Buz"
@@ -6628,12 +6688,16 @@ msgid "H"
 msgstr "Y"
 
 #: crates/rustyveg-app/src/export_ui.rs
-msgid "H.264 can't carry HDR: use HEVC, AV1 or ProRes."
-msgstr "H.264 HDR taşıyamaz: HEVC, AV1 veya ProRes kullanın."
+msgid "H.264 can't carry HDR: use HEVC, AV1, ProRes or DNxHR."
+msgstr "H.264 HDR taşıyamaz: HEVC, AV1, ProRes veya DNxHR kullanın."
 
 #: crates/rveg-media/src/encode.rs
-msgid "HDR exports to HEVC, AV1 or ProRes (H.264 stays 8-bit SDR)"
-msgstr "HDR; HEVC, AV1 veya ProRes olarak dışa aktarılır (H.264 8 bit SDR kalır)"
+msgid "HDR exports to HEVC, AV1, ProRes or DNxHR (H.264 stays 8-bit SDR)"
+msgstr "HDR; HEVC, AV1, ProRes veya DNxHR olarak dışa aktarılır (H.264 8 bit SDR kalır)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "HDR needs 10 bits"
+msgstr "HDR için 10 bit gerekir"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
 msgid "HDR output"
@@ -7069,6 +7133,10 @@ msgstr "Nesnenin ne kadarına baktığı (görüntü yüksekliğinin bir bölüm
 msgid "How much of the picture stays visible around the shape"
 msgstr "Şeklin çevresinde görüntünün ne kadarının görünür kalacağı"
 
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "How much of what is in front comes from the speaker in the middle: a voice stays on the screen, wherever people sit"
+msgstr "Öndeki sesin ne kadarının ortadaki hoparlörden geldiği: insanlar nereye oturursa otursun, konuşma ekranda kalır"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "How much quieter it gets: 12 dB leaves it well under a voice, {most} dB silences it"
 msgstr "Ne kadar kısıldığı: 12 dB onu bir konuşmanın epey altında bırakır, {most} dB tamamen susturur"
@@ -7301,6 +7369,10 @@ msgstr "Kendi penceresinde"
 msgid "In all: {size}"
 msgstr "Toplam: {size}"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "In front"
+msgstr "Önde"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
 msgstr "Kendi grubunda (altta)"
@@ -7368,6 +7440,10 @@ msgstr "Önizlemede: bir pencereyi veya tutamaçlarını sürükleyin (boyut, d�
 #: crates/rustyveg-app/src/gallery.rs
 msgid "In the preview: this image left of the divider, the shot on the right"
 msgstr "Önizlemede: bu görüntü ayırıcının solunda, çekim sağında"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "In the same movie, after the mix, each part of it apart, as loud as it is in the mix. Players play the mix; an editing program opens them all"
+msgstr "Aynı filmde, miksten sonra, her bölümü ayrı ayrı, mikste olduğu kadar yüksek. Oynatıcılar miksi çalar; bir kurgu programı hepsini açar"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "In this project if its timeline is empty, otherwise in a new one"
@@ -8725,6 +8801,10 @@ msgstr "Kareler arası düşük ışık"
 msgid "Low range"
 msgstr "Düşük aralık"
 
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "Low speaker"
+msgstr "Bas hoparlörü"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Low-light cleanup"
 msgstr "Düşük ışık temizliği"
@@ -9137,7 +9217,7 @@ msgstr "Görsel eksik"
 msgid "Misty morning"
 msgstr "Sisli sabah"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-engine/src/export.rs crates/rveg-video/src/fx.rs
 msgid "Mix"
 msgstr "Karışım"
 
@@ -10097,6 +10177,10 @@ msgstr "Yeterli yer yok: {what}"
 msgid "Not filming at this moment"
 msgstr "Şu anda çekim yapmıyor"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Not in a file of a limited size: the picture needs the room"
+msgstr "Boyutu sınırlı bir dosyada olmaz: yer resme gerekli"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Not on the timeline yet"
 msgstr "Henüz zaman çizelgesinde değil"
@@ -10993,6 +11077,10 @@ msgstr "Diğer ayarlar"
 msgid "Other ways"
 msgstr "Başka yollar"
 
+#: crates/rveg-engine/src/parts.rs
+msgid "Others"
+msgstr "Diğerleri"
+
 #: crates/rveg-engine/src/starters.rs
 msgid "Our memories"
 msgstr "Anılarımız"
@@ -11044,6 +11132,10 @@ msgstr "Çıkış siyahı"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Output file"
 msgstr "Çıkış dosyası"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Output folder"
+msgstr "Çıktı klasörü"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Output white"
@@ -11104,6 +11196,10 @@ msgstr "Aşma"
 #: crates/rustyveg-app/src/app.rs
 msgid "PNG picture"
 msgstr "PNG görüntüsü"
+
+#: crates/rveg-media/src/encode.rs
+msgid "PNG — image sequence"
+msgstr "PNG — resim dizisi"
 
 #: crates/rveg-video/src/fx.rs
 msgid "POP UP"
@@ -11546,6 +11642,10 @@ msgstr "Tüm parçalarını art arda yerleştir"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Place all of it, ignoring the in and out points"
 msgstr "Giriş ve çıkış noktalarını yok sayıp tümünü yerleştir"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "Place around the listener"
+msgstr "Dinleyenin çevresindeki yer"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Place at cursor"
@@ -13683,6 +13783,16 @@ msgstr "Yan yana göster"
 msgid "Seed"
 msgstr "Tohum"
 
+#: crates/rustyveg-app/src/around_ui.rs
+msgid ""
+"Seen from above: the front is at the top.\n"
+"{pan} · {depth}\n"
+"Double-click: in front, in the middle · right-click: center and low speakers"
+msgstr ""
+"Yukarıdan görünüm: ön taraf üsttedir.\n"
+"{pan} · {depth}\n"
+"Çift tıklama: önde, ortada · sağ tıklama: merkez ve bas hoparlörü"
+
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Segments"
 msgstr "Dilimler"
@@ -14307,6 +14417,10 @@ msgstr "Batma"
 msgid "Siren"
 msgstr "Siren"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Six speakers around who listens, for a home cinema: each track is placed in front or behind too, in the mixer. On two speakers, you hear what they would play of it"
+msgstr "Ev sineması için dinleyenin çevresinde altı hoparlör: mikserde her iz öne veya arkaya da yerleştirilir. İki hoparlörde, onların çalacağı kısmı duyulur"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Six-pointed star"
 msgstr "Altı köşeli yıldız"
@@ -14743,7 +14857,7 @@ msgstr "Yalnızca ses"
 msgid "Sound {n}"
 msgstr "Ses {n}"
 
-#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/gather_ui.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/gather_ui.rs
 msgid "Sounds"
 msgstr "Sesler"
 
@@ -14822,6 +14936,18 @@ msgstr "Pırıltılar"
 #: crates/rveg-video/src/flare.rs
 msgid "Sparks"
 msgstr "Kıvılcımlar"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Speaker: {name}"
+msgstr "Hoparlör: {name}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Speakers"
+msgstr "Hoparlörler"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Speakers of the project"
+msgstr "Projenin hoparlörleri"
 
 #: crates/rustyveg-app/src/search_ui.rs
 msgid "Speech"
@@ -15113,7 +15239,7 @@ msgstr "Şablon"
 msgid "Steps back a little before it goes"
 msgstr "Gitmeden önce biraz geri çekilir"
 
-#: crates/rveg-audio/src/effects.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs
 msgid "Stereo"
 msgstr "Stereo"
 
@@ -16507,6 +16633,10 @@ msgstr "Projenin biçimi"
 msgid "The shots of “{name}” could not be found: {error}"
 msgstr "“{name}” çekimleri bulunamadı: {error}"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The six speakers of a home cinema"
+msgstr "Bir ev sinemasının altı hoparlörü"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The size that shows the whole source, keeping the place and the angle"
 msgstr "Konumu ve açıyı koruyarak tüm kaynağı gösteren boyut"
@@ -16535,6 +16665,10 @@ msgstr "Ses, görüntüsünün hızını almaz: normal çalar ve artık onunla e
 msgid "The sound goes through it unchanged. Its settings stay in the project: once it is installed, it takes its place again"
 msgstr "Ses içinden değişmeden geçer. Ayarları projede kalır: yüklendiğinde yerini geri alır"
 
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "The sound is in stereo in this file: what comes from behind, from the middle or from the low speaker is to be placed again in the other program."
+msgstr "Bu dosyada ses stereo: arkadan, ortadan veya bas hoparlöründen gelenler diğer programda yeniden yerleştirilmeli."
+
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "Ses soldan sağa gidip geri gelir."
@@ -16554,6 +16688,10 @@ msgstr "Medyanın sesleri bir kez çözülür: projeler daha hızlı açılır v
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The sounds of the recording that come with it"
 msgstr "Kayıtla birlikte gelen sesler"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "The speaker of the lowest sounds plays those of this one, under 120 Hz: explosions, impacts. On two speakers it is not heard"
+msgstr "Bas hoparlörü bu izin 120 Hz altındaki en kalın seslerini çalar: patlamalar, darbeler. İki hoparlörde duyulmaz"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The speed curve of this clip becomes a ramp, kept for every project"
@@ -16726,6 +16864,10 @@ msgid "The whole picture, after the tracks"
 msgstr "Parçalardan sonra görüntünün tamamı"
 
 #: crates/rustyveg-app/src/export_ui.rs
+msgid "The whole picture, and nothing around it"
+msgstr "Resmin tamamı, çevresinde hiçbir şey yok"
+
+#: crates/rustyveg-app/src/export_ui.rs
 msgid "The whole picture, over black"
 msgstr "Görüntünün tamamı, siyah üzerinde"
 
@@ -16836,6 +16978,10 @@ msgstr "Projede video yok"
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "There is nothing to hear yet."
 msgstr "Henüz duyulacak bir şey yok."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "There is only one audio track"
+msgstr "Yalnızca bir ses izi var"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Thermal"
@@ -17012,6 +17158,10 @@ msgstr "Bu kurgu"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "This object is not in the project any more"
 msgstr "Bu nesne artık projede değil"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "This one has no transparency"
+msgstr "Bunda saydamlık yok"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "This picture could not be read: {error}"
@@ -17529,6 +17679,10 @@ msgstr "Geçişler"
 msgid "Transitions replaced by a crossfade: {names}"
 msgstr "Çapraz geçişle değiştirilen geçişler: {names}"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Transparent overlay"
+msgstr "Saydam bindirme"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Travel"
 msgstr "Yol"
@@ -17696,6 +17850,10 @@ msgstr "İki hayalet"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Two people"
 msgstr "İki kişi"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Two speakers or headphones: for nearly everything that is watched online"
+msgstr "İki hoparlör veya kulaklık: çevrimiçi izlenen neredeyse her şey için"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Type"
@@ -18389,6 +18547,10 @@ msgstr "Katmanın okuduğu"
 msgid "What the programs have reserved is not free, even where they do not use it yet."
 msgstr "Programların ayırdığı bellek, henüz kullanmasalar bile boş sayılmaz."
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "What the web and computers read"
+msgstr "Web'in ve bilgisayarların okuduğu ses"
+
 #: crates/rustyveg-app/src/labels_ui.rs
 msgid "What there is in it, what to do with it…"
 msgstr "İçinde ne var, onunla ne yapılacak…"
@@ -18400,6 +18562,10 @@ msgstr "Bu parlamanın nelerden oluştuğu ve ayarları"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What to show when the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or, where the clip lacks some, frames made by following the motion (optical flow) or by AI (sharper, slower to compute)"
 msgstr "Klip yavaşlatıldığında veya hızlandırıldığında ya da kare hızı projeninkinden farklı olduğunda ne gösterileceği: her ana denk gelen kare (keskin), en yakın iki karenin karışımı (daha yumuşak ama çift görüntülü) veya klibin karelerinin yetmediği yerlerde hareket izlenerek (optik akış) ya da yapay zekâyla oluşturulan kareler (daha keskin, hesaplaması daha yavaş)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "What two speakers play of it: nothing is lost but the low one"
+msgstr "İki hoparlörün çaldığı: bas hoparlörü dışında hiçbir şey kaybolmaz"
 
 #: crates/rustyveg-app/src/versions_ui.rs
 msgid "What was done in it"
@@ -18486,6 +18652,14 @@ msgstr "Sesin gittiği yer: {name}. Bir gruba göndermek için tıklayın"
 #: crates/rustyveg-app/src/app.rs
 msgid "Where no clip covers the frame, the photo is transparent instead of black: for a title alone, or someone cut out."
 msgstr "Hiçbir klibin kareyi kaplamadığı yerde fotoğraf siyah yerine saydam olur: tek başına bir başlık veya dekupe edilmiş biri için."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Where nothing is on the timeline, the movie is black"
+msgstr "Zaman çizelgesinde hiçbir şey olmayan yerde film siyahtır"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Where nothing is on the timeline, what the movie is laid over shows through"
+msgstr "Zaman çizelgesinde hiçbir şey olmayan yerde, filmin altında ne varsa görünür"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
@@ -18851,6 +19025,10 @@ msgstr "Yakınlaştırma aracı"
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
 msgstr "Kare dolu kalacak kadar yakınlaştırır; aksi halde kenarlar saydam olarak görünür"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "a draft, to edit on a slow computer"
+msgstr "yavaş bir bilgisayarda kurgu için taslak"
+
 #: crates/rveg-engine/src/archive.rs
 msgid "a file changed while it was read"
 msgstr "bir dosya okunurken değişti"
@@ -18858,6 +19036,10 @@ msgstr "bir dosya okunurken değişti"
 #: crates/rveg-plugins/src/client.rs
 msgid "a file that it needs is missing: install it again"
 msgstr "ihtiyaç duyduğu bir dosya eksik: yeniden kurun"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "all the colors: titles, effects"
+msgstr "bütün renkler: başlıklar, efektler"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "alpha"
@@ -18874,6 +19056,12 @@ msgstr "bir zarfın en az bir noktası olmalıdır"
 #: crates/rveg-ai/src/client.rs crates/rveg-plugins/src/client.rs crates/rveg-plugins/src/fx.rs crates/rveg-plugins/src/scan.rs crates/rveg-plugins/src/seats.rs
 msgid "an unexpected answer"
 msgstr "beklenmeyen bir yanıt"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "and {n} more: {names}"
+msgid_plural "and {n} more: {names}"
+msgstr[0] "ve {n} tane daha: {names}"
+msgstr[1] "ve {n} tane daha: {names}"
 
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "at another speed, left in place: {names}"
@@ -18894,6 +19082,10 @@ msgstr "ses parçası “{track}”, klip {event}"
 #: crates/rustyveg-cli/src/main.rs
 msgid "audio: {length} s mixed in {seconds} s, peak {peak} dBFS"
 msgstr "ses: {length} sn miksaj ({seconds} sn sürdü), tepe {peak} dBFS"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "back"
+msgstr "arka"
 
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "before the start of the timeline: {names}"
@@ -18931,7 +19123,7 @@ msgstr "{file} kaydedilemiyor: {error}"
 msgid "cannot write in {folder}: {error}"
 msgstr "{folder} klasörüne yazılamıyor: {error}"
 
-#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/around_ui.rs crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "center"
 msgstr "orta"
 
@@ -19011,6 +19203,10 @@ msgstr "kodlayıcı zaten kapalı"
 msgid "encoder closed"
 msgstr "kodlayıcı kapandı"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "enough most of the time"
+msgstr "çoğu zaman yeterli"
+
 #: crates/rustyveg-cli/src/main.rs
 msgid "error: {error}"
 msgstr "hata: {error}"
@@ -19031,6 +19227,10 @@ msgstr "ffmpeg: çıktı yok"
 msgid "file not found"
 msgstr "dosya bulunamadı"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "for color grading"
+msgstr "renk düzenleme için"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_places.rs
 msgid "fps"
 msgstr "fps"
@@ -19046,6 +19246,14 @@ msgstr "ücretsiz hesap"
 #: crates/rustyveg-app/src/app.rs
 msgid "from a track to another, a clip holds on to the moment it was at: move further aside, or Shift, to let go"
 msgstr "bir parçadan diğerine geçerken klip bulunduğu ana tutunur: bırakmak için daha uzağa çekin veya Shift'e basın"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "front"
+msgstr "ön"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "good, half the size"
+msgstr "iyi, yarı boyut"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "grade.cube"
@@ -19175,9 +19383,17 @@ msgstr "dosyalarına bakılamadı"
 msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
 msgstr "örtüşmenin altındaki tutamağı: sürükle = taşı, uçları = daha uzun veya daha kısa, Delete = yeniden kesme, Ctrl+C / Ctrl+V = aynısı başka kesme noktalarında"
 
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "left"
+msgstr "sol"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "left aside: {names} (right-click the clip, “Sounds”)"
 msgstr "dışarıda bırakılan: {names} (klibe sağ tıkla, “Sesler”)"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "left, behind"
+msgstr "sol arka"
 
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
@@ -19198,6 +19414,10 @@ msgstr "gürlük: {level} LUFS ({gain} dB, tepeler en çok {held} dB tutuldu)"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "low"
 msgstr "düşük"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "low speaker"
+msgstr "bas hoparlörü"
 
 #: crates/rustyveg-app/src/file_drop.rs crates/rustyveg-app/src/series_ui.rs
 msgid "media"
@@ -19303,6 +19523,14 @@ msgstr "ortak bir şey yok, sona kondu: {names}"
 msgid "nothing in common, left in place: {names}"
 msgstr "ortak bir şey yok, yerinde bırakıldı: {names}"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "nothing lost to the eye"
+msgstr "gözle görülür kayıp yok"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "nothing lost to the eye, 10-bit"
+msgstr "gözle görülür kayıp yok, 10 bit"
+
 #: crates/rveg-engine/src/export.rs
 msgid "nothing to encode"
 msgstr "kodlanacak bir şey yok"
@@ -19322,6 +19550,10 @@ msgstr "bir noktada, üzerine gelin: hızı; çift tık: %100'e dönüş; sağ t
 #: crates/rustyveg-app/src/app.rs
 msgid "once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"
 msgstr "çizildikten sonra oynatma kafası başındadır ve Boşluk onu sonuna kadar oynatır (“▶”); başka yere tıklama: normal oynatma"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "one file for each picture, no sound"
+msgstr "her resim için bir dosya, ses yok"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "or drag the picture onto the timeline"
@@ -19372,6 +19604,14 @@ msgstr "px"
 #: crates/rustyveg-app/src/update.rs
 msgid "reading the installer: {error}"
 msgstr "yükleyici okunuyor: {error}"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "right"
+msgstr "sağ"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "right, behind"
+msgstr "sağ arka"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "right-click: change"
@@ -19600,8 +19840,12 @@ msgid "timeline {id}: its media is missing"
 msgstr "zaman çizelgesi {id}: medyası eksik"
 
 #: crates/rustyveg-app/src/export_ui.rs
-msgid "to go on editing, large files"
-msgstr "kurguya devam için, büyük dosyalar"
+msgid "to go on editing, can be transparent"
+msgstr "kurguya devam için, saydam olabilir"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "to go on editing, in any program"
+msgstr "kurguya devam için, her programda"
 
 #: crates/rveg-media/src/convert.rs
 msgid "too long for this size: export a shorter part, or allow a larger file"
@@ -19685,17 +19929,21 @@ msgid ""
 "       rustyveg-render EDIT.xml --save PROJECT.rveg\n"
 "       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.fcpxml|EDIT.otio|EDIT.edl [--for PROGRAM] [--no-render]\n"
 "       rustyveg-render PROJECT.rveg --for capcut --save FOLDER\n"
-"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|webm|prores|dnxhr|png] [--grade G] [--transparent] [--sounds buses|tracks] [--stereo] [--ac3] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 msgstr ""
 "kullanım: rustyveg-render [PROJE.rveg] [--out KLASÖR] [--video]\n"
 "       rustyveg-render KURGU.xml --save PROJE.rveg\n"
 "       rustyveg-render PROJE.rveg --save KURGU.xml|KURGU.fcpxml|KURGU.otio|KURGU.edl [--for PROGRAM] [--no-render]\n"
 "       rustyveg-render PROJE.rveg --for capcut --save KLASÖR\n"
-"       rustyveg-render [PROJE.rveg] --export FİLM.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+"       rustyveg-render [PROJE.rveg] --export FİLM.mp4 [--codec h264|hevc|av1|webm|prores|dnxhr|png] [--grade G] [--transparent] [--sounds buses|tracks] [--stereo] [--ac3] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "very boosted server"
 msgstr "çok takviyeli sunucu"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "very good"
+msgstr "çok iyi"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "very high"
@@ -19732,6 +19980,10 @@ msgstr "bekliyor"
 #: crates/rustyveg-cli/src/main.rs
 msgid "warning: media “{name}”: {error}"
 msgstr "uyarı: medya “{name}”: {error}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "web and streams, can be transparent"
+msgstr "web ve yayınlar, saydam olabilir"
 
 #: crates/rustyveg-app/src/media_places.rs
 msgid "what matches all the rules"
@@ -19977,6 +20229,10 @@ msgstr "{name} (değiştirilecek)"
 msgid "{name} clips"
 msgstr "{name} klipler"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{name} is there already: a new folder goes beside it"
+msgstr "{name} zaten var: yanına yeni bir klasör konur"
+
 #: crates/rveg-engine/src/exchange/send.rs
 msgid "{name} media"
 msgstr "{name} medya"
@@ -19998,6 +20254,12 @@ msgstr "{name}, siyahtan"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{name}, to black"
 msgstr "{name}, siyaha"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{name}: a folder of {n} picture"
+msgid_plural "{name}: a folder of {n} pictures"
+msgstr[0] "{name}: {n} resimlik bir klasör"
+msgstr[1] "{name}: {n} resimlik bir klasör"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more"
@@ -20937,7 +21199,7 @@ msgstr "{path} zaten var"
 msgid "{path} is damaged: opened as it was at the save before  ·  earlier versions: File > Earlier versions"
 msgstr "{path} hasarlı: önceki kayıttaki haliyle açıldı  ·  önceki sürümler: Dosya > Önceki sürümler"
 
-#: crates/rustyveg-app/src/update.rs crates/rveg-engine/src/exchange/bake.rs crates/rveg-engine/src/exchange/clips.rs crates/rveg-engine/src/exchange/mod.rs crates/rveg-engine/src/exchange/send.rs crates/rveg-engine/src/exchange/write.rs crates/rveg-engine/src/exchange/write_capcut.rs
+#: crates/rustyveg-app/src/update.rs crates/rveg-engine/src/exchange/bake.rs crates/rveg-engine/src/exchange/clips.rs crates/rveg-engine/src/exchange/mod.rs crates/rveg-engine/src/exchange/send.rs crates/rveg-engine/src/exchange/write.rs crates/rveg-engine/src/exchange/write_capcut.rs crates/rveg-engine/src/export.rs
 msgid "{path}: {error}"
 msgstr "{path}: {error}"
 
@@ -20973,6 +21235,10 @@ msgstr "{size} GB"
 msgid "{size} GB for now: the rest is left to the other programs"
 msgstr "Şimdilik {size} GB: gerisi diğer programlara bırakılıyor"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{size} GB per minute"
+msgstr "dakikada {size} GB"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "{size} KB"
 msgstr "{size} KB"
@@ -20984,6 +21250,10 @@ msgstr "{size} MB"
 #: crates/rustyveg-cli/src/main.rs
 msgid "{size} MB in {seconds} s → {file}"
 msgstr "{seconds} sn'de {size} MB → {file}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{size} MB per minute"
+msgstr "dakikada {size} MB"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{size} in {secs} s"
@@ -21024,6 +21294,10 @@ msgstr "%{value}"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{value}% (invisible)"
 msgstr "%{value} (görünmez)"
+
+#: crates/rustyveg-app/src/around_ui.rs
+msgid "{value}% back"
+msgstr "%{value} arka"
 
 #: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}% left"
@@ -21419,6 +21693,16 @@ msgctxt "another program"
 msgid "For"
 msgstr "Hedef"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "background"
+msgid "Black"
+msgstr "Siyah"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "background"
+msgid "Transparent"
+msgstr "Saydam"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgctxt "bars"
 msgid "Empty"
@@ -21714,6 +21998,11 @@ msgctxt "framing"
 msgid "Fill"
 msgstr "Doldur"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "framing"
+msgid "Transparent bars"
+msgstr "Saydam şeritler"
+
 #: crates/rustyveg-app/src/keys.rs
 msgctxt "key"
 msgid "Alt"
@@ -21969,10 +22258,25 @@ msgctxt "size"
 msgid "Automatic"
 msgstr "Otomatik"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "sounds"
+msgid "+ each bus"
+msgstr "+ her grup"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "sounds"
+msgid "+ each track"
+msgstr "+ her iz"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgctxt "sounds"
 msgid "All"
 msgstr "Tümü"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "sounds"
+msgid "The mix"
+msgstr "Miks"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgctxt "tracking"

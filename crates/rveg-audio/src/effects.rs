@@ -49,6 +49,17 @@ macro_rules! processor {
             }
         }
     };
+    // It only knows a left and a right.
+    ($name:ident, |$sr:tt, $ch:tt| by_sides => $make:expr) => {
+        impl AudioFx for $name {
+            fn info(&self) -> &'static PluginInfo {
+                &Self::INFO
+            }
+            fn instantiate(&self, $sr: u32, $ch: usize) -> Box<dyn AudioProcessor> {
+                crate::around::by_sides($ch, |_| Box::new($make))
+            }
+        }
+    };
 }
 
 fn mix(dry: f32, wet: f32, amount: f32) -> f32 {
@@ -621,7 +632,7 @@ plugin!(AutoPan, "rveg.autopan", n_("Auto-pan"), n_("Modulation"), [
     ParamSpec::float("rate", n_("Rate"), n_("Hz"), 0.05, 10.0, 0.5),
     ParamSpec::float("depth", n_("Depth"), "", 0.0, 1.0, 1.0),
 ]);
-processor!(AutoPan, |sample_rate, _| Wobble { sample_rate, phase: 0.0 });
+processor!(AutoPan, |sample_rate, channels| by_sides => Wobble { sample_rate, phase: 0.0 });
 
 /// Tremolo (the level goes up and down) or auto-pan (the sound goes left and right), told
 /// apart by their parameters.
@@ -833,7 +844,7 @@ plugin!(PingPong, "rveg.ping_pong", n_("Ping-pong delay"), n_("Echo"), [
     ParamSpec::float("feedback", n_("Feedback"), "", 0.0, 0.95, 0.45),
     ParamSpec::float("mix", n_("Mix"), "", 0.0, 1.0, 0.35),
 ]);
-processor!(PingPong, |sample_rate, _| PingPongProc { sample_rate, left: Line::new(2 * sample_rate as usize + 2), right: Line::new(2 * sample_rate as usize + 2) });
+processor!(PingPong, |sample_rate, channels| by_sides => PingPongProc { sample_rate, left: Line::new(2 * sample_rate as usize + 2), right: Line::new(2 * sample_rate as usize + 2) });
 
 struct PingPongProc {
     sample_rate: u32,
@@ -872,7 +883,7 @@ plugin!(StereoTools, "rveg.stereo", n_("Stereo tools"), n_("Stereo"), [
     ParamSpec::toggle("invert_left", n_("Invert left polarity"), false),
     ParamSpec::toggle("invert_right", n_("Invert right polarity"), false),
 ]);
-processor!(StereoTools, |_, _| StereoProc);
+processor!(StereoTools, |_, channels| by_sides => StereoProc);
 
 struct StereoProc;
 
@@ -959,6 +970,23 @@ mod tests {
         for fx in all() {
             let out = run(fx.as_ref(), ParamValues::new(), stereo(noise(24_000, 1.0, 1), noise(24_000, 1.0, 2)));
             assert!(out.channel(0).iter().chain(out.channel(1)).all(|s| s.is_finite() && s.abs() < 8.0), "{}", fx.info().id);
+        }
+    }
+
+    /// On the six speakers of a home cinema: what is played by none of those behind is not brought there.
+    #[test]
+    fn every_effect_leaves_each_sound_on_its_speakers() {
+        for fx in crate::fx::builtin() {
+            let mut six = AudioBuffer::new(6, 24_000);
+            for ch in 0..4 {
+                six.channel_mut(ch).copy_from_slice(noise(24_000, 0.4, ch as u32 + 1).channel(0));
+            }
+            let id = fx.info().id;
+            let out = run(fx.as_ref(), ParamValues::new(), six);
+            assert_eq!((out.channels(), out.frames()), (6, 24_000), "{id}");
+            assert!((0..6).all(|ch| out.channel(ch).iter().all(|s| s.is_finite() && s.abs() < 8.0)), "{id}");
+            assert!((4..6).all(|ch| out.channel(ch).iter().all(|s| *s == 0.0)), "{id}: heard behind");
+            assert!((0..3).all(|ch| rms(out.channel(ch)) > 1e-4), "{id}: a speaker lost its sound");
         }
     }
 

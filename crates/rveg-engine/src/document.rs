@@ -31,7 +31,7 @@ use crate::model::{Id, Project, Resample, VideoEvent};
 use crate::settle;
 
 pub const FORMAT: &str = "rustyveg-project";
-pub const VERSION: u32 = 12;
+pub const VERSION: u32 = 13;
 pub const EXTENSION: &str = "rveg";
 
 /// The version of the file of a project: that of the first Rustyveg that can read it whole. 2: it has
@@ -39,11 +39,14 @@ pub const EXTENSION: &str = "rveg";
 /// the AI engine makes the frames a slowed-down clip lacks; 5: a sound is taken apart; 6: sounds go through a bus; 7: one
 /// goes down while someone speaks; 8: a timeline is brought to a loudness; 9: a plug-in keeps more than its settings, or what
 /// an effect has on or chosen in a list is animated; 10: a clip is off; 11: a bus goes to another one, or gets a part of what
-/// goes elsewhere; 12: numbered pictures are one video, or the user says how a video is interlaced.
+/// goes elsewhere; 12: numbered pictures are one video, or the user says how a video is interlaced; 13: a sound has a
+/// place around who listens.
 fn version_of(p: &Project) -> u32 {
     let any = |is: fn(&VideoEvent) -> bool| p.each_timeline().flat_map(|t| t.video).flat_map(|t| &t.events).any(is);
     let (tracks, buses) = (|| p.each_timeline().flat_map(|t| t.audio), || p.buses.iter().chain(p.timelines.iter().flat_map(|t| &t.buses)));
-    if p.media.iter().any(|m| !m.reading.is_usual()) {
+    if tracks().any(|t| !t.around.does_nothing()) || buses().any(|b| !b.around.does_nothing()) {
+        13
+    } else if p.media.iter().any(|m| !m.reading.is_usual()) {
         12
     } else if tracks().any(|t| !t.sends.is_empty()) || buses().any(|b| b.bus.is_some() || !b.sends.is_empty()) {
         11
@@ -1032,6 +1035,15 @@ mod tests {
     fn newer_or_foreign_files_are_refused_clearly() {
         let newer = to_json(&sample()).replace("\"version\": 1", "\"version\": 99");
         assert!(from_json(&newer).unwrap_err().contains("newer version"));
+        // A place that an older one would forget; what is only shown, or kept while it is off, changes nothing.
+        let mut p = sample();
+        let usual = version_of(&p);
+        let around = &mut p.add_audio_track("Around").around;
+        (around.show, around.low_db) = (true, -3.0);
+        assert_eq!(version_of(&p), usual);
+        p.audio_tracks.last_mut().unwrap().around.depth = 1.0.into();
+        assert_eq!(version_of(&p), 13);
+        assert_eq!(from_json(&to_json(&p)).unwrap(), p);
         assert!(from_json(r#"{"format":"autre","version":1}"#).unwrap_err().contains("not a Rustyveg project"));
         assert!(from_json("{{{").is_err());
     }
