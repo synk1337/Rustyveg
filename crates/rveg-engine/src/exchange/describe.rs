@@ -17,7 +17,7 @@ use super::build::{Facts, within};
 use super::names;
 use super::program::Skills;
 use super::report::{Left, count};
-use super::{Basis, Clip, Edit, Framing, Keys, Media, Pace, Passage, Sequence, Source, Stops, Title, Track, Unit};
+use super::{Basis, Clip, Edit, Framing, Keys, Mark, Media, Pace, Passage, Sequence, Source, Stops, Title, Track, Unit};
 use crate::model::{AudioEvent, AudioTrack, BlendMode, Bus, Fade, Id, Marker, MediaSource, Project, VideoEvent, VideoTrack};
 use crate::subtitles::TITLE;
 use crate::{Registry, buses, duck};
@@ -215,7 +215,7 @@ impl<'a> Describer<'a> {
         let at = self.out.edit.sequences.len();
         let s = &self.p.settings;
         // Without a name, its number: the others show nothing of a marker that has neither.
-        let markers = l.markers.iter().enumerate().map(|(i, m)| (m.time, if m.label.is_empty() { (i + 1).to_string() } else { m.label.clone() })).collect();
+        let markers = l.markers.iter().enumerate().map(|(i, m)| Mark { at: m.time, lasts: m.length, label: if m.label.is_empty() { (i + 1).to_string() } else { m.label.clone() }, color: m.color }).collect();
         self.out.edit.sequences.push(Sequence { name, size: Some(l.size), rate: Some(s.frame_rate), sample_rate: Some(s.sample_rate), inner: at > 0, markers, ..Sequence::default() });
         self.sequence_at.insert(key, at);
         // The clips of the timeline it is in come back afterwards.

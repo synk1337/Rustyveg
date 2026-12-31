@@ -8,12 +8,12 @@
 //! as in Vegas).
 
 use rveg_audio::around::AROUND;
-use rveg_core::i18n::{self, n_};
+use rveg_core::i18n::{n_, self, trc};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, ParamKind, ParamValue, ParamValues, PluginInfo, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::plugins::{called, name_of, reset, untouched, word_of};
 use rveg_engine::transitions::{Overlap, overlap_of};
-use rveg_engine::{Fade, MediaSource, MotionBlur, Pitch, ProgressKey, Registry, Resample, VideoEvent, progress_at};
+use rveg_engine::{Fade, MediaSource, MotionBlur, Pitch, ProgressKey, Project, Registry, Resample, SubtitleTrack, VideoEvent, progress_at, subtitles};
 use eframe::egui::{self, Color32, RichText};
 
 use rveg_video::flare;
@@ -1657,6 +1657,34 @@ fn sound_settings(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> 
     Some(n_("Sound effect"))
 }
 
+/// Whether the titles of a track are the subtitles of the movie, and in which language.
+fn subtitle_rows(ui: &mut egui::Ui, p: &mut Project, track: usize) -> Changed {
+    let t = &p.video_tracks[track];
+    if !subtitles::may_hold_them(p, t) {
+        return None;
+    }
+    let before = SubtitleTrack { on: subtitles::holds_them(p, t), language: t.subtitles.as_ref().map(|s| s.language.clone()).unwrap_or_default() };
+    let mut now = before.clone();
+    theme::name(ui, tr!("Subtitles"));
+    ui.checkbox(&mut now.on, tr!("Its titles are subtitles")).on_hover_text(tr!("An export can then keep them out of the picture, in the file or beside it: whoever watches the movie shows or hides them"));
+    ui.end_row();
+    if now.on {
+        theme::name(ui, tr!("Language"));
+        let name = |code: &str| subtitles::language_name(code).unwrap_or(trc("language", "Not said"));
+        theme::combo("subtitle language").selected_text(name(&now.language)).width(168.0).show_ui(ui, |ui| {
+            for code in std::iter::once("").chain(rveg_media::speech::LANGUAGES.iter().map(|l| l.0)) {
+                ui.selectable_value(&mut now.language, code.to_owned(), name(code));
+            }
+        });
+        ui.end_row();
+    }
+    if now == before {
+        return None;
+    }
+    p.video_tracks[track].subtitles = Some(now);
+    Some(n_("Subtitles of a track"))
+}
+
 fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Changed {
     let rt = st.rt.clone();
     let rate = st.doc.project.settings.frame_rate;
@@ -1690,6 +1718,9 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                 }
                 ui.end_row();
                 if let Some(c) = crate::compositing_ui::matte_rows(ui, project, track) {
+                    changed = Some(c);
+                }
+                if let Some(c) = subtitle_rows(ui, project, track) {
                     changed = Some(c);
                 }
             });

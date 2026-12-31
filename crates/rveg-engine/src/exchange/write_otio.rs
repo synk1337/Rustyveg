@@ -20,7 +20,10 @@ pub fn write(d: &Described, urls: bool) -> String {
     let markers: Vec<Value> = s
         .markers
         .iter()
-        .map(|(t, name)| json!({ "OTIO_SCHEMA": "Marker.2", "metadata": {}, "name": name, "color": "GREEN", "marked_range": w.range(rate.time_of_frame(frame(rate, *t)), 1, rate) }))
+        .map(|m| {
+            let (from, to) = (frame(rate, m.at), frame(rate, m.at + m.lasts));
+            json!({ "OTIO_SCHEMA": "Marker.2", "metadata": {}, "name": m.label, "color": m.color.said(false), "marked_range": w.range(rate.time_of_frame(from), (to - from).max(1), rate) })
+        })
         .collect();
     let stack = json!({ "OTIO_SCHEMA": "Stack.1", "metadata": {}, "name": "tracks", "source_range": null, "effects": [], "markers": markers, "enabled": true, "children": tracks });
     let all = json!({ "OTIO_SCHEMA": "Timeline.1", "metadata": {}, "name": s.name, "global_start_time": null, "tracks": stack });

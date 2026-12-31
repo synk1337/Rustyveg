@@ -132,6 +132,7 @@ struct Robot<'a> {
     sent: Dice,
     /// Those of where a sound is around who listens.
     place: Dice,
+    span: Dice,
     watched: Option<Watched>,
     /// The project some steps ago.
     former: Project,
@@ -145,7 +146,7 @@ impl Robot<'_> {
         let mut dice = Dice(seed);
         let project = if dice.once_in(3) { demo::build() } else { Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() }) };
         let rt = Runtime::for_project(&project);
-        let mut robot = Robot { dice, former: project.clone(), doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, settings: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), sent: Dice(seed.rotate_left(48) ^ 0x5e4d), place: Dice(seed.rotate_left(24) ^ 0xa20d), watched: None };
+        let mut robot = Robot { dice, former: project.clone(), doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, settings: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), ear: Dice(seed.rotate_left(32) ^ 0x7a1c), level: Dice(seed.rotate_left(16) ^ 0x10ad), sent: Dice(seed.rotate_left(48) ^ 0x5e4d), place: Dice(seed.rotate_left(24) ^ 0xa20d), span: Dice(seed.rotate_left(40) ^ 0x3a9e), watched: None };
         let _ = std::fs::create_dir_all(&robot.folder);
         for _ in 0..4 {
             robot.new_media();
@@ -593,6 +594,7 @@ impl Robot<'_> {
                     2 => markers::paint(p, &some, color),
                     _ => { p.add_marker(Marker { color, ..Marker::new(t.max(Time::ZERO), if k == 3 { "" } else { "é" }) }); },
                 }, some, t, k, color);
+                self.passages();
             }
             38 | 39 => {
                 let (ids, every, how) = (self.selection(), self.every(), self.dice.below(3));
@@ -979,6 +981,34 @@ impl Robot<'_> {
                     4 => (around.low, around.low_db) = (on, level),
                     _ => around.show = on,
                 }
+            });
+        }
+    }
+
+    /// Markers that last, by one end or the other; tracks said to hold subtitles, or not.
+    fn passages(&mut self) {
+        use rveg_engine::markers::Edge;
+        if self.span.once_in(3) {
+            let (i, how) = (self.span.below(8), self.span.below(5));
+            self.journal.note(format!("subtitles how={how} i={i}"));
+            self.doc.edit("Subtitles", |p| {
+                let count = p.video_tracks.len().max(1);
+                if let Some(t) = p.video_tracks.get_mut(i % count) {
+                    let said = |language: &str| Some(rveg_engine::SubtitleTrack { on: how != 1, language: language.into() });
+                    t.subtitles = [None, said("fr"), said("fr"), said(""), said("xx")][how].clone();
+                }
+            });
+        }
+        for _ in 0..self.span.below(4) {
+            let (how, a, to) = (self.span.below(6), self.span.below(12), Time::from_seconds(self.span.between(-1.0, 30.0)));
+            let some: Vec<Id> = self.doc.project.markers.iter().map(|m| m.id).filter(|_| self.span.below(3) == 0).collect();
+            let Some(id) = self.doc.project.markers.get(a % self.doc.project.markers.len().max(1)).map(|m| m.id) else { return };
+            self.journal.note(format!("passage how={how} id={id:?} to={to:?} some={some:?}"));
+            self.doc.edit("Passage", |p| match how {
+                0 => markers::shorten(p, &some),
+                1 => markers::until_next(p, &some),
+                2 => markers::pull(p, id, Edge::Start, to),
+                _ => markers::pull(p, id, Edge::End, to),
             });
         }
     }
@@ -1621,6 +1651,36 @@ impl Robot<'_> {
     fn check(&self, when: &str) {
         let faults = faults(self.p());
         assert!(faults.is_empty(), "{when}: {faults:#?}");
+        self.words(when);
+    }
+
+    /// The chapters and the subtitles that a movie would have, whatever part of it is made.
+    fn words(&self, when: &str) {
+        use rveg_engine::chapters::{self, Chapters};
+        use rveg_engine::order::{Captions, Order};
+        use rveg_engine::subtitles;
+        let p = self.p();
+        let end = p.duration().max(Time::from_seconds(1.0));
+        for span in [(Time::ZERO, end), (end.scale(0.3), end.scale(0.6))] {
+            let long = span.1 - span.0;
+            for which in [Chapters::Named, Chapters::Color(MarkerColor::Red)] {
+                let all = chapters::of(p, which, span);
+                assert!(all.is_empty() || (all[0].from == Time::ZERO && all.last().is_some_and(|c| c.to == long)), "{when}: {all:?}");
+                assert!(all.iter().all(|c| c.to > c.from && !c.title.is_empty()) && all.windows(2).all(|w| w[0].to == w[1].from), "{when}: {all:?}");
+                let y = chapters::for_youtube(p, which, span);
+                assert_eq!((y.text.lines().count(), y.kept == 0), (y.kept, all.is_empty()), "{when}: {y:?}");
+            }
+            let found = subtitles::streams(p, span);
+            for s in &found {
+                let cues = subtitles::parse(&s.text);
+                assert!(cues.windows(2).all(|w| w[0].end <= w[1].start) && cues.iter().all(|c| c.start >= Time::ZERO && c.end <= long + Time::from_millis(1)), "{when}: {}", s.text);
+            }
+            let files = subtitles::files_beside(std::path::Path::new("a.mp4"), &found);
+            let different: std::collections::HashSet<_> = files.iter().collect();
+            assert_eq!((files.len(), different.len()), (found.len(), found.len()), "{when}: {files:?}");
+        }
+        let own = Order { captions: Captions::File, ..Order::default() }.project(p);
+        assert!(subtitles::streams(&own, (Time::ZERO, end)).is_empty() && faults(&own).is_empty(), "{when}: without its subtitles");
     }
 
     /// What is said to have changed since the last time: something, if and only if something did, and
@@ -1899,7 +1959,7 @@ fn faults(p: &Project) -> Vec<String> {
     if lanes.iter().flatten().filter_map(|l| l.1).any(|f| folders::get(p, f).is_none()) {
         all.push(format!("tracks in a folder that is not there: {lanes:?}"));
     }
-    if p.markers.iter().any(|m| m.time < Time::ZERO) || !p.markers.is_sorted_by_key(|m| m.time) {
+    if p.markers.iter().any(|m| m.time < Time::ZERO || m.length < Time::ZERO) || !p.markers.is_sorted_by_key(|m| m.time) {
         all.push(format!("markers {:?}", p.markers));
     }
     all

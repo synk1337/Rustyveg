@@ -40,11 +40,12 @@ pub const EXTENSION: &str = "rveg";
 /// goes down while someone speaks; 8: a timeline is brought to a loudness; 9: a plug-in keeps more than its settings, or what
 /// an effect has on or chosen in a list is animated; 10: a clip is off; 11: a bus goes to another one, or gets a part of what
 /// goes elsewhere; 12: numbered pictures are one video, or the user says how a video is interlaced; 13: a sound has a
-/// place around who listens.
+/// place around who listens, or a marker lasts.
 fn version_of(p: &Project) -> u32 {
     let any = |is: fn(&VideoEvent) -> bool| p.each_timeline().flat_map(|t| t.video).flat_map(|t| &t.events).any(is);
     let (tracks, buses) = (|| p.each_timeline().flat_map(|t| t.audio), || p.buses.iter().chain(p.timelines.iter().flat_map(|t| &t.buses)));
-    if tracks().any(|t| !t.around.does_nothing()) || buses().any(|b| !b.around.does_nothing()) {
+    let mut markers = p.markers.iter().chain(p.timelines.iter().flat_map(|t| &t.markers));
+    if tracks().any(|t| !t.around.does_nothing()) || buses().any(|b| !b.around.does_nothing()) || markers.any(|m| m.lasts()) {
         13
     } else if p.media.iter().any(|m| !m.reading.is_usual()) {
         12
@@ -1042,6 +1043,13 @@ mod tests {
         (around.show, around.low_db) = (true, -3.0);
         assert_eq!(version_of(&p), usual);
         p.audio_tracks.last_mut().unwrap().around.depth = 1.0.into();
+        assert_eq!(version_of(&p), 13);
+        assert_eq!(from_json(&to_json(&p)).unwrap(), p);
+        // The end of a marker, too.
+        let mut p = sample();
+        let id = p.add_marker(Marker::new(Time::from_seconds(1.0), "Round 1"));
+        assert_eq!(version_of(&p), usual);
+        crate::markers::pull(&mut p, id, crate::markers::Edge::End, Time::from_seconds(3.0));
         assert_eq!(version_of(&p), 13);
         assert_eq!(from_json(&to_json(&p)).unwrap(), p);
         assert!(from_json(r#"{"format":"autre","version":1}"#).unwrap_err().contains("not a Rustyveg project"));

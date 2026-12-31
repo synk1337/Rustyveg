@@ -4,10 +4,12 @@
 
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, tr};
+use rveg_engine::chapters::Chapters;
 use rveg_engine::export::{Grade, VideoCodec};
-use rveg_engine::order::{Framing, Lines, Order, Parts, Shape, SoundCodec, What};
+use rveg_engine::order::{Captions, Framing, Lines, Order, Parts, Shape, SoundCodec, What};
 use serde_json::{Value, json};
 
+use crate::export_names::Naming;
 use crate::{icons, user_file};
 
 const FILE: &str = "exports.json";
@@ -88,13 +90,13 @@ impl Place {
         })
     }
 
-    /// Added to the name of the project, so that one export does not replace another.
+    /// What the name of its files says of it, so that one export does not replace another.
     pub fn suffix(self) -> &'static str {
         match self {
             Place::File | Place::Overlay | Place::Gif | Place::Sound => "",
-            Place::YouTube => " - YouTube",
-            Place::Upright => " - TikTok",
-            Place::Discord => " - Discord",
+            Place::YouTube => "YouTube",
+            Place::Upright => "TikTok",
+            Place::Discord => "Discord",
         }
     }
 
@@ -104,7 +106,7 @@ impl Place {
         match self {
             Place::File => video,
             // Encoded again there: a little less than for a file to keep, and half as long to send.
-            Place::YouTube => Order { quality: 20, lines: Lines::AtLeast(1440), audio_kbps: 384, ..video },
+            Place::YouTube => Order { quality: 20, lines: Lines::AtLeast(1440), audio_kbps: 384, chapters: Chapters::Named, ..video },
             Place::Upright => Order { shape: Shape::Tall, framing: Framing::Blur, lines: Lines::Exactly(1080), hdr: false, around: false, ..video },
             // The card first makes a movie of high quality; the processor makes it fit.
             Place::Discord => Order { lines: Lines::AtMost(1080), limit: Some(20 * MB), fast: false, hdr: false, ..video },
@@ -148,6 +150,7 @@ const CODECS: [(&str, What); 12] = [
 const SHAPES: [(&str, Shape); 5] = [("project", Shape::Project), ("16:9", Shape::Wide), ("9:16", Shape::Tall), ("4:5", Shape::Portrait), ("1:1", Shape::Square)];
 const GRADES: [(&str, Grade); 5] = [("proxy", Grade::Proxy), ("light", Grade::Light), ("normal", Grade::Normal), ("high", Grade::High), ("full", Grade::Full)];
 const PARTS: [(&str, Parts); 3] = [("mix", Parts::None), ("buses", Parts::Buses), ("tracks", Parts::Tracks)];
+const CAPTIONS: [(&str, Captions); 3] = [("picture", Captions::Picture), ("file", Captions::File), ("beside", Captions::Beside)];
 const FRAMINGS: [(&str, Framing); 3] = [("fill", Framing::Fill), ("blur", Framing::Blur), ("black", Framing::Black)];
 
 fn key_of<T: PartialEq>(all: &[(&'static str, T)], value: T) -> &'static str {
@@ -198,6 +201,8 @@ fn to_json(o: &Order) -> Value {
         "rate": o.rate.map(|r| [r.num, r.den]),
         "limit": o.limit,
         "hdr": o.hdr,
+        "chapters": o.chapters.key(),
+        "subtitles": key_of(&CAPTIONS, o.captions),
     })
 }
 
@@ -222,6 +227,8 @@ fn from_json(v: &Value, first: Order) -> Order {
         rate: if v["rate"].is_null() && v.get("rate").is_some() { None } else { rate(&v["rate"]).or(first.rate) },
         limit: if v["limit"].is_null() && v.get("limit").is_some() { None } else { v["limit"].as_u64().filter(|l| *l >= MB / 10).or(first.limit) },
         hdr: v["hdr"].as_bool().unwrap_or(first.hdr),
+        chapters: v["chapters"].as_str().and_then(Chapters::of_key).unwrap_or(first.chapters),
+        captions: of_key(&CAPTIONS, &v["subtitles"]).unwrap_or(first.captions),
     }
 }
 
@@ -244,12 +251,14 @@ pub struct Presets {
     pub named: Option<String>,
     /// The settings on screen.
     pub order: Order,
+    /// What the names of the files say, whatever is exported.
+    pub naming: Naming,
 }
 
 impl Presets {
     /// `former`: the settings of the exports before there were presets ("h264,1,18").
     pub fn load(former: &str) -> Presets {
-        let mut p = Presets { orders: Place::ALL.map(Place::order), own: Vec::new(), place: Place::File, named: None, order: Place::File.order() };
+        let mut p = Presets { orders: Place::ALL.map(Place::order), own: Vec::new(), place: Place::File, named: None, order: Place::File.order(), naming: Naming::default() };
         p.apply(former);
         p.place = Place::File;
         p.orders[0] = p.order;
@@ -272,6 +281,7 @@ impl Presets {
             let order = from_json(&v["order"], place.order());
             Some(Own { name: v["name"].as_str()?.to_owned(), place, order }).filter(|o| place.takes(&o.order))
         };
+        self.naming = Naming::from_json(&v["name"]);
         self.own = v["presets"].as_array().map(|l| l.iter().filter_map(own).collect()).unwrap_or_default();
         self.choose(v["last"].as_str().and_then(Place::of_key).unwrap_or_default());
         if let Some(name) = v["last_preset"].as_str() {
@@ -282,7 +292,7 @@ impl Presets {
     fn text(&self) -> String {
         let places: serde_json::Map<String, Value> = Place::ALL.into_iter().zip(&self.orders).map(|(p, o)| (p.key().to_owned(), to_json(o))).collect();
         let own: Vec<Value> = self.own.iter().map(|o| json!({ "name": o.name, "place": o.place.key(), "order": to_json(&o.order) })).collect();
-        serde_json::to_string_pretty(&json!({ "places": places, "presets": own, "last": self.place.key(), "last_preset": self.named })).unwrap_or_default()
+        serde_json::to_string_pretty(&json!({ "places": places, "presets": own, "last": self.place.key(), "last_preset": self.named, "name": self.naming.to_json() })).unwrap_or_default()
     }
 
     pub fn save(&self) {
@@ -290,7 +300,7 @@ impl Presets {
     }
 
     /// Settings in one line: a place, then a format, 0 or 1 for the card, a quality or a grade, what goes with the
-    /// mix, "clear", "stereo" or "ac3", or a limit in bytes ("h264,1,18", "discord,3000000", "prores,clear,tracks").
+    /// mix, "clear", "stereo" or "ac3", "chapters:named", where the subtitles are, or a limit in bytes ("h264,1,18", "discord,3000000", "prores,clear,tracks").
     pub fn apply(&mut self, text: &str) {
         let mut parts = text.trim().split(',').peekable();
         if let Some(place) = parts.peek().and_then(|k| Place::of_key(k)) {
@@ -305,6 +315,8 @@ impl Presets {
                 _ if part == "stereo" => o.around = false,
                 _ if part == "ac3" => (o.around, o.ac3) = (true, true),
                 _ if of_key(&GRADES, &json!(part)).is_some() => o.grade = of_key(&GRADES, &json!(part)).unwrap_or_default(),
+                _ if part.strip_prefix("chapters:").and_then(Chapters::of_key).is_some() => o.chapters = part.strip_prefix("chapters:").and_then(Chapters::of_key).unwrap_or_default(),
+                _ if of_key(&CAPTIONS, &json!(part)).is_some() => o.captions = of_key(&CAPTIONS, &json!(part)).unwrap_or_default(),
                 _ if of_key(&PARTS, &json!(part)).is_some() => o.parts = of_key(&PARTS, &json!(part)).unwrap_or_default(),
                 (_, Ok(n)) if n >= MB / 10 => o.limit = Some(n),
                 (_, Ok(n)) if n < 2 && i < 2 => o.fast = n == 1,
@@ -312,6 +324,11 @@ impl Presets {
                 _ => {}
             }
         }
+    }
+
+    /// What is chosen, in one word.
+    pub fn key(&self) -> String {
+        self.named.as_ref().map_or_else(|| self.place.key().to_owned(), |n| format!("own {n}"))
     }
 
     pub fn choose(&mut self, place: Place) {
@@ -375,7 +392,7 @@ mod tests {
         p.order.limit = Some(50 * MB);
         p.changed();
         p.choose(Place::Upright);
-        p.order = Order { framing: Framing::Fill, at: 0.25, rate: Some(FrameRate::FPS_29_97), lines: Lines::Exactly(720), ..p.order };
+        p.order = Order { framing: Framing::Fill, at: 0.25, rate: Some(FrameRate::FPS_29_97), lines: Lines::Exactly(720), chapters: Chapters::Color(rveg_engine::markers::MarkerColor::Blue), captions: Captions::Beside, ..p.order };
         p.changed();
         p.keep(" Clips ");
         p.order.at = 0.75;
@@ -387,6 +404,8 @@ mod tests {
         p.choose(Place::Sound);
         p.choose_own("Clips");
         assert_eq!(p.order.at, 0.25);
+        p.naming.keep = true;
+        p.naming.set(crate::export_names::Piece::Date, true);
 
         let mut q = Presets::load("");
         q.read(&p.text());

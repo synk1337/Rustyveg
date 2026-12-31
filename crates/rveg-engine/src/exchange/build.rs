@@ -153,7 +153,7 @@ pub fn project(edit: Edit, found: &[Found]) -> Opened {
         let (video, audio) = b.tracks(i);
         // Named by its number, it has no name: that is how the others are told of it.
         let named = |i: usize, label: &str| if label == (i + 1).to_string() { String::new() } else { label.to_owned() };
-        let markers = s.markers.iter().enumerate().map(|(i, (time, label))| Marker { id: p.new_id(), ..Marker::new(*time, named(i, label)) }).collect();
+        let markers = s.markers.iter().enumerate().map(|(i, m)| Marker { id: p.new_id(), length: m.lasts.max(Time::ZERO), color: m.color, ..Marker::new(m.at, named(i, &m.label)) }).collect();
         if i == edit.main {
             (p.video_tracks, p.audio_tracks, p.markers) = (video, audio, markers);
             p.open_timeline = sequences.get(i).copied();

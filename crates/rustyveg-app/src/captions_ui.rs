@@ -10,7 +10,7 @@ use rveg_core::params::{ParamValue, Params};
 use rveg_core::{PluginRef, Time, tr, trn};
 use rveg_engine::edit::Kind;
 use rveg_engine::speech::{self, Pace, Said, Writing};
-use rveg_engine::{AudioEvent, Id, Project, ProjectSettings, edit};
+use rveg_engine::{AudioEvent, Id, Project, ProjectSettings, SubtitleTrack, edit};
 use rveg_video::fx::{FX_PRESETS, FxContext};
 use rveg_video::{Frame, Rgba};
 use serde_json::{Value, json};
@@ -216,6 +216,7 @@ impl Captions {
         let style = style_of(&l.wish.style, st).or_else(|| style_of(STYLES[0], st)).map(|s| s.1).unwrap_or_default();
         let writing = Writing { style, pace: l.wish.pace, capitals: l.wish.capitals, punctuation: l.wish.punctuation };
         let list = writing.write(&words, &p.settings);
+        let language = speech::language_of(p, p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| l.clips.contains(&e.id)));
         if list.is_empty() {
             let text = tr!("No speech was heard there").to_owned();
             st.status.clone_from(&text);
@@ -228,6 +229,9 @@ impl Captions {
         let mut track = None;
         st.doc.edit(n_("Automatic subtitles"), |p| {
             let id = speech::place(p, &list, picture, name);
+            if let Some(t) = p.video_tracks.iter_mut().find(|t| t.id == id) {
+                t.subtitles = Some(SubtitleTrack { on: true, language: language.clone() });
+            }
             // In the place of those they replace.
             if let Some(i) = old.and_then(|old| p.video_tracks.iter().position(|t| t.id == old)) {
                 p.video_tracks.remove(i);

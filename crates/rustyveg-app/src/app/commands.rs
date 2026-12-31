@@ -8,7 +8,7 @@ use rveg_core::i18n::{self, n_};
 use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_engine::edit::{self, Kind, Ripple};
 use rveg_engine::pace::{Pace, picture_among};
-use rveg_engine::{AudioEvent, Id, Project, VideoEvent, document, subtitles};
+use rveg_engine::{AudioEvent, Id, Project, SubtitleTrack, VideoEvent, document, subtitles};
 
 use super::{AUDIO_EXT, App, IMAGE_EXT, Pending, State, VIDEO_EXT, gigabytes, pick_media, set_group};
 use crate::dock::Tab;
@@ -991,7 +991,10 @@ impl App {
         let rate = self.st.doc.project.settings.frame_rate;
         let (picture, track) = (tr!("Title"), tr!("Subtitles"));
         let mut index = 0;
-        self.st.doc.edit(n_("Import subtitles"), |p| index = subtitles::place(p, &cues, rate, picture, track, chain));
+        self.st.doc.edit(n_("Import subtitles"), |p| {
+            index = subtitles::place(p, &cues, rate, picture, track, chain);
+            p.video_tracks[index].subtitles = Some(SubtitleTrack { on: true, language: subtitles::language_of(&name) });
+        });
         self.st.selection.clear();
         self.st.selected_track = Some((Kind::Video, index));
         self.timeline.reveal_track(&self.st.doc.project, Kind::Video, index);

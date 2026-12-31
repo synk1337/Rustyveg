@@ -155,7 +155,7 @@ impl Printer<'_> {
     /// Print of a track: what applies to all its clips. `matte`: it is that of another one.
     /// Without its opacity when that moves: see [`frame_prints`].
     fn track(&mut self, track: &VideoTrack, matte: bool) -> u64 {
-        let VideoTrack { id, name: _, events: _, fx, opacity, blend, muted: _, solo: _, show_opacity: _, grade, matte: _, folder: _ } = track;
+        let VideoTrack { id, name: _, events: _, fx, opacity, blend, muted: _, solo: _, show_opacity: _, grade, matte: _, folder: _, subtitles: _ } = track;
         // What shows a mask names the track; so does the one it is the matte of.
         let named = if matte || self.q.mask_view.is_some() { id.0 } else { 0 };
         let opacity = if opacity.is_constant() { self.of(opacity) } else { 1 };

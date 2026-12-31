@@ -11,6 +11,7 @@ use rveg_core::{FrameRate, tr};
 use crate::cards::Maker;
 use crate::encode::{EncodeOptions, Mix, VideoCodec, ending, filters, video_args};
 use crate::tools::{NO_FFMPEG, command, first_error, tools};
+use crate::words::Words;
 
 /// Told how far along a conversion is, from 0 to 1; it stops when this returns `false`.
 pub type Tell<'a> = &'a mut dyn FnMut(f32) -> bool;
@@ -101,10 +102,15 @@ impl SoundCodec {
     }
 }
 
-/// Writes `mix` to `to`, on its own.
-pub fn write_sound(mix: &Mix, to: &Path, codec: SoundCodec, kbps: u32, tell: Tell) -> Result<(), String> {
+/// Writes `mix` to `to`, on its own, with the chapters of `words` if such a file holds some.
+pub fn write_sound(mix: &Mix, words: &Words, to: &Path, codec: SoundCodec, kbps: u32, tell: Tell) -> Result<(), String> {
     run(mix.seconds(), tell, |cmd| {
         mix.input(cmd);
+        if codec.has_chapters() {
+            words.inputs(cmd);
+            cmd.args(["-map", "0:a:0"]);
+            words.mark(cmd, 1 + words.before_chapters());
+        }
         match codec {
             SoundCodec::Wav => cmd.args(["-c:a", "pcm_s24le"]),
             SoundCodec::Flac => cmd.args(["-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"]),
@@ -285,6 +291,7 @@ pub struct Fit<'a> {
     pub from: &'a Path,
     pub to: &'a Path,
     pub sound: &'a Mix,
+    pub words: &'a Words,
     /// Bytes, at most.
     pub limit: u64,
     pub size: (u32, u32),
@@ -357,6 +364,7 @@ pub fn fit(f: &Fit, tell: Tell) -> Result<Fitted, String> {
         run(seconds, &mut |p| tell(from + share * p), |cmd| {
             cmd.arg("-i").arg(f.from);
             f.sound.input(cmd);
+            f.words.inputs(cmd);
             let mut vf = String::new();
             if r.halved {
                 vf += &format!("fps={}/{},", fps.num, fps.den);
@@ -368,7 +376,9 @@ pub fn fit(f: &Fit, tell: Tell) -> Result<Fitted, String> {
             cmd.args(["-map", "0:v:0", "-map", "1:a:0", "-vf", &vf]);
             cmd.args(video_args(&opts, f.maker, quality, size, fps.fps()));
             cmd.args(["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]);
-            cmd.args(opts.sound_args(f.sound.channels())).args(ending(f.codec)).arg(&draft.0);
+            cmd.args(opts.sound_args(f.sound.channels()));
+            f.words.outputs(cmd, 2, f.codec);
+            cmd.args(ending(f.codec)).arg(&draft.0);
         })?;
         weight_of(&draft.0)
     };

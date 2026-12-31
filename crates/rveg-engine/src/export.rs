@@ -24,12 +24,13 @@ use rveg_audio::loud::{Fitted as Leveled, Leveler, Meter};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_media::convert::{self, Fit, Fitted};
-use rveg_media::{EncodeOptions, Encoder, Ender, Mix, Track};
+use rveg_media::words::Words;
+use rveg_media::{Along, EncodeOptions, Encoder, Ender, Mix, Track};
 pub use rveg_media::{Device, Grade, VideoCodec, cards};
 use rveg_video::Coding;
 
-use crate::{duck, loud};
-use crate::order::{Lines, Order, What};
+use crate::{chapters, duck, loud, subtitles};
+use crate::order::{Captions, Lines, Order, What};
 use crate::parts::{self, Part};
 use crate::render_audio::{AudioRenderer, render_with};
 use crate::template::clean;
@@ -420,6 +421,20 @@ pub fn folder_of(out: &Path) -> PathBuf {
     out.with_extension("")
 }
 
+/// Whether the subtitles `file` were written with the movie `out`: the next ones can take their place. Those that
+/// someone wrote, or corrected since, stay.
+fn came_with(file: &Path, out: &Path) -> bool {
+    let when = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    when(file).zip(when(out)).is_some_and(|(file, movie)| file.duration_since(movie).unwrap_or_else(|e| e.duration()) < Duration::from_secs(10))
+}
+
+/// `file`, or the first of "name (2)", "name (3)"… that is not there.
+fn free(file: &Path) -> PathBuf {
+    let (stem, extension) = (file.file_stem().unwrap_or_default().to_string_lossy(), file.extension().unwrap_or_default().to_string_lossy());
+    let others = (2..10_000).map(|n| file.with_file_name(format!("{stem} ({n}).{extension}")));
+    std::iter::once(file.to_path_buf()).chain(others).find(|f| !f.exists()).unwrap_or_else(|| file.to_path_buf())
+}
+
 /// The file of a part of the sound exported to `out`: "Trip - Voices.wav".
 pub fn file_of(out: &Path, part: &Part) -> PathBuf {
     let (stem, extension) = (out.file_stem().unwrap_or_default().to_string_lossy(), out.extension().unwrap_or_default().to_string_lossy());
@@ -507,7 +522,8 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     if !pictures && beside.iter().map(PathBuf::as_path).chain([out]).any(|file| is_a_source(project, rt, file)) {
         return Err(tr(IS_A_SOURCE).into());
     }
-    let frames = frame_range(own, range);
+    // Its last subtitle may go on after everything else.
+    let frames = frame_range(own, range.or_else(|| (order.captions() != Captions::Picture).then(|| (Time::ZERO, project.duration()))));
     let (from, to) = (s.frame_rate.time_of_frame(frames.start), s.frame_rate.time_of_frame(frames.end));
     let seconds = (to - from).seconds();
     let limit = order.limit();
@@ -537,7 +553,7 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
         let folder = Draft::folder(out)?;
         let digits = total.to_string().len().max(4);
         let name = rveg_media::numbered::names(&folder.0, &out.file_stem().unwrap_or_default().to_string_lossy(), digits);
-        film(own, rt, &name, order, frames.start, total, Vec::new(), progress, render)?;
+        film(own, rt, &name, order, frames.start, total, Along::default(), progress, render)?;
         report.path = folder.settle_new(&folder_of(out))?;
         let files = std::fs::read_dir(&report.path).into_iter().flatten().flatten();
         report.bytes = files.filter_map(|f| f.metadata().ok()).map(|m| m.len()).sum();
@@ -545,6 +561,12 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
         report.without_ai = crate::between::missed().saturating_sub(missed).min(total.max(0) as u64);
         return Ok(report);
     }
+    let spoken = if order.captions() == Captions::Picture { Vec::new() } else { subtitles::streams(project, (from, to)) };
+    // One alone says nothing.
+    let marks = Some(chapters::of(project, order.chapters(), (from, to))).filter(|m| m.len() > 1).unwrap_or_default();
+    let words = Words::write(&marks, if order.captions() == Captions::File { &spoken } else { &[] }, s.sample_rate)?;
+    let told = if order.captions() == Captions::Beside { subtitles::files_beside(out, &spoken) } else { Vec::new() };
+    let ours: Vec<bool> = told.iter().map(|to| came_with(to, out)).collect();
     let done = Draft::new(out, "partial", order.what.extension());
     let mut others = Vec::new();
     match order.what {
@@ -553,7 +575,7 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
             for (n, track) in sounds.iter().enumerate() {
                 let to = if n == 0 { &done } else { others.push(Draft::new(&beside[n - 1], "partial", codec.extension())); &others[n - 1] };
                 let mut tell = progress.tell();
-                convert::write_sound(&track.sound, &to.0, codec, order.kbps(&project.settings), &mut |p| tell((n as f32 + p) / all))?;
+                convert::write_sound(&track.sound, &words, &to.0, codec, order.kbps(&project.settings), &mut |p| tell((n as f32 + p) / all))?;
             }
         }
         What::Gif => {
@@ -561,13 +583,13 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
             let (w, h) = report.size;
             let master = Order { what: What::Video(VideoCodec::H264), quality: FOR_GIF, fast: true, limit: None, lines: Lines::Exactly(w.min(h) * 2), ..*order };
             let movie = Draft::new(out, "master", "mp4");
-            film(own, rt, &movie.0, &master, frames.start, total, Vec::new(), progress, render)?;
+            film(own, rt, &movie.0, &master, frames.start, total, Along::default(), progress, render)?;
             report.size = convert::gif(&movie.0, &done.0, report.size, limit, seconds, &mut progress.tell())?;
         }
         What::Video(codec) => {
             // First as if it could weigh anything, on the card if there is one: it may well fit.
             let first = Order { fast: order.fast || limit.is_some(), ..*order };
-            report.device = film(own, rt, &done.0, &first, frames.start, total, sounds.clone(), progress, render)?;
+            report.device = film(own, rt, &done.0, &first, frames.start, total, Along { sounds: sounds.clone(), words: words.clone() }, progress, render)?;
             if let Some(limit) = limit.filter(|l| std::fs::metadata(&done.0).is_ok_and(|m| m.len() > *l)) {
                 let movie = Draft::new(out, "master", codec.extension());
                 std::fs::rename(&done.0, &movie.0).map_err(|e| e.to_string())?;
@@ -575,7 +597,7 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
                 let maker = cards::encoders(codec, false, size, order.fast, &|| progress.go_on().is_err()).into_iter().next();
                 progress.go_on()?;
                 let maker = maker.ok_or_else(|| tr(cards::NO_AV1))?;
-                let fit = Fit { from: &movie.0, to: &done.0, sound: &sounds[0].sound, limit, size, rate: s.frame_rate, codec, maker };
+                let fit = Fit { from: &movie.0, to: &done.0, sound: &sounds[0].sound, words: &words, limit, size, rate: s.frame_rate, codec, maker };
                 let Fitted { size, rate } = convert::fit(&fit, &mut progress.tell())?;
                 (report.size, report.rate, report.device) = (size, rate, maker.device());
             }
@@ -584,6 +606,11 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
     progress.after.store(1000, Ordering::Relaxed);
     report.path = done.settle(out)?;
     report.others = others.into_iter().zip(&beside).map(|(draft, to)| draft.settle(to)).collect::<Result<_, _>>()?;
+    for ((to, s), ours) in told.iter().zip(&spoken).zip(ours) {
+        let draft = Draft::new(to, "partial", "srt");
+        std::fs::write(&draft.0, &s.text).map_err(|e| tr!("{path}: {error}", path = to.display(), error = e))?;
+        report.others.push(draft.settle(&if ours { to.clone() } else { free(to) })?);
+    }
     report.bytes = std::fs::metadata(&report.path).map_or(0, |m| m.len());
     report.seconds = started.elapsed().as_secs_f64();
     report.without_ai = crate::between::missed().saturating_sub(missed).min(total.max(0) as u64);
@@ -592,11 +619,11 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, r
 
 /// Makes the movie `order` of `total` frames of `project` from `first`, and says who encoded it.
 #[allow(clippy::too_many_arguments)]
-fn film(project: &Project, rt: &Runtime, out: &Path, order: &Order, first: i64, total: i64, sounds: Vec<Track>, progress: &Progress, render: &Render) -> Result<Device, String> {
+fn film(project: &Project, rt: &Runtime, out: &Path, order: &Order, first: i64, total: i64, along: Along, progress: &Progress, render: &Render) -> Result<Device, String> {
     let s = &project.settings;
     let What::Video(codec) = order.what else { return Err(tr!("nothing to encode").into()) };
     let opts = order.encoding(codec, s);
-    let reel = Reel { out, size: order.size(s), rate: s.frame_rate, opts, total, sounds, may_stand: false, shared: false };
+    let reel = Reel { out, size: order.size(s), rate: s.frame_rate, opts, total, along, may_stand: false, shared: false };
     // The last one is only done once the file is.
     let step = |made: i64| {
         progress.done.store(made.min(total - 1), Ordering::Relaxed);
@@ -655,7 +682,7 @@ pub(crate) struct Reel<'a> {
     pub rate: FrameRate,
     pub opts: EncodeOptions,
     pub total: i64,
-    pub sounds: Vec<Track>,
+    pub along: Along,
     /// Its pictures may well all be the same one: it is then not made.
     pub may_stand: bool,
     /// Others are made at the same time: it takes its share of the memory only.
@@ -680,7 +707,7 @@ pub(crate) fn film_of(reel: &Reel, plan: &(dyn Fn(i64) -> Node + Sync), step: &d
     let guard = Guard::default();
     std::thread::scope(|s| loop {
         let _over = guard.watch(s, cancel);
-        let start = || Encoder::start_with(encoder, reel.out, w, h, reel.rate, reel.sounds.clone(), opts).inspect(|e| guard.takes(e.ender()));
+        let start = || Encoder::start_with(encoder, reel.out, w, h, reel.rate, reel.along.clone(), opts).inspect(|e| guard.takes(e.ender()));
         let mut enc = if reel.may_stand { None } else { Some(start()?) };
         // The first picture, as long as those that follow are the same.
         let mut first: Option<Vec<u8>> = None;
@@ -1127,7 +1154,7 @@ mod tests {
             }
             let (rt, total, out) = (Runtime::for_project(&p), 2 * still, dir.join("small.mp4"));
             let opts = EncodeOptions { fast: true, ..Default::default() };
-            let reel = Reel { out: &out, size: (width, height), rate, opts, total, sounds: Vec::new(), may_stand, shared: false };
+            let reel = Reel { out: &out, size: (width, height), rate, opts, total, along: Along::default(), may_stand, shared: false };
             let made = film_of(&reel, &|i| plan_frame(&p, &rt, i, Quality::FULL), &|_| {}, &|| false, &render_coded);
             assert!(matches!(made, Ok(Some(_))), "{width} x {height}: {made:?}");
             assert_eq!(rveg_media::probe(&out).unwrap().video.unwrap().frame_count(), total);
@@ -1297,6 +1324,75 @@ mod tests {
         let order = Order { what: What::Video(VideoCodec::Pictures), ..Default::default() };
         assert_eq!(export_with(&p, &rt, &dir.join("gone.png"), &order, None, &progress, render), Err(tr(CANCELLED).to_owned()));
         assert_eq!(names(&dir).len(), 3);
+    }
+
+    /// What ffprobe says of `file`, in lines.
+    fn told(file: &Path, what: &[&str]) -> Vec<String> {
+        let said = rveg_media::command(&rveg_media::tools().unwrap().ffprobe).args(["-v", "error", "-of", "csv=p=0"]).args(what).arg(file).output().unwrap().stdout;
+        String::from_utf8_lossy(&said).lines().map(|l| l.trim().to_owned()).collect()
+    }
+
+    #[test]
+    fn chapters_and_subtitles_go_in_the_file_or_beside_it() {
+        let Some((dir, _gone)) = place("words") else { return };
+        let (mut p, _) = overlay();
+        let end = p.duration();
+        let s = Time::from_seconds;
+        let cue = |a: f64, b: f64, text: &str| crate::subtitles::Cue { start: s(a), end: s(b), text: text.into() };
+        for (name, language, words) in [("Subtitles", "fr", "Déjà <vu> & 🎬"), ("Other", "", "Seen\nbefore")] {
+            let i = crate::subtitles::place(&mut p, &[cue(0.1, 0.3, words), cue(0.3, 2.0, "End")], FrameRate::FPS_30, "Title", name, |_, text| {
+                let mut title = PluginRef::new(crate::subtitles::TITLE, Default::default());
+                title.params.insert("text".into(), rveg_core::ParamValue::Text(text.into()));
+                vec![title]
+            });
+            p.video_tracks[i].subtitles = Some(crate::SubtitleTrack { on: true, language: language.into() });
+        }
+        p.add_marker(crate::Marker::new(s(0.2), "Déjà = 1; 2"));
+        let rt = Runtime::for_project(&p);
+        let order = Order { chapters: chapters::Chapters::Named, captions: Captions::File, ..Default::default() };
+        let streams = ["-select_streams", "s", "-show_entries", "stream=codec_name:stream_tags=language:stream_disposition=default"];
+        let marks = ["-show_chapters", "-show_entries", "chapter=start_time:chapter_tags=title"];
+        let film = |name: &str, order: Order, range| {
+            let out = dir.join(name);
+            export(&p, &rt, &out, &order, range, &Progress::default()).map(|r| (out, r)).unwrap()
+        };
+        for (name, codec, kind) in [("a.mp4", VideoCodec::H264, "mov_text"), ("a.mov", VideoCodec::ProRes, "mov_text"), ("a.webm", VideoCodec::WebM, "webvtt")] {
+            let (out, report) = film(name, Order { what: What::Video(codec), ..order }, None);
+            let found = told(&out, &streams);
+            assert!(found.len() == 2 && found.iter().all(|l| l.starts_with(kind)), "{name}: {found:?}");
+            assert!(found[0].contains("1") != found[1].contains("1") && found.iter().filter(|l| l.contains("fra")).count() == 1, "{name}: {found:?}");
+            let found = told(&out, &marks);
+            assert!(found.len() == 2 && found[0].starts_with("0.000000") && found[1].starts_with("0.200000") && found[1].contains("Déjà = 1; 2"), "{name}: {found:?}");
+            // The last subtitle, out of the picture, still makes the movie last as long.
+            assert_eq!((report.frames, report.others.len()), (p.frame_count(), 0));
+            let text = rveg_media::command(&rveg_media::tools().unwrap().ffmpeg).args(["-v", "error", "-i"]).arg(&out).args(["-map", "0:s:1", "-f", "srt", "-"]).output().unwrap().stdout;
+            let cues = crate::subtitles::parse(&String::from_utf8_lossy(&text));
+            assert_eq!(cues.len(), 2, "{name}");
+            assert!(cues[0].text.contains("🎬") && cues[0].text.contains('&') && (cues[0].start - s(0.1)).0.abs() < Time::from_millis(2).0, "{name}: {cues:?}");
+        }
+        assert!(p.duration() > end);
+        // They are not in the picture any more.
+        let own = order.project(&p);
+        assert!(own.video_tracks.iter().take(2).all(|t| t.events.is_empty()) && Order::default().project(&p) == p);
+
+        // Under a size, they come along; a sound has the chapters alone.
+        let (out, _) = film("small.mp4", Order { limit: Some(300_000), ..order }, Some((Time::ZERO, end)));
+        assert_eq!((told(&out, &streams).len(), told(&out, &marks).len()), (2, 2));
+        for codec in SoundCodec::ALL {
+            let (out, _) = film(&format!("s.{}", codec.extension()), Order { what: What::Sound(codec), ..order }, None);
+            assert_eq!(told(&out, &marks).len(), if codec.has_chapters() { 2 } else { 0 }, "{codec:?}");
+        }
+
+        // Beside it: those written with the last one are replaced, those of someone stay.
+        std::fs::write(dir.join("b.fr.srt"), "mine").unwrap();
+        let beside = Order { captions: Captions::Beside, ..order };
+        let (out, report) = film("b.mp4", beside, Some((s(0.2), s(0.4))));
+        assert_eq!(report.others, [dir.join("b.Other.srt"), dir.join("b.fr (2).srt")]);
+        assert!(told(&out, &streams).is_empty() && std::fs::read_to_string(dir.join("b.fr.srt")).unwrap() == "mine");
+        let cues = crate::subtitles::parse(&std::fs::read_to_string(&report.others[1]).unwrap());
+        assert_eq!(cues.iter().map(|c| (c.start, c.end)).collect::<Vec<_>>(), [(s(0.0), s(0.1)), (s(0.1), s(0.2))]);
+        assert_eq!(film("b.mp4", beside, None).1.others[0], dir.join("b.Other.srt"));
+        assert!(!names(&dir).iter().any(|n| n.contains("partial")));
     }
 
     #[test]

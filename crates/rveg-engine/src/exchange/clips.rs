@@ -76,7 +76,7 @@ pub(super) fn write(p: &Project, rt: &Runtime, folder: &Path, texts: bool, progr
         let draft = Draft::new(&out, "partial", codec.extension());
         let sounds = if with.is_empty() { Vec::new() } else { vec![Track::only(record(&own, rate.time_of_frame(shot.from), rate.time_of_frame(shot.to))?)] };
         let opts = EncodeOptions { codec, crf: QUALITY, fast: true, hdr: s.hdr, ..Default::default() };
-        let reel = Reel { out: &draft.0, size: output_size(s, Quality::FULL), rate, opts, total: shot.to - shot.from, sounds, may_stand: false, shared: true };
+        let reel = Reel { out: &draft.0, size: output_size(s, Quality::FULL), rate, opts, total: shot.to - shot.from, along: sounds.into(), may_stand: false, shared: true };
         let counted = std::cell::Cell::new(0);
         film_of(&reel, &|i| plan_frame(&p, rt, shot.from + i, Quality::FULL), &|made| progress.add(made - counted.replace(made)), &|| stop.asked(), render)?;
         draft.settle(&out)
@@ -94,7 +94,7 @@ pub(super) fn write(p: &Project, rt: &Runtime, folder: &Path, texts: bool, progr
         let out = folder.join(format!("{} {}{}.wav", tr!("Sound"), n + 1, if name.is_empty() { String::new() } else { format!(" {}", file_name(name)) }));
         free(&out)?;
         let draft = Draft::new(&out, "partial", "wav");
-        write_sound(&mix, &draft.0, SoundCodec::Wav, 0, &mut |_| progress.go_on().is_ok())?;
+        write_sound(&mix, &Default::default(), &draft.0, SoundCodec::Wav, 0, &mut |_| progress.go_on().is_ok())?;
         files.push(draft.settle(&out)?);
         progress.add(each);
     }

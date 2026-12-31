@@ -28,6 +28,7 @@ use rveg_video::{Coding, Colors, Frame};
 
 use crate::cards::{self, Device, Maker};
 use crate::tools::{NO_FFMPEG, command, first_error, tools};
+use crate::words::Words;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum VideoCodec {
@@ -411,7 +412,7 @@ pub struct Encoder {
     size: (u32, u32),
     coding: Coding,
     /// Kept while FFmpeg reads them.
-    _sounds: Vec<Track>,
+    _along: Along,
     out: PathBuf,
 }
 
@@ -427,6 +428,21 @@ impl Track {
     /// The only one, which needs no name.
     pub fn only(sound: Arc<Mix>) -> Track {
         Track { name: String::new(), sound }
+    }
+}
+
+/// What goes in a movie with its picture.
+#[derive(Clone, Default)]
+pub struct Along {
+    /// What is heard, the full mix first.
+    pub sounds: Vec<Track>,
+    /// Its chapters and its subtitles.
+    pub words: Arc<Words>,
+}
+
+impl From<Vec<Track>> for Along {
+    fn from(sounds: Vec<Track>) -> Along {
+        Along { sounds, ..Along::default() }
     }
 }
 
@@ -526,17 +542,16 @@ impl Drop for Mix {
 }
 
 impl Encoder {
-        /// Starts encoding `out` with the first of [`cards::encoders`]; `sounds`: what is heard, the full mix
-    /// first (empty: nothing). For [`VideoCodec::Pictures`], `out` says where the number goes ("Trip_%04d.png"),
-    /// and there is no sound.
-    pub fn start(out: &Path, width: u32, height: u32, rate: FrameRate, sounds: Vec<Track>, opts: &EncodeOptions) -> Result<Encoder, String> {
+    /// Starts encoding `out` with the first of [`cards::encoders`]; `along`: what is heard, and the rest. For
+    /// [`VideoCodec::Pictures`], `out` says where the number goes ("Trip_%04d.png"), and there is nothing else.
+    pub fn start(out: &Path, width: u32, height: u32, rate: FrameRate, along: impl Into<Along>, opts: &EncodeOptions) -> Result<Encoder, String> {
         let maker = cards::encoders(opts.codec, opts.hdr.is_some(), (width, height), opts.fast, &|| false).first().copied().ok_or_else(|| tr(cards::NO_AV1))?;
-        Encoder::start_with(maker, out, width, height, rate, sounds, opts)
+        Encoder::start_with(maker, out, width, height, rate, along, opts)
     }
 
     /// Like [`Encoder::start`], with this encoder.
     #[allow(clippy::too_many_arguments)]
-    pub fn start_with(maker: Maker, out: &Path, width: u32, height: u32, rate: FrameRate, sounds: Vec<Track>, opts: &EncodeOptions) -> Result<Encoder, String> {
+    pub fn start_with(maker: Maker, out: &Path, width: u32, height: u32, rate: FrameRate, along: impl Into<Along>, opts: &EncodeOptions) -> Result<Encoder, String> {
         let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
         if opts.hdr.is_some() && !opts.codec.supports_hdr() {
             return Err(tr(NO_HDR_H264).into());
@@ -551,8 +566,10 @@ impl Encoder {
             .args(input_args(maker, hdr))
             .args(["-f", "rawvideo", "-pix_fmt", coding.ffmpeg(), "-s", &format!("{w}x{h}"), "-framerate", &format!("{}/{}", rate.num, rate.den), "-i", "-"]);
         let pictures = opts.codec == VideoCodec::Pictures;
-        let sounds = if pictures { Vec::new() } else { sounds };
+        let along = if pictures { Along::default() } else { along.into() };
+        let (sounds, words) = (&along.sounds, &along.words);
         sounds.iter().for_each(|t| t.sound.input(&mut cmd));
+        words.inputs(&mut cmd);
         cmd.args(["-map", "0:v:0"]);
         for i in 0..sounds.len() {
             cmd.args(["-map", &format!("{}:a:0", i + 1)]);
@@ -574,6 +591,7 @@ impl Encoder {
                 cmd.args([format!("-disposition:a:{i}"), if i == 0 { "default" } else { "0" }.to_owned()]);
             }
         }
+        words.outputs(&mut cmd, 1 + sounds.len(), opts.codec);
         cmd.args(ending(opts.codec)).arg(out).stdout(Stdio::null()).stderr(Stdio::piped());
         let (mut child, stdin) = crate::pipe::write(&mut cmd).map_err(|e| format!("ffmpeg: {e}"))?;
         let mut err = child.stderr.take().ok_or_else(|| rveg_core::tr!("ffmpeg: no error output"))?;
@@ -583,7 +601,7 @@ impl Encoder {
             let _ = err.read_to_end(&mut v);
             v
         });
-        Ok(Encoder { child: Some(Arc::new(Mutex::new(child))), stdin: Some(stdin), stderr: Some(stderr), size: (width, height), coding, _sounds: sounds, out: out.to_path_buf() })
+        Ok(Encoder { child: Some(Arc::new(Mutex::new(child))), stdin: Some(stdin), stderr: Some(stderr), size: (width, height), coding, _along: along, out: out.to_path_buf() })
     }
 
     pub fn ender(&self) -> Option<Ender> {

@@ -2,12 +2,17 @@
 //! their own, and title clips written back as SubRip, as Premiere Pro's and DaVinci Resolve's
 //! caption tracks do. A subtitle is an ordinary title clip: styled, moved, animated and cut like
 //! any other.
+//!
+//! A movie shows them in its picture, or keeps them apart ([`streams`]): whoever watches it then shows or hides
+//! them, and picks their language if there are several.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, ParamValue, PluginRef, Time};
+pub use rveg_media::words::Subtitles;
 
-use crate::{Id, MediaItem, MediaSource, Project, VideoEvent, VideoTrack};
+use crate::{Id, MediaItem, MediaSource, Project, SubtitleTrack, VideoEvent, VideoTrack};
 
 /// A subtitle: its words and when they show.
 #[derive(Clone, Debug, PartialEq)]
@@ -192,14 +197,102 @@ pub fn is_title_clip(p: &Project, e: &VideoEvent) -> bool {
     e.fx.iter().any(|f| f.plugin == TITLE) && p.media_item(e.media).is_some_and(|m| clear(m, w, h))
 }
 
+/// Whether `e` is a title on a transparent picture, of any size: a project may have changed its own.
+fn is_written(p: &Project, e: &VideoEvent) -> bool {
+    let transparent = |m: &MediaItem| match &m.source {
+        MediaSource::VideoGenerator { width, height, .. } => clear(m, *width, *height),
+        _ => false,
+    };
+    title_text(e).is_some() && p.media_item(e.media).is_some_and(transparent)
+}
+
+/// Whether the titles of `t` are subtitles: it was said, or else it is named so and has nothing else.
+pub fn holds_them(p: &Project, t: &VideoTrack) -> bool {
+    match &t.subtitles {
+        Some(s) => s.on,
+        None => ["Subtitles", tr("Subtitles")].iter().any(|n| t.name.starts_with(n)) && !t.events.is_empty() && t.events.iter().all(|e| is_written(p, e)),
+    }
+}
+
+/// Their language, as it calls itself.
+pub fn language_name(code: &str) -> Option<&'static str> {
+    rveg_media::speech::LANGUAGES.iter().find(|l| l.0 == code).map(|l| l.1)
+}
+
+/// The language that the name of a file says ("Trip.fr.srt", "Trip_eng.srt"); empty: none.
+pub fn language_of(file: &str) -> String {
+    let stem = Path::new(file).file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
+    let said = |piece: &str| rveg_media::speech::LANGUAGES.iter().find(|(code, _)| *code == piece || rveg_media::words::long_code(code) == Some(piece)).map(|l| l.0);
+    // "pt-br", "zh-cn": the first half says it.
+    let piece = stem.rsplit_once(['.', '_']).map(|(_, p)| p.split('-').next().unwrap_or(p));
+    piece.and_then(said).unwrap_or_default().to_owned()
+}
+
+/// Whether a track may be said to hold subtitles: some of it is written.
+pub fn may_hold_them(p: &Project, t: &VideoTrack) -> bool {
+    t.subtitles.is_some() || t.events.iter().any(|e| is_written(p, e))
+}
+
+/// The subtitles of the tracks that are shown, from `from` to `to` and counted from there: those of each track apart.
+pub fn streams(p: &Project, (from, to): (Time, Time)) -> Vec<Subtitles> {
+    let solo = p.video_tracks.iter().any(|t| t.solo);
+    let mut out: Vec<Subtitles> = Vec::new();
+    for t in p.video_tracks.iter().filter(|t| t.plays(solo) && holds_them(p, t)) {
+        let mut cues: Vec<Cue> = t.on().filter(|e| is_written(p, e)).filter_map(|e| Some(Cue { start: e.start.max(from) - from, end: e.end().min(to) - from, text: title_text(e)?.trim().to_owned() })).collect();
+        cues.sort_by_key(|c| c.start);
+        // One at a time: a player would show both, one over the other.
+        for i in 1..cues.len() {
+            let next = cues[i].start;
+            cues[i - 1].end = cues[i - 1].end.min(next);
+        }
+        cues.retain(|c| c.end > c.start && !c.text.is_empty());
+        if cues.is_empty() {
+            continue;
+        }
+        // One that is not known would go in the name of a file.
+        let language = t.subtitles.as_ref().map(|s| s.language.clone()).filter(|l| language_name(l).is_some()).unwrap_or_default();
+        let own = language_name(&language).map(str::to_owned).filter(|n| out.iter().all(|o| o.name != *n));
+        let name = own.unwrap_or_else(|| if t.name.trim().is_empty() { tr("Subtitles").to_owned() } else { t.name.trim().to_owned() });
+        out.push(Subtitles { name, language, text: to_srt(&cues) });
+    }
+    out
+}
+
+/// Takes them out of the picture.
+pub(crate) fn hide(p: &mut Project) {
+    let tracks: Vec<usize> = (0..p.video_tracks.len()).filter(|&i| holds_them(p, &p.video_tracks[i])).collect();
+    for i in tracks {
+        let gone: Vec<Id> = p.video_tracks[i].events.iter().filter(|e| is_written(p, e)).map(|e| e.id).collect();
+        p.video_tracks[i].events.retain(|e| !gone.contains(&e.id));
+    }
+}
+
+/// The files `streams` go to beside the movie `out`: under its name, which players look for.
+pub fn files_beside(out: &Path, streams: &[Subtitles]) -> Vec<PathBuf> {
+    let stem = out.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let mut files: Vec<PathBuf> = Vec::new();
+    for s in streams {
+        let own = if s.language.is_empty() || streams.iter().filter(|o| o.language == s.language).count() > 1 { crate::template::clean(&s.name) } else { s.language.clone() };
+        let name = |n: usize| match (streams.len(), n) {
+            (1, _) => format!("{stem}.srt"),
+            (_, 1) => format!("{stem}.{own}.srt"),
+            _ => format!("{stem}.{own} {n}.srt"),
+        };
+        let free = (1..).map(|n| out.with_file_name(name(n))).find(|f| !files.contains(f));
+        files.extend(free);
+    }
+    files
+}
+
 /// `cues` placed on a new track named `track_name` at the top of the project, on frames of
 /// `rate`: a title clip each, whose effects `chain` makes from its number and its words, cut where the next one
-/// starts (two subtitles never overlap into a crossfade). The new track's index (0).
+/// starts (two subtitles never overlap into a crossfade). The new track, which says that it holds subtitles, has the
+/// index that is returned (0).
 pub fn place(p: &mut Project, cues: &[Cue], rate: FrameRate, picture: &str, track_name: &str, chain: impl Fn(usize, &str) -> Vec<PluginRef>) -> usize {
     let media = title_picture(p, picture);
     let snap = |t: Time| rate.time_of_frame(rate.frame_at(t + rate.frame_duration().scale(0.5)));
     let id = p.new_id();
-    let mut track = VideoTrack::new(id, track_name);
+    let mut track = VideoTrack { subtitles: Some(SubtitleTrack { on: true, language: String::new() }), ..VideoTrack::new(id, track_name) };
     for (k, c) in cues.iter().enumerate() {
         let start = snap(c.start);
         let mut end = snap(c.end);
@@ -248,6 +341,64 @@ mod tests {
         let written = to_srt(&cues);
         assert!(written.starts_with("1\r\n00:00:01,000 --> 00:00:03,500\r\nHello there,\r\nGeneral.\r\n\r\n2\r\n"));
         assert_eq!(parse(&written), cues);
+    }
+
+    #[test]
+    fn the_name_of_a_file_says_its_language() {
+        for (file, code) in [("Trip.fr.srt", "fr"), ("Trip_ENG.vtt", "en"), ("a.b.pt-BR.srt", "pt"), ("Trip.srt", ""), ("Trip-no.srt", ""), ("no.srt", ""), ("Trip.draft.srt", "")] {
+            assert_eq!(language_of(file), code, "{file}");
+        }
+    }
+
+    #[test]
+    fn subtitles_leave_the_picture_for_a_file_one_track_at_a_time() {
+        let s = Time::from_seconds;
+        let mut p = Project::new(Default::default());
+        p.add_video_track("Video");
+        let cue = |a: f64, b: f64, text: &str| Cue { start: s(a), end: s(b), text: text.into() };
+        let chain = |_: usize, text: &str| {
+            let mut t = PluginRef::new(TITLE, Default::default());
+            t.params.insert("text".to_owned(), ParamValue::Text(text.to_owned()));
+            vec![t]
+        };
+        let rate = p.settings.frame_rate;
+        for (name, language) in [("Subtitles", "fr"), ("Traduction", "en"), ("Titles", "")] {
+            place(&mut p, &[cue(1.0, 3.0, name), cue(4.0, 6.0, "again")], rate, "Title", name, chain);
+            p.video_tracks[0].subtitles.as_mut().unwrap().language = language.into();
+        }
+        // From the last one placed: titles that are said not to be subtitles, those in English, those in French.
+        p.video_tracks[0].subtitles = Some(SubtitleTrack::default());
+        assert_eq!(p.video_tracks.iter().map(|t| holds_them(&p, t)).collect::<Vec<_>>(), [false, true, true, false]);
+        let found = streams(&p, (s(2.0), s(5.0)));
+        assert_eq!(found.iter().map(|f| (f.name.as_str(), f.language.as_str())).collect::<Vec<_>>(), [("English", "en"), ("Français", "fr")]);
+        assert_eq!(parse(&found[0].text), [cue(0.0, 1.0, "Traduction"), cue(2.0, 3.0, "again")]);
+        assert_eq!(files_beside(Path::new("d/Trip.mp4"), &found), [Path::new("d/Trip.en.srt"), Path::new("d/Trip.fr.srt")]);
+        assert_eq!(files_beside(Path::new("d/Trip.mp4"), &found[..1]), [Path::new("d/Trip.srt")]);
+        let twice = [found[0].clone(), Subtitles { name: "For: all".into(), ..found[0].clone() }];
+        assert_eq!(files_beside(Path::new("Trip.mp4"), &twice), [Path::new("Trip.English.srt"), Path::new("Trip.For_ all.srt")]);
+
+        // A language that nobody speaks is not said.
+        let mut odd = p.clone();
+        odd.video_tracks[1].subtitles.as_mut().unwrap().language = "../x".into();
+        let found = streams(&odd, (s(0.0), s(9.0)));
+        assert_eq!((found[0].name.as_str(), found[0].language.as_str()), ("Traduction", ""));
+
+        // One that is not shown is not written; what is over another stops it.
+        p.video_tracks[1].muted = true;
+        let last = p.video_tracks[2].events[1].clone();
+        p.video_tracks[2].events[0].length = s(4.0);
+        assert_eq!(streams(&p, (s(0.0), s(9.0))).iter().map(|f| parse(&f.text)[0].end).collect::<Vec<_>>(), [last.start]);
+        // A project from before: named so, with nothing else on it.
+        p.video_tracks[2].subtitles = None;
+        assert!(holds_them(&p, &p.video_tracks[2]));
+        let mut other = VideoEvent { id: p.new_id(), ..last.clone() };
+        other.fx.clear();
+        p.video_tracks[2].events.push(other);
+        assert!(!holds_them(&p, &p.video_tracks[2]));
+        // Said to be some, what else is on the track stays in the picture.
+        p.video_tracks[2].subtitles = Some(SubtitleTrack { on: true, language: String::new() });
+        hide(&mut p);
+        assert_eq!(p.video_tracks.iter().map(|t| t.events.len()).collect::<Vec<_>>(), [2, 0, 1, 0]);
     }
 
     #[test]

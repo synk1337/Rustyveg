@@ -497,7 +497,7 @@ fn film(p: &Project, rt: &Runtime, job: &Picture, name: &str, how: &Baking, stop
     }
     let draft = Draft::new(&out, "partial", codec.extension());
     let may_stand = clips.iter().all(|e| rt.is_still(e.media) || p.is_adjustment(e.media));
-    let reel = Reel { out: &draft.0, size, rate: s.frame_rate, opts, total, sounds: Vec::new(), may_stand, shared: true };
+    let reel = Reel { out: &draft.0, size, rate: s.frame_rate, opts, total, along: Default::default(), may_stand, shared: true };
     let plan = |i: i64| plan_frame(&project, rt, first + i, quality);
     let counted = std::cell::Cell::new(0);
     let step = |made: i64| how.progress.add(made - counted.replace(made));
@@ -656,7 +656,7 @@ fn record(p: &Project, rt: &Runtime, job: &Sound, name: &str, how: &Baking, stop
         return Err(tr(IS_A_SOURCE).into());
     }
     let draft = Draft::new(&out, "partial", "wav");
-    write_sound(&mix, &draft.0, SoundCodec::Wav, 0, &mut |_| !stop.asked())?;
+    write_sound(&mix, &Default::default(), &draft.0, SoundCodec::Wav, 0, &mut |_| !stop.asked())?;
     Ok((draft.settle(&out)?, Facts { length: Some(Time::from_seconds(mix.seconds())), sounds: vec![s.channels], ..Facts::default() }))
 }
 

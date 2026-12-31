@@ -325,7 +325,7 @@ mod tests {
         hear(&mut p, 1, music, 0.0, 4.0, &|e| e.volume = Some(Param::from_keys([Keyframe::new(s(0.0), 0.0, Curve::Linear), Keyframe::new(s(2.0), -12.0, Curve::Linear)])));
         hear(&mut p, 1, music, 3.5, 4.0, &|e| (e.take_offset, e.fx) = (s(4.0), vec![effect("rveg.lowpass")]));
         let id = p.new_id();
-        p.markers.push(Marker { id, time: s(2.0), label: "Here".into(), color: Default::default() });
+        p.markers.push(Marker { id, ..Marker::new(s(2.0), "Here") });
         p.validate().unwrap();
         Some(p)
     }

@@ -40,6 +40,8 @@ use std::path::{Path, PathBuf};
 use rveg_core::{Curve, FrameRate, PluginRef, Time, tr};
 use rveg_video::blend::BlendMode;
 
+use crate::markers::MarkerColor;
+
 pub use build::{Facts, Opened, open};
 pub use describe::{Described, Need, Poor, describe};
 pub use program::{FCP7, Form, LIST, Program, Skills};
@@ -90,6 +92,28 @@ pub struct Media {
     pub by_timecode: Option<Time>,
 }
 
+/// A marker.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mark {
+    pub at: Time,
+    /// Zero: it marks a moment.
+    pub lasts: Time,
+    pub label: String,
+    pub color: MarkerColor,
+}
+
+impl Mark {
+    fn new(at: Time, label: impl Into<String>) -> Mark {
+        Mark { at, label: label.into(), ..Mark::default() }
+    }
+}
+
+/// How long a marker lasts, from what a file says: a moment is often one picture long there.
+fn lasting(said: Option<Time>, rate: Option<FrameRate>) -> Time {
+    let picture = rate.unwrap_or(FrameRate::FPS_30).frame_duration();
+    said.filter(|t| t.0 > picture.0 * 3 / 2).unwrap_or_default()
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sequence {
     pub name: String,
@@ -99,7 +123,7 @@ pub struct Sequence {
     /// The first is over the others.
     pub video: Vec<Track>,
     pub audio: Vec<Track>,
-    pub markers: Vec<(Time, String)>,
+    pub markers: Vec<Mark>,
     /// It is only a part of the others.
     pub inner: bool,
 }

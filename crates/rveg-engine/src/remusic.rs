@@ -283,7 +283,7 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
     windows_go(p.video_output_grade.as_mut(), map);
     effects_go(&mut p.master_fx, map);
     p.master_volume_db = p.master_volume_db.retimed(|t| map.at(t));
-    p.markers.iter_mut().for_each(|m| m.time = map.at(m.time));
+    p.markers.iter_mut().for_each(|m| m.go(|t| map.at(t)));
 
     // A clip that lasts longer may go past the end of its media: earlier in it, or slower.
     for s in slots.iter().filter(|s| !s.empty) {

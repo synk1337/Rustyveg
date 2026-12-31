@@ -127,7 +127,7 @@ mod tests {
     use crate::edit::{MAX_RATE, MIN_RATE};
     use crate::exchange::build::Facts;
     use crate::exchange::describe::describe;
-    use crate::exchange::{Edit, FCP7, Form, LIST, Pace, Source, build, of_text, sent, write_fcp7};
+    use crate::exchange::{Edit, FCP7, Form, LIST, Pace, Source, build, of_text, sent, write_fcp7, write_fcpx, write_otio};
     use crate::model::{Id, MediaSource};
     use std::collections::HashMap;
     use crate::model::{AudioEvent, AudioTrack, BlendMode, Fade, Marker, MediaItem, ProjectSettings, Shared, Timeline};
@@ -236,6 +236,32 @@ mod tests {
         // Once more, it does not change any more.
         let again = trip(&made, &made.media.iter().filter_map(|m| Some((m.id, facts.values().find(|f| f.size == Some(if m.name.starts_with('B') { (1920, 1080) } else { (1280, 720) }))?.clone()))).collect()).2;
         same_pictures(&made, &again, [(1280, 720), (1920, 1080)], (0..359).map(|k| (f64::from(k) + 0.1) / 30.0));
+    }
+
+    #[test]
+    fn markers_keep_their_length_and_their_color_as_far_as_the_file_can_say_them() {
+        use crate::markers::MarkerColor::{Blue, Orange, Purple, Yellow};
+        let (mut p, facts, [a, _]) = project();
+        let one = clip(&mut p, a, 0.0, 10.0, 0.0);
+        track(&mut p, "V", vec![one]);
+        for (from, lasts, color) in [(1.0, 3.0, Blue), (2.0, 0.0, Orange), (5.0, 0.5, Purple)] {
+            p.add_marker(Marker { length: s(lasts), color, ..Marker::new(s(from), "Here") });
+        }
+        let told = |can: &crate::exchange::Skills| describe(&p, &facts, &HashMap::new(), None, can);
+        let written = [
+            (write_fcp7::write(&told(&FCP7)), true, [Yellow; 3]),
+            (write_fcpx::write(&told(&FCP7)), true, [Yellow; 3]),
+            (write_otio::write(&told(&FCP7), true), true, [Blue, Orange, Purple]),
+            (write_edl::write(&told(&LIST), "L")[0].clone(), false, [Blue, crate::markers::MarkerColor::Red, Purple]),
+        ];
+        for (text, lengths, colors) in written {
+            let made = build::project(of_text(&text, "x", None).unwrap(), &[]).project;
+            assert_eq!(made.markers.iter().map(|m| m.color).collect::<Vec<_>>(), colors, "{text}");
+            let spans: Vec<(f64, f64)> = made.markers.iter().map(|m| (m.time.seconds(), m.length.seconds())).collect();
+            for (a, b) in spans.iter().zip([(1.0, 3.0), (2.0, 0.0), (5.0, 0.5)]) {
+                assert!((a.0 - b.0).abs() < 0.02 && (a.1 - if lengths { b.1 } else { 0.0 }).abs() < 0.02, "{spans:?} {text}");
+            }
+        }
     }
 
     #[test]

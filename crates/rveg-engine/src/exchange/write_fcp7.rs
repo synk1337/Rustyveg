@@ -223,12 +223,13 @@ impl<'a> Writer<'a> {
         self.close("audio");
         self.close("media");
         self.timecode(own, None);
-        for (time, label) in &s.markers {
+        for m in &s.markers {
             self.open("marker");
             self.leaf("comment", "");
-            self.leaf("name", label);
-            self.whole("in", frame(rate, *time));
-            self.leaf("out", "-1");
+            self.leaf("name", &m.label);
+            let (from, to) = (frame(rate, m.at), frame(rate, m.at + m.lasts));
+            self.whole("in", from);
+            self.whole("out", if to > from { to } else { -1 });
             self.close("marker");
         }
         self.close("sequence");

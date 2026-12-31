@@ -5,7 +5,7 @@
 use eframe::egui::{self, Align2, Color32, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
 use rveg_core::i18n::{self, n_};
 use rveg_core::{Time, tr, trn};
-use rveg_engine::markers::{self, MarkerColor};
+use rveg_engine::markers::{self, Edge, MarkerColor};
 use rveg_engine::{Id, Marker, Project};
 
 use crate::app::State;
@@ -42,8 +42,8 @@ pub struct Markers {
     search: String,
     /// The one the list was last scrolled to, and how far it is scrolled.
     listed: (Option<Id>, f32),
-    /// The moment being typed in the Properties, for this marker.
-    typed: Option<(Id, String)>,
+    /// What is being typed in the Properties for this marker: its moment (the start), or how long it lasts (the end).
+    typed: Option<(Id, Edge, String)>,
 }
 
 impl State {
@@ -86,8 +86,8 @@ impl State {
             self.markers.naming = None;
         }
         // Another one was clicked while the moment of this one was being typed: it goes there.
-        if let Some((id, text)) = self.markers.typed.take_if(|t| self.markers.chosen != [t.0]) {
-            retime(self, id, &text);
+        if let Some((id, edge, text)) = self.markers.typed.take_if(|t| self.markers.chosen != [t.0]) {
+            retime(self, id, edge, &text);
         }
         if self.markers.chosen.is_empty() {
             return false;
@@ -165,6 +165,21 @@ pub fn add(st: &mut State, at: Time) {
     st.status = tr!("Marker {n} added  ·  {key} again: give it a name", n = n, key = keys::said(Cmd::Marker));
 }
 
+/// A marker that lasts as long as `region`; the one that starts there already takes its length.
+pub fn add_over(st: &mut State, (from, to): (Time, Time)) {
+    let rate = st.doc.project.settings.frame_rate;
+    let (from, to) = (snap_to_frame(from, rate), snap_to_frame(to, rate));
+    let mut id = st.doc.project.marker_at(from).map(|m| m.id);
+    st.doc.edit(n_("Add marker"), |p| {
+        let own = *id.get_or_insert_with(|| p.add_marker(Marker::new(from, "")));
+        markers::pull(p, own, Edge::End, to);
+    });
+    if let Some(id) = id {
+        st.choose_markers(vec![id]);
+        st.name_marker(id, Place::Ruler);
+    }
+}
+
 /// Deletes the markers that are chosen.
 pub fn remove(st: &mut State) {
     let ids = std::mem::take(&mut st.markers.chosen);
@@ -186,11 +201,32 @@ pub fn nudge(st: &mut State, by: Time) {
     });
 }
 
-/// The moment typed for this marker, if it is one.
-fn retime(st: &mut State, id: Id, text: &str) {
-    if let Some(to) = crate::app::parse_time(text, st.doc.project.settings.frame_rate) {
-        move_to(st, id, to);
+/// The moment typed for this marker, or how long it lasts (nothing: it marks a moment), if it is one.
+fn retime(st: &mut State, id: Id, edge: Edge, text: &str) {
+    let typed = crate::app::parse_time(text, st.doc.project.settings.frame_rate);
+    match edge {
+        Edge::Start => typed.into_iter().for_each(|to| move_to(st, id, to)),
+        Edge::End => {
+            let length = if text.trim().is_empty() { Some(Time::ZERO) } else { typed };
+            if let (Some(length), Some(from)) = (length, st.doc.project.marker(id).map(|m| m.time)) {
+                last_until(st, id, from + length.max(Time::ZERO));
+            }
+        }
     }
+}
+
+/// This marker lasts until `to`.
+fn last_until(st: &mut State, id: Id, to: Time) {
+    let to = snap_to_frame(to, st.doc.project.settings.frame_rate);
+    if st.doc.project.marker(id).is_some_and(|m| m.end() != to.max(m.time)) {
+        st.doc.edit(n_("Length of a marker"), |p| markers::pull(p, id, Edge::End, to));
+    }
+}
+
+/// "3.5 s", "1 min 05 s".
+pub fn lasts_for(length: Time) -> String {
+    let s = length.seconds();
+    if s < 9.95 { tr!("{n} s", n = i18n::decimal(s, 1)) } else { crate::export_queue::duration(s) }
 }
 
 fn move_to(st: &mut State, id: Id, to: Time) {
@@ -279,6 +315,7 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, place: Place) {
             ui.close();
         }
     }
+    lengths(ui, st, &ids);
     if ids.len() < st.doc.project.markers.len() && ui.button(tr!("Choose all the markers")).clicked() {
         choose_all(st);
         ui.close();
@@ -290,13 +327,41 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, place: Place) {
     }
 }
 
+/// The entries of the menu for how long they last.
+fn lengths(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) {
+    let known: Vec<(Time, Time)> = ids.iter().filter_map(|id| st.doc.project.marker(*id)).map(|m| (m.time, m.end())).collect();
+    if let ([id], [(from, to)]) = (ids, &known[..]) {
+        if ui.add_enabled(st.cursor > *from && st.cursor != *to, egui::Button::new(tr!("Make it last until the cursor"))).clicked() {
+            last_until(st, *id, st.cursor);
+            ui.close();
+        }
+    }
+    if ui.button(trn!("Make it last until the next marker", "Make each one last until the next marker", ids.len())).clicked() {
+        st.doc.edit(n_("Length of a marker"), |p| markers::until_next(p, ids));
+        ui.close();
+    }
+    let lasting = known.iter().any(|(from, to)| to > from);
+    if ui.add_enabled(lasting, egui::Button::new(tr!("Mark a moment only"))).clicked() {
+        st.doc.edit(n_("Length of a marker"), |p| markers::shorten(p, ids));
+        ui.close();
+    }
+    let all = known.iter().copied().reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).filter(|(from, to)| to > from);
+    if let Some(all) = all {
+        if ui.button(tr!("Render region = this passage")).on_hover_text(tr!("To play it alone, or to export it")).clicked() {
+            st.region = Some(all);
+            st.use_region();
+            ui.close();
+        }
+    }
+}
+
 /// The settings of the markers that are chosen (Properties).
 pub fn settings(ui: &mut egui::Ui, st: &mut State) -> Option<&'static str> {
     let ids = st.markers.chosen.clone();
     let rate = st.doc.project.settings.frame_rate;
     let mut changed = None;
     if let [id] = ids[..] {
-        let (Some(n), Some(at)) = (st.doc.project.marker_number(id), st.doc.project.marker(id).map(|m| m.time)) else { return None };
+        let (Some(n), Some((at, length))) = (st.doc.project.marker_number(id), st.doc.project.marker(id).map(|m| (m.time, m.length))) else { return None };
         theme::title(ui, icons::FLAG, &tr!("Marker {n}", n = n), "");
         let mut done = None;
         theme::grid(ui, "marker", |ui| {
@@ -307,18 +372,26 @@ pub fn settings(ui: &mut egui::Ui, st: &mut State) -> Option<&'static str> {
                 }
             }
             ui.end_row();
-            theme::name(ui, i18n::trc("moment of a marker", "At"));
-            let mut text = st.markers.typed.as_ref().filter(|t| t.0 == id).map_or_else(|| rate.timecode(at), |t| t.1.clone());
-            let field = ui.add(egui::TextEdit::singleline(&mut text).font(theme::digits(theme::BODY)).desired_width(110.0)).on_hover_text(tr!("A timecode, or minutes and seconds: 1:30"));
-            if field.has_focus() {
-                st.markers.typed = Some((id, text));
-            } else if st.markers.typed.take_if(|t| t.0 == id).is_some() && !ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                done = Some(text);
+            let lasting = if length > Time::ZERO { rate.timecode(length) } else { String::new() };
+            for (edge, now) in [(Edge::Start, rate.timecode(at)), (Edge::End, lasting)] {
+                let (name, tip) = match edge {
+                    Edge::Start => (i18n::trc("moment of a marker", "At"), tr!("A timecode, or minutes and seconds: 1:30")),
+                    Edge::End => (i18n::trc("how long a marker is", "Lasts"), tr!("How long what it marks goes on; empty: it marks a moment")),
+                };
+                theme::name(ui, name);
+                let mut text = st.markers.typed.as_ref().filter(|t| (t.0, t.1) == (id, edge)).map_or(now, |t| t.2.clone());
+                let hint = RichText::new(if edge == Edge::End { tr!("a moment") } else { "" }).color(theme::FAINT);
+                let field = ui.add(egui::TextEdit::singleline(&mut text).hint_text(hint).font(theme::digits(theme::BODY)).desired_width(110.0)).on_hover_text(tip);
+                if field.has_focus() {
+                    st.markers.typed = Some((id, edge, text));
+                } else if st.markers.typed.take_if(|t| (t.0, t.1) == (id, edge)).is_some() && !ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    done = Some((edge, text));
+                }
+                ui.end_row();
             }
-            ui.end_row();
         });
-        if let Some(text) = done {
-            retime(st, id, &text);
+        if let Some((edge, text)) = done {
+            retime(st, id, edge, &text);
         }
     } else {
         theme::title(ui, icons::FLAG, &trn!("{n} marker", "{n} markers", ids.len()), "");
@@ -367,7 +440,7 @@ fn answers(m: &Marker, n: usize, looked: &str) -> bool {
 /// All the markers, in their order: one is chosen and gone to with a click.
 pub fn show(ui: &mut egui::Ui, st: &mut State) {
     ui.horizontal(|ui| {
-        let width = theme::beside(ui, 2);
+        let width = theme::beside(ui, 3);
         theme::search(ui, &mut st.markers.search, tr!("Find a marker"), width);
         if theme::tool(ui, icons::PLUS, keys::with_key(tr!("Add a marker at the cursor"), Cmd::Marker)).clicked() {
             add(st, st.cursor);
@@ -375,6 +448,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         if theme::tool_if(ui, !st.markers.chosen.is_empty(), icons::TRASH, false, keys::with_key(tr!("Delete the chosen markers"), Cmd::Delete)).clicked() {
             remove(st);
         }
+        crate::export_words::copy_button(ui, st);
     });
     ui.add_space(4.0);
     let looked = st.markers.search.trim().to_lowercase();
@@ -421,7 +495,12 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
             paint_tab(&p, tab, n, m.color, false);
             let time = p.layout_no_wrap(st.doc.project.settings.frame_rate.timecode(m.time), theme::digits(theme::SMALL), if chosen { theme::BRIGHT } else { theme::DIM });
             let x = tab.right() + 8.0;
-            let name = Rect::from_min_max(pos2(x + time.size().x + 10.0, row.top()), pos2(row.right() - 4.0, row.bottom()));
+            let mut name = Rect::from_min_max(pos2(x + time.size().x + 10.0, row.top()), pos2(row.right() - 4.0, row.bottom()));
+            if m.lasts() {
+                let long = p.layout_no_wrap(lasts_for(m.length), theme::digits(theme::SMALL), theme::DIM);
+                name.max.x = (name.max.x - long.size().x - 8.0).max(name.left());
+                p.galley(pos2(row.right() - 6.0 - long.size().x, row.center().y - long.size().y / 2.0), long, theme::DIM);
+            }
             p.galley(pos2(x, row.center().y - time.size().y / 2.0), time, theme::DIM);
             if naming == Some(id) {
                 name_field(ui, st, name.shrink2(vec2(0.0, 1.5)));

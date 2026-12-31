@@ -12,7 +12,7 @@ use rveg_video::blend::BlendMode;
 use super::names::{self, Look};
 use super::report::count;
 use super::xml::{Node, number};
-use super::{Basis, Clip, Edit, Keys, LONGEST, Media, Pace, Passage, Sequence, Source, Title, Track, files, seconds, speeds};
+use super::{Basis, Clip, Edit, Keys, LONGEST, Mark, Media, Pace, Passage, Sequence, Source, Title, Track, files, lasting, seconds, speeds};
 
 /// Storylines and clips one inside another, at most.
 const DEEPEST: usize = 40;
@@ -212,7 +212,7 @@ impl<'a> Reader<'a> {
         self.reading.pop();
         let s = &mut self.edit.sequences[at];
         (s.video, s.audio) = laid(made);
-        s.markers.sort_by_key(|m| m.0);
+        s.markers.sort_by_key(|m| m.at);
         at
     }
 
@@ -352,7 +352,8 @@ impl<'a> Reader<'a> {
         for k in n.children.iter().filter(|c| c.name == "marker" || c.name == "chapter-marker") {
             let at = spot.at(time_of(k, "start").unwrap_or_default());
             if let Some(s) = self.reading.last().filter(|_| at >= spot.from && at < spot.to) {
-                self.edit.sequences[*s].markers.push((at, k.attr("value").unwrap_or_default().to_owned()));
+                let s = &mut self.edit.sequences[*s];
+                s.markers.push(Mark { lasts: lasting(time_of(k, "duration"), s.rate), ..Mark::new(at, k.attr("value").unwrap_or_default()) });
             }
         }
         for c in n.children.iter().filter(|c| is_item(&c.name) && lane(c) != 0) {
@@ -744,7 +745,7 @@ mod tests {
         );
         let q = &e.sequences[0];
         assert_eq!((q.name.as_str(), q.size, q.rate, q.sample_rate), ("Mine", Some((1920, 1080)), Some(FrameRate::FPS_29_97), Some(48_000)));
-        assert_eq!(q.markers, [(s(1.0), "Here".to_owned())]);
+        assert_eq!(q.markers, [Mark::new(s(1.0), "Here")]);
         assert_eq!(q.video.len(), 2);
         let over = &q.video[0].clips[0];
         assert_eq!((over.name.as_str(), over.start, over.length, over.take), ("Over", s(2.0), s(2.0), s(1.0)));

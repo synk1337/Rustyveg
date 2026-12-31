@@ -340,6 +340,7 @@ impl Project {
         r.0 += usize::from(self.loudness.as_mut().is_some_and(crate::loud::Loudness::tidy));
         for m in &mut self.markers {
             r.set(&mut m.time, |v| v.max(Time::ZERO));
+            r.set(&mut m.length, |v| v.max(Time::ZERO));
         }
         self.markers.sort_by_key(|m| m.time);
 

@@ -76,7 +76,7 @@ pub fn write(d: &Described, name: &str) -> Vec<String> {
                 }
             }
             events.sort_by_key(|e| (e.at, !e.picture));
-            let mut marks: Vec<(i64, &str)> = if k == 0 { s.markers.iter().map(|(t, label)| (frame(rate, *t), label.as_str())).collect() } else { Vec::new() };
+            let mut marks: Vec<(i64, &str, &str)> = if k == 0 { s.markers.iter().map(|m| (frame(rate, m.at), m.color.said(true), m.label.as_str())).collect() } else { Vec::new() };
             marks.sort_by_key(|m| m.0);
             let mut marks = marks.into_iter().peekable();
             let mut out = format!("TITLE: {title}\r\nFCM: NON-DROP FRAME\r\n");
@@ -90,9 +90,9 @@ pub fn write(d: &Described, name: &str) -> Vec<String> {
                 }
                 // The markers until the next one.
                 let next = events.get(i + 1).map_or(i64::MAX, |e| e.at);
-                while let Some((at, label)) = marks.next_if(|m| m.0 < next) {
+                while let Some((at, color, label)) = marks.next_if(|m| m.0 < next) {
                     let label: String = label.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-                    out += &format!("* LOC: {} RED     {label}\r\n", list.record(at));
+                    out += &format!("* LOC: {} {color:<7} {label}\r\n", list.record(at));
                 }
             }
             out

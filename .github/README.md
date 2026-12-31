@@ -189,7 +189,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - **Sounds go anywhere**: a picture moves from frame to frame, a sound does not have to. Its place, its
   edges, its cuts, its fades and its points go right where you put them, and a sound grouped with its picture stays in sync with it.
 - **Markers you can handle**: click a flag to choose it, drag it, double-click it to name it in place, give
-  it a color. Several move together, and a panel lists them all, with a search.
+  it a color. Several move together, and a panel lists them all, with a search. A marker can also cover a whole passage, a round
+  or a scene *(next version)*, and each of these passages can come out as a file of its own.
 - Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - **The picture, and nothing else** *(next version)*: one key fills the screen with it. With a second screen, it can stay
@@ -247,6 +248,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - **Exports made for what comes next** *(next version)*: a title without its background, to lay over a stream or another video (WebM,
   ProRes, PNG); DNxHR, which editing programs read without effort; and the voice, the game and the music as sounds of their own in
   the same file, next to the mix.
+- **Ready for the people who watch** *(next version)*: your named markers become chapters, in the file and in the description of
+  your YouTube video. Your subtitles can stay out of the picture, for viewers to show, hide or pick in their language. And
+  files name themselves: the project, the site, the date, the size.
 - Projects open at once, even with hours of recordings, and their sound does not fill the memory.
 - **A RAM preview that shares**: it plays any passage smoothly, always leaves memory to your other
   programs, and gives some back when a game needs it.
@@ -345,7 +349,7 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Sends, buses inside buses, and live loudness in the mixer *(next version)*
 - [x] Image sequences, interlaced video, and 4:2:2 read by the graphics card *(next version)*
 - [x] Exports with transparency, in DNxHR, with several sound tracks in one file, and in 5.1 *(next version)*
-- [ ] Automatic file names, YouTube chapters, subtitles inside the file
+- [x] Automatic file names, YouTube chapters, subtitles inside the file, markers that last *(next version)*
 
 #### 0.14 · Professional picture
 - [ ] Motion tracking of a whole object, of a surface (a screen, a sign), and of the camera in 3D

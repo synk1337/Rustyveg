@@ -27,6 +27,7 @@ mod texture;
 mod tools;
 pub mod tracks;
 mod video;
+pub mod words;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -37,7 +38,7 @@ use rveg_video::{Reading, VideoSource};
 pub use audio::{Sound, heard, likely_sounds};
 pub use by_card::allow as decode_on_card;
 pub use cards::Device;
-pub use encode::{EncodeOptions, Encoder, Ender, Grade, Mix, NO_HDR_H264, SURROUND, Track, VideoCodec, even};
+pub use encode::{Along, EncodeOptions, Encoder, Ender, Grade, Mix, NO_HDR_H264, SURROUND, Track, VideoCodec, even};
 pub use feed::kills;
 pub use numbered::Series;
 pub use probe::{AudioInfo, MediaInfo, VideoInfo, Woven, probe, probe_as};
@@ -546,7 +547,7 @@ mod tests {
         }
         for (name, codec) in [("wav.wav", convert::SoundCodec::Wav), ("flac.flac", convert::SoundCodec::Flac), ("aac.m4a", convert::SoundCodec::Aac)] {
             let to = d.join(format!("six-{name}"));
-            convert::write_sound(&sound, &to, codec, 320, &mut |_| true).unwrap();
+            convert::write_sound(&sound, &Default::default(), &to, codec, 320, &mut |_| true).unwrap();
             made.push(to);
         }
         for path in &made {

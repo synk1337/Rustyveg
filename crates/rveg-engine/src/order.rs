@@ -10,8 +10,9 @@ use rveg_media::{EncodeOptions, Grade, VideoCodec};
 pub use rveg_media::convert::{GIF_RATES, SoundCodec};
 use rveg_video::{Bars, CropRect, Fit};
 
+use crate::chapters::Chapters;
 use crate::render_video::{output_size, plan_frame};
-use crate::{Node, Project, ProjectSettings, Quality, Runtime};
+use crate::{Node, Project, ProjectSettings, Quality, Runtime, subtitles};
 pub use crate::parts::Parts;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -87,6 +88,18 @@ pub enum Lines {
     AtMost(u32),
 }
 
+/// Where the subtitles of a movie are.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum Captions {
+    /// In its picture, for everyone.
+    #[default]
+    Picture,
+    /// In its file: whoever watches it shows or hides them.
+    File,
+    /// In files of their own beside it, for a site to be given them.
+    Beside,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Order {
     pub what: What,
@@ -116,6 +129,9 @@ pub struct Order {
     pub limit: Option<u64>,
     /// An HDR project stays HDR.
     pub hdr: bool,
+    /// The markers that are its chapters.
+    pub chapters: Chapters,
+    pub captions: Captions,
 }
 
 impl Default for Order {
@@ -137,6 +153,8 @@ impl Default for Order {
             rate: None,
             limit: None,
             hdr: true,
+            chapters: Chapters::None,
+            captions: Captions::Picture,
         }
     }
 }
@@ -237,6 +255,21 @@ impl Order {
         if room { self.parts } else { Parts::None }
     }
 
+    /// Its chapters, if its file holds some.
+    pub fn chapters(&self) -> Chapters {
+        let room = match self.what {
+            What::Video(codec) => codec.has_words(),
+            What::Gif => false,
+            What::Sound(codec) => codec.has_chapters(),
+        };
+        if room { self.chapters } else { Chapters::None }
+    }
+
+    /// Where its subtitles are: in the picture where there is nowhere else.
+    pub fn captions(&self) -> Captions {
+        if matches!(self.what, What::Video(codec) if codec.has_words()) { self.captions } else { Captions::Picture }
+    }
+
     /// On how many channels its sound is.
     pub fn channels(&self, s: &ProjectSettings) -> usize {
         // An MP3 has two at most; and whoever wants a movie to be light does not listen to it on six speakers.
@@ -261,12 +294,15 @@ impl Order {
         EncodeOptions { codec, grade: self.grade, clear: self.is_clear(), crf: self.quality, fast: self.fast, audio_kbps: self.audio_kbps, ac3: self.ac3, hdr: s.hdr }
     }
 
-    /// The project as it is exported: at its frame rate, and in its range.
-    pub(crate) fn project(&self, p: &Project) -> Project {
+    /// The project as it is exported: at its frame rate, in its range, and without the subtitles that are kept apart.
+    pub fn project(&self, p: &Project) -> Project {
         let mut p = p.clone();
         p.settings.frame_rate = self.frame_rate(&p.settings);
         if !self.is_hdr(&p.settings) {
             p.settings.hdr = None;
+        }
+        if self.captions() != Captions::Picture {
+            subtitles::hide(&mut p);
         }
         p
     }

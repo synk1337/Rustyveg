@@ -638,6 +638,18 @@ pub struct VideoTrack {
     /// The folder it is in ([`crate::folders`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<Id>,
+    /// Whether its titles are subtitles; `None`: nobody said it ([`crate::subtitles::holds_them`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subtitles: Option<SubtitleTrack>,
+}
+
+/// What is said of the titles of a track, when they are what is said in the movie.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SubtitleTrack {
+    pub on: bool,
+    /// The code of their language ("fr"); empty: nobody said it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language: String,
 }
 
 /// A folder of tracks: see [`crate::folders`].
@@ -652,7 +664,7 @@ pub struct Folder {
 
 impl VideoTrack {
     pub fn new(id: Id, name: &str) -> VideoTrack {
-        VideoTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), opacity: 1.0.into(), blend: BlendMode::SourceAlpha, muted: false, solo: false, show_opacity: false, grade: None, matte: None, folder: None }
+        VideoTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), opacity: 1.0.into(), blend: BlendMode::SourceAlpha, muted: false, solo: false, show_opacity: false, grade: None, matte: None, folder: None, subtitles: None }
     }
 
         /// Is the track rendered? `any_solo`: at least one video track is soloed.
@@ -1204,6 +1216,9 @@ pub struct Marker {
     #[serde(default, skip_serializing_if = "unnamed")]
     pub id: Id,
     pub time: Time,
+    /// How long what it marks lasts; zero: it marks a moment.
+    #[serde(default, skip_serializing_if = "is_zero_time")]
+    pub length: Time,
     /// Its name; empty: its number says enough.
     #[serde(default)]
     pub label: String,

@@ -14,7 +14,8 @@ use rveg_core::{Curve, FrameRate, Time};
 
 use super::names::{self, Look};
 use super::report::count;
-use super::{Clip, Edit, Media, Pace, Passage, Sequence, Source, Track, files, frames};
+use super::{Clip, Edit, Mark, Media, Pace, Passage, Sequence, Source, Track, files, frames};
+use crate::markers::MarkerColor;
 
 /// A place in a tape: hours, minutes, seconds, frames, and whether it skips numbers to stay on time.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
@@ -69,7 +70,7 @@ struct Line {
     /// Frames per second, below 0 backward.
     speed: Option<f64>,
     frozen: bool,
-    marks: Vec<(Code, String)>,
+    marks: Vec<(Code, MarkerColor, String)>,
 }
 
 /// "V", "A2", "AA/V", "B", "A12"… → picture, sounds.
@@ -192,8 +193,8 @@ pub fn read(text: &str, known: Option<FrameRate>) -> Edit {
             "LOC" => {
                 let mut words = value.as_deref().unwrap_or_default().split_whitespace();
                 if let Some(code) = words.next().and_then(Code::read) {
-                    let _color = words.next();
-                    last.marks.push((code, words.collect::<Vec<_>>().join(" ")));
+                    let color = MarkerColor::named(words.next().unwrap_or_default());
+                    last.marks.push((code, color, words.collect::<Vec<_>>().join(" ")));
                 }
             }
             // Ours say it.
@@ -253,8 +254,8 @@ fn laid(edit: &mut Edit, lines: &[Line], rate: FrameRate, drop: bool, ours: bool
     let mut link = 0;
     for (i, l) in lines.iter().enumerate() {
         let (start, end) = (at(l.record[0]), at(l.record[1]));
-        for (code, label) in &l.marks {
-            edit.sequences[0].markers.push((at(*code), label.clone()));
+        for (code, color, label) in &l.marks {
+            edit.sequences[0].markers.push(Mark { color: *color, ..Mark::new(at(*code), label) });
         }
         if end <= start {
             continue;
@@ -359,7 +360,7 @@ fn laid(edit: &mut Edit, lines: &[Line], rate: FrameRate, drop: bool, ours: bool
     let s = &mut edit.sequences[0];
     s.video = Some(video).filter(|v| !v.clips.is_empty()).into_iter().collect();
     s.audio = audio.into_iter().map(|a| a.1).filter(|t| !t.clips.is_empty()).collect();
-    s.markers.sort_by_key(|m| m.0);
+    s.markers.sort_by_key(|m| m.at);
 }
 
 /// `clip` comes in over `length` from what is before it on `track`, which goes on until then.
@@ -438,7 +439,7 @@ mod tests {
         let e = read(LIST, None);
         let s = &e.sequences[0];
         assert_eq!((s.name.as_str(), s.rate, e.report.guessed_rate), ("My edit", Some(FrameRate::FPS_24), Some(24.0)));
-        assert_eq!(s.markers, [(Time::from_seconds(2.0), "Look here".to_owned())]);
+        assert_eq!(s.markers, [Mark { color: MarkerColor::Red, ..Mark::new(Time::from_seconds(2.0), "Look here") }]);
         let clips: Vec<(&str, f64, f64, f64, &Pace)> = s.video[0].clips.iter().map(|c| (c.name.as_str(), seconds(c.start), seconds(c.end()), seconds(c.take), &c.pace)).collect();
         let own = Pace::Steady(1.0);
         assert_eq!(clips, [("First.mov", 0.0, 5.0, 1.0, &own), ("Second.mov", 4.0, 8.0, 60.0, &own), ("Slow.mov", 8.0, 12.0, 0.0, &Pace::Steady(0.5)), ("Wiped.mov", 13.0, 15.0, 0.0, &own)]);

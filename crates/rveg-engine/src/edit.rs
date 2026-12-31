@@ -1493,12 +1493,8 @@ fn shift_lanes(p: &mut Project, mode: Ripple, tracks: &[(Kind, usize)], at: Time
         }
         ripple_envelope(&mut p.master_volume_db, at, dt, close);
         for m in &mut p.markers {
-            if m.time >= at {
-                m.time = (m.time + dt).max(Time::ZERO);
-            } else if close && dt < Time::ZERO && m.time >= at + dt {
-                // Marker in the removed part: it stays at the cut point.
-                m.time = at + dt;
-            }
+            // In the removed part, it stays at the cut point; what lasts beyond is shorter, or longer, by that much.
+            m.go(|t| if t >= at { (t + dt).max(Time::ZERO) } else if close && dt < Time::ZERO && t >= at + dt { at + dt } else { t });
         }
         p.markers.sort_by_key(|m| m.time);
     }
@@ -2373,6 +2369,15 @@ pub(crate) mod tests {
         assert_eq!(spans_of(&all, 0), [(0.0, 2.0), (5.0, 7.0)]);
         assert_eq!(spans_of(&all, 1), [(2.0, 3.0)]);
         assert_eq!(all.markers[0].time, s(6.0));
+
+        // A marker that lasts loses what was removed under it: all around it, across one of its ends, on the
+        // whole of it.
+        for (span, left) in [((1.0, 7.0), (1.0, 6.0)), ((2.5, 7.0), (2.0, 6.0)), ((1.0, 2.5), (1.0, 2.0)), ((2.2, 2.8), (2.0, 2.0)), ((0.5, 1.5), (0.5, 1.5))] {
+            let mut p = p.clone();
+            p.markers = vec![Marker { length: s(span.1) - s(span.0), ..Marker::new(s(span.0), "") }];
+            delete_ripple(&mut p, &[ids[1]], Ripple::All);
+            assert_eq!((p.markers[0].time.seconds(), p.markers[0].end().seconds()), left, "{span:?}");
+        }
     }
 
     #[test]

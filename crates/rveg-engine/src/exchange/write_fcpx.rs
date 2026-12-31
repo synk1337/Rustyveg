@@ -239,9 +239,10 @@ impl<'a> Writer<'a> {
                 }
             }
         }
-        for (at, label) in &s.markers {
-            let on = under(&line, frame(rate, *at));
-            let text = format!("<marker start=\"{}\" duration=\"{}\" value=\"{}\"/>", time(local(&line[on], frame(rate, *at))), time(rate.frame_duration()), escaped(label));
+        for m in &s.markers {
+            let (at, to) = (frame(rate, m.at), frame(rate, m.at + m.lasts));
+            let on = under(&line, at);
+            let text = format!("<marker start=\"{}\" duration=\"{}\" value=\"{}\"/>", time(local(&line[on], at)), time(rate.time_of_frame((to - at).max(1))), escaped(&m.label));
             line[on].markers.push(text);
         }
         let sound = match s.sample_rate {

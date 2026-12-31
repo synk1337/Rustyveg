@@ -11,7 +11,7 @@ use rveg_core::{Curve, FrameRate, ParamValue, PluginRef, Time};
 use super::names::{self, Look};
 use super::report::count;
 use super::xml::{Node, number};
-use super::{Basis, Clip, Edit, Framing, Keys, Media, Pace, Passage, Sequence, Source, Title, Track, Unit, files, frames, seconds, speeds};
+use super::{Basis, Clip, Edit, Framing, Keys, Mark, Media, Pace, Passage, Sequence, Source, Title, Track, Unit, files, frames, seconds, speeds};
 
 /// Ticks of Premiere in a second.
 const TICKS: f64 = 254_016_000_000.0;
@@ -214,11 +214,14 @@ impl<'a> Reader<'a> {
         audio.retain(|t| !t.clips.is_empty());
         let marker = |m: &Node| {
             let label = m.text_at("name").or_else(|| m.text_at("comment")).unwrap_or_default();
-            m.number_at("in").filter(|t| *t >= 0.0).map(|t| (frames(own, t), label.to_owned()))
+            let from = m.number_at("in").filter(|t| *t >= 0.0)?;
+            // −1: it marks a moment.
+            let to = m.number_at("out").filter(|t| *t > from).unwrap_or(from);
+            Some(Mark { lasts: frames(own, to) - frames(own, from), ..Mark::new(frames(own, from), label) })
         };
         let s = &mut self.edit.sequences[at];
         (s.video, s.audio, s.markers) = (video, audio, n.all("marker").filter_map(marker).collect());
-        s.markers.sort_by_key(|m| m.0);
+        s.markers.sort_by_key(|m| m.at);
         Some(at)
     }
 
@@ -754,7 +757,7 @@ mod tests {
         );
         let q = &e.sequences[0];
         assert_eq!((q.name.as_str(), q.size, q.rate), ("Mine", Some((1920, 1080)), Some(FrameRate::FPS_25)));
-        assert_eq!(q.markers, [(s(1.0), "Soon".to_owned()), (s(2.0), "Late".to_owned())]);
+        assert_eq!(q.markers, [Mark::new(s(1.0), "Soon"), Mark::new(s(2.0), "Late")]);
         // The last track written is over the others.
         assert_eq!(q.video[0].clips[0].name, "top");
         let [a, b, off] = &q.video[1].clips[..] else { panic!() };

@@ -37,7 +37,8 @@ impl Side {
         let rate = p.settings.frame_rate;
         // A marker being moved: the picture it is on.
         if let Some(m) = p.marker(held.id) {
-            return Some(Side { held, frame: rate.frame_at(m.time) });
+            let last = rate.frame_at((m.end() - Time(1)).max(m.time));
+            return Some(Side { held, frame: if held.first { rate.frame_at(m.time) } else { last } });
         }
         let id = picture_of(p, held.id).unwrap_or(held.id);
         let (start, end, _) = edit::span(p, id)?;
@@ -67,7 +68,9 @@ impl Side {
     /// Over its picture: which end this is, of which clip.
     pub fn caption(&self, ui: &egui::Ui, p: &Project, img: Rect) {
         if let Some(m) = p.marker(self.held.id) {
-            return theme::caption(ui, img, &crate::markers_ui::name_of(p, m.id), crate::markers_ui::color_of(m.color));
+            let name = crate::markers_ui::name_of(p, m.id);
+            let name = if self.held.first { name } else { tr!("Last frame · {name}", name = name) };
+            return theme::caption(ui, img, &name, crate::markers_ui::color_of(m.color));
         }
         let name = crate::app::event_name(p, self.held.id);
         let picture = edit::video_event(p, self.held.id).is_some();

@@ -8,7 +8,8 @@ use serde_json::Value;
 
 use super::names::{self, Look};
 use super::report::count;
-use super::{Clip, Edit, Media, Pace, Passage, Sequence, Source, Track, files, seconds};
+use super::{Clip, Edit, Mark, Media, Pace, Passage, Sequence, Source, Track, files, lasting, seconds};
+use crate::markers::MarkerColor;
 
 /// Items looked at, at most.
 const MOST: usize = 200_000;
@@ -87,8 +88,12 @@ impl Reader {
             if text(t, "kind").eq_ignore_ascii_case("audio") { s.audio.push(track) } else { s.video.insert(0, track) }
         }
         let markers = [stack].into_iter().chain(list(stack, "children")).flat_map(|v| list(v, "markers"));
-        s.markers = markers.filter_map(|m| Some((range(&m["marked_range"])?.0, text(m, "name")))).collect();
-        s.markers.sort_by_key(|m| m.0);
+        let mark = |m: &Value| {
+            let (at, lasts) = range(&m["marked_range"])?;
+            Some(Mark { lasts: lasting(Some(lasts), s.rate), color: MarkerColor::named(&text(m, "color")), ..Mark::new(at, text(m, "name")) })
+        };
+        s.markers = markers.filter_map(mark).collect();
+        s.markers.sort_by_key(|m| m.at);
         self.edit.sequences.push(s);
     }
 

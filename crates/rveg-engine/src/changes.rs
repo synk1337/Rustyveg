@@ -46,6 +46,7 @@ pub enum Has {
     Sends,
     Ducking,
     Folder,
+    Subtitles,
     Loudness,
 }
 
@@ -654,6 +655,7 @@ impl Reader {
                 (differs(&was.muted, &now.muted), Has::Mute),
                 (differs(&was.solo, &now.solo), Has::Solo),
                 (differs(&was.folder, &now.folder), Has::Folder),
+                (differs(&was.subtitles, &now.subtitles), Has::Subtitles),
             ];
             self.has(on, &has, |has| What::Track { name: called(&now.name, Row::Video, i), has });
         }

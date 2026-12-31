@@ -51,6 +51,7 @@ fn has(all: &[Has]) -> String {
         Has::Sends => tr!("Parts sent to buses"),
         Has::Ducking => tr!("Goes down while someone speaks"),
         Has::Folder => tr!("Folder"),
+        Has::Subtitles => tr!("Subtitles"),
         Has::Loudness => tr!("Loudness"),
     };
     all.iter().map(one).collect::<Vec<_>>().join(", ")

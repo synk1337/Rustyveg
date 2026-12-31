@@ -391,6 +391,22 @@ pub fn said_by<'a>(p: &Project, events: impl IntoIterator<Item = &'a AudioEvent>
     out
 }
 
+/// The language of most of what `events` say; empty: they say nothing.
+pub fn language_of<'a>(p: &Project, events: impl IntoIterator<Item = &'a AudioEvent>) -> String {
+    let mut said: Vec<(&str, usize)> = Vec::new();
+    for e in events {
+        let (a, b) = e.played();
+        for t in p.media_item(e.media).map_or(&[][..], |m| &m.transcripts).iter().filter(|t| t.stream == e.stream) {
+            let words = t.words.iter().filter(|w| (a..b).contains(&w.middle())).count();
+            match said.iter_mut().find(|s| s.0 == t.language) {
+                Some(s) => s.1 += words,
+                None => said.push((&t.language, words)),
+            }
+        }
+    }
+    said.into_iter().filter(|s| s.1 > 0).max_by_key(|s| s.1).map(|s| s.0.to_owned()).unwrap_or_default()
+}
+
 // ---------------------------------------------------------------------------------------------
 // Captions
 
@@ -797,9 +813,10 @@ mod tests {
         let list = said(&p, &e);
         assert_eq!(list.len(), 6);
         assert!((list[1].start - s(20.5)).seconds().abs() < 1e-6 && (list[1].end - s(20.75)).seconds().abs() < 1e-6);
+        assert_eq!(language_of(&p, [&e]), "en");
         // Another sound of the same recording was not listened to.
         e.stream = 1;
-        assert!(said(&p, &e).is_empty());
+        assert!(said(&p, &e).is_empty() && language_of(&p, [&e]).is_empty());
         // Saved small, and read back the same.
         let json = serde_json::to_string(&p.media[0].transcripts).unwrap();
         assert!(json.contains(r#"[1000,1500," 1"]"#), "{json}");

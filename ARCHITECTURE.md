@@ -1423,6 +1423,11 @@ in one undo step: the times snapped to frames, a cue cut where the next one star
 they are moved, trimmed and restyled like any title, and retyped in the preview. **File → Export subtitles…** writes the title clips of the selected track (or of every
 track) as a SubRip file, each clip's text on its times. Not yet: styles per speaker.
 
+**Whether a track holds subtitles** is said on the track (`VideoTrack::subtitles`), with their language: by the import, which reads it
+in the name of the file ("Trip.fr.srt"), by the automatic subtitles, which heard it, or by hand. A track from before, about which
+nobody said anything, holds some if it is named so and has nothing but titles. That is what lets an export take them out of the picture and
+leave the other titles in it (§ 5.3).
+
 **Automatic subtitles** (**Insert → Automatic subtitles…**, or a right click on a sound clip;
 `captions_ui`). A voice of the project is written down **on this computer**, without limit of
 length, and its words become title clips on a track of their own, in one undo step.
@@ -2455,6 +2460,26 @@ way: its windows go first, then it ends what is under way, out of sight.
 **The file** is written beside the one asked for, and takes its place at the very end: a canceled
 export leaves the former one alone. If that one is open elsewhere, the new one goes beside it.
 
+**What is said beside the picture** (`rveg_media::words`, `rveg_engine::chapters`, `subtitles::streams`). The chapters are the markers that
+have a name, all of them or those of one color; the start of the file is one too, under the name of the marker before it. The subtitles that
+leave the picture go in the file, one stream for each track, with its language, or in SubRip files beside it: the project that is
+drawn is then a copy without these clips. FFmpeg reads both from files of a moment, deleted with the export.
+
+- MP4 and MOV hold `mov_text`, WebM holds WebVTT. The name of a stream is `handler_name` for the first two and `title` for the last: both are
+  given. The first one is shown by default.
+- Chapters are counted in samples of the sound, which every format keeps exactly. `-map_metadata -1` must not be used with
+  them: the titles of the chapters go with the rest. M4A and MP3 hold some, WAV and FLAC none.
+- YouTube wants them in the description, from 00:00, three at least, of ten seconds or more
+  ([its rules](https://support.google.com/youtube/answer/9884579)): it ignores them all otherwise. What is too short is left out,
+  and it is said. A start that was only added gives way to a chapter that comes within ten seconds.
+- A subtitle file that is there is replaced if it was written with the movie of that name, at the same moment. If not, someone wrote or
+  corrected it: the new one gets a number.
+
+**Its name** (`export_names`, `export_file`). After the name of the project come the pieces that were asked for, always in the same
+order: the site, the date and the time as recording programs write them, the size with the frame rate, the format. They are worked
+out when **Export** is pressed. A name given in the dialog is taken whole, for that site only. A file for each marker that lasts is as many exports in
+the queue, of the same copy of the project.
+
 **The window** (`export_ui`, `export_presets`, `export_queue`). On the left what the export is for
 (video file, YouTube, upright sites, Discord, GIF, sound) and the user's own presets; on the right a
 small picture of the frame at the cursor in the shape it will have, which is dragged to choose what is
@@ -2986,6 +3011,12 @@ preview shows the picture under the one that is held, as for the edge of a clip.
 
 **One thing is chosen at a time** (`markers_ui.rs`): markers, or clips, or a track… Delete, the arrows of the numeric keypad and the Properties then have one
 meaning. Once a frame, the markers give way to whatever else was chosen since.
+
+**One that lasts** (`Marker::length`) marks a passage: a round, a scene, what is to be exported. Its end is no marker of its own, which
+would take a number and could be left alone: it goes with the marker when it is moved, and by itself when it is pulled. A band of its color
+goes from one to the other on the ruler, and over the tracks while it is chosen. An empty length is not written; a project
+that has one says it needs a version that knows them. Other programs keep it when their file can say it (Final Cut Pro, Premiere, OTIO, and
+Resolve through these), a list of cuts keeps the start alone.
 
 M on a frame that has a marker asks for its name rather than putting a second one there, but not while playing: one taps along with the
 music without looking.

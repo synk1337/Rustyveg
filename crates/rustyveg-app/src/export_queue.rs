@@ -96,11 +96,11 @@ impl Queue {
     }
 
     /// Adds an export, and starts it if none is running. Returns where it will be: beside `path` if
-    /// another one is to be written there.
-    pub fn add(&mut self, path: PathBuf, order: Order, project: Arc<Project>, rt: Arc<Runtime>, range: Option<(Time, Time)>) -> PathBuf {
-        let path = free(&path, |p| self.jobs.iter().any(|j| !j.is_done() && j.path == p));
+    /// another one is to be written there, or if a file is there that is to be kept.
+    pub fn add(&mut self, path: PathBuf, keep: bool, order: Order, project: Arc<Project>, rt: Arc<Runtime>, range: Option<(Time, Time)>) -> PathBuf {
+        let path = free(&path, |p| (keep && p.exists()) || self.jobs.iter().any(|j| !j.is_done() && same(&j.path, p)));
         // Finished and to the same place: the file is about to be another one.
-        self.jobs.retain(|j| !(j.is_done() && j.path == path));
+        self.jobs.retain(|j| !(j.is_done() && same(&j.path, &path)));
         self.last += 1;
         self.jobs.push(Job { id: self.last, path: path.clone(), order, project, rt, range, progress: Arc::default(), state: State::Waiting });
         self.next();
@@ -176,6 +176,11 @@ impl Queue {
     }
 }
 
+/// Whether both are the same file: Windows makes nothing of capitals.
+fn same(a: &Path, b: &Path) -> bool {
+    a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+}
+
 /// `path`, or the first of "name (2)", "name (3)"… that is not `taken`.
 fn free(path: &Path, taken: impl Fn(&Path) -> bool) -> PathBuf {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
@@ -202,7 +207,7 @@ mod tests {
         let order = Order { what: What::Sound(SoundCodec::Wav), ..Order::default() };
         let range = Some((Time::ZERO, Time::from_seconds(1.0)));
         let out = dir.join("a.wav");
-        let paths: Vec<PathBuf> = (0..4).map(|_| q.add(out.clone(), order, project.clone(), rt.clone(), range)).collect();
+        let paths: Vec<PathBuf> = (0..4).map(|_| q.add(out.clone(), false, order, project.clone(), rt.clone(), range)).collect();
         assert_eq!(paths, ["a.wav", "a (2).wav", "a (3).wav", "a (4).wav"].map(|n| dir.join(n)), "none replaces another");
         assert_eq!(q.left(), 4);
         // One that waits is taken away.
@@ -221,11 +226,18 @@ mod tests {
             assert_eq!(path.exists(), there, "{}", path.display());
         }
         // Again to the same place: the former result leaves the list.
-        assert_eq!(q.add(out.clone(), order, project, rt, range), out);
+        assert_eq!(q.add(out.clone(), false, order, project.clone(), rt.clone(), range), out);
         assert_eq!(q.jobs.len(), 3);
+        assert_eq!(q.add(out.clone(), true, order, project, rt, range), paths[2], "the files that are there stay");
         q.stop();
         assert_eq!((q.jobs.len(), out.exists()), (0, true), "the former file stays, or the new one");
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn two_markers_of_the_same_name_make_two_files() {
+        let there = [PathBuf::from("Night - ACE.mp4"), PathBuf::from("Night - Ace (2).mp4")];
+        assert_eq!(free(Path::new("Night - Ace.mp4"), |p| there.iter().any(|t| same(t, p))), PathBuf::from("Night - Ace (3).mp4"));
     }
 
     #[test]

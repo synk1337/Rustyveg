@@ -4,7 +4,7 @@
 //! rustyveg-render [PROJECT.rveg] [--out DIR] [--video]
 //! rustyveg-render EDIT.xml --save PROJECT.rveg
 //! rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl
-//! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|webm|prores|dnxhr|png] [--grade G] [--transparent] [--sounds buses|tracks] [--stereo] [--ac3] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]
+//! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|webm|prores|dnxhr|png] [--grade G] [--transparent] [--sounds buses|tracks] [--stereo] [--ac3] [--chapters] [--subtitles file|beside] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]
 //! ```
 //!
 //! Without a project, renders the built-in demo and also saves it as `demo.rveg` (to open in
@@ -21,7 +21,8 @@
 //! `--grade` is how much ProRes, DNxHR and the pictures keep (proxy, light, normal, high, full), `--transparent`
 //! leaves out the background (WebM, ProRes, pictures), and `--sounds` adds each bus or each track apart, after
 //! the mix. The sound of a 5.1 project stays so, as AC-3 with `--ac3` (H.264, HEVC, AV1), or is what two
-//! speakers play of it with `--stereo`. `--lines` is the size of the
+//! speakers play of it with `--stereo`. `--chapters` makes chapters of the markers that have a name, and
+//! `--subtitles` keeps the subtitles in the file (`file`) or in files beside it (`beside`), out of the picture. `--lines` is the size of the
 //! picture (1080: Full HD), `--shape` its proportions (9:16, 4:5, 1:1, 16:9; the picture whole over
 //! blurred edges), `--max-mb` what the file may weigh. `--from` / `--to` (in seconds; `--de` / `--a`
 //! also work) export only a part; `--region`, the render region saved in the project.
@@ -47,7 +48,8 @@ use rveg_ai::between::{Finder, looked_at};
 use rveg_core::{FrameRate, Time, VelocityMap, tr, trn};
 use rveg_engine::exchange::{Form, Program, Sending};
 use rveg_engine::export::{Grade, Progress, VideoCodec};
-use rveg_engine::order::{Lines, Order, Parts, Shape, SoundCodec, What};
+use rveg_engine::chapters::Chapters;
+use rveg_engine::order::{Captions, Lines, Order, Parts, Shape, SoundCodec, What};
 use rveg_engine::{Project, Quality, Runtime, demo, document, exchange, loud, plugins, render_audio, render_frames};
 use rveg_plugins::Known;
 use rveg_video::between::Ways;
@@ -131,6 +133,13 @@ fn main() -> ExitCode {
             "--stereo" => order.around = false,
             "--ac3" => order.ac3 = true,
             "--fast" => order.fast = true,
+            "--chapters" => order.chapters = Chapters::Named,
+            "--subtitles" => match args.next().as_deref() {
+                Some("picture") => order.captions = Captions::Picture,
+                Some("file") => order.captions = Captions::File,
+                Some("beside") => order.captions = Captions::Beside,
+                _ => return usage(tr!("--subtitles expects picture, file or beside")),
+            },
             "--crf" => match args.next().and_then(|v| v.parse::<u8>().ok()).filter(|v| *v <= 51) {
                 Some(v) => order.quality = v,
                 None => return usage(tr!("--crf expects a number from 0 (lossless) to 51")),
@@ -215,7 +224,7 @@ fn usage(error: &str) -> ExitCode {
     }
     eprintln!(
         "{}",
-        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render EDIT.xml --save PROJECT.rveg\n       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.fcpxml|EDIT.otio|EDIT.edl [--for PROGRAM] [--no-render]\n       rustyveg-render PROJECT.rveg --for capcut --save FOLDER\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|webm|prores|dnxhr|png] [--grade G] [--transparent] [--sounds buses|tracks] [--stereo] [--ac3] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
+        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render EDIT.xml --save PROJECT.rveg\n       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.fcpxml|EDIT.otio|EDIT.edl [--for PROGRAM] [--no-render]\n       rustyveg-render PROJECT.rveg --for capcut --save FOLDER\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|webm|prores|dnxhr|png] [--grade G] [--transparent] [--sounds buses|tracks] [--stereo] [--ac3] [--chapters] [--subtitles file|beside] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
     );
     if error.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

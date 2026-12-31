@@ -1,10 +1,10 @@
 //! The "Export" window: what the export is for on the left, its settings and what it will look like
 //! on the right, the exports asked for below ([`crate::export_queue`]).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use eframe::egui::{self, Align2, Color32, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
 use rveg_core::i18n::{decimal, n_, tr, trc};
@@ -12,21 +12,22 @@ use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_engine::export::{self, Device, Grade, Report, VideoCodec, cards};
 use rveg_engine::loud::Loudness;
 use rveg_engine::parts::Part;
-use rveg_engine::order::{Framing, GIF_RATES, Lines, Order, Parts, Shape, SoundCodec, What};
+use rveg_engine::order::{Captions, Framing, GIF_RATES, Lines, Order, Parts, Shape, SoundCodec, What};
 use rveg_engine::{Project, ProjectSettings, Runtime, plugins};
 use rveg_media::convert;
 use rveg_video::Coding;
 
 use crate::app::{State, fps_label};
+use crate::export_file::{self, Coming, Movie, Span, Target};
 use crate::export_presets::{LIMITS, MB, Place, Presets, QUALITY};
 use crate::export_queue::{self, Job, Queue};
-use crate::{gpu, icons, theme};
+use crate::{export_words, gpu, icons, theme};
 
 const WIDTH: f32 = 780.0;
 /// The list of places.
 const LEFT: f32 = 206.0;
 /// The same whatever is chosen: the window does not jump.
-const HEIGHT: f32 = 484.0;
+const HEIGHT: f32 = 510.0;
 /// Room for the picture.
 const PICTURE: Vec2 = vec2(216.0, 124.0);
 /// The menus, one under the other.
@@ -88,61 +89,9 @@ fn settled(order: &Order, s: &ProjectSettings) -> Order {
     }
 }
 
-/// Where the file goes: the name comes from the project, unless it was typed.
-#[derive(Default)]
-struct Target {
-    /// The project it is about (`None` inside: not saved yet).
-    of: Option<(Option<PathBuf>, Option<String>)>,
-    folder: PathBuf,
-    stem: String,
-    /// The name was typed, for exports with this suffix: it is taken as it is.
-    typed: Option<String>,
-    /// Whether a file is there, looked at now and then.
-    seen: Option<(PathBuf, Instant, bool)>,
-}
-
-impl Target {
-    /// Named after the project of `st`, and its timeline that is open unless it is the first one, when
-    /// they are not the same any more.
-    fn follow(&mut self, st: &State) {
-        let p = &st.doc.project;
-        let timeline = p.timeline_names().iter().skip(1).find(|t| Some(t.0) == p.open_timeline).map(|t| t.1.to_owned());
-        let of = (st.doc.path.clone(), timeline);
-        if self.of.as_ref() == Some(&of) {
-            return;
-        }
-        let own = |p: &PathBuf| Some((p.parent()?.to_path_buf(), p.file_stem()?.to_string_lossy().into_owned()));
-        let videos = || std::env::var_os("USERPROFILE").map_or_else(std::env::temp_dir, |h| PathBuf::from(h).join("Videos"));
-        let folder = self.of.as_ref().filter(|was| was.0 == of.0).map(|_| self.folder.clone());
-        (self.folder, self.stem) = of.0.as_ref().and_then(own).unwrap_or_else(|| (videos(), tr!("Untitled").to_owned()));
-        // Another timeline of the same project goes beside the last one.
-        self.folder = folder.unwrap_or_else(|| self.folder.clone());
-        if let Some(name) = &of.1 {
-            self.stem = format!("{} - {}", self.stem, rveg_engine::template::clean(name.trim()));
-        }
-        (self.of, self.typed) = (Some(of), None);
-    }
-
-    fn path(&self, suffix: &str, extension: &str) -> PathBuf {
-        let suffix = if self.typed.as_deref() == Some(suffix) { "" } else { suffix };
-        self.folder.join(format!("{}{suffix}.{extension}", self.stem))
-    }
-
-    /// Whether there is a file at `path`, or a folder.
-    fn is_there(&mut self, path: &Path) -> bool {
-        match &self.seen {
-            Some((p, at, there)) if p == path && at.elapsed() < Duration::from_secs(1) => *there,
-            _ => {
-                let there = path.exists();
-                self.seen = Some((path.to_path_buf(), Instant::now(), there));
-                there
-            }
-        }
-    }
-}
-
-/// What a glimpse shows: the instant, the project, the shape of its picture, and whether it is transparent.
-type Seen = (Time, u64, Option<(Shape, Framing)>, bool);
+/// What a glimpse shows: the instant, the project, the shape of its picture, whether it is transparent, and
+/// where the subtitles are.
+type Seen = (Time, u64, Option<(Shape, Framing)>, bool, Captions);
 
 /// The picture at the cursor as it will come out, made on a thread.
 #[derive(Default)]
@@ -172,7 +121,7 @@ impl Glimpse {
         // Cut: the whole picture is shown, with what is kept of it.
         let reshaped = order.reshapes(s) && order.framing != Framing::Fill;
         let clear = order.is_clear();
-        let seen = (st.cursor, st.content(), reshaped.then_some((order.shape, order.framing)), clear);
+        let seen = (st.cursor, st.content(), reshaped.then_some((order.shape, order.framing)), clear, order.captions());
         if self.shown == Some(seen) || self.job.is_some() {
             return;
         }
@@ -265,8 +214,7 @@ pub struct ExportDialog {
     /// The settings changed, and are not written yet (a slider being dragged).
     unsaved: bool,
     target: Target,
-    /// Export only the render region drawn on the timeline.
-    only_region: bool,
+    span: Span,
     glimpse: Glimpse,
     pub queue: Queue,
     /// Name typed in "Save as preset…", and the last frame that menu was shown.
@@ -282,7 +230,7 @@ impl ExportDialog {
             presets: Presets::load(former),
             unsaved: false,
             target: Target::default(),
-            only_region: false,
+            span: Span::Whole,
             glimpse: Glimpse::default(),
             queue: Queue::new(gpu),
             draft: String::new(),
@@ -308,7 +256,7 @@ impl ExportDialog {
     pub fn open(&mut self, ctx: &egui::Context, st: &State) {
         if !self.open {
             // A region drawn on the timeline: that is what we want to export, presumably.
-            self.only_region = st.region.is_some();
+            self.span = if st.region.is_some() { Span::Region } else { Span::Whole };
         }
         self.open = true;
         let hdr = st.doc.project.settings.hdr.is_some();
@@ -334,7 +282,7 @@ impl ExportDialog {
     /// Exports to `path` (also used by the automatic verification mode).
     pub fn start(&mut self, path: PathBuf, project: Arc<Project>, rt: Arc<Runtime>, range: Option<(Time, Time)>) {
         let order = settled(&self.presets.order, &project.settings);
-        self.queue.add(path, order, project, rt, range);
+        self.queue.add(path, self.presets.naming.keep, order, project, rt, range);
     }
 
     /// In the bar at the bottom of the editor, while there are exports: how far they are.
@@ -366,9 +314,9 @@ impl ExportDialog {
             return;
         }
         self.target.follow(st);
-        self.only_region &= st.region.is_some();
-        let range = st.region.filter(|_| self.only_region);
-        let (mut closed, mut start, mut loudness) = (false, false, None);
+        self.span.settle(st);
+        let movies = self.span.movies(st);
+        let (mut closed, mut start, mut loudness, mut said) = (false, false, None, None);
         let window = egui::Window::new(tr!("Export")).id(egui::Id::unique("export")).title_bar(false).resizable(false).pivot(Align2::CENTER_CENTER).default_pos(ctx.viewport_rect().center());
         window.show(ctx, |ui| {
             ui.set_width(WIDTH);
@@ -379,29 +327,27 @@ impl ExportDialog {
             let line = area.left() + LEFT + 10.0;
             self.places(&mut side(ui, Rect::from_min_max(area.min, pos2(area.left() + LEFT, area.bottom())), "places"));
             theme::vline(ui.painter(), line, area.y_range(), 1.0, theme::LINE);
-            self.settings(&mut side(ui, Rect::from_min_max(pos2(line + 12.0, area.top()), area.max), "settings"), st, range, &mut loudness);
+            self.settings(&mut side(ui, Rect::from_min_max(pos2(line + 12.0, area.top()), area.max), "settings"), st, &movies, &mut loudness, &mut said);
             self.jobs(ui);
-            start = self.footer(ui, st, range);
+            start = self.footer(ui, st, &movies);
         });
         if let Some(l) = loudness {
             st.doc.edit(crate::loud_ui::LABEL, |p| p.loudness = Some(l.clone()));
         }
         if start {
             let (project, rt) = snapshot();
-            self.start(self.path(&st.doc.project.settings), project, rt, range);
+            // Together: they are named at the same minute.
+            let files = export_file::paths(&self.target, &self.presets, &settled(&self.presets.order, &project.settings), &project.settings, &movies);
+            for (path, movie) in files.into_iter().zip(&movies) {
+                self.start(path, project.clone(), rt.clone(), movie.range);
+            }
+        }
+        if let Some(said) = said {
+            st.status = said;
         }
         if closed {
             self.open = false;
         }
-    }
-
-    /// Added to the name of the file.
-    fn suffix(&self) -> String {
-        self.presets.named.as_ref().map_or_else(|| self.presets.place.suffix().to_owned(), |n| format!(" - {}", n.replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], "-")))
-    }
-
-    fn path(&self, s: &ProjectSettings) -> PathBuf {
-        self.target.path(&self.suffix(), settled(&self.presets.order, s).what.extension())
     }
 
     /// What the export is for, and the user's presets.
@@ -473,11 +419,14 @@ impl ExportDialog {
         }
     }
 
-    /// `loudness`: that of the project, once changed here.
-    fn settings(&mut self, ui: &mut egui::Ui, st: &State, range: Option<(Time, Time)>, loudness: &mut Option<Loudness>) {
+    /// `loudness`: that of the project, once changed here; `said`: what was done, for the bar below.
+    fn settings(&mut self, ui: &mut egui::Ui, st: &State, movies: &[Movie], loudness: &mut Option<Loudness>, said: &mut Option<String>) {
         let s = &st.doc.project.settings;
         let before = self.presets.order;
-        let length = range.map_or(st.doc.project.ends(), |(a, b)| b - a);
+        let length = longest(st, movies);
+        // What the only one goes over; all of the timeline for several.
+        let range = movies[0].range.filter(|_| movies.len() == 1);
+        let whole = range.unwrap_or((Time::ZERO, st.doc.project.duration()));
         let is_sound = matches!(before.what, What::Sound(_));
         let parts = export::parts_of(&st.doc.project, &before, range);
         ui.horizontal_top(|ui| {
@@ -493,12 +442,12 @@ impl ExportDialog {
             ui.vertical(|ui| {
                 ui.set_width(ui.available_width());
                 ui.set_height(PICTURE.y);
-                self.summary(ui, s, length);
+                self.summary(ui, s, length, movies.len());
             });
         });
         ui.add_space(8.0);
         theme::grid(ui, "export_grid", |ui| {
-            self.range_row(ui, st);
+            export_file::range_row(ui, st, &mut self.span);
             let order = &mut self.presets.order;
             match order.what {
                 What::Video(_) => format_row(ui, order, s),
@@ -522,11 +471,14 @@ impl ExportDialog {
                 *loudness = crate::loud_ui::row(ui, &st.doc.project);
                 parts_row(ui, order, &st.doc.project, &parts);
             }
+            *said = export_words::chapters_row(ui, order, &st.doc.project, (movies.len() == 1).then_some(whole), CHOICE);
+            export_words::subtitles_row(ui, order, &st.doc.project, whole);
             // Even if it is not set: what else is chosen may forbid it.
             if (Order { limit: Some(MB), ..*order }).limit().is_some() {
                 limit_row(ui, order, self.presets.place);
             }
-            self.file_row(ui, st, length, &parts);
+            let order = settled(&self.presets.order, s);
+            self.unsaved |= export_file::file_row(ui, &mut self.target, &mut self.presets, &Coming { order: &order, settings: s, movies, length, parts: &parts });
         });
         if self.presets.order != before {
             self.presets.changed();
@@ -535,11 +487,11 @@ impl ExportDialog {
     }
 
     /// What comes out, in a few words, and what to know about it.
-    fn summary(&self, ui: &mut egui::Ui, s: &ProjectSettings, length: Time) {
+    fn summary(&self, ui: &mut egui::Ui, s: &ProjectSettings, length: Time, movies: usize) {
         let order = settled(&self.presets.order, s);
         let rate = order.frame_rate(s);
         ui.spacing_mut().item_spacing.y = 3.0;
-        let time = s.frame_rate.timecode(length);
+        let time = if movies > 1 { trn!("{n} file", "{n} files", movies) } else { s.frame_rate.timecode(length) };
         let head = match order.what {
             What::Sound(codec) => format!("{} · {time}", codec.label()),
             _ => format!("{} · {} · {time}", size_label(order.size(s)), tr!("{fps} fps", fps = fps_label(rate))),
@@ -569,68 +521,6 @@ impl ExportDialog {
         ui.add(egui::Label::new(text).wrap());
     }
 
-    fn range_row(&mut self, ui: &mut egui::Ui, st: &State) {
-        let rate = st.doc.project.settings.frame_rate;
-        theme::name(ui, tr!("Range"));
-        ui.horizontal(|ui| {
-            let region = st.region.map(|(a, b)| tr!("{start} → {end}", start = rate.timecode(a), end = rate.timecode(b)));
-            let tip = region.clone().unwrap_or_default();
-            let options = [(false, tr!("Whole project"), ""), (true, tr!("Render region"), tip.as_str())];
-            ui.add_enabled_ui(region.is_some(), |ui| theme::choice(ui, &mut self.only_region, &options)).response.on_disabled_hover_text(tr!("Drag in the strip above the timeline ruler to draw one."));
-            if let Some(region) = region.filter(|_| self.only_region) {
-                ui.add(egui::Label::new(theme::note(region)).truncate());
-            }
-        });
-        ui.end_row();
-    }
-
-    fn file_row(&mut self, ui: &mut egui::Ui, st: &State, length: Time, parts: &[Part]) {
-        let s = &st.doc.project.settings;
-        theme::name(ui, tr!("File"));
-        let path = self.path(s);
-        let order = self.presets.order;
-        let pictures = order.what == What::Video(VideoCodec::Pictures);
-        let mut browse = false;
-        ui.horizontal(|ui| {
-            browse = ui.button(icons::with(icons::FOLDER, tr!("Browse…"))).clicked();
-            let shown = if pictures { export::folder_of(&path) } else { path.clone() };
-            let name = shown.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            let there = self.target.is_there(&shown);
-            let mut tip = format!("{}\n{}", if pictures { tr!("Output folder") } else { tr!("Output file") }, shown.display());
-            let text = match (pictures, there) {
-                (true, false) => {
-                    let n = order.frame_rate(s).frame_at(length).max(1);
-                    theme::note(trn!("{name}: a folder of {n} picture", "{name}: a folder of {n} pictures", n, name = name))
-                }
-                // Nothing is ever taken out of a folder.
-                (true, true) => theme::note(tr!("{name} is there already: a new folder goes beside it", name = name)),
-                (_, true) => theme::note(tr!("{name} (will be replaced)", name = name)).color(theme::WARN),
-                (_, false) => theme::note(name),
-            };
-            if matches!(order.what, What::Sound(_)) {
-                parts.iter().for_each(|part| tip += &format!("\n{}", export::file_of(&path, part).display()));
-            }
-            ui.add(egui::Label::new(text).truncate()).on_hover_text(tip);
-        });
-        ui.end_row();
-        if !browse {
-            return;
-        }
-        let extension = path.extension().unwrap_or_default().to_string_lossy().into_owned();
-        let dialog = rfd::FileDialog::new().set_title(tr!("Export")).add_filter(extension.to_uppercase(), &[&extension]).set_directory(&self.target.folder).set_file_name(path.file_name().unwrap_or_default().to_string_lossy());
-        if let Some(p) = crate::outside::save_file(dialog, &extension)
-            && let (Some(folder), Some(name)) = (p.parent(), p.file_name())
-        {
-            let name = name.to_string_lossy();
-            let stem = name.strip_suffix(&format!(".{extension}")).unwrap_or(&name).to_owned();
-            // The name offered, kept as it was: it still follows the place.
-            if path.file_stem().is_some_and(|s| s.to_string_lossy() != stem) {
-                (self.target.stem, self.target.typed) = (stem, Some(self.suffix()));
-            }
-            self.target.folder = folder.to_path_buf();
-        }
-    }
-
     /// The exports asked for.
     fn jobs(&mut self, ui: &mut egui::Ui) {
         if self.queue.jobs.is_empty() {
@@ -653,7 +543,7 @@ impl ExportDialog {
     }
 
     /// The buttons. Returns whether to export.
-    fn footer(&mut self, ui: &mut egui::Ui, st: &State, range: Option<(Time, Time)>) -> bool {
+    fn footer(&mut self, ui: &mut egui::Ui, st: &State, movies: &[Movie]) -> bool {
         if rveg_media::tools().is_none() {
             ui.add_space(6.0);
             ui.label(theme::warning(tr(rveg_media::NO_FFMPEG)));
@@ -664,7 +554,7 @@ impl ExportDialog {
             ui.add_space(6.0);
             ui.add(egui::Label::new(theme::warning(text)).wrap());
         }
-        let length = range.map_or(st.doc.project.ends(), |(a, b)| b - a);
+        let length = longest(st, movies);
         let opening = st.rt.opening() > 0;
         let fits = order.what == What::Gif || order.limit().is_none_or(|l| convert::can_fit(l, length.seconds()));
         let text = if self.is_running() { tr!("Add to the queue") } else { tr!("Export") };
@@ -680,6 +570,11 @@ impl ExportDialog {
             button.clicked()
         })
     }
+}
+
+/// How long the longest of `movies` is.
+fn longest(st: &State, movies: &[Movie]) -> Time {
+    movies.iter().map(|m| m.range.map_or(st.doc.project.ends(), |(a, b)| b - a)).max().unwrap_or_default()
 }
 
 fn format_row(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings) {
@@ -1082,36 +977,6 @@ mod tests {
     use rveg_video::color::Hdr;
 
     use super::*;
-
-    #[test]
-    fn a_file_is_named_after_the_project_and_what_it_is_for() {
-        let mut t = Target { folder: PathBuf::from("D:/films"), stem: "Trip".into(), ..Target::default() };
-        assert_eq!(t.path("", "mp4"), PathBuf::from("D:/films/Trip.mp4"));
-        assert_eq!(t.path(" - YouTube", "mp4"), PathBuf::from("D:/films/Trip - YouTube.mp4"));
-        // A name with dots stays whole.
-        t.stem = "Trip v1.2".into();
-        assert_eq!(t.path("", "mov"), PathBuf::from("D:/films/Trip v1.2.mov"));
-        // Typed: as it is, for that place only.
-        t.typed = Some(" - Discord".into());
-        assert_eq!((t.path(" - Discord", "mp4"), t.path(" - YouTube", "mp4")), (PathBuf::from("D:/films/Trip v1.2.mp4"), PathBuf::from("D:/films/Trip v1.2 - YouTube.mp4")));
-    }
-
-    #[test]
-    fn a_timeline_gives_its_name_to_its_file() {
-        let mut st = State::new(rveg_engine::Document::new(rveg_engine::demo::build()));
-        st.doc.path = Some("D:/films/Trip.rveg".into());
-        let mut t = Target::default();
-        t.follow(&st);
-        assert_eq!(t.path("", "mp4"), PathBuf::from("D:/films/Trip.mp4"));
-        t.folder = "D:/exports".into();
-        crate::timelines_ui::create(&mut st);
-        t.follow(&st);
-        assert_eq!(t.path("", "mp4"), PathBuf::from("D:/exports/Trip - Timeline 2.mp4"));
-        // The main one keeps the name of the project.
-        crate::timelines_ui::next(&mut st, true);
-        t.follow(&st);
-        assert_eq!(t.path("", "mp4"), PathBuf::from("D:/exports/Trip.mp4"));
-    }
 
     #[test]
     fn hdr_goes_to_a_format_that_carries_it() {

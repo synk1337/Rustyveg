@@ -39,6 +39,7 @@ use rveg_core::i18n::{n_, tr};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, MAX_VELOCITY, MIN_VELOCITY, PluginRef, Time, tr, trn};
 use rveg_audio::outline::CELL;
 use rveg_engine::edit::{self, Kind};
+use rveg_engine::markers;
 use rveg_engine::pace::Pace;
 use rveg_engine::pieces;
 use rveg_engine::{buses as routes, sounds, streams};
@@ -536,6 +537,8 @@ enum Drag {
     RegionMove { a0: Time, b0: Time, t0: f64 },
     /// The markers `ids` move, by the flag of `anchor`.
     Markers { ids: Vec<Id>, anchor: Id },
+    /// An end of the marker `id` moves alone.
+    MarkerEnd { id: Id, edge: markers::Edge },
 }
 
 /// How what is pressed follows the mouse ([`crate::grip`]): at once, or once it is no longer a slow
@@ -585,6 +588,8 @@ pub struct Timeline {
     context_ruler: Option<bool>,
     /// The flags of the markers, as last drawn.
     flags: Vec<flags::Flag>,
+    /// Where those that last can be taken by their end.
+    ends: Vec<(Id, Rect)>,
     /// Right-click in a fade or an overlap.
     context_fade: Option<FadeSpot>,
     /// Right-click on a track envelope (point or line).
@@ -687,6 +692,7 @@ impl Default for Timeline {
             context_region: false,
             context_ruler: None,
             flags: Vec::new(),
+            ends: Vec::new(),
             context_fade: None,
             context_env: None,
             context_speed: None,
@@ -1275,7 +1281,7 @@ impl Timeline {
     /// Snap points: cursor, 0, markers, edges and beats of the events that are not being moved.
     fn snap_points(project: &Project, cursor: Time, exclude: &[Id]) -> Vec<f64> {
         let mut pts = vec![0.0, secs(cursor)];
-        pts.extend(project.markers.iter().filter(|m| !exclude.contains(&m.id)).map(|m| secs(m.time)));
+        pts.extend(project.markers.iter().filter(|m| !exclude.contains(&m.id)).flat_map(|m| [secs(m.time), secs(m.end())]));
         pts.extend(rveg_engine::beats::between(project, Time::ZERO, project.duration(), exclude).iter().map(|b| secs(b.time)));
         for t in &project.video_tracks {
             for e in t.events.iter().filter(|e| !exclude.contains(&e.id)) {
@@ -2861,7 +2867,8 @@ impl Timeline {
                 if let Some(id) = self.flag_at(p) {
                     // The cursor goes to it, unless others are being chosen with it.
                     st.click_marker(id, modifiers);
-                    if let Some(t) = st.doc.project.marker(id).map(|m| m.time).filter(|_| !modifiers.any()) {
+                    let end = self.end_at(p).is_some();
+                    if let Some(t) = st.doc.project.marker(id).map(|m| if end { m.end() } else { m.time }).filter(|_| !modifiers.any()) {
                         st.set_cursor(t);
                     }
                 } else if ruler.contains(p) || region_bar.contains(p) {
@@ -3173,8 +3180,12 @@ impl Timeline {
                     if !st.markers.chosen.contains(&id) {
                         st.click_marker(id, egui::Modifiers { ctrl: modifiers.ctrl, ..Default::default() });
                     }
-                    at = st.doc.project.marker(id).map(|m| m.time);
-                    self.drag = Drag::Markers { ids: st.markers.chosen.clone(), anchor: id };
+                    let edge = self.edge_taken(&st.doc.project, id, p, modifiers.alt);
+                    at = st.doc.project.marker(id).map(|m| if edge == Some(markers::Edge::End) { m.end() } else { m.time });
+                    self.drag = match edge {
+                        Some(edge) => Drag::MarkerEnd { id, edge },
+                        None => Drag::Markers { ids: st.markers.chosen.clone(), anchor: id },
+                    };
                 } else if region_bar.contains(p) {
                     self.drag = match (self.region_zone(lane_left, st.region, p.x), st.region) {
                         (RegionZone::Edge(fixed), Some((a, b))) => {
@@ -3293,6 +3304,7 @@ impl Timeline {
                 | Drag::TransitionMove { .. }
                 | Drag::TransitionLength { .. }
                 | Drag::Markers { .. }
+                | Drag::MarkerEnd { .. }
         );
         if let Some(p) = resp.interact_pointer_pos().filter(|_| follows && resp.dragged()) {
             self.autoscroll(ui, lanes, p);
@@ -3336,6 +3348,11 @@ impl Timeline {
                 Drag::Scrub => st.set_cursor(snap_to_frame(Time::from_seconds(t_held.max(0.0)), rate)),
                 Drag::Markers { ids, anchor } => {
                     let Some((project, tip)) = self.move_markers(st, ids, *anchor, t_held, still, snapping) else { return };
+                    drag_tip(ui, p, tip, TEXT);
+                    st.set_live_project(project);
+                }
+                Drag::MarkerEnd { id, edge } => {
+                    let Some((project, tip)) = self.pull_marker(st, *id, *edge, t_held, still, snapping) else { return };
                     drag_tip(ui, p, tip, TEXT);
                     st.set_live_project(project);
                 }
@@ -3727,6 +3744,7 @@ impl Timeline {
                 Drag::EnvKey { env, .. } | Drag::EnvLine { env, .. } => env.undo_label(),
                 Drag::ClipVolume(_) => TrackEnv::Clip.undo_label(),
                 Drag::Markers { .. } => n_("Move marker"),
+                Drag::MarkerEnd { .. } => n_("Length of a marker"),
                 _ => "",
             };
             if !label.is_empty() {
@@ -3748,6 +3766,7 @@ impl Timeline {
             Drag::Trim { id, left, .. } => vec![Held { id: *id, first: *left }],
             // The picture the marker is put on.
             Drag::Markers { anchor, .. } => vec![Held { id: *anchor, first: true }],
+            Drag::MarkerEnd { id, edge } => vec![Held { id: *id, first: *edge == markers::Edge::Start }],
             // Both change, or one moves and the other shows another moment of the media.
             Drag::Slip { id, .. } | Drag::SlipTrim { id, .. } | Drag::Slide { id, .. } => edge_view::both_ends(*id),
             Drag::Roll { id, left, .. } => edge_view::cut(p, *id, *left),
@@ -4109,6 +4128,12 @@ fn region_menu(ui: &mut egui::Ui, st: &mut State) {
     if let Some((a, b)) = st.region {
         ui.label(tr!("Region: {start} → {end}", start = rate.timecode(a), end = rate.timecode(b)));
         ui.separator();
+    }
+    if let Some(region) = st.region {
+        if ui.button(icons::with(icons::FLAG, tr!("Marker that lasts as long"))).on_hover_text(tr!("A marker from the start to the end of the region")).clicked() {
+            crate::markers_ui::add_over(st, region);
+            ui.close();
+        }
     }
     let span = selection_span(st);
     if ui.add_enabled(span.is_some(), egui::Button::new(tr!("Region = selected events"))).clicked() {
@@ -6061,6 +6086,104 @@ mod tests {
     }
 
     #[test]
+    fn the_ends_of_a_marker_are_dragged() {
+        let spans = |h: &Hand| h.st.doc.project.markers.iter().map(|m| (m.time.seconds(), m.end().seconds())).collect::<Vec<_>>();
+        let mut h = on_markers();
+        h.st.snapping = false;
+        let (was, id) = (spans(&h), h.st.doc.project.markers[1].id);
+        let drag = |h: &mut Hand, from: Pos2, to: Pos2| {
+            h.time += 1.0;
+            h.press(from);
+            h.to(to);
+            h.frame(vec![]);
+            let tip = h.tips.first().cloned().unwrap_or_default();
+            h.button(to, false);
+            h.frame(vec![]);
+            tip
+        };
+        // With Alt, a marker that marks a moment is made to last; 200 px are a second.
+        h.keys = egui::Modifiers::ALT;
+        let at = h.flag(1);
+        assert_eq!(drag(&mut h, at, at + vec2(400.0, 0.0)), "00:00:06:15  (00:00:02:00)");
+        assert_eq!((spans(&h)[1], h.chosen()), ((4.5, 6.5), vec![1]));
+        // Its end is taken by itself then, a little beside: it does not jump, and follows from there.
+        h.keys = egui::Modifiers::NONE;
+        let end = |h: &Hand| h.t.ends.iter().find(|e| e.0 == id).expect("its end").1.center();
+        let at = end(&h) + vec2(3.0, 0.0);
+        drag(&mut h, at, at);
+        assert_eq!(spans(&h)[1], (4.5, 6.5));
+        drag(&mut h, at, at - vec2(100.0, 0.0));
+        assert_eq!(spans(&h)[..3], [was[0], (4.5, 6.0), was[2]]);
+        // What it goes over is left to the cursor, and to the other flags.
+        let over = pos2(end(&h).x - 20.0, end(&h).y);
+        assert!(over.x > h.t.flags.iter().find(|f| f.id == id).unwrap().whole.right());
+        h.click(over);
+        assert!((h.st.cursor.seconds() - 5.9).abs() < 0.04, "{:?}", h.st.cursor);
+        let other = h.flag(0);
+        h.click(other);
+        assert_eq!(h.chosen(), [0]);
+        // A click on its end goes there. By its flag, all of it moves; with Alt, its start alone.
+        let p = end(&h);
+        h.click(p);
+        assert_eq!((h.chosen(), h.st.cursor.seconds()), (vec![1], 6.0));
+        let at = h.flag(1);
+        drag(&mut h, at, at + vec2(100.0, 0.0));
+        assert_eq!(spans(&h)[1], (5.0, 6.5));
+        h.keys = egui::Modifiers::ALT;
+        let at = h.flag(1);
+        drag(&mut h, at, at - vec2(100.0, 0.0));
+        assert_eq!(spans(&h)[1], (4.5, 6.5));
+        // Back over its start: a moment again. Each gesture is one step back.
+        h.keys = egui::Modifiers::NONE;
+        let p = end(&h);
+        drag(&mut h, p, p - vec2(600.0, 0.0));
+        assert_eq!(spans(&h)[1], (4.5, 4.5));
+        assert!(h.t.ends.is_empty());
+        for _ in 0..5 {
+            h.st.doc.undo();
+        }
+        assert_eq!(spans(&h), was);
+    }
+
+    #[test]
+    fn a_marker_catches_by_its_end_too() {
+        let mut h = on_markers();
+        assert!(h.st.snapping);
+        let (first, second) = (h.st.doc.project.markers[0].id, h.st.doc.project.markers[1].time);
+        h.st.doc.edit("test", |p| {
+            // On a picture, as those that are put with the key.
+            p.markers[0].time = Time::from_seconds(3.2);
+            markers::pull(p, first, markers::Edge::End, Time::from_seconds(4.0));
+        });
+        h.frame(vec![]);
+        // 97 px instead of 100: its end is at the start of the next one.
+        h.time += 1.0;
+        let at = h.flag(0);
+        h.press(at);
+        h.to(at + vec2(97.0, 0.0));
+        h.to(at + vec2(97.0, 0.0));
+        h.button(at + vec2(97.0, 0.0), false);
+        assert_eq!(h.st.doc.project.marker(first).unwrap().end(), second);
+    }
+
+    #[test]
+    fn a_marker_lasts_as_long_as_the_region_or_until_the_next_one() {
+        let mut h = on_markers();
+        let n = h.st.doc.project.markers.len();
+        let s = Time::from_seconds;
+        crate::markers_ui::add_over(&mut h.st, (s(5.0), s(6.0)));
+        let id = h.st.markers.chosen[0];
+        let span = |h: &Hand| h.st.doc.project.marker(id).map(|m| (m.time.seconds(), m.end().seconds())).unwrap();
+        assert_eq!((h.st.doc.project.markers.len(), span(&h), h.st.naming_marker(crate::markers_ui::Place::Ruler)), (n + 1, (5.0, 6.0), Some(id)));
+        // The one that is there already takes the length.
+        crate::markers_ui::add_over(&mut h.st, (s(5.0), s(5.5)));
+        assert_eq!((h.st.doc.project.markers.len(), span(&h)), (n + 1, (5.0, 5.5)));
+        h.st.doc.edit("test", |p| markers::until_next(p, &[id]));
+        assert_eq!(span(&h), (5.0, 6.25));
+        assert_eq!(["3.5 s", "42 s", "1 min 05 s"], [3.5, 42.0, 65.0].map(|t| crate::markers_ui::lasts_for(s(t))));
+    }
+
+    #[test]
     fn a_double_click_names_a_marker_where_it_is() {
         let names = |h: &Hand| h.st.doc.project.markers.iter().map(|m| m.label.clone()).collect::<Vec<_>>();
         let twice = |h: &mut Hand, p: Pos2| {
@@ -6165,6 +6288,15 @@ mod tests {
         show(&mut h, vec![]);
         show(&mut h, vec![]);
         assert_eq!((time(&h, first), time(&h, other)), (1.0, 4.5));
+        // How long it lasts is typed below, once it does.
+        h.st.doc.edit("test", |p| markers::pull(p, other, markers::Edge::End, Time::from_seconds(5.0)));
+        let lasts = |h: &Hand| h.st.doc.project.marker(other).unwrap().length.seconds();
+        write(&mut h, "2");
+        show(&mut h, vec![enter(egui::Key::Enter)]);
+        assert_eq!((time(&h, other), lasts(&h)), (4.5, 2.0));
+        write(&mut h, " ");
+        show(&mut h, vec![enter(egui::Key::Enter)]);
+        assert_eq!((time(&h, other), lasts(&h)), (4.5, 0.0));
     }
 
     #[test]
