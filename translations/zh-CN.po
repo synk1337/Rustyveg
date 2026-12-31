@@ -1338,7 +1338,7 @@ msgstr "自动"
 msgid "Auto-pan"
 msgstr "自动声像"
 
-#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/series_ui.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "自动"
 
@@ -1377,6 +1377,14 @@ msgstr "自动字幕…"
 #: crates/rustyveg-app/src/app.rs
 msgid "Automatic: half of the free memory ({size} GB now)"
 msgstr "自动：可用内存的一半（当前 {size} GB）"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Automatic: no"
+msgstr "自动：否"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Automatic: yes"
+msgstr "自动：是"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Autosave failed: {error}"
@@ -2150,7 +2158,7 @@ msgstr "可替换"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "无法匹配：片段的图像为空或透明。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/series_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "取消"
 
@@ -5932,7 +5940,7 @@ msgstr "自动取景…"
 msgid "Frame blending"
 msgstr "帧混合"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-engine/src/media_folders.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/series_ui.rs crates/rveg-engine/src/media_folders.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
 msgid "Frame rate"
 msgstr "帧率"
 
@@ -7017,6 +7025,14 @@ msgstr "你的声音有多大：到三分之二左右正合适。到红色就会
 msgid "How many of the best ones are taken"
 msgstr "选取最好的几个"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "How many pictures each second shows. It can be changed later, in the properties of the media"
+msgstr "每秒显示多少张图片。以后可以在媒体的属性中更改"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "How many pictures each second shows. The clips keep their place and their length"
+msgstr "每秒显示多少张图片。剪辑的位置和长度不变"
+
 #: crates/rveg-video/src/flare.rs
 msgid "How many sides the shape has; under 3, a circle"
 msgstr "形状的边数；小于 3 为圆形"
@@ -7109,13 +7125,17 @@ msgstr "冰晶"
 msgid "Ice crystals"
 msgstr "冰晶"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/picture_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/picture_ui.rs
 msgid "Image files"
 msgstr "图像文件"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Image kept for this session only: {error}"
 msgstr "图像仅在本次会话中保留：{error}"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Image sequence"
+msgstr "图片序列"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Image transitions go on video tracks; audio keeps its crossfade"
@@ -7140,6 +7160,14 @@ msgstr "撞击类"
 #: crates/rveg-video/src/fx.rs
 msgid "Impasto"
 msgstr "厚涂"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Import an image sequence: numbered pictures read as one video"
+msgstr "导入图片序列：把带编号的图片当作一段视频读取"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Import an image sequence…"
+msgstr "导入图片序列…"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Import flares"
@@ -7424,6 +7452,18 @@ msgstr "界面"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Interface sound"
 msgstr "界面音"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Interlaced"
+msgstr "隔行扫描"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Interlaced video"
+msgstr "隔行扫描视频"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Interlaced: {fps} pictures a second in the file, each made of two halves taken one after the other. Each half gives a whole picture"
+msgstr "隔行扫描：文件每秒 {fps} 张画面，每张由先后拍摄的两半组成。每一半都还原成一张完整画面"
 
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Interrogation"
@@ -8682,6 +8722,10 @@ msgstr "低频：增益"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Lower by"
 msgstr "降低"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Lower lines first"
+msgstr "先下方的行"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Lower third"
@@ -9967,6 +10011,10 @@ msgstr "没有与“{query}”匹配的转场"
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "那里没有视频：请单击拍摄或录制的剪辑中的对象"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "No: whole pictures"
+msgstr "否：完整画面"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Nobody is heard speaking there for now: it stays at its volume."
 msgstr "目前那里没有听到有人说话：音量保持不变。"
@@ -10360,6 +10408,14 @@ msgstr "老电视"
 msgid "Old TV off"
 msgstr "老电视关机"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid ""
+"Old camcorders, DVDs and television film one line out of two, then the others: what moves has teeth like a comb. They are taken away.\n"
+"If a picture that moves trembles back and forth, choose the other order"
+msgstr ""
+"老式摄像机、DVD 和电视先拍摄隔行的一半，再拍摄另一半：运动的物体会出现梳齿状的边缘。这些边缘会被去除。\n"
+"如果运动的画面来回抖动，请选择另一种顺序"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Old film"
 msgstr "老电影"
@@ -10537,6 +10593,10 @@ msgstr "升高一个八度"
 msgid "One octave lower"
 msgstr "降低一个八度"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "One of the pictures of the sequence"
+msgstr "序列中的一张图片"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "One of the sounds of the recording"
 msgstr "录制中的声音之一"
@@ -10577,6 +10637,10 @@ msgstr "每拍靠近一步，四拍后返回"
 msgid "One that was given to you: it joins yours"
 msgstr "别人给你的模板：它会加入你的模板"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "One video"
+msgstr "一段视频"
+
 #: crates/rveg-engine/src/exchange/program.rs
 msgid "One video for each cut, exactly as it is here, and the sounds beside: any program can take them, on a phone too."
 msgstr "每个剪切一段视频，与这里完全一样，声音另存：任何软件都能使用，手机上也可以。"
@@ -10600,6 +10664,10 @@ msgstr "仅之前有"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Only clips at their normal speed can be aligned"
 msgstr "只能对齐正常速度的剪辑"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Only its first picture"
+msgstr "只用第一张图片"
 
 #: crates/rustyveg-app/src/listening.rs
 msgid "Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer."
@@ -12247,9 +12315,29 @@ msgstr "对画面的反应"
 msgid "Reacts to"
 msgstr "反应对象"
 
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/series_ui.rs
+msgid "Read as a photo"
+msgstr "作为照片读取"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Read as one video"
+msgstr "作为一段视频读取"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Read as one video, with those numbered like it"
+msgstr "与同样编号的图片一起作为一段视频读取"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Read by the graphics card"
+msgstr "由显卡读取"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Read the folders again"
 msgstr "重新读取文件夹"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Read videos with the graphics card"
+msgstr "用显卡读取视频"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Reading the sound…"
@@ -16531,6 +16619,10 @@ msgstr "常规范围，适用于所有屏幕"
 msgid "The version before"
 msgstr "上一个版本"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "The videos that are the hardest to read (4:2:2 from cameras, HEVC, AV1 and VP9 in 4K) are read by the graphics card when it knows them: jumps are faster, and the processor is left for the rest. The pictures are exactly the same"
+msgstr "最难读取的视频（摄像机的 4:2:2，4K 的 HEVC、AV1 和 VP9）在显卡支持时由显卡读取：跳转更快，处理器可以留给其他工作。画面完全相同"
+
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "The voice could not be opened: it is in {path}"
 msgstr "无法打开人声：它在 {path}"
@@ -17657,6 +17749,10 @@ msgstr "更新"
 msgid "Updating the graphics card driver often fixes this."
 msgstr "更新显卡驱动程序通常可以解决此问题。"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Upper lines first"
+msgstr "先上方的行"
+
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Upright, for the three of them. Shorts stop at 3 minutes."
 msgstr "竖屏，三者通用。Shorts 最长 3 分钟。"
@@ -17901,7 +17997,7 @@ msgstr "视频 {n}"
 msgid "Video {width}×{height} at {fps} fps"
 msgstr "视频 {width}×{height}，{fps} fps"
 
-#: crates/rustyveg-app/src/gather_ui.rs
+#: crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/series_ui.rs
 msgid "Videos"
 msgstr "视频"
 
@@ -18526,6 +18622,10 @@ msgstr "含音频"
 msgid "With the other one, it is heard twice"
 msgstr "与另一个一起播放时会听到两遍"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "With the pictures numbered like this one in its folder: one picture for each frame"
+msgstr "与同一文件夹中同样编号的图片一起：每帧一张"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "With the windows above it in the list"
 msgstr "与列表中位于其上方的窗口组合"
@@ -18862,7 +18962,7 @@ msgstr "导出已取消"
 msgid "ffmpeg: no error output"
 msgstr "ffmpeg：无错误输出"
 
-#: crates/rveg-media/src/proxy.rs crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
+#: crates/rveg-media/src/pipe.rs crates/rveg-media/src/proxy.rs crates/rveg-media/src/shots.rs
 msgid "ffmpeg: no output"
 msgstr "ffmpeg：无输出"
 
@@ -19038,7 +19138,7 @@ msgstr "响度：{level} LUFS（{gain} dB，峰值最多压制 {held} dB）"
 msgid "low"
 msgstr "低"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/file_drop.rs
+#: crates/rustyveg-app/src/file_drop.rs crates/rustyveg-app/src/series_ui.rs
 msgid "media"
 msgstr "媒体"
 
@@ -19483,6 +19583,10 @@ msgstr "无法读取音频（{error}）"
 #: crates/rveg-media/src/probe.rs
 msgid "unreadable ffprobe output: {error}"
 msgstr "无法读取 ffprobe 输出：{error}"
+
+#: crates/rveg-media/src/probe.rs
+msgid "unreadable file"
+msgstr "无法读取的文件"
 
 #: crates/rveg-media/src/probe.rs crates/rveg-media/src/proxy.rs
 msgid "unreadable file ({error})"
@@ -20162,6 +20266,11 @@ msgid "{n} history step"
 msgid_plural "{n} history steps"
 msgstr[0] "{n} 步历史记录"
 
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} image sequence is named by its first picture: import it as a sequence in the other program."
+msgid_plural "{n} image sequences are named by their first picture: import them as sequences in the other program."
+msgstr[0] "{n} 个图片序列以第一张图片表示：请在另一个软件中作为序列导入。"
+
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
@@ -20326,6 +20435,11 @@ msgid "{n} minute"
 msgid_plural "{n} minutes"
 msgstr[0] "{n} 分钟"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} missing"
+msgid_plural "{n} missing"
+msgstr[0] "缺少 {n} 张"
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "{n} moment found in “{name}”"
 msgid_plural "{n} moments found in “{name}”"
@@ -20346,6 +20460,25 @@ msgid "{n} new file was rendered: it is in the project."
 msgid_plural "{n} new files were rendered: they are in the project."
 msgstr[0] "已渲染 {n} 个新文件：它们在项目中。"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered picture, read as one video"
+msgid_plural "{n} numbered pictures, read as one video"
+msgstr[0] "{n} 张带编号的图片，作为一段视频读取"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered picture: is it a video, one picture for each frame?"
+msgid_plural "{n} numbered pictures: are they a video, one picture for each frame?"
+msgstr[0] "{n} 张带编号的图片：是每帧一张的视频吗？"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered picture: one for each frame of the video"
+msgid_plural "{n} numbered pictures: one for each frame of the video"
+msgstr[0] "{n} 张带编号的图片：视频每帧一张"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered pictures, in {series} sequences: are they videos, one picture for each frame?"
+msgstr "{n} 张带编号的图片，共 {series} 个序列：是每帧一张的视频吗？"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} other clip plays this sound: it changes too."
 msgid_plural "{n} other clips play this sound: they change too."
@@ -20365,6 +20498,21 @@ msgstr[0] "已在项目媒体中将 {n} 个选段保留在其媒体下"
 msgid "{n} part removed"
 msgid_plural "{n} parts removed"
 msgstr[0] "已移除 {n} 个选段"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "{n} picture"
+msgid_plural "{n} pictures"
+msgstr[0] "{n} 张图片"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} picture is missing: the one before it stays in its place"
+msgid_plural "{n} pictures are missing: the one before them stays in their place"
+msgstr[0] "缺少 {n} 张图片：由前一张代替"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} picture read as one video, at {fps} fps: this can be changed in its properties"
+msgid_plural "{n} pictures read as one video, at {fps} fps: this can be changed in its properties"
+msgstr[0] "{n} 张图片已作为一段 {fps} fps 的视频读取：可以在其属性中更改"
 
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "{n} point"
@@ -20389,6 +20537,11 @@ msgstr[0] "所有录像（{n}）"
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-engine/src/media_folders.rs
 msgid "{n} s"
 msgstr "{n} 秒"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} separate file"
+msgid_plural "{n} separate files"
+msgstr[0] "{n} 个单独的文件"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "{n} shortened"
@@ -20846,6 +20999,10 @@ msgstr "已插入“{name}”：其后的内容已后移以腾出空间（波纹
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "“{name}” is a single shot"
 msgstr "“{name}”是单个镜头"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "“{name}” is alone: the pictures of a video are in the same folder, and only their number changes (shot_0001.png, shot_0002.png…)"
+msgstr "“{name}”只有一张：同一段视频的图片应在同一文件夹中，且只有编号不同（shot_0001.png、shot_0002.png…）"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” is already in the project"

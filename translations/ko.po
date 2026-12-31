@@ -1328,7 +1328,7 @@ msgstr "자동"
 msgid "Auto-pan"
 msgstr "오토 팬"
 
-#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/series_ui.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "자동"
 
@@ -1367,6 +1367,14 @@ msgstr "자동 자막…"
 #: crates/rustyveg-app/src/app.rs
 msgid "Automatic: half of the free memory ({size} GB now)"
 msgstr "자동: 여유 메모리의 절반 (현재 {size} GB)"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Automatic: no"
+msgstr "자동: 아니요"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Automatic: yes"
+msgstr "자동: 예"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Autosave failed: {error}"
@@ -2140,7 +2148,7 @@ msgstr "바꿀 수 있게 하기"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "매칭할 수 없음: 클립의 이미지가 비어 있거나 투명합니다."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/series_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "취소"
 
@@ -5922,7 +5930,7 @@ msgstr "자동 프레이밍…"
 msgid "Frame blending"
 msgstr "프레임 혼합"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-engine/src/media_folders.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/series_ui.rs crates/rveg-engine/src/media_folders.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
 msgid "Frame rate"
 msgstr "프레임 속도"
 
@@ -7007,6 +7015,14 @@ msgstr "목소리의 크기: 3분의 2 정도까지가 알맞습니다. 빨간�
 msgid "How many of the best ones are taken"
 msgstr "가장 좋은 것 중 몇 개를 쓸지"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "How many pictures each second shows. It can be changed later, in the properties of the media"
+msgstr "1초에 보여 줄 이미지 수입니다. 나중에 미디어 속성에서 바꿀 수 있습니다"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "How many pictures each second shows. The clips keep their place and their length"
+msgstr "1초에 보여 줄 이미지 수입니다. 클립의 위치와 길이는 그대로입니다"
+
 #: crates/rveg-video/src/flare.rs
 msgid "How many sides the shape has; under 3, a circle"
 msgstr "도형의 변 개수. 3보다 작으면 원"
@@ -7099,13 +7115,17 @@ msgstr "얼음 결정"
 msgid "Ice crystals"
 msgstr "얼음 결정"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/picture_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/picture_ui.rs
 msgid "Image files"
 msgstr "이미지 파일"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Image kept for this session only: {error}"
 msgstr "이번 세션에만 이미지가 보관됩니다: {error}"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Image sequence"
+msgstr "이미지 시퀀스"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Image transitions go on video tracks; audio keeps its crossfade"
@@ -7130,6 +7150,14 @@ msgstr "임팩트 소리"
 #: crates/rveg-video/src/fx.rs
 msgid "Impasto"
 msgstr "임파스토"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Import an image sequence: numbered pictures read as one video"
+msgstr "이미지 시퀀스 가져오기: 번호가 붙은 이미지를 하나의 영상으로 읽습니다"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Import an image sequence…"
+msgstr "이미지 시퀀스 가져오기…"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Import flares"
@@ -7414,6 +7442,18 @@ msgstr "인터페이스"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Interface sound"
 msgstr "인터페이스 소리"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Interlaced"
+msgstr "인터레이스"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Interlaced video"
+msgstr "인터레이스 영상"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Interlaced: {fps} pictures a second in the file, each made of two halves taken one after the other. Each half gives a whole picture"
+msgstr "인터레이스: 파일에는 초당 {fps}장이 있고, 각 장은 차례로 찍힌 두 반쪽으로 이루어집니다. 각 반쪽이 온전한 화면 하나가 됩니다"
 
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Interrogation"
@@ -8672,6 +8712,10 @@ msgstr "저음: 게인"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Lower by"
 msgstr "낮추는 정도"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Lower lines first"
+msgstr "아래 줄 먼저"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Lower third"
@@ -9957,6 +10001,10 @@ msgstr "“{query}”에 해당하는 전환이 없습니다"
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "그곳에는 영상이 없습니다. 촬영하거나 녹화한 클립의 대상을 클릭하세요"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "No: whole pictures"
+msgstr "아니요: 온전한 화면"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Nobody is heard speaking there for now: it stays at its volume."
 msgstr "지금은 거기서 말하는 사람이 들리지 않습니다. 볼륨이 그대로 유지됩니다."
@@ -10350,6 +10398,14 @@ msgstr "옛날 TV"
 msgid "Old TV off"
 msgstr "옛날 TV 끄기"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid ""
+"Old camcorders, DVDs and television film one line out of two, then the others: what moves has teeth like a comb. They are taken away.\n"
+"If a picture that moves trembles back and forth, choose the other order"
+msgstr ""
+"오래된 캠코더, DVD, 텔레비전은 한 줄씩 건너뛰어 찍은 뒤 나머지 줄을 찍기 때문에 움직이는 것에 빗살 무늬가 생깁니다. 이 무늬를 없앱니다.\n"
+"움직이는 화면이 앞뒤로 떨리면 다른 순서를 선택하세요"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Old film"
 msgstr "오래된 필름"
@@ -10527,6 +10583,10 @@ msgstr "한 옥타브 높게"
 msgid "One octave lower"
 msgstr "한 옥타브 낮게"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "One of the pictures of the sequence"
+msgstr "시퀀스의 이미지 중 하나"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "One of the sounds of the recording"
 msgstr "녹화의 소리 중 하나"
@@ -10567,6 +10627,10 @@ msgstr "박마다 한 단계씩 다가가고 네 박 뒤 복귀"
 msgid "One that was given to you: it joins yours"
 msgstr "받은 파일: 내 템플릿에 추가됩니다"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "One video"
+msgstr "하나의 영상"
+
 #: crates/rveg-engine/src/exchange/program.rs
 msgid "One video for each cut, exactly as it is here, and the sounds beside: any program can take them, on a phone too."
 msgstr "컷마다 여기 보이는 그대로의 동영상 하나와 소리 파일: 어떤 프로그램이든, 휴대폰에서도 쓸 수 있습니다."
@@ -10590,6 +10654,10 @@ msgstr "이전에만"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Only clips at their normal speed can be aligned"
 msgstr "일반 속도의 클립만 맞출 수 있습니다"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Only its first picture"
+msgstr "첫 번째 이미지만"
 
 #: crates/rustyveg-app/src/listening.rs
 msgid "Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer."
@@ -12237,9 +12305,29 @@ msgstr "화면에 대한 반응"
 msgid "Reacts to"
 msgstr "반응 대상"
 
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/series_ui.rs
+msgid "Read as a photo"
+msgstr "사진으로 읽기"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Read as one video"
+msgstr "하나의 영상으로 읽기"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Read as one video, with those numbered like it"
+msgstr "같은 방식으로 번호가 붙은 이미지와 함께 하나의 영상으로 읽기"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Read by the graphics card"
+msgstr "그래픽 카드로 읽는 중"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Read the folders again"
 msgstr "폴더 다시 읽기"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Read videos with the graphics card"
+msgstr "그래픽 카드로 영상 읽기"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Reading the sound…"
@@ -16521,6 +16609,10 @@ msgstr "일반 범위, 모든 화면용"
 msgid "The version before"
 msgstr "바로 앞 버전"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "The videos that are the hardest to read (4:2:2 from cameras, HEVC, AV1 and VP9 in 4K) are read by the graphics card when it knows them: jumps are faster, and the processor is left for the rest. The pictures are exactly the same"
+msgstr "읽기 가장 힘든 영상(카메라의 4:2:2, 4K의 HEVC·AV1·VP9)은 그래픽 카드가 지원하면 그래픽 카드로 읽습니다. 이동이 더 빨라지고 프로세서는 나머지 작업에 쓰입니다. 화면은 완전히 같습니다"
+
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "The voice could not be opened: it is in {path}"
 msgstr "목소리를 열 수 없습니다: {path}에 있습니다"
@@ -17647,6 +17739,10 @@ msgstr "업데이트"
 msgid "Updating the graphics card driver often fixes this."
 msgstr "그래픽 카드 드라이버를 업데이트하면 대개 해결됩니다."
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Upper lines first"
+msgstr "위 줄 먼저"
+
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Upright, for the three of them. Shorts stop at 3 minutes."
 msgstr "세로 화면, 세 곳 모두에 적합. Shorts는 3분까지입니다."
@@ -17891,7 +17987,7 @@ msgstr "비디오 {n}"
 msgid "Video {width}×{height} at {fps} fps"
 msgstr "비디오 {width}×{height}, {fps} fps"
 
-#: crates/rustyveg-app/src/gather_ui.rs
+#: crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/series_ui.rs
 msgid "Videos"
 msgstr "동영상"
 
@@ -18516,6 +18612,10 @@ msgstr "오디오 포함"
 msgid "With the other one, it is heard twice"
 msgstr "다른 소리와 함께 재생하면 두 번 들립니다"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "With the pictures numbered like this one in its folder: one picture for each frame"
+msgstr "같은 폴더에서 같은 방식으로 번호가 붙은 이미지와 함께, 프레임마다 한 장씩"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "With the windows above it in the list"
 msgstr "목록에서 위에 있는 윈도우와의 결합 방식"
@@ -18852,7 +18952,7 @@ msgstr "내보내기 취소됨"
 msgid "ffmpeg: no error output"
 msgstr "ffmpeg: 오류 출력 없음"
 
-#: crates/rveg-media/src/proxy.rs crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
+#: crates/rveg-media/src/pipe.rs crates/rveg-media/src/proxy.rs crates/rveg-media/src/shots.rs
 msgid "ffmpeg: no output"
 msgstr "ffmpeg: 출력 없음"
 
@@ -19028,7 +19128,7 @@ msgstr "라우드니스: {level} LUFS ({gain} dB, 피크를 최대 {held} dB 누
 msgid "low"
 msgstr "낮음"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/file_drop.rs
+#: crates/rustyveg-app/src/file_drop.rs crates/rustyveg-app/src/series_ui.rs
 msgid "media"
 msgstr "미디어"
 
@@ -19473,6 +19573,10 @@ msgstr "오디오를 읽을 수 없음 ({error})"
 #: crates/rveg-media/src/probe.rs
 msgid "unreadable ffprobe output: {error}"
 msgstr "ffprobe 출력을 읽을 수 없음: {error}"
+
+#: crates/rveg-media/src/probe.rs
+msgid "unreadable file"
+msgstr "읽을 수 없는 파일"
 
 #: crates/rveg-media/src/probe.rs crates/rveg-media/src/proxy.rs
 msgid "unreadable file ({error})"
@@ -20152,6 +20256,11 @@ msgid "{n} history step"
 msgid_plural "{n} history steps"
 msgstr[0] "작업 내역 {n}단계"
 
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} image sequence is named by its first picture: import it as a sequence in the other program."
+msgid_plural "{n} image sequences are named by their first picture: import them as sequences in the other program."
+msgstr[0] "이미지 시퀀스 {n}개는 첫 번째 이미지로 표시됩니다. 다른 프로그램에서 시퀀스로 가져오세요."
+
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
@@ -20316,6 +20425,11 @@ msgid "{n} minute"
 msgid_plural "{n} minutes"
 msgstr[0] "{n}분"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} missing"
+msgid_plural "{n} missing"
+msgstr[0] "{n}장 없음"
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "{n} moment found in “{name}”"
 msgid_plural "{n} moments found in “{name}”"
@@ -20336,6 +20450,25 @@ msgid "{n} new file was rendered: it is in the project."
 msgid_plural "{n} new files were rendered: they are in the project."
 msgstr[0] "새 파일 {n}개를 렌더링했습니다. 프로젝트 안에 있습니다."
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered picture, read as one video"
+msgid_plural "{n} numbered pictures, read as one video"
+msgstr[0] "번호가 붙은 이미지 {n}장을 하나의 영상으로 읽음"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered picture: is it a video, one picture for each frame?"
+msgid_plural "{n} numbered pictures: are they a video, one picture for each frame?"
+msgstr[0] "번호가 붙은 이미지 {n}장: 프레임마다 한 장씩인 영상인가요?"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered picture: one for each frame of the video"
+msgid_plural "{n} numbered pictures: one for each frame of the video"
+msgstr[0] "번호가 붙은 이미지 {n}장: 영상의 프레임마다 한 장씩"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered pictures, in {series} sequences: are they videos, one picture for each frame?"
+msgstr "번호가 붙은 이미지 {n}장, 시퀀스 {series}개: 프레임마다 한 장씩인 영상인가요?"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} other clip plays this sound: it changes too."
 msgid_plural "{n} other clips play this sound: they change too."
@@ -20355,6 +20488,21 @@ msgstr[0] "구간 {n}개를 프로젝트 미디어의 해당 미디어 아래에
 msgid "{n} part removed"
 msgid_plural "{n} parts removed"
 msgstr[0] "구간 {n}개 제거됨"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "{n} picture"
+msgid_plural "{n} pictures"
+msgstr[0] "이미지 {n}장"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} picture is missing: the one before it stays in its place"
+msgid_plural "{n} pictures are missing: the one before them stays in their place"
+msgstr[0] "이미지 {n}장이 없습니다. 그 자리에는 앞의 이미지가 남습니다"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} picture read as one video, at {fps} fps: this can be changed in its properties"
+msgid_plural "{n} pictures read as one video, at {fps} fps: this can be changed in its properties"
+msgstr[0] "이미지 {n}장을 {fps} fps의 하나의 영상으로 읽었습니다. 속성에서 바꿀 수 있습니다"
 
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "{n} point"
@@ -20379,6 +20527,11 @@ msgstr[0] "모든 녹화 ({n})"
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-engine/src/media_folders.rs
 msgid "{n} s"
 msgstr "{n}초"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} separate file"
+msgid_plural "{n} separate files"
+msgstr[0] "따로따로 파일 {n}개"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "{n} shortened"
@@ -20836,6 +20989,10 @@ msgstr "“{name}” 삽입됨: 뒤의 내용이 그만큼 밀렸습니다 (리�
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "“{name}” is a single shot"
 msgstr "“{name}”은(는) 하나의 샷입니다"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "“{name}” is alone: the pictures of a video are in the same folder, and only their number changes (shot_0001.png, shot_0002.png…)"
+msgstr "“{name}”은(는) 하나뿐입니다. 영상의 이미지는 같은 폴더에 있고 번호만 달라야 합니다(shot_0001.png, shot_0002.png…)"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” is already in the project"

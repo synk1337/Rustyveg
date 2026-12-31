@@ -133,8 +133,10 @@ pub(crate) fn first_error(stderr: &[u8]) -> String {
     let text = String::from_utf8_lossy(stderr);
     let said = |l: &str| {
         // "[mov,mp4,m4a @ 0000023c] moov atom not found", "C:\\a folder\\file.mp4: Invalid data found".
-        let l = l.trim();
-        let l = if l.starts_with('[') { l.split_once("] ").map_or(l, |(_, said)| said) } else { l };
+        let mut l = l.trim();
+        while let Some((_, said)) = l.strip_prefix('[').and_then(|l| l.split_once("] ")) {
+            l = said;
+        }
         match l.rsplit_once(": ") {
             Some((file, said)) if file.contains(['/', '\\']) => said.trim().to_owned(),
             _ => l.trim().to_owned(),

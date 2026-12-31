@@ -1306,7 +1306,7 @@ msgstr "Auto"
 msgid "Auto-pan"
 msgstr "Balance automatique"
 
-#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/series_ui.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "Automatique"
 
@@ -1345,6 +1345,14 @@ msgstr "Sous-titres automatiques…"
 #: crates/rustyveg-app/src/app.rs
 msgid "Automatic: half of the free memory ({size} GB now)"
 msgstr "Automatique : la moitié de la mémoire libre ({size} Go en ce moment)"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Automatic: no"
+msgstr "Automatique : non"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Automatic: yes"
+msgstr "Automatique : oui"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Autosave failed: {error}"
@@ -2118,7 +2126,7 @@ msgstr "Peut être remplacé"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "Égalisation impossible : l'image du clip est vide ou transparente."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/send_ui.rs crates/rustyveg-app/src/series_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -5914,7 +5922,7 @@ msgstr "Cadrer automatiquement…"
 msgid "Frame blending"
 msgstr "Fusion d'images"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-engine/src/media_folders.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/series_ui.rs crates/rveg-engine/src/media_folders.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
 msgid "Frame rate"
 msgstr "Cadence"
 
@@ -7002,6 +7010,14 @@ msgstr "Le volume de la voix : jusqu'aux deux tiers environ, c'est bon. Dans le 
 msgid "How many of the best ones are taken"
 msgstr "Combien des meilleurs sont pris"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "How many pictures each second shows. It can be changed later, in the properties of the media"
+msgstr "Combien d'images montre chaque seconde. Peut être changé plus tard, dans les propriétés du média"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "How many pictures each second shows. The clips keep their place and their length"
+msgstr "Combien d'images montre chaque seconde. Les clips gardent leur place et leur durée"
+
 #: crates/rveg-video/src/flare.rs
 msgid "How many sides the shape has; under 3, a circle"
 msgstr "Nombre de côtés de la forme ; moins de 3, un cercle"
@@ -7094,13 +7110,17 @@ msgstr "Cristal de glace"
 msgid "Ice crystals"
 msgstr "Cristaux de glace"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/picture_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/picture_ui.rs
 msgid "Image files"
 msgstr "Images"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Image kept for this session only: {error}"
 msgstr "Image gardée pour cette séance seulement : {error}"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Image sequence"
+msgstr "Suite d'images"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Image transitions go on video tracks; audio keeps its crossfade"
@@ -7125,6 +7145,14 @@ msgstr "Impacts"
 #: crates/rveg-video/src/fx.rs
 msgid "Impasto"
 msgstr "Empâtement"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Import an image sequence: numbered pictures read as one video"
+msgstr "Importer une suite d'images : des images numérotées lues comme une seule vidéo"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Import an image sequence…"
+msgstr "Importer une suite d'images…"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Import flares"
@@ -7409,6 +7437,18 @@ msgstr "Interface"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Interface sound"
 msgstr "Son d'interface"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Interlaced"
+msgstr "Entrelacé"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Interlaced video"
+msgstr "Vidéo entrelacée"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Interlaced: {fps} pictures a second in the file, each made of two halves taken one after the other. Each half gives a whole picture"
+msgstr "Entrelacé : {fps} images par seconde dans le fichier, chacune faite de deux moitiés prises l'une après l'autre. Chaque moitié donne une image entière"
 
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Interrogation"
@@ -8669,6 +8709,10 @@ msgstr "Graves : gain"
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Lower by"
 msgstr "Baisser de"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Lower lines first"
+msgstr "Lignes du bas d'abord"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Lower third"
@@ -9958,6 +10002,10 @@ msgstr "Aucune transition ne correspond à « {query} »"
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "Pas de vidéo à cet endroit : cliquer sur un objet d'un clip filmé ou enregistré"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "No: whole pictures"
+msgstr "Non : images entières"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "Nobody is heard speaking there for now: it stays at its volume."
 msgstr "Personne n'y parle pour l'instant : le son reste à son volume."
@@ -10356,6 +10404,14 @@ msgstr "Vieille télé"
 msgid "Old TV off"
 msgstr "Vieille télé éteinte"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid ""
+"Old camcorders, DVDs and television film one line out of two, then the others: what moves has teeth like a comb. They are taken away.\n"
+"If a picture that moves trembles back and forth, choose the other order"
+msgstr ""
+"Les vieux caméscopes, les DVD et la télévision filment une ligne sur deux, puis les autres : ce qui bouge a des dents de scie. Elles sont enlevées.\n"
+"Si une image qui bouge tremble d'avant en arrière, choisir l'autre ordre"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Old film"
 msgstr "Vieux film"
@@ -10538,6 +10594,10 @@ msgstr "Une octave plus haut"
 msgid "One octave lower"
 msgstr "Une octave plus bas"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "One of the pictures of the sequence"
+msgstr "Une des images de la suite"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "One of the sounds of the recording"
 msgstr "Un des sons de l'enregistrement"
@@ -10578,6 +10638,10 @@ msgstr "Un cran plus près à chaque temps, puis retour après quatre"
 msgid "One that was given to you: it joins yours"
 msgstr "Un modèle qu'on vous a donné : il rejoint les vôtres"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "One video"
+msgstr "Une seule vidéo"
+
 #: crates/rveg-engine/src/exchange/program.rs
 msgid "One video for each cut, exactly as it is here, and the sounds beside: any program can take them, on a phone too."
 msgstr "Une vidéo par plan, exactement comme ici, et les sons à côté : n'importe quel logiciel les prend, même sur téléphone."
@@ -10601,6 +10665,10 @@ msgstr "Seulement avant"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Only clips at their normal speed can be aligned"
 msgstr "Seuls les clips à leur vitesse normale peuvent être calés"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Only its first picture"
+msgstr "Seulement sa première image"
 
 #: crates/rustyveg-app/src/listening.rs
 msgid "Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer."
@@ -12258,9 +12326,29 @@ msgstr "Réaction à l'image"
 msgid "Reacts to"
 msgstr "Réagit à"
 
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/series_ui.rs
+msgid "Read as a photo"
+msgstr "Lire comme une photo"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Read as one video"
+msgstr "Lire comme une seule vidéo"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Read as one video, with those numbered like it"
+msgstr "Lire comme une seule vidéo, avec celles numérotées comme elle"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Read by the graphics card"
+msgstr "Lue par la carte graphique"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Read the folders again"
 msgstr "Relire les dossiers"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Read videos with the graphics card"
+msgstr "Lire les vidéos avec la carte graphique"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Reading the sound…"
@@ -16554,6 +16642,10 @@ msgstr "L'étendue habituelle, pour tous les écrans"
 msgid "The version before"
 msgstr "La version d'avant"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "The videos that are the hardest to read (4:2:2 from cameras, HEVC, AV1 and VP9 in 4K) are read by the graphics card when it knows them: jumps are faster, and the processor is left for the rest. The pictures are exactly the same"
+msgstr "Les vidéos les plus dures à lire (4:2:2 des caméras, HEVC, AV1 et VP9 en 4K) sont lues par la carte graphique quand elle les connaît : les sauts sont plus rapides, et le processeur est libre pour le reste. Les images sont exactement les mêmes"
+
 #: crates/rustyveg-app/src/record_ui.rs
 msgid "The voice could not be opened: it is in {path}"
 msgstr "Impossible d'ouvrir la voix : elle est dans {path}"
@@ -17682,6 +17774,10 @@ msgstr "Mettre à jour"
 msgid "Updating the graphics card driver often fixes this."
 msgstr "Mettre à jour le pilote de la carte graphique règle souvent le problème."
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "Upper lines first"
+msgstr "Lignes du haut d'abord"
+
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Upright, for the three of them. Shorts stop at 3 minutes."
 msgstr "À la verticale, pour les trois. Les Shorts s'arrêtent à 3 minutes."
@@ -17926,7 +18022,7 @@ msgstr "Vidéo {n}"
 msgid "Video {width}×{height} at {fps} fps"
 msgstr "Vidéo {width}×{height} à {fps} im/s"
 
-#: crates/rustyveg-app/src/gather_ui.rs
+#: crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/series_ui.rs
 msgid "Videos"
 msgstr "Vidéos"
 
@@ -18552,6 +18648,10 @@ msgstr "Avec piste son"
 msgid "With the other one, it is heard twice"
 msgstr "Avec l'autre, on l'entend en double"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "With the pictures numbered like this one in its folder: one picture for each frame"
+msgstr "Avec les images numérotées comme celle-ci dans son dossier, l'une après l'autre"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "With the windows above it in the list"
 msgstr "Avec les fenêtres au-dessus d'elle dans la liste"
@@ -18888,7 +18988,7 @@ msgstr "export annulé"
 msgid "ffmpeg: no error output"
 msgstr "ffmpeg : pas de sortie d'erreur"
 
-#: crates/rveg-media/src/proxy.rs crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
+#: crates/rveg-media/src/pipe.rs crates/rveg-media/src/proxy.rs crates/rveg-media/src/shots.rs
 msgid "ffmpeg: no output"
 msgstr "ffmpeg : pas de sortie"
 
@@ -19064,7 +19164,7 @@ msgstr "niveau sonore : {level} LUFS ({gain} dB, crêtes retenues de {held} dB a
 msgid "low"
 msgstr "légère"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/file_drop.rs
+#: crates/rustyveg-app/src/file_drop.rs crates/rustyveg-app/src/series_ui.rs
 msgid "media"
 msgstr "média"
 
@@ -19515,6 +19615,10 @@ msgstr "audio illisible ({error})"
 #: crates/rveg-media/src/probe.rs
 msgid "unreadable ffprobe output: {error}"
 msgstr "réponse de ffprobe illisible : {error}"
+
+#: crates/rveg-media/src/probe.rs
+msgid "unreadable file"
+msgstr "fichier illisible"
 
 #: crates/rveg-media/src/probe.rs crates/rveg-media/src/proxy.rs
 msgid "unreadable file ({error})"
@@ -20262,6 +20366,12 @@ msgid_plural "{n} history steps"
 msgstr[0] "{n} étape d'historique"
 msgstr[1] "{n} étapes d'historique"
 
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} image sequence is named by its first picture: import it as a sequence in the other program."
+msgid_plural "{n} image sequences are named by their first picture: import them as sequences in the other program."
+msgstr[0] "{n} suite d'images est nommée par sa première image : l'importer comme une suite dans l'autre logiciel."
+msgstr[1] "{n} suites d'images sont nommées par leur première image : les importer comme des suites dans l'autre logiciel."
+
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
@@ -20458,6 +20568,12 @@ msgid_plural "{n} minutes"
 msgstr[0] "{n} minute"
 msgstr[1] "{n} minutes"
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} missing"
+msgid_plural "{n} missing"
+msgstr[0] "{n} manquante"
+msgstr[1] "{n} manquantes"
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "{n} moment found in “{name}”"
 msgid_plural "{n} moments found in “{name}”"
@@ -20482,6 +20598,28 @@ msgid_plural "{n} new files were rendered: they are in the project."
 msgstr[0] "{n} nouveau fichier a été rendu : il est dans le projet."
 msgstr[1] "{n} nouveaux fichiers ont été rendus : ils sont dans le projet."
 
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered picture, read as one video"
+msgid_plural "{n} numbered pictures, read as one video"
+msgstr[0] "{n} image numérotée, lue comme une seule vidéo"
+msgstr[1] "{n} images numérotées, lues comme une seule vidéo"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered picture: is it a video, one picture for each frame?"
+msgid_plural "{n} numbered pictures: are they a video, one picture for each frame?"
+msgstr[0] "{n} image numérotée : est-ce une vidéo, une image après l'autre ?"
+msgstr[1] "{n} images numérotées : est-ce une vidéo, une image après l'autre ?"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered picture: one for each frame of the video"
+msgid_plural "{n} numbered pictures: one for each frame of the video"
+msgstr[0] "{n} image numérotée, qui devient une vidéo"
+msgstr[1] "{n} images numérotées, qui deviennent une seule vidéo"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} numbered pictures, in {series} sequences: are they videos, one picture for each frame?"
+msgstr "{n} images numérotées, en {series} suites : est-ce que ce sont des vidéos, une image après l'autre ?"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} other clip plays this sound: it changes too."
 msgid_plural "{n} other clips play this sound: they change too."
@@ -20505,6 +20643,24 @@ msgid "{n} part removed"
 msgid_plural "{n} parts removed"
 msgstr[0] "{n} extrait retiré"
 msgstr[1] "{n} extraits retirés"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "{n} picture"
+msgid_plural "{n} pictures"
+msgstr[0] "{n} image"
+msgstr[1] "{n} images"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} picture is missing: the one before it stays in its place"
+msgid_plural "{n} pictures are missing: the one before them stays in their place"
+msgstr[0] "{n} image manque : celle d'avant reste à sa place"
+msgstr[1] "{n} images manquent : celle d'avant reste à leur place"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} picture read as one video, at {fps} fps: this can be changed in its properties"
+msgid_plural "{n} pictures read as one video, at {fps} fps: this can be changed in its properties"
+msgstr[0] "{n} image lue comme une seule vidéo, à {fps} im/s : cela se change dans ses propriétés"
+msgstr[1] "{n} images lues comme une seule vidéo, à {fps} im/s : cela se change dans ses propriétés"
 
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "{n} point"
@@ -20533,6 +20689,12 @@ msgstr[1] "Tous les enregistrements ({n})"
 #: crates/rustyveg-app/src/attributes_ui.rs crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-engine/src/media_folders.rs
 msgid "{n} s"
 msgstr "{n} s"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "{n} separate file"
+msgid_plural "{n} separate files"
+msgstr[0] "{n} fichier séparé"
+msgstr[1] "{n} fichiers séparés"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "{n} shortened"
@@ -21027,6 +21189,10 @@ msgstr "« {name} » inséré : la suite a reculé d'autant (édition ondulante)
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "“{name}” is a single shot"
 msgstr "« {name} » est un seul plan"
+
+#: crates/rustyveg-app/src/series_ui.rs
+msgid "“{name}” is alone: the pictures of a video are in the same folder, and only their number changes (shot_0001.png, shot_0002.png…)"
+msgstr "« {name} » est seule : les images d'une vidéo sont dans le même dossier, et seul leur numéro change (plan_0001.png, plan_0002.png…)"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” is already in the project"

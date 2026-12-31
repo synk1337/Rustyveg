@@ -201,6 +201,11 @@ fn make_files(ffmpeg: &Path, folder: &Path) {
     make("tall été.mov", "-f lavfi -i testsrc=s=180x320:r=25:d=3 -c:v prores_ks");
     make("photo.png", "-f lavfi -i testsrc2=s=500x700,format=rgba -frames:v 1");
     make("music.wav", "-f lavfi -i aevalsrc=0.4*sin(2*PI*110*t)*lt(mod(t\\,0.5)\\,0.1):d=12");
+    make("old tape.avi", "-f lavfi -i testsrc2=s=720x576:r=50:d=3 -vf interlace=scan=tff:lowpass=0,setsar=16/15 -flags +ildct+ilme -c:v mpeg4 -q:v 5");
+    // Numbered pictures, one of which is missing.
+    let _ = std::fs::create_dir_all(folder.join("Render"));
+    make("Render/shot_%03d.png", "-f lavfi -i testsrc2=s=320x180:r=24:d=0.6,format=rgba");
+    let _ = std::fs::remove_file(folder.join("Render/shot_007.png"));
     // A folder with another in it, to be dropped whole.
     let day = folder.join("Day 1");
     let _ = std::fs::create_dir_all(day.join("Été 2"));

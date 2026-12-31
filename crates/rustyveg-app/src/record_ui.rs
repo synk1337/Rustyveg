@@ -423,7 +423,7 @@ impl Recorder {
         let (tx, opened) = channel();
         let (rt, settings, path) = (st.rt.clone(), st.doc.project.settings.clone(), taken.path.clone());
         std::thread::spawn(move || {
-            let _ = tx.send(rt.open_ahead(&MediaSource::File { path }, &settings));
+            let _ = tx.send(rt.open_ahead(&MediaSource::File { path }, Default::default(), &settings));
         });
         self.landing = Some(Landing { path: taken.path, turns, speed, target: v.target, until: v.until, timeline: v.timeline, note, opened, ready: None });
     }

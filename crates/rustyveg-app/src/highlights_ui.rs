@@ -897,7 +897,7 @@ fn start(st: &State, ctx: &egui::Context, media: Id) -> Job {
     let (share, stop): (Arc<AtomicU32>, Arc<AtomicBool>) = Default::default();
     let job = Job { media, said, share: share.clone(), stop: stop.clone() };
     let (rt, ctx) = (st.rt.clone(), ctx.clone());
-    let path = st.doc.project.media_item(media).and_then(|m| if let MediaSource::File { path } = &m.source { Some(rt.resolve(path)) } else { None });
+    let path = st.doc.project.media_item(media).and_then(|m| if let MediaSource::File { path } = &m.source { Some((rt.resolve(path), m.reading)) } else { None });
     let filmed = rt.has_video(media) && rt.duration(media).is_some();
     std::thread::spawn(move || {
         let each = |from: f32, to: f32, x: f32| {
@@ -905,7 +905,7 @@ fn start(st: &State, ctx: &egui::Context, media: Id) -> Job {
             !stop.load(Ordering::Relaxed)
         };
         let Some(mut known) = highlights::listen(&rt, media, &|x| each(0.0, SOUND, x)) else { return };
-        let info = path.filter(|_| filmed && highlights::has_shots(&known)).and_then(|p| Some((rveg_media::probe(&p).ok()?.video?, p)));
+        let info = path.filter(|_| filmed && highlights::has_shots(&known)).and_then(|(p, reading)| Some((rveg_media::probe_as(&p, reading).ok()?.video?, p)));
         let _ = say.send((known.clone(), info.is_some()));
         ctx.request_repaint();
         if let Some((info, path)) = info {

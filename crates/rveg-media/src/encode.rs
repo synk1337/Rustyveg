@@ -11,7 +11,7 @@
 
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::JoinHandle;
@@ -267,7 +267,7 @@ fn lock(child: &Mutex<Child>) -> MutexGuard<'_, Child> {
 
 pub struct Encoder {
     child: Option<Arc<Mutex<Child>>>,
-    stdin: Option<ChildStdin>,
+    stdin: Option<crate::pipe::To>,
     stderr: Option<JoinHandle<Vec<u8>>>,
     size: (u32, u32),
     coding: Coding,
@@ -407,9 +407,8 @@ impl Encoder {
         if !opts.codec.is_prores() {
             cmd.args(["-movflags", "+faststart"]);
         }
-        cmd.arg(out).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());
-        let mut child = cmd.spawn().map_err(|e| format!("ffmpeg: {e}"))?;
-        let stdin = child.stdin.take();
+        cmd.arg(out).stdout(Stdio::null()).stderr(Stdio::piped());
+        let (mut child, stdin) = crate::pipe::write(&mut cmd).map_err(|e| format!("ffmpeg: {e}"))?;
         let mut err = child.stderr.take().ok_or_else(|| rveg_core::tr!("ffmpeg: no error output"))?;
         // The error output is drained continuously, otherwise FFmpeg could block.
         let stderr = std::thread::spawn(move || {
@@ -417,7 +416,7 @@ impl Encoder {
             let _ = err.read_to_end(&mut v);
             v
         });
-        Ok(Encoder { child: Some(Arc::new(Mutex::new(child))), stdin, stderr: Some(stderr), size: (width, height), coding, _sound: sound, out: out.to_path_buf() })
+        Ok(Encoder { child: Some(Arc::new(Mutex::new(child))), stdin: Some(stdin), stderr: Some(stderr), size: (width, height), coding, _sound: sound, out: out.to_path_buf() })
     }
 
     pub fn ender(&self) -> Option<Ender> {

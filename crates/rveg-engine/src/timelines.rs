@@ -1348,6 +1348,26 @@ mod tests {
     }
 
     #[test]
+    fn all_the_timelines_of_a_project_are_in_order_once_it_is_open() {
+        let mut p = crate::demo::build();
+        let a = add(&mut p, "A");
+        let main = p.open_timeline.unwrap();
+        assert!(p.go_to(a));
+        let film = p.add_media("film", MediaSource::File { path: "Z:/nowhere/film.mp4".into() });
+        let (picture, sound) = (p.new_id(), p.new_id());
+        // The sound does not go at the speed of its picture: a file changed by hand, or a number put right on opening.
+        p.video_tracks[0].add(VideoEvent { group: Some(picture), velocity: Some(Envelope::constant(0.5)), ..VideoEvent::new(picture, film, Time::ZERO, s(1.0)) });
+        p.audio_tracks[0].add(AudioEvent { group: Some(picture), ..AudioEvent::new(sound, film, Time::ZERO, s(1.0)) });
+        assert!(p.go_to(main));
+        let mut back = Document::new(p);
+        let opened = back.project.clone();
+        assert!(back.go_to(a) && back.history.is_empty());
+        assert_eq!(crate::edit::audio_event(&back.project, sound).unwrap().velocity, Some(Envelope::constant(0.5)));
+        assert!(back.go_to(main));
+        assert!(back.project == opened, "looking at it changes nothing");
+    }
+
+    #[test]
     fn going_to_another_timeline_is_nothing_to_save() {
         let dir = std::env::temp_dir().join(format!("rustyveg-timelines-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

@@ -126,12 +126,14 @@ impl Printer<'_> {
         if let Some(print) = self.media.get(&id) {
             return *print;
         }
-        let source = match self.project.media_item(id).map(|m| &m.source) {
+        let item = self.project.media_item(id);
+        let source = match item.map(|m| &m.source) {
             // Written from the folder of the project or not, it is the same file.
             Some(MediaSource::File { path }) => hash(&self.rt.resolve(path)),
             source => self.of(&source),
         };
-        let print = mix(source, self.rt.picture_print(id));
+        let read = item.filter(|m| !m.reading.is_usual()).map_or(source, |m| mix(source, hash(&m.reading)));
+        let print = mix(read, self.rt.picture_print(id));
         self.media.insert(id, print);
         print
     }

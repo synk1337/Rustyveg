@@ -1808,9 +1808,13 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
                 let still = rt.duration(media).is_none();
                 ui.label(if still { tr!("Image {width}×{height}", width = w, height = h) } else { tr!("Video {width}×{height} at {fps} fps", width = w, height = h, fps = crate::app::fps_label(r)) });
             }
+            if rt.decoder(media).is_some_and(|d| d.for_card()) {
+                ui.label(theme::note(tr!("Read by the graphics card")));
+            }
             if rt.own_sounds(media) == 1 {
                 ui.label(theme::note(tr!("With audio")));
             }
+            changed = changed.or(crate::series_ui::section(ui, st, media));
             crate::clip_sounds::section(ui, st, media);
         }
         MediaSource::VideoGenerator { generator, width, height } => {
@@ -1881,8 +1885,9 @@ const COMMON_RATES: [(&str, FrameRate); 17] = [
 ];
 
 /// Free frame-rate field: type "144", "29.97" or "1000", then Enter.
-fn frame_rate_field(ui: &mut egui::Ui, rate: &mut FrameRate) -> bool {
-    let id = egui::Id::unique("rveg_cadence_libre");
+/// `key`: whose it is.
+pub(crate) fn frame_rate_field(ui: &mut egui::Ui, key: &str, rate: &mut FrameRate) -> bool {
+    let id = egui::Id::unique(("rveg_cadence_libre", key));
     let err_id = id.with("erreur");
     let mut changed = false;
     ui.horizontal(|ui| {
@@ -2145,7 +2150,7 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
         });
         ui.end_row();
         theme::name(ui, tr!("Frame rate"));
-        if frame_rate_field(ui, &mut s.frame_rate) {
+        if frame_rate_field(ui, "project", &mut s.frame_rate) {
             changed = Some(n_("Frame rate"));
         }
         ui.end_row();

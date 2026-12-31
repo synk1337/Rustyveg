@@ -530,7 +530,7 @@ mod tests {
                 }
                 let t: String = t.into_iter().collect();
                 let Ok(edit) = of_text(&t, "x", None) else { continue };
-                let facts = |k: usize| build::Facts { alpha: false, size: Some((1280, 720)), rate: Some(FrameRate::FPS_60), still: k % 4 == 3, length: Some(Time::from_seconds(20.0)), sounds: vec![2; k % 3], timecode: None };
+                let facts = |k: usize| build::Facts { numbered: false, alpha: false, size: Some((1280, 720)), rate: Some(FrameRate::FPS_60), still: k % 4 == 3, length: Some(Time::from_seconds(20.0)), sounds: vec![2; k % 3], timecode: None };
                 let found: Vec<build::Found> = edit.media.iter().enumerate().map(|(k, _)| if k % 5 == 4 { (None, None) } else { (Some(PathBuf::from("a.mp4")), Some(facts(k + round))) }).collect();
                 let made = build::project(edit, &found);
                 if let Err(e) = made.project.validate() {

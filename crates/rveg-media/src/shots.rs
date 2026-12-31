@@ -11,6 +11,7 @@ use std::process::Stdio;
 
 use rveg_core::i18n::tr;
 
+use crate::input::Input;
 use crate::probe::VideoInfo;
 use crate::tools::{NO_FFMPEG, command, tools};
 
@@ -69,16 +70,15 @@ pub fn cuts(frames: &[Small], fps: f64, shortest: usize) -> Vec<i64> {
 pub fn find_shots(path: &Path, info: &VideoInfo, mut progress: impl FnMut(f32) -> bool) -> Result<Option<Vec<i64>>, String> {
     let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
     let rate = info.frame_rate;
-    let mut child = command(&tools.ffmpeg)
-        .args(["-v", "error", "-nostdin", "-i"])
-        .arg(path)
-        .args(["-map", "0:v:0", "-an", "-sn", "-dn"])
-        .args(["-vf", &format!("fps={}/{}:start_time=0,scale={W}:{H}:flags=area", rate.num, rate.den)])
+    let mut cmd = command(&tools.ffmpeg);
+    cmd.args(["-v", "error", "-nostdin"]);
+    let input = Input::of(&mut cmd, path, info, 0);
+    cmd.args(["-map", "0:v:0", "-an", "-sn", "-dn"])
+        .args(["-vf", &format!("{}{},scale={W}:{H}:flags=area", input.filter, info.as_seen())])
         .args(["-pix_fmt", "rgb24", "-f", "rawvideo", "-"])
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("ffmpeg: {e}"))?;
+        .stderr(Stdio::null());
+    let mut child = input.start(&mut cmd).map_err(|e| format!("ffmpeg: {e}"))?;
     let mut out = child.stdout.take().ok_or_else(|| rveg_core::tr!("ffmpeg: no output"))?;
     let total = info.frame_count().max(1) as f32;
     let mut frames: Vec<Small> = Vec::new();

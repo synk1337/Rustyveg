@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{ParamKind, Time, tr};
+use rveg_media::Series;
 use rveg_media::copies::{self, Failed};
 use rveg_video::font;
 
@@ -56,6 +57,8 @@ pub struct Source {
     pub path: PathBuf,
     pub kind: Kind,
     pub bytes: u64,
+    /// It is the first of numbered pictures, that go with it.
+    pub series: Option<Series>,
     /// The media that are this file.
     media: Vec<Id>,
     /// What the timelines show of it, and its pieces kept aside, in its own time.
@@ -142,7 +145,7 @@ impl Source {
     /// What to keep of a long video, with `around` on each side; `None`: all of it.
     fn parts(&self, around: Time) -> Option<Vec<(Time, Time)>> {
         // A video that nothing shows is there for later: whole.
-        let duration = self.duration.filter(|_| self.kind == Kind::Video && self.bytes >= SMALL && !self.shown.is_empty())?;
+        let duration = self.duration.filter(|_| self.kind == Kind::Video && self.series.is_none() && self.bytes >= SMALL && !self.shown.is_empty())?;
         let wide: Vec<(Time, Time)> = self.shown.iter().map(|(a, b)| (*a - around, *b + around)).collect();
         Some(copies::kept_parts(&wide, duration)).filter(|parts| length(parts) < duration.scale(MOST))
     }
@@ -153,12 +156,15 @@ pub fn look(p: &Project, rt: &Runtime) -> Found {
     let mut found = Found::default();
     let shown = shown(p, rt);
     // The same file under several names is copied once.
-    let mut known: HashMap<(PathBuf, &'static str), usize> = HashMap::new();
-    let mut add = |found: &mut Found, path: PathBuf, kind: Kind| -> Option<usize> {
-        let about = fs::metadata(&path).ok().filter(|m| m.is_file())?;
+    let mut known: HashMap<(PathBuf, &'static str, bool), usize> = HashMap::new();
+    let mut add = |found: &mut Found, path: PathBuf, kind: Kind, series: Option<Series>| -> Option<usize> {
+        let bytes = match &series {
+            Some(series) => series.stamp().0,
+            None => fs::metadata(&path).ok().filter(|m| m.is_file())?.len(),
+        };
         let own = fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
-        Some(*known.entry((own, kind.folder())).or_insert_with(|| {
-            found.sources.push(Source { path, kind, bytes: about.len(), media: Vec::new(), shown: Vec::new(), used: true, duration: None });
+        Some(*known.entry((own, kind.folder(), series.is_some())).or_insert_with(|| {
+            found.sources.push(Source { path, kind, bytes, series, media: Vec::new(), shown: Vec::new(), used: true, duration: None });
             found.sources.len() - 1
         }))
     };
@@ -170,7 +176,7 @@ pub fn look(p: &Project, rt: &Runtime) -> Found {
             true => Kind::Video,
             false => Kind::Sound,
         };
-        let Some(n) = add(&mut found, rt.resolve(path), kind) else {
+        let Some(n) = add(&mut found, rt.resolve(path), kind, m.series(rt)) else {
             found.missing.push(Missing::Media(m.name.clone(), used.contains(&m.id)));
             continue;
         };
@@ -182,7 +188,7 @@ pub fn look(p: &Project, rt: &Runtime) -> Found {
         for a in &m.apart {
             let (path, used) = (rt.resolve(&a.path), used.contains(&m.id));
             let name = name_of(&path);
-            match add(&mut found, path, Kind::Sound) {
+            match add(&mut found, path, Kind::Sound, None) {
                 Some(n) => found.sources[n].used = used,
                 None => found.missing.push(Missing::Media(name, used)),
             }
@@ -192,7 +198,7 @@ pub fn look(p: &Project, rt: &Runtime) -> Found {
     luts.sort();
     luts.dedup();
     for lut in luts {
-        if add(&mut found, rt.resolve(Path::new(&lut)), Kind::Lut).is_none() {
+        if add(&mut found, rt.resolve(Path::new(&lut)), Kind::Lut, None).is_none() {
             found.missing.push(Missing::Lut(name_of(Path::new(&lut))));
         }
     }
@@ -204,7 +210,7 @@ pub fn look(p: &Project, rt: &Runtime) -> Found {
         match font::family(&name) {
             Some(f) => {
                 for face in &f.faces {
-                    add(&mut found, face.path.clone(), Kind::Font);
+                    add(&mut found, face.path.clone(), Kind::Font, None);
                 }
             }
             None => found.missing.push(Missing::Font(name)),
@@ -325,7 +331,7 @@ pub fn gather(p: &Project, view: &View, rt: &Runtime, found: &Found, wish: &Wish
     progress.total.store(total, Ordering::Relaxed);
     let mut names: HashSet<String> = HashSet::new();
     // Where each file is from the folder of the project.
-    let mut places: HashMap<&Path, String> = HashMap::new();
+    let mut places: Places = HashMap::new();
     let mut report = Gathered::default();
     let mut before = 0u64;
     for item in &items {
@@ -363,16 +369,29 @@ pub fn gather(p: &Project, view: &View, rt: &Runtime, found: &Found, wish: &Wish
                 report.shortened += 1;
             }
         }
-        if let Err(Failed::Other(_)) = result {
+        // Numbered pictures keep their names, in a folder of their own.
+        let mut of_series = Vec::new();
+        if let Some(series) = &source.series {
+            let own = place(&clean(Path::new(&series.name()).file_stem().map_or("pictures".into(), |s| s.to_string_lossy()).as_ref()));
+            to = inside.join(&own).join(name_of(&source.path));
+            result = copy_series(series, &inside.join(&own), &mut step(source.bytes)).map(|files| of_series = files);
+            if result.is_ok() {
+                written.folders.push(inside.join(&own));
+                places.insert((&source.path, true), format!("{}/{own}/{}", source.kind.folder(), name_of(&source.path)));
+            }
+        } else if let Err(Failed::Other(_)) = result {
             to = inside.join(place(&name));
             result = copies::copy(&source.path, &to, &mut step(source.bytes));
         }
         match result {
             Ok(()) => {
-                let weight = fs::metadata(&to).map_or(0, |m| m.len());
-                (report.files, report.bytes) = (report.files + 1, report.bytes + weight);
-                places.insert(&source.path, format!("{}/{}", source.kind.folder(), name_of(&to)));
-                written.files.push(to);
+                if source.series.is_none() {
+                    places.insert((&source.path, false), format!("{}/{}", source.kind.folder(), name_of(&to)));
+                    of_series.push(to);
+                }
+                let weight: u64 = of_series.iter().filter_map(|f| fs::metadata(f).ok()).map(|m| m.len()).sum();
+                (report.files, report.bytes) = (report.files + of_series.len(), report.bytes + weight);
+                written.files.append(&mut of_series);
             }
             Err(Failed::Stopped) => return Err(tr(STOPPED).into()),
             Err(Failed::Full) => return Err(tr!("the disk is full: nothing was kept").into()),
@@ -393,6 +412,28 @@ pub fn gather(p: &Project, view: &View, rt: &Runtime, found: &Found, wish: &Wish
     Ok(Gathered { project: path, plugins, ..report })
 }
 
+/// Where each file is from the folder of the project; and whether it is said for the numbered pictures it is
+/// the first of, or for it alone.
+type Places<'a> = HashMap<(&'a Path, bool), String>;
+
+/// Copies numbered pictures in the folder `to`, which is made for them. Unless they are all copied, nothing
+/// is left of it.
+fn copy_series(series: &Series, to: &Path, tell: copies::Tell) -> Result<Vec<PathBuf>, Failed> {
+    fs::create_dir(to)?;
+    let mut written = Written { folders: vec![to.to_owned()], files: Vec::new(), kept: false };
+    let total = series.stamp().0.max(1) as f32;
+    let mut before = 0u64;
+    for from in series.files() {
+        let own = fs::metadata(&from)?.len();
+        let copy = to.join(name_of(&from));
+        copies::copy(&from, &copy, &mut |f| tell((before as f32 + own as f32 * f) / total))?;
+        written.files.push(copy);
+        before += own;
+    }
+    written.kept = true;
+    Ok(std::mem::take(&mut written.files))
+}
+
 /// `film.mp4` → `film.mkv`.
 fn with_ending(name: &str, ending: &str) -> String {
     let stem = Path::new(name).file_stem().map_or_else(|| name.into(), |s| s.to_string_lossy());
@@ -408,19 +449,19 @@ fn shorten(source: &Source, around: Time, to: &Path, tell: copies::Tell) -> Resu
 
 /// The project with its files at `places`, seen from its new folder. What was not copied is said
 /// where it is on this computer.
-fn moved_in(p: &Project, rt: &Runtime, found: &Found, wish: &Wish, places: &HashMap<&Path, String>) -> Project {
+fn moved_in(p: &Project, rt: &Runtime, found: &Found, wish: &Wish, places: &Places) -> Project {
     let mut copy = p.clone();
     if !wish.unused {
         let used: HashSet<Id> = p.each_timeline().flat_map(|t| t.plays()).collect();
         let gone: Vec<Id> = p.media.iter().filter(|m| matches!(m.source, MediaSource::File { .. }) && !used.contains(&m.id)).map(|m| m.id).collect();
         timelines::remove_media(&mut copy, &gone);
     }
-    let of_media: HashMap<Id, &String> = found.sources.iter().flat_map(|s| s.media.iter().filter_map(|m| Some((*m, places.get(s.path.as_path())?)))).collect();
+    let of_media: HashMap<Id, &String> = found.sources.iter().flat_map(|s| s.media.iter().filter_map(|m| Some((*m, places.get(&(s.path.as_path(), s.series.is_some()))?)))).collect();
     // The place in `folder` of the file `there`.
     let place_of = |there: &Path, folder: &str| {
         let own = fs::canonicalize(there).ok();
         // Two ways to write the same file.
-        let place = places.iter().find(|(from, place)| place.starts_with(folder) && (**from == there || own.is_some() && fs::canonicalize(from).ok() == own));
+        let place = places.iter().find(|((from, all), place)| !all && place.starts_with(folder) && (*from == there || own.is_some() && fs::canonicalize(from).ok() == own));
         place.map(|(_, place)| place.clone())
     };
     for m in &mut copy.media {

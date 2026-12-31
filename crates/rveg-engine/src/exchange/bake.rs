@@ -502,7 +502,7 @@ fn film(p: &Project, rt: &Runtime, job: &Picture, name: &str, how: &Baking, stop
     let counted = std::cell::Cell::new(0);
     let step = |made: i64| how.progress.add(made - counted.replace(made));
     let length = s.frame_rate.time_of_frame(total);
-    let facts = |size, still: bool| Facts { size: Some(size), rate: (!still).then_some(s.frame_rate), still, length: (!still).then_some(length), sounds: Vec::new(), timecode: None, alpha: clear };
+    let facts = |size, still: bool| Facts { numbered: false, size: Some(size), rate: (!still).then_some(s.frame_rate), still, length: (!still).then_some(length), sounds: Vec::new(), timecode: None, alpha: clear };
     if film_of(&reel, &plan, &step, &|| stop.asked(), how.render)?.is_some() {
         return Ok((draft.settle(&out)?, facts(if clear { size } else { even(size) }, false)));
     }

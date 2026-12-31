@@ -7,12 +7,17 @@
 //! - every format FFmpeg can read (MP4, MOV, MKV, AVCHD, images, MP3, FLAC…).
 
 mod audio;
+mod by_card;
 pub mod cards;
 pub mod convert;
 pub mod copies;
 mod encode;
+mod exr;
 mod feed;
+mod input;
 mod jpeg;
+pub mod numbered;
+mod pipe;
 mod probe;
 pub mod proxy;
 pub mod shots;
@@ -27,13 +32,15 @@ use std::path::Path;
 use std::sync::Arc;
 
 use rveg_core::FrameRate;
-use rveg_video::VideoSource;
+use rveg_video::{Reading, VideoSource};
 
 pub use audio::{Sound, heard, likely_sounds};
+pub use by_card::allow as decode_on_card;
 pub use cards::Device;
 pub use encode::{EncodeOptions, Encoder, Ender, Mix, NO_HDR_H264, VideoCodec, even};
 pub use feed::kills;
-pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
+pub use numbered::Series;
+pub use probe::{AudioInfo, MediaInfo, VideoInfo, Woven, probe, probe_as};
 pub use proxy::Proxy;
 pub use shots::find_shots;
 pub use store::{forget_sounds, keep_sounds_in, kept_sounds};
@@ -56,13 +63,13 @@ pub struct Opened {
 /// Opens a file: audio is decoded at `sample_rate` / `channels` (the project's), a still
 /// image takes the project's frame rate `project_rate`.
 pub fn open(path: &Path, sample_rate: u32, channels: usize, project_rate: FrameRate) -> Result<Opened, String> {
-    open_with(path, sample_rate, channels, project_rate, |_| ())
+    open_with(path, Reading::default(), sample_rate, channels, project_rate, |_| ())
 }
 
-/// The same. `picture` is given the file without its sounds as soon as its picture can be read:
+/// The same for a file read as the user says. `picture` is given the file without its sounds as soon as its picture can be read:
 /// the sounds of a long recording take a few seconds, the first time.
-pub fn open_with(path: &Path, sample_rate: u32, channels: usize, project_rate: FrameRate, picture: impl FnOnce(Opened)) -> Result<Opened, String> {
-    let info = probe(path)?;
+pub fn open_with(path: &Path, reading: Reading, sample_rate: u32, channels: usize, project_rate: FrameRate, picture: impl FnOnce(Opened)) -> Result<Opened, String> {
+    let info = probe_as(path, reading)?;
     let decoder = info.video.as_ref().filter(|v| !v.still).map(|v| Arc::new(FfmpegVideo::new(path, v.clone())));
     let video: Option<Arc<dyn VideoSource>> = match &info.video {
         Some(v) if v.still => Some(Arc::new(StillImage::load(path, v, project_rate)?)),
@@ -89,7 +96,7 @@ mod tests {
     use super::*;
     use rveg_audio::AudioBuffer;
     use rveg_core::Time;
-    use rveg_video::{Frame, Rgba};
+    use rveg_video::{Fields, Frame, Rgba};
 
     fn dir() -> Option<PathBuf> {
         tools()?;
@@ -145,6 +152,39 @@ mod tests {
         }
         enc.finish().unwrap();
         check_every_seek(&ours, 60);
+    }
+
+    /// Those that do not say where their pictures are, and those whose first one comes late.
+    #[test]
+    fn seeking_is_exact_in_the_files_of_cameras_and_streams() {
+        let Some(d) = dir() else { return };
+        let h264 = ["-c:v", "libx264", "-crf", "4", "-g", "17", "-bf", "2"];
+        let films: [(&str, &[&str]); 6] = [
+            ("stream.ts", &h264),
+            ("camera.m2ts", &["-c:v", "libx265", "-crf", "4", "-x265-params", "keyint=14:log-level=none"]),
+            ("live.flv", &h264),
+            ("old.asf", &h264),
+            ("old.avi", &["-c:v", "mpeg4", "-q:v", "2", "-g", "12", "-bf", "2"]),
+            ("dvd.mpg", &["-c:v", "mpeg2video", "-q:v", "2", "-g", "12", "-bf", "2"]),
+        ];
+        std::thread::scope(|all| {
+            for (name, more) in films {
+                let path = d.join(name);
+                all.spawn(move || {
+                    let source = "color=c=black:s=320x240:r=50:d=1.6,format=gray,geq=lum=16+3*N,format=yuv420p";
+                    ffmpeg(&[&["-f", "lavfi", "-i", source][..], more, &[path.to_str().unwrap()]].concat());
+                    let info = probe(&path).unwrap().video.unwrap();
+                    let whole = FfmpegVideo::new(&path, info.clone());
+                    // (Some of them start with their first picture twice.)
+                    let all: Vec<i64> = (0..78).map(|n| ramp_index(&whole.frame(n))).collect();
+                    assert!(whole.spawns() == 1 && all.windows(2).all(|w| (0..=1).contains(&(w[1] - w[0]))) && all[77] >= 74, "{name}: {all:?}");
+                    for n in (1..78).step_by(4) {
+                        let there = FfmpegVideo::new(&path, info.clone());
+                        assert_eq!((ramp_index(&there.frame(n as i64)), ramp_index(&there.thumbnail(n as i64, 16, 12))), (all[n], all[n]), "{name}: frame {n}");
+                    }
+                });
+            }
+        });
     }
 
     #[test]
@@ -432,8 +472,9 @@ mod tests {
         assert_eq!(video.frame_for(5, (320, 180), false).size(), (320, 180));
         assert_eq!(video.frame_for(30, (321, 180), false).size(), (640, 360), "never smaller than asked");
         assert_eq!(video.frame_for(45, (100, 50), false).size(), (160, 90));
-        // A larger one already decoded serves; not a smaller one.
-        assert_eq!(video.frame_for(30, (320, 180), false).size(), (640, 360));
+        // A larger one already decoded serves only where speed comes first; a smaller one, never.
+        assert_eq!(video.frame_for(30, (320, 180), true).size(), (640, 360));
+        assert_eq!(video.frame_for(30, (320, 180), false).size(), (320, 180));
         assert_eq!(video.frame(5).size(), (640, 360));
         let (most, mean) = difference(&video.frame_for(20, (320, 180), false), &video.frame(20).downscale(320, 180));
         assert!(most < 0.03 && mean < 0.006 && shift(&video.frame_for(21, (320, 180), false), &video.frame(21).downscale(320, 180)) < HALF, "{most} at most, {mean} on average");
@@ -441,7 +482,7 @@ mod tests {
 
     #[test]
     fn proxies_are_for_videos_that_need_them() {
-        let info = |w, h, fps, codec: &str| VideoInfo { width: w, height: h, frame_rate: FrameRate::new(fps, 1), duration: Some(Time::from_seconds(10.0)), still: false, codec: codec.into(), transfer: String::new(), primaries: String::new(), matrix: String::new(), full_range: false, pix_fmt: "yuv420p".into(), bits: 8 };
+        let info = |w, h, fps, codec: &str| VideoInfo { width: w, height: h, frame_rate: FrameRate::new(fps, 1), duration: Some(Time::from_seconds(10.0)), still: false, codec: codec.into(), transfer: String::new(), primaries: String::new(), matrix: String::new(), full_range: false, pix_fmt: "yuv420p".into(), bits: 8, stored: (w, h), woven: None, series: None, before: Vec::new(), lead: 0 };
         for (i, size, heavy) in [
             (info(3840, 2160, 30, "h264"), (1920, 1080), true),
             (info(2160, 3840, 30, "h264"), (1080, 1920), true),
@@ -586,6 +627,23 @@ mod tests {
         // The same pixels each time, not a copy.
         assert_eq!(small.shared().0, photo.frame_for(9, (120, 80), false).shared().0);
         assert_eq!(whole.shared().0, photo.frame(3).shared().0);
+    }
+
+    #[test]
+    fn a_smaller_picture_is_the_same_whatever_was_read_before() {
+        let Some(d) = dir() else { return };
+        let path = d.join("smaller.mp4");
+        ffmpeg(&["-f", "lavfi", "-i", "testsrc2=s=320x240:r=30", "-frames:v", "40", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", path.to_str().unwrap()]);
+        let read = || open(&path, 48_000, 2, FrameRate::FPS_30).unwrap().video.unwrap();
+        let (fresh, used) = (read(), read());
+        let small = fresh.frame_for(12, (160, 120), false);
+        assert_eq!((used.frame(12).size(), small.size()), ((320, 240), (160, 120)));
+        assert!(used.frame_for(12, (160, 120), false) == small, "the whole picture had been read");
+        assert!(!read().at_hand(12, (160, 120)) && used.at_hand(12, (160, 120)));
+        // Where speed comes first, what is there will do.
+        let (fresh, quick) = (read(), read());
+        quick.frame(20);
+        assert_eq!((quick.frame_for(20, (160, 120), true).size(), fresh.frame_for(20, (160, 120), true).size()), ((320, 240), (160, 120)));
     }
 
     #[test]
@@ -739,5 +797,258 @@ mod tests {
         let t = tools().unwrap();
         let back = tools::command(&t.ffmpeg).args(["-v", "error", "-i"]).arg(&path).args(["-pix_fmt", "nv12", "-f", "rawvideo", "-"]).output().unwrap().stdout;
         assert!(back == coded.concat(), "{} bytes", back.len());
+    }
+
+    /// Gray pictures numbered as those of [`ramp_index`], from `from` on, as files of this kind.
+    fn numbered(d: &std::path::Path, name: &str, from: usize, count: usize, more: &[&str]) -> PathBuf {
+        std::fs::create_dir_all(d).unwrap();
+        let lavfi = "color=c=black:s=64x48:r=25,format=gray,geq=lum='16+3*N'";
+        let (from, count) = (from.to_string(), count.to_string());
+        // A percent sign of its own is doubled, for FFmpeg.
+        let to = PathBuf::from(d.to_str().unwrap().replace('%', "%%")).join(name);
+        ffmpeg(&[&["-f", "lavfi", "-i", lavfi, "-frames:v", &count][..], more, &["-start_number", &from, to.to_str().unwrap()]].concat());
+        let first = name.replace("%04d", &format!("{:04}", from.parse::<u32>().unwrap())).replace("%d", &from).replace("%%", "%");
+        d.join(first)
+    }
+
+    fn series(path: &std::path::Path) -> VideoInfo {
+        probe_as(path, Reading::pictures(FrameRate::FPS_24)).unwrap().video.unwrap()
+    }
+
+    #[test]
+    fn numbered_pictures_are_one_video_whatever_their_format() {
+        let Some(d) = dir() else { return };
+        // A folder with what the patterns and the lists of FFmpeg give a meaning to.
+        let d = d.join("suite 100% d'été %03d");
+        for (name, from, more) in [("a_%04d.png", 1, &["-pix_fmt", "rgb24"][..]), ("b%d.tif", 8, &["-pix_fmt", "rgb48le"]), ("c.%04d.jpg", 0, &["-q:v", "1", "-pix_fmt", "yuvj420p"]), ("d_%04d.bmp", 995, &[])] {
+            let first = numbered(&d, name, from, 30, more);
+            assert!(probe(&first).unwrap().video.unwrap().still, "{name}: alone, it is a photo");
+            let info = series(&first);
+            assert_eq!((info.frame_count(), info.frame_rate, info.still), (30, FrameRate::FPS_24, false), "{name}");
+            let video = FfmpegVideo::new(&first, info.clone());
+            for n in [0, 1, 2, 12, 29, 5, 28, 40] {
+                assert_eq!(ramp_index(&video.frame(n)), n.min(29), "{name}: {n}");
+            }
+            assert_eq!(video.spawns(), 1, "{name}");
+            for n in [0, 7, 29] {
+                assert_eq!(ramp_index(&FfmpegVideo::new(&first, info.clone()).thumbnail(n, 16, 12)), n, "{name}: thumbnail {n}");
+            }
+            // Its picture is that of the file alone.
+            let alone = open(&first, 48_000, 2, FrameRate::FPS_24).unwrap().video.unwrap().frame(0);
+            assert!(difference(&alone, &video.frame(0)).0 < 1.5 / 255.0, "{name}: {:?}", difference(&alone, &video.frame(0)));
+        }
+        let first = d.join("a_0001.png");
+        let info = series(&first);
+        assert_eq!(find_shots(&first, &info, |_| true), Ok(Some(Vec::new())));
+        assert!(proxy::suits(&info));
+        let to = d.join("a.rvproxy");
+        let made = proxy::make(&first, &info, &to, |_| (), || proxy::Pace::Go).unwrap().unwrap();
+        assert_eq!((made.frames(), ramp_index(&made.frame(17).unwrap())), (30, 17));
+        // Another picture of the series rendered again: it is not its proxy any more.
+        let named = proxy::name_for(&first, &info);
+        std::fs::write(d.join("a_0020.png"), std::fs::read(d.join("a_0021.png")).unwrap()).unwrap();
+        assert!(named.is_some() && proxy::name_for(&first, &info) != named);
+    }
+
+    #[test]
+    fn a_series_with_missing_and_odd_pictures_keeps_its_time() {
+        let Some(d) = dir() else { return };
+        let d = d.join("suite trouée");
+        let first = numbered(&d, "s_%04d.png", 1, 40, &["-pix_fmt", "rgb24"]);
+        let file = |n: usize| d.join(format!("s_{:04}.png", n + 1));
+        // Another size, another format, one that is damaged, one that was never written.
+        let again = |n: usize, vf: &str, pix: &str| ffmpeg(&["-f", "lavfi", "-i", &format!("color=c=black:s=64x48:d=1,format=gray,geq=lum={},{vf}", 16 + 3 * n), "-frames:v", "1", "-update", "1", "-pix_fmt", pix, file(n).to_str().unwrap()]);
+        again(5, "scale=20:30", "rgb24");
+        again(7, "null", "gray");
+        again(9, "null", "rgba");
+        again(11, "scale=640:480", "gray16be");
+        let whole = std::fs::read(file(20)).unwrap();
+        std::fs::write(file(20), &whole[..whole.len() / 2]).unwrap();
+        let seen = |n: i64| if n == 20 { 19 } else { n };
+        let info = series(&first);
+        assert_eq!((info.frame_count(), info.series.as_ref().unwrap().missing()), (40, 0));
+        // Its transparency comes later: it is seen from the start.
+        assert!(info.has_alpha() && !proxy::suits(&info));
+        let video = FfmpegVideo::new(&first, info);
+        for n in 0..40 {
+            assert_eq!(ramp_index(&video.frame(n)), seen(n), "{n}");
+        }
+        assert_eq!(video.spawns(), 1);
+        for n in [30, 21, 12, 6] {
+            assert_eq!(ramp_index(&video.frame(n)), n);
+        }
+        // Holes: the picture before them stays.
+        for n in [0, 15, 16, 17, 33] {
+            std::fs::remove_file(file(n)).unwrap();
+        }
+        std::fs::write(file(25), b"").unwrap();
+        let info = series(&first);
+        assert_eq!((info.frame_count(), info.series.as_ref().unwrap().missing()), (40, 6));
+        let seen = |n: i64| match n {
+            0 => 1,
+            15..=17 => 14,
+            20 | 25 | 33 => n - 1,
+            _ => n,
+        };
+        for start in [0, 3, 13, 16, 19, 25, 32, 39] {
+            let video = FfmpegVideo::new(&first, info.clone());
+            for n in start..(start + 6).min(40) {
+                assert_eq!(ramp_index(&video.frame(n)), seen(n), "{n} from {start}");
+            }
+        }
+        // None is left.
+        (0..40).for_each(|n| drop(std::fs::remove_file(file(n))));
+        assert!(probe_as(&first, Reading::pictures(FrameRate::FPS_24)).is_err());
+    }
+
+    /// A video whose frames are made of two moments: its first half-picture has the light of number 0, the
+    /// second one that of number 1…
+    fn woven(d: &std::path::Path, name: &str, size: &str, order: &str, more: &[&str]) -> PathBuf {
+        std::fs::create_dir_all(d).unwrap();
+        let to = d.join(name);
+        let source = format!("color=c=black:s={size}:r=50:d=1.6,format=gray,geq=lum=16+3*N,format=yuv420p,interlace=scan={order}:lowpass=0");
+        let mut args = vec!["-f", "lavfi", "-i", &source];
+        args.extend(more);
+        args.push(to.to_str().unwrap());
+        ffmpeg(&args);
+        to
+    }
+
+    #[test]
+    fn each_half_of_an_interlaced_frame_is_a_picture_whatever_the_jump() {
+        let Some(d) = dir() else { return };
+        let d = d.join("entrelacé");
+        let h264 = ["-c:v", "libx264", "-crf", "4", "-g", "12", "-bf", "2", "-flags", "+ildct+ilme"];
+        let with = |more: &[&'static str]| -> Vec<&'static str> { h264.iter().copied().chain(more.iter().copied()).collect() };
+        let films = [
+            (woven(&d, "camera.mts", "320x240", "tff", &with(&["-x264-params", "tff=1"])), Reading::default()),
+            (woven(&d, "film.mp4", "320x240", "bff", &with(&["-x264-params", "bff=1"])), Reading::default()),
+            (woven(&d, "dvd.mpg", "720x576", "tff", &["-c:v", "mpeg2video", "-q:v", "2", "-g", "12", "-flags", "+ildct+ilme"]), Reading::default()),
+            (woven(&d, "tape.avi", "720x576", "bff", &["-c:v", "dvvideo"]), Reading::default()),
+            // Nothing says it: it is chosen.
+            (woven(&d, "said.mkv", "320x240", "tff", &["-c:v", "ffv1", "-vf", "setfield=prog"]), Reading { fields: Fields::Top, ..Default::default() }),
+            (woven(&d, "said too.mkv", "320x240", "bff", &["-c:v", "ffv1", "-vf", "setfield=prog"]), Reading { fields: Fields::Bottom, ..Default::default() }),
+        ];
+        std::thread::scope(|all| {
+            for (path, reading) in &films {
+                all.spawn(move || {
+                    let info = probe_as(path, *reading).unwrap().video.unwrap();
+                    assert!(info.woven.is_some(), "{path:?}");
+                    assert_eq!((info.frame_rate, info.file_rate()), (FrameRate::FPS_50, FrameRate::FPS_25), "{path:?}");
+                    // (An MPEG program stream only gives an estimate of its length.)
+                    let frames = 80;
+                    assert!((info.frame_count() - frames).abs() <= 2, "{path:?}: {}", info.frame_count());
+                    let video = FfmpegVideo::new(path, info.clone());
+                    for n in 0..frames {
+                        assert_eq!(ramp_index(&video.frame(n)), n, "{path:?}");
+                    }
+                    assert_eq!(video.spawns(), 1, "{path:?}");
+                    for n in [61, 60, 33, 2, 1, 0, 79, 78, 47] {
+                        let there = FfmpegVideo::new(path, info.clone());
+                        assert_eq!(ramp_index(&there.frame(n)), n, "{path:?}");
+                        assert_eq!(ramp_index(&there.frame((n + 1).min(79))), (n + 1).min(79), "{path:?}");
+                        assert_eq!(ramp_index(&video.frame(n)), n, "{path:?}");
+                    }
+                    // Read as it is written, both moments are in one picture.
+                    let whole = probe_as(path, Reading { fields: Fields::Whole, ..Default::default() }).unwrap().video.unwrap();
+                    assert_eq!((whole.frame_rate, whole.woven), (FrameRate::FPS_25, None), "{path:?}");
+                });
+            }
+        });
+    }
+
+    #[test]
+    fn what_moves_in_an_old_tape_has_no_comb_any_more() {
+        let Some(d) = dir() else { return };
+        let d = d.join("vieille cassette");
+        std::fs::create_dir_all(&d).unwrap();
+        // A bar that goes fast, filmed at 50 moments a second.
+        let make = |name: &str, filter: &str, more: &[&str]| {
+            let to = d.join(name);
+            let source = format!("color=c=black:s=720x576:r=50:d=4,format=gray,geq=lum='16+219*between(mod(X-12*N\\,720)\\,0\\,90)',format=yuv422p{filter}");
+            let mut args = vec!["-f", "lavfi", "-i", &source, "-c:v", "huffyuv"];
+            args.extend(more);
+            args.push(to.to_str().unwrap());
+            ffmpeg(&args);
+            to
+        };
+        let (tape, live, film) = (make("capture.avi", ",interlace=scan=tff:lowpass=0", &[]), make("live.avi", "", &[]), make("film.avi", ",fps=25", &[]));
+        // Nothing says it in the file: it is seen.
+        let info = probe(&tape).unwrap().video.unwrap();
+        assert_eq!((info.woven, info.frame_rate), (Some(Woven::Top), FrameRate::FPS_50));
+        assert_eq!(probe(&film).unwrap().video.unwrap().woven, None);
+        // The edges of the bar are at the same place on two lines that follow each other.
+        let comb = |f: &Frame| {
+            let line = |y: u32| -> Vec<f32> { (0..f.width()).map(|x| f.get(x, y).g).collect() };
+            (200..300).map(|y| line(y).iter().zip(line(y + 1)).map(|(a, b)| (a - b).abs()).sum::<f32>()).fold(0.0, f32::max)
+        };
+        let (tape, live) = (FfmpegVideo::new(&tape, info), FfmpegVideo::new(&live, probe(&live).unwrap().video.unwrap()));
+        for n in [20, 21, 60, 61] {
+            let (ours, true_one) = (tape.frame(n), live.frame(n));
+            assert!(comb(&ours) < 2.5, "{n}: {}", comb(&ours));
+            assert!(difference(&ours, &true_one).0 < 0.02, "{n}: {:?}", difference(&ours, &true_one));
+        }
+        let woven = FfmpegVideo::new(tape.path(), probe_as(tape.path(), Reading { fields: Fields::Whole, ..Default::default() }).unwrap().video.unwrap());
+        assert!(comb(&woven.frame(10)) > 8.0, "{}", comb(&woven.frame(10)));
+    }
+
+    #[test]
+    fn pixels_that_are_not_square_give_a_picture_as_it_was_filmed() {
+        let Some(d) = dir() else { return };
+        let to = d.join("anamorphic.mp4");
+        // A round disc, in a film of 16:9 whose picture is written narrower.
+        ffmpeg(&["-f", "lavfi", "-i", "color=c=black:s=1024x576:d=0.2,format=gray,geq=lum='16+219*lt(hypot(X-512\\,Y-288)\\,200)',scale=720:576,setsar=64/45", "-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv420p", to.to_str().unwrap()]);
+        let info = probe(&to).unwrap().video.unwrap();
+        assert_eq!(((info.width, info.height), info.stored), ((1024, 576), (720, 576)));
+        let f = FfmpegVideo::new(&to, info).frame(0);
+        assert_eq!((f.width(), f.height()), (1024, 576));
+        let lit = |x: u32, y: u32| f.get(x, y).g > 0.5;
+        let (wide, tall) = ((0..1024).filter(|x| lit(*x, 288)).count(), (0..576).filter(|y| lit(512, *y)).count());
+        assert!(wide.abs_diff(tall) <= 3 && tall.abs_diff(400) <= 3, "{wide}×{tall}");
+        // A photo is what its pixels are.
+        let photo = d.join("scan.png");
+        ffmpeg(&["-f", "lavfi", "-i", "color=c=red:s=200x100,setsar=2/1", "-frames:v", "1", "-update", "1", photo.to_str().unwrap()]);
+        let info = probe(&photo).unwrap().video.unwrap();
+        assert_eq!((info.width, info.height), (200, 100));
+    }
+
+    #[test]
+    fn the_light_of_a_render_is_seen_as_its_png() {
+        let Some(d) = dir() else { return };
+        let d = d.join("rendu");
+        std::fs::create_dir_all(&d).unwrap();
+        let curve = |v: f32| if v > 0.003_130_8 { 1.055 * v.powf(1.0 / 2.4) - 0.055 } else { 12.92 * v };
+        // The green goes from a quarter to more than white, the red is three times as bright as white; half
+        // transparent.
+        let write = |name: &str, format: &str, half: &str| {
+            let (to, raw) = (d.join(name), d.join("light.raw"));
+            let planes: &[f32] = if format == "gbrapf32le" { &[0.0, 0.1, 3.0, 0.5] } else { &[0.0, 0.1, 3.0] };
+            let frame = |n: usize| planes.iter().enumerate().flat_map(move |(k, v)| [if k == 0 { 0.25 * (n + 1) as f32 } else { *v }; 16 * 8]);
+            std::fs::write(&raw, (0..5).flat_map(frame).flat_map(f32::to_le_bytes).collect::<Vec<u8>>()).unwrap();
+            ffmpeg(&["-f", "rawvideo", "-pix_fmt", format, "-s", "16x8", "-r", "25", "-i", raw.to_str().unwrap(), "-format", half, "-start_number", "1", to.to_str().unwrap()]);
+            d.join(name.replace("%04d", "0001"))
+        };
+        for (name, format, half) in [("f.%04d.exr", "gbrpf32le", "float"), ("h.%04d.exr", "gbrpf32le", "half"), ("a.%04d.exr", "gbrapf32le", "float"), ("b.%04d.exr", "gbrapf32le", "half")] {
+            let first = write(name, format, half);
+            let alpha = format == "gbrapf32le";
+            let k = if alpha { 0.5 } else { 1.0 };
+            let info = series(&first);
+            assert_eq!((info.has_alpha(), proxy::suits(&info)), (alpha, !alpha), "{name}: {}", info.pix_fmt);
+            let still = open(&first, 48_000, 2, FrameRate::FPS_24).unwrap().video.unwrap();
+            assert!(still.is_still());
+            let video = FfmpegVideo::new(&first, info.clone());
+            for (n, frame) in [(0, still.frame(0)), (0, video.frame(0)), (3, video.frame(3)), (4, FfmpegVideo::new(&first, info.clone()).thumbnail(4, 8, 4))] {
+                let p = frame.get(3, 2);
+                // (FFmpeg multiplies the light by the alpha when it writes it.)
+                let (r, g) = (curve(3.0) * k, curve(0.25 * (n + 1) as f32) * k);
+                assert!((p.r - r).abs() < 0.002 && (p.g - g).abs() < 0.002 && p.a == k, "{name} {n}: {p:?}, not {r} {g}");
+            }
+            if !alpha {
+                let made = proxy::make(&first, &info, &d.join("p.rvproxy"), |_| (), || proxy::Pace::Go).unwrap().unwrap();
+                let p = made.frame(1).unwrap().get(3, 2);
+                assert!((p.g - curve(0.5)).abs() < 0.03 && p.r > 0.95, "{name}: {p:?}");
+                std::fs::remove_file(d.join("p.rvproxy")).unwrap_or(());
+            }
+        }
     }
 }

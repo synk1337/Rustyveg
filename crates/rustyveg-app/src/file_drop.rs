@@ -57,7 +57,10 @@ impl Files {
             return None;
         }
         for path in &paths {
-            if !self.known.contains_key(path) && open(path).is_none() {
+            if crate::app::is_photo(path) {
+                // Their folder may have hundreds.
+                self.known.insert(path.clone(), Some(Footprint { video: true, sounds: Vec::new(), length: DEFAULT_STILL_LENGTH }));
+            } else if !self.known.contains_key(path) && open(path).is_none() {
                 self.known.insert(path.clone(), None);
                 let (tx, path, ctx) = (self.tx.clone(), path.clone(), ctx.clone());
                 std::thread::spawn(move || {

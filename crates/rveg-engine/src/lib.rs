@@ -36,6 +36,8 @@ pub mod gather;
 pub mod highlights;
 pub mod loud;
 mod lost;
+#[cfg(test)]
+mod series_tests;
 pub mod markers;
 pub mod media_folders;
 pub mod model;

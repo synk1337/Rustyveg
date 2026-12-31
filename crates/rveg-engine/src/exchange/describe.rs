@@ -364,7 +364,9 @@ impl<'a> Describer<'a> {
         if !seen || cut && !can.crops_move || sound && !can.sounds && c.channels.is_some_and(|c| c.0 > 0) {
             return Some(Need::Look);
         }
-        (!paced || moves && !can.moves && !plain).then_some(Need::Pace)
+        // Numbered pictures become a movie.
+        let numbered = matches!(c.source, Source::File(i) if self.out.facts[i].as_ref().is_some_and(|f| f.numbered));
+        (numbered || !paced || moves && !can.moves && !plain).then_some(Need::Pace)
     }
 
     /// Whether its picture is whole, in the middle, as large as it can be: what is shown when nothing is said.
@@ -405,6 +407,7 @@ impl<'a> Describer<'a> {
             _ => Default::default(),
         };
         self.out.left.missing += usize::from(facts.is_none());
+        self.out.left.numbered += usize::from(facts.as_ref().is_some_and(|f| f.numbered));
         let f = facts.clone().unwrap_or_default();
         self.out.edit.media.push(Media { name: item.map(|m| m.name.clone()).unwrap_or_default(), path, size: f.size, rate: f.rate, length: f.length.filter(|_| !f.still), by_timecode: None });
         self.out.facts.push(facts);

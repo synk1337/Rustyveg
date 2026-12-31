@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use rveg_audio::stretch::Shift;
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, MAX_VELOCITY, MIN_VELOCITY, Param, PluginRef, Time, VelocityMap, tr};
-use rveg_video::PanCrop;
+use rveg_video::{PanCrop, Reading};
 use rveg_video::color::{Grade, Hdr};
 use rveg_video::stabilize::Stabilize;
 use rveg_video::tracking::Motion;
@@ -1090,11 +1090,14 @@ pub struct MediaItem {
     /// The folder it was put in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<Id>,
+    /// How its file is read, where the user has a say in it.
+    #[serde(default, skip_serializing_if = "Reading::is_usual")]
+    pub reading: Reading,
 }
 
 impl MediaItem {
     pub fn new(id: Id, name: &str, source: MediaSource) -> MediaItem {
-        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), talk: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None, recorded: false, tags: Vec::new(), color: None, note: String::new(), folder: None }
+        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), talk: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None, recorded: false, tags: Vec::new(), color: None, note: String::new(), folder: None, reading: Reading::default() }
     }
 
     /// The files it is made of: its own, and those of its sounds taken apart.
@@ -1106,6 +1109,14 @@ impl MediaItem {
     pub fn files_mut(&mut self) -> impl Iterator<Item = &mut std::path::PathBuf> {
         let own = if let MediaSource::File { path } = &mut self.source { Some(path) } else { None };
         own.into_iter().chain(self.apart.iter_mut().map(|a| &mut a.path))
+    }
+
+    /// The numbered pictures it is, if it is some and one of them is there.
+    pub fn series(&self, rt: &crate::Runtime) -> Option<rveg_media::Series> {
+        match &self.source {
+            MediaSource::File { path } if self.reading.pictures.is_some() => rveg_media::Series::from(&rt.resolve(path)),
+            _ => None,
+        }
     }
 
     /// Is it the picture of a place still to be filled?

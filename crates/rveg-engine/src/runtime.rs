@@ -16,8 +16,8 @@ use std::time::SystemTime;
 use rveg_audio::AudioSource;
 use rveg_audio::wav::{decode_wav, resample};
 use rveg_core::{FrameRate, Params, Time, tr};
-use rveg_media::{FfmpegVideo, Sound};
-use rveg_video::VideoSource;
+use rveg_media::{FfmpegVideo, Series, Sound};
+use rveg_video::{Reading, VideoSource};
 use rveg_video::generator::OfflineMedia;
 
 use crate::apart::Apart;
@@ -29,6 +29,7 @@ use crate::registry::Registry;
 #[derive(Clone, Debug, PartialEq)]
 struct Key {
     source: MediaSource,
+    reading: Reading,
     apart: Vec<Apart>,
     sample_rate: u32,
     channels: usize,
@@ -72,7 +73,7 @@ impl Entry {
     /// Until the file of `key` is open. If it is the one there was `before`, for a project whose
     /// format has changed, its picture stays meanwhile, and its sounds if they are still right.
     fn waiting(key: Key, before: Option<Entry>) -> Entry {
-        let same = before.filter(|e| e.error.is_none() && (&e.key.source, &e.key.base_dir) == (&key.source, &key.base_dir));
+        let same = before.filter(|e| e.error.is_none() && (&e.key.source, e.key.reading, &e.key.base_dir) == (&key.source, key.reading, &key.base_dir));
         let mut entry = same.unwrap_or_else(|| Entry::empty(key.clone()));
         if (entry.key.sample_rate, entry.key.channels) != (key.sample_rate, key.channels) {
             (entry.sounds, entry.audio, entry.own) = (Vec::new(), None, 0);
@@ -183,7 +184,7 @@ impl Runtime {
         let before = self.entries.len();
         self.entries.retain(|id, _| project.media.iter().any(|m| m.id == *id));
         changed |= before != self.entries.len();
-        let todo = project.media.iter().map(|item| Unopened { id: item.id, key: self.key(&item.source, &item.apart, s), settings: s.clone(), before: None });
+        let todo = project.media.iter().map(|item| Unopened { id: item.id, key: self.key(&item.source, item.reading, &item.apart, s), settings: s.clone(), before: None });
         let todo = todo.filter(|t| self.entries.get(&t.id).is_none_or(|e| e.key != t.key));
         let (mut files, made): (Vec<_>, Vec<_>) = todo.partition(|t| matches!(t.key.source, MediaSource::File { .. }));
         changed |= !files.is_empty() || !made.is_empty();
@@ -375,16 +376,16 @@ impl Runtime {
         self.entries.values().filter(|e| e.opening).count()
     }
 
-    fn key(&self, source: &MediaSource, apart: &[Apart], s: &ProjectSettings) -> Key {
+    fn key(&self, source: &MediaSource, reading: Reading, apart: &[Apart], s: &ProjectSettings) -> Key {
         // The folder of the project only counts for what is found from it.
         let relative = matches!(source, MediaSource::File { path } if path.is_relative()) || apart.iter().any(|a| a.path.is_relative());
-        Key { source: source.clone(), apart: apart.to_vec(), sample_rate: s.sample_rate, channels: s.channels, frame_rate: s.frame_rate, base_dir: self.base_dir.clone().filter(|_| relative) }
+        Key { source: source.clone(), reading, apart: apart.to_vec(), sample_rate: s.sample_rate, channels: s.channels, frame_rate: s.frame_rate, base_dir: self.base_dir.clone().filter(|_| relative) }
     }
 
     /// Opens a media without touching the project, away from the interface: a long recording
     /// takes a few seconds. It is then given to the project's media by [`Runtime::adopt`].
-    pub fn open_ahead(&self, source: &MediaSource, settings: &ProjectSettings) -> Ahead {
-        Ahead(self.open(self.key(source, &[], settings), settings, None, &mut |_| ()))
+    pub fn open_ahead(&self, source: &MediaSource, reading: Reading, settings: &ProjectSettings) -> Ahead {
+        Ahead(self.open(self.key(source, reading, &[], settings), settings, None, &mut |_| ()))
     }
 
     /// Forgets the media that could not be opened: they are tried again at the next
@@ -457,17 +458,21 @@ impl Runtime {
             MediaSource::Timeline => {}
             MediaSource::File { path } => {
                 let path = self.resolve(path);
-                entry.stamp = std::fs::metadata(&path).ok().map(|m| (m.len(), m.modified().ok()));
+                let series = key.reading.pictures.and_then(|_| Series::from(&path));
+                entry.stamp = match &series {
+                    Some(series) => Some(series.stamp()),
+                    None => std::fs::metadata(&path).ok().map(|m| (m.len(), m.modified().ok())),
+                };
                 let stamp = entry.stamp;
                 let mut open = || {
-                    open_file(&path, s.sample_rate, s.channels, s.frame_rate, &mut |f| {
+                    open_file(&path, key.reading, s.sample_rate, s.channels, s.frame_rate, &mut |f| {
                         picture(Entry { video: f.video, decoder: f.decoder, opening: true, stamp, ..Entry::empty(key.clone()) });
                     })
                 };
                 // A file just written may be held for a moment (an antivirus, the program that
                 // records it): a second try before giving it up.
                 let opened = open().or_else(|e| {
-                    if !path.is_file() {
+                    if series.is_none() && !path.is_file() {
                         return Err(e);
                     }
                     std::thread::sleep(std::time::Duration::from_millis(300));
@@ -637,7 +642,7 @@ const LONG_WAV: u64 = 4 << 20;
 
 /// Opens a file: WAV read directly, everything else (video, image, MP3…) through FFmpeg.
 /// `picture` is given a video before its sounds are ready.
-pub(crate) fn open_file(path: &Path, sample_rate: u32, channels: usize, frame_rate: FrameRate, picture: &mut dyn FnMut(OpenedFile)) -> Result<OpenedFile, String> {
+pub(crate) fn open_file(path: &Path, reading: Reading, sample_rate: u32, channels: usize, frame_rate: FrameRate, picture: &mut dyn FnMut(OpenedFile)) -> Result<OpenedFile, String> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if matches!(ext.as_str(), "wav" | "wave") {
         // A long one goes through FFmpeg if it is there: the disk keeps it, not the memory.
@@ -652,7 +657,7 @@ pub(crate) fn open_file(path: &Path, sample_rate: u32, channels: usize, frame_ra
         }
     }
     let opened = |f: rveg_media::Opened| OpenedFile { video: f.video, decoder: f.decoder, sounds: f.sounds, warning: f.warning };
-    rveg_media::open_with(path, sample_rate, channels, frame_rate, |f| picture(opened(f))).map(opened)
+    rveg_media::open_with(path, reading, sample_rate, channels, frame_rate, |f| picture(opened(f))).map(opened)
 }
 
 #[cfg(test)]
@@ -688,7 +693,7 @@ mod tests {
         }
         // Opened ahead, then added: not opened again.
         let source = p.media[3].source.clone();
-        let ahead = rt.open_ahead(&source, &p.settings);
+        let ahead = rt.open_ahead(&source, Reading::default(), &p.settings);
         assert!(ahead.error().is_none());
         let second = p.add_media("Beep 2", source);
         rt.adopt(second, ahead);

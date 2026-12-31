@@ -85,6 +85,65 @@ impl Mul<f32> for Rgba {
     }
 }
 
+/// How a renderer writes its light, in floating-point numbers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Light {
+    /// One: gray; three: colors; four: with alpha.
+    pub planes: u8,
+    /// Numbers of 16 bits, not 32.
+    pub half: bool,
+}
+
+impl Light {
+    fn sample(self) -> usize {
+        if self.half { 2 } else { 4 }
+    }
+
+    /// Bytes of a frame.
+    pub fn bytes(self, width: u32, height: u32) -> usize {
+        width as usize * height as usize * self.sample() * usize::from(self.planes)
+    }
+}
+
+/// A number written in 16 bits.
+fn half(bits: u16) -> f32 {
+    let (sign, rest) = (u32::from(bits >> 15) << 31, u32::from(bits & 0x7fff));
+    let size = match rest >> 10 {
+        // Too small for an exponent of its own.
+        0 => rest as f32 / 16_777_216.0,
+        // Infinite, or no number.
+        31 => f32::from_bits(0x7f80_0000 | (rest & 0x3ff) << 13),
+        _ => f32::from_bits((rest << 13) + (112 << 23)),
+    };
+    f32::from_bits(size.to_bits() | sign)
+}
+
+/// Light to what a screen takes (sRGB), beyond white too. From a table: there are six million numbers in
+/// a frame.
+fn light_curve() -> impl Fn(f32) -> f32 {
+    /// Steps between a number and its double, and the powers of two that the table goes through.
+    const STEPS: usize = 256;
+    const LOWEST: i32 = -12;
+    const POWERS: usize = 28;
+    static TABLE: std::sync::LazyLock<Vec<f32>> = std::sync::LazyLock::new(|| {
+        let of = |i: usize| ((1.0 + (i % STEPS) as f64 / STEPS as f64) * 2f64.powi(LOWEST + (i / STEPS) as i32)).powf(1.0 / 2.4);
+        (0..=POWERS * STEPS).map(|i| (1.055 * of(i) - 0.055) as f32).collect()
+    });
+    let table: &'static [f32] = &TABLE;
+    |v: f32| {
+        // Below, the curve is a line. NaN: black.
+        if v.is_nan() || v <= 0.003_130_8 {
+            return if v.is_nan() { 0.0 } else { v * 12.92 };
+        }
+        // The exponent of a float, then its first digits: the place in the table.
+        let bits = v.to_bits() - (((127 + LOWEST) as u32) << 23);
+        let shift = 23 - STEPS.trailing_zeros();
+        let i = ((bits >> shift) as usize).min(POWERS * STEPS - 1);
+        let part = (bits & ((1 << shift) - 1)) as f32 / (1u32 << shift) as f32;
+        table[i] + (table[i + 1] - table[i]) * part
+    }
+}
+
 /// Frame of `width × height` pixels, stored row by row. A clone shares them, until one of the two
 /// is changed.
 #[derive(Clone, Debug, PartialEq)]
@@ -162,6 +221,38 @@ impl Frame {
             })
             .collect();
         Frame { width, height, pixels: Arc::new(pixels) }
+    }
+
+    /// Frame of a renderer: its light as it is, each plane apart (green, blue, red, then alpha, by which the
+    /// colors are multiplied already), turned into what a screen takes. What is brighter than white is kept.
+    pub fn from_light(width: u32, height: u32, light: Light, data: &[u8]) -> Frame {
+        let n = width as usize * height as usize;
+        assert_eq!(data.len(), light.bytes(width, height), "pixel buffer size");
+        let size = light.sample();
+        let number = |plane: usize, i: usize| {
+            let at = (plane * n + i) * size;
+            match light.half {
+                true => half(u16::from_le_bytes([data[at], data[at + 1]])),
+                false => f32::from_le_bytes([data[at], data[at + 1], data[at + 2], data[at + 3]]),
+            }
+        };
+        let curve = light_curve();
+        let pixel = |i: usize| match light.planes {
+            1 => {
+                let v = curve(number(0, i));
+                Rgba { r: v, g: v, b: v, a: 1.0 }
+            }
+            3 => Rgba { r: curve(number(2, i)), g: curve(number(0, i)), b: curve(number(1, i)), a: 1.0 },
+            _ => {
+                let a = number(3, i);
+                let a = if a.is_nan() { 1.0 } else { a.clamp(0.0, 1.0) };
+                // Light without a surface (a glow, a flame) has colors and no alpha.
+                let k = if a > 1e-6 { a } else { 1.0 };
+                let v = |v: f32| if k == 1.0 { curve(v) } else { curve(v / k) * k };
+                Rgba { r: v(number(2, i)), g: v(number(0, i)), b: v(number(1, i)), a }
+            }
+        };
+        Frame { width, height, pixels: Arc::new((0..n).map(pixel).collect()) }
     }
 
     pub fn width(&self) -> u32 {
@@ -356,6 +447,33 @@ mod tests {
         // And back to 16 bits.
         let out = Frame::filled(1, 1, Rgba::rgb(1.0, 0.5, 0.0)).to_rgb16(Rgba::BLACK);
         assert_eq!(out, [255, 255, 0, 128, 0, 0]);
+    }
+
+    #[test]
+    fn the_light_of_a_renderer_is_seen_as_on_a_screen() {
+        let exact = |v: f64| if v > 0.003_130_8 { 1.055 * v.powf(1.0 / 2.4) - 0.055 } else { 12.92 * v };
+        let curve = light_curve();
+        for i in 0..4000 {
+            let v = 1e-5 * 1.0047f64.powi(i);
+            assert!((f64::from(curve(v as f32)) / exact(v) - 1.0).abs() < 2e-5, "{v}");
+        }
+        assert_eq!((curve(0.0), curve(f32::NAN), curve(1.0)), (0.0, 0.0, 1.0));
+        assert!(curve(f32::INFINITY).is_finite() && curve(-0.5) < 0.0);
+        for (bits, v) in [(0u16, 0.0), (0x3c00, 1.0), (0xc000, -2.0), (0x7bff, 65504.0), (0x3555, 0.333_251_95), (1, 5.960_464_5e-8), (0x03ff, 6.097_555e-5), (0x0400, 6.103_515_6e-5), (0x7c00, f32::INFINITY)] {
+            assert_eq!(half(bits), v, "{bits:x}");
+        }
+        assert!(half(0x7e00).is_nan());
+
+        // Green, blue, red, alpha: half of a surface twice as bright as white, then a glow without any.
+        let colors = Light { planes: 4, half: false };
+        let data: Vec<u8> = [0.25f32, 0.1, 0.5, 0.0, 1.0, 0.2, 0.5, 0.0].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let f = Frame::from_light(2, 1, colors, &data);
+        let (p, glow) = (f.get(0, 0), f.get(1, 0));
+        let near = |a: f32, b: f64| (f64::from(a) - b).abs() < 1e-4;
+        assert!(near(p.a, 0.5) && near(p.r, exact(2.0) / 2.0) && near(p.g, exact(0.5) / 2.0) && near(p.b, exact(1.0) / 2.0), "{p:?}");
+        assert!(glow.a == 0.0 && near(glow.r, exact(0.2)) && near(glow.g, exact(0.1)), "{glow:?}");
+        let gray = Frame::from_light(1, 1, Light { planes: 1, half: true }, &0x3800u16.to_le_bytes());
+        assert!(near(gray.get(0, 0).b, exact(0.5)) && gray.get(0, 0).a == 1.0);
     }
 
     #[test]

@@ -31,7 +31,7 @@ use crate::model::{Id, Project, Resample, VideoEvent};
 use crate::settle;
 
 pub const FORMAT: &str = "rustyveg-project";
-pub const VERSION: u32 = 11;
+pub const VERSION: u32 = 12;
 pub const EXTENSION: &str = "rveg";
 
 /// The version of the file of a project: that of the first Rustyveg that can read it whole. 2: it has
@@ -39,11 +39,13 @@ pub const EXTENSION: &str = "rveg";
 /// the AI engine makes the frames a slowed-down clip lacks; 5: a sound is taken apart; 6: sounds go through a bus; 7: one
 /// goes down while someone speaks; 8: a timeline is brought to a loudness; 9: a plug-in keeps more than its settings, or what
 /// an effect has on or chosen in a list is animated; 10: a clip is off; 11: a bus goes to another one, or gets a part of what
-/// goes elsewhere.
+/// goes elsewhere; 12: numbered pictures are one video, or the user says how a video is interlaced.
 fn version_of(p: &Project) -> u32 {
     let any = |is: fn(&VideoEvent) -> bool| p.each_timeline().flat_map(|t| t.video).flat_map(|t| &t.events).any(is);
     let (tracks, buses) = (|| p.each_timeline().flat_map(|t| t.audio), || p.buses.iter().chain(p.timelines.iter().flat_map(|t| &t.buses)));
-    if tracks().any(|t| !t.sends.is_empty()) || buses().any(|b| b.bus.is_some() || !b.sends.is_empty()) {
+    if p.media.iter().any(|m| !m.reading.is_usual()) {
+        12
+    } else if tracks().any(|t| !t.sends.is_empty()) || buses().any(|b| b.bus.is_some() || !b.sends.is_empty()) {
         11
     } else if any(|e| e.off) || tracks().flat_map(|t| &t.events).any(|e| e.off) {
         10
@@ -648,8 +650,8 @@ impl Default for Document {
 
 impl Document {
     pub fn new(mut project: Project) -> Document {
-        // Otherwise the first edit would do it, in a step of its own.
-        settle(&mut project);
+        // Otherwise the first edit would do it, in a step of its own, and so would opening another timeline.
+        project.each_timeline_mut(settle);
         let revision = next_revision();
         Document {
             baseline: project.clone(),

@@ -84,6 +84,8 @@ pub struct Left {
     pub titles: usize,
     /// Files that were not found: nothing is said of their size nor of their length.
     pub missing: usize,
+    /// Numbered pictures, of which only the first one is named.
+    pub numbered: usize,
     /// Clips wider or narrower than their picture.
     pub stretched: usize,
     /// Sound tracks that are not in the middle.
@@ -129,6 +131,7 @@ impl Left {
             }
         };
         say(self.missing, &|n| trn!("{n} file was not found: look at its clips in the other program.", "{n} files were not found: look at their clips in the other program.", n));
+        say(self.numbered, &|n| trn!("{n} image sequence is named by its first picture: import it as a sequence in the other program.", "{n} image sequences are named by their first picture: import them as sequences in the other program.", n));
         say(usize::from(self.list), &|_| tr!("An EDL only says the cuts, the crossfades and the speeds: for the frame, the opacity, the volumes and the titles, export an XML.").to_owned());
         say(self.effects.len(), &|_| tr!("Effects left out, they belong to Rustyveg: {names}", names = listed(&self.effects)));
         say(self.transitions.len(), &|_| tr!("Transitions replaced by a crossfade: {names}", names = listed(&self.transitions)));

@@ -479,6 +479,21 @@ impl<'a> Ctx<'a> {
         src.read_size((needed(sw, kx), needed(sh, ky)))
     }
 
+    /// The size the original of `e` is read at, at the instant `local` of the clip: the largest one that the clips
+    /// showing the same picture of it now want ([`Ctx::read_size`]), so that it is decoded once. A video in its own
+    /// blurred background, for one.
+    fn shared_size(&self, e: &VideoEvent, local: Time, src: &dyn VideoSource) -> (u32, u32) {
+        let (t, own) = (e.start + local, self.read_size(e, src));
+        if own == src.size() {
+            return own;
+        }
+        let together = |o: &&VideoEvent| o.media == e.media && o.id != e.id && o.start <= t && t < o.end();
+        let same = |o: &&VideoEvent| (source_position(src, o, t - o.start) - source_position(src, e, local)).abs() < 1.0;
+        // Only those that count in the picture, or its print ([`crate::frame_prints`]) would not say it changes.
+        let others = self.project.video_tracks.iter().flat_map(|t| t.on().filter(together).map(move |o| (t, o))).filter(|(t, o)| same(o) && counts(self.project, t));
+        others.map(|(_, o)| self.read_size(o, src)).fold(own, |a, b| if b.0 > a.0 { b } else { a })
+    }
+
     /// Where what is attached to a cross goes, at this instant of the shutter.
     fn scene(&self) -> Scene<'a> {
         Scene { project: self.project, rt: self.rt, shutter: self.shutter, cadence: self.cadence }
@@ -792,6 +807,13 @@ pub fn is_matte(project: &Project, id: Id) -> bool {
 pub fn matte_of<'a>(project: &'a Project, track: &VideoTrack) -> Option<(Matte, &'a VideoTrack)> {
     let m = track.matte.filter(|m| m.track != track.id)?;
     project.video_tracks.iter().find(|t| t.id == m.track && !t.muted).map(|t| (m, t))
+}
+
+/// Whether the clips of `track` count in the picture: it is shown, or it is the matte of one that is.
+pub(crate) fn counts(project: &Project, track: &VideoTrack) -> bool {
+    let solo = project.video_tracks.iter().any(|t| t.solo);
+    let shown = |t: &VideoTrack| t.plays(solo) && !is_matte(project, t.id);
+    shown(track) || project.video_tracks.iter().any(|t| shown(t) && matte_of(project, t).is_some_and(|(_, m)| m.id == track.id))
 }
 
 /// Layer of a track at time `t`: an event, a transition, or nothing.
@@ -1193,7 +1215,7 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64, 
     // pixel-based parameters such as the Pan/Crop frame are scaled the same way.
     // A drawing without pixels of its own is made at the size of a larger output, the same way.
     let reduced = if c.scale < 1.0 { !c.whole && sw > 4 && sh > 4 } else { c.scale > 1.0 && src.any_size() && nested.is_none() };
-    let exact = if reduced { (((sw as f32 * c.scale).round() as u32).max(2), ((sh as f32 * c.scale).round() as u32).max(2)) } else { c.read_size(e, src.as_ref()) };
+    let exact = if reduced { (((sw as f32 * c.scale).round() as u32).max(2), ((sh as f32 * c.scale).round() as u32).max(2)) } else { c.shared_size(e, local, src.as_ref()) };
     let copy = c.copy_size(e, src.as_ref(), exact);
     let size = copy.unwrap_or(exact);
     let k = if size == (sw, sh) { 1.0 } else { size.0 as f64 / sw as f64 };
@@ -1714,6 +1736,64 @@ mod tests {
         fn frame(&self, index: i64) -> Frame {
             Frame::filled(32, 18, Rgba::rgb(index as f32 / 1000.0, 0.0, 0.0))
         }
+    }
+
+    /// A media that can be read two, four or eight times smaller, and what was asked of it.
+    #[derive(Debug, Default)]
+    struct Shrinks(std::sync::Mutex<std::collections::BTreeSet<(i64, (u32, u32))>>);
+    impl VideoSource for Shrinks {
+        fn size(&self) -> (u32, u32) {
+            (320, 180)
+        }
+        fn frame_rate(&self) -> FrameRate {
+            FrameRate::FPS_30
+        }
+        fn duration(&self) -> Option<Time> {
+            Some(s(10.0))
+        }
+        fn frame(&self, index: i64) -> Frame {
+            self.frame_for(index, self.size(), false)
+        }
+        fn frame_for(&self, index: i64, size: (u32, u32), _: bool) -> Frame {
+            self.0.lock().unwrap().insert((index, size));
+            Frame::filled(size.0, size.1, Rgba::rgb(0.5, 0.5, 0.5))
+        }
+        fn read_size(&self, needed: (u32, u32)) -> (u32, u32) {
+            [8, 4, 2, 1].map(|by| (320 / by, 180 / by)).into_iter().find(|s| s.0 >= needed.0 && s.1 >= needed.1).unwrap_or((320, 180))
+        }
+    }
+
+    #[test]
+    fn clips_that_show_the_same_picture_read_it_once() {
+        let mut p = Project::new(ProjectSettings { width: 64, height: 36, ..settings() });
+        let m = p.add_media("film", MediaSource::File { path: "Z:/nowhere/film.mp4".into() });
+        let film = std::sync::Arc::new(Shrinks::default());
+        let mut rt = Runtime::for_project(&p);
+        rt.set_video(m, film.clone());
+        let (small, large) = (p.new_id(), p.new_id());
+        p.add_video_track("The film").add(VideoEvent::new(small, m, Time::ZERO, s(2.0)));
+        let close = PanCrop::new(Envelope::constant(rveg_video::CropRect::full(320, 180).zoom(2.0)));
+        p.add_video_track("Behind it, closer").add(VideoEvent::new(large, m, Time::ZERO, s(1.0)).with_pan_crop(close));
+        let asked = |p: &Project, at: f64| {
+            film.0.lock().unwrap().clear();
+            render_frame(p, &rt, p.settings.frame_rate.frame_at(s(at)), Quality::FULL);
+            film.0.lock().unwrap().iter().map(|(_, size)| size.0).collect::<Vec<_>>()
+        };
+        assert_eq!(asked(&p, 0.5), [160], "one picture for both, the largest");
+        assert_eq!(asked(&p, 1.5), [80], "alone, no larger than needed");
+        // Not the same moment of the film.
+        let mut q = p.clone();
+        q.video_tracks[1].events[0].take_offset = s(3.0);
+        assert_eq!(asked(&q, 0.5), [80, 160]);
+        // What does not count in the picture changes nothing: its print would not say so.
+        let mut q = p.clone();
+        q.video_tracks[1].muted = true;
+        assert_eq!(asked(&q, 0.5), [80]);
+        let mut q = p.clone();
+        let matte = q.video_tracks[1].id;
+        let track = q.add_video_track("Masked");
+        (track.muted, track.matte) = (true, Some(Matte { track: matte, kind: MatteKind::Luma, invert: false }));
+        assert_eq!(asked(&q, 0.5), [80]);
     }
 
     /// A clip of ten seconds of [`Filmed`] in a project at 60, its missing frames made.

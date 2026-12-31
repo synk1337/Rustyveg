@@ -514,6 +514,8 @@ pub struct Prefs {
     pub points_follow: bool,
     /// The mouse wheel sizes the frame of the Pan/Crop panel (otherwise, it zooms the view).
     pub wheel_frame: bool,
+    /// The graphics card may decode the videos that weigh on the processor.
+    pub card_reads: bool,
     /// What is taken with the mouse waits until it has clearly moved ([`crate::grip`]).
     pub hold: bool,
     /// Minutes between two automatic copies of the project.
@@ -546,6 +548,7 @@ impl Prefs {
                 Some(("recadrer_apercu", v)) => p.reframe = v.trim() != "0",
                 Some(("points_suivent_bords", v)) => p.points_follow = v.trim() != "0",
                 Some(("molette_cadre", v)) => p.wheel_frame = v.trim() == "1",
+                Some(("carte_lit", v)) => p.card_reads = v.trim() != "0",
                 Some(("retenue_souris", v)) => p.hold = v.trim() == "1",
                 Some(("copie_auto_min", v)) => p.copy_minutes = v.trim().parse().unwrap_or(p.copy_minutes).clamp(1, 120),
                 Some(("micro", v)) if !v.trim().is_empty() => p.voice.microphone = Some(v.trim().to_owned()),
@@ -569,7 +572,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\npoints_suivent_bords={}\nmolette_cadre={}\nretenue_souris={}\ncopie_auto_min={}\nmicro={}\nmicro_decompte={}\nmicro_ecoute={}\nmicro_nettoie={}\nmicro_retard_ms={}\nphoto_transparente={}\nphoto_dans_medias={}\nphoto_jpeg={}\nimage_ecran={}\nproxys={}\nproxys_go={}\nexport={}\n{}",
+            "maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\npoints_suivent_bords={}\nmolette_cadre={}\ncarte_lit={}\nretenue_souris={}\ncopie_auto_min={}\nmicro={}\nmicro_decompte={}\nmicro_ecoute={}\nmicro_nettoie={}\nmicro_retard_ms={}\nphoto_transparente={}\nphoto_dans_medias={}\nphoto_jpeg={}\nimage_ecran={}\nproxys={}\nproxys_go={}\nexport={}\n{}",
             u8::from(self.auto),
             self.skip.as_deref().unwrap_or(""),
             u8::from(self.gpu),
@@ -577,6 +580,7 @@ impl Prefs {
             u8::from(self.reframe),
             u8::from(self.points_follow),
             u8::from(self.wheel_frame),
+            u8::from(self.card_reads),
             u8::from(self.hold),
             self.copy_minutes,
             self.voice.microphone.as_deref().unwrap_or(""),
@@ -598,7 +602,7 @@ impl Prefs {
 
 impl Default for Prefs {
     fn default() -> Prefs {
-        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, hold: false, copy_minutes: 5, voice: Default::default(), photo: Default::default(), screen: None, proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() }
+        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, card_reads: true, hold: false, copy_minutes: 5, voice: Default::default(), photo: Default::default(), screen: None, proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() }
     }
 }
 
@@ -689,6 +693,15 @@ impl Updater {
     pub fn set_wheel_frame(&mut self, on: bool) {
         if self.prefs.wheel_frame != on {
             self.prefs.wheel_frame = on;
+            self.save_prefs();
+        }
+    }
+
+    /// Whether the graphics card may read videos, now and for the next startups.
+    pub fn set_card_reads(&mut self, on: bool) {
+        rveg_media::decode_on_card(on);
+        if self.prefs.card_reads != on {
+            self.prefs.card_reads = on;
             self.save_prefs();
         }
     }
@@ -1052,10 +1065,10 @@ mod tests {
         let sums = "0000000000000000000000000000000000000000000000000000000000000000  autre.zip\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *Rustyveg-0.2.1-setup.exe\n";
         assert_eq!(to_hex(&expected_hash(sums, "Rustyveg-0.2.1-setup.exe").unwrap()), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert!(expected_hash(sums, "absent.exe").is_none());
-        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false, points_follow: false, wheel_frame: true, hold: true, copy_minutes: 2, voice: crate::record_ui::Settings { microphone: Some("wasapi:{0.0.1.0}.{a=b}".into()), count: 5, hear: false, clean: true, delay: -20 }, photo: crate::photo::Options { clear: true, keep: true, jpeg: true }, screen: crate::full_screen::Place::read("above,1"), proxies: Wanted::Asked, proxy_gb: 120, keys: Some(Choice::of(Profile::Resolve)), export: "av1,0,24".into() };
+        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false, points_follow: false, wheel_frame: true, card_reads: false, hold: true, copy_minutes: 2, voice: crate::record_ui::Settings { microphone: Some("wasapi:{0.0.1.0}.{a=b}".into()), count: 5, hear: false, clean: true, delay: -20 }, photo: crate::photo::Options { clear: true, keep: true, jpeg: true }, screen: crate::full_screen::Place::read("above,1"), proxies: Wanted::Asked, proxy_gb: 120, keys: Some(Choice::of(Profile::Resolve)), export: "av1,0,24".into() };
         assert_eq!(Prefs::parse(&p.serialize()), p);
         assert!(p.screen.is_some());
-        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, hold: false, copy_minutes: 5, voice: Default::default(), photo: Default::default(), screen: None, proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() });
+        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, points_follow: true, wheel_frame: false, card_reads: true, hold: false, copy_minutes: 5, voice: Default::default(), photo: Default::default(), screen: None, proxies: Wanted::Heavy, proxy_gb: 50, keys: None, export: String::new() });
         // File from a previous version: the GPU by default, the RAM preview's memory automatic.
         let old = Prefs::parse("maj_auto=0\nmaj_ignoree=\n");
         assert!(old.gpu);

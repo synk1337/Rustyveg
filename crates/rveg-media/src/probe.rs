@@ -5,14 +5,17 @@ use std::process::Stdio;
 
 use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, Time};
+use rveg_video::frame::Light;
 use rveg_video::yuv::{Layout, Matrix};
+use rveg_video::{Fields, Reading};
 use serde_json::Value;
 
+use crate::numbered::Series;
 use crate::tools::{NO_FFMPEG, command, first_error, tools};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VideoInfo {
-        /// Displayed size (phone video rotation already applied).
+    /// Displayed size (phone video rotation already applied).
     pub width: u32,
     pub height: u32,
     pub frame_rate: FrameRate,
@@ -32,9 +35,67 @@ pub struct VideoInfo {
     pub pix_fmt: String,
         /// Declared bits per component (0: unknown).
     pub bits: u32,
+    /// Size of the pictures in the file. Another than the one displayed: their pixels are not square
+    /// (camcorders, DVD), they are stretched.
+    pub stored: (u32, u32),
+    /// Interlaced: each frame of the file holds two moments, that are two frames here. `frame_rate`
+    /// counts these.
+    pub woven: Option<Woven>,
+    /// Numbered pictures, the file being the first of them.
+    pub series: Option<Series>,
+    /// What FFmpeg must be told before it reads the file.
+    pub before: Vec<String>,
+    /// How many frames before the one that is wanted it must be asked to go to, for that one to be exact.
+    pub lead: u32,
+}
+
+/// Which lines of an interlaced frame are of its first moment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Woven {
+    /// Each frame says it.
+    Flagged,
+    /// The first line, for all of them.
+    Top,
+    /// The second one.
+    Bottom,
 }
 
 impl VideoInfo {
+    /// The frame rate as the file has it.
+    pub fn file_rate(&self) -> FrameRate {
+        let FrameRate { num, den } = self.frame_rate;
+        match self.woven {
+            Some(_) => FrameRate::reduced(u64::from(num), u64::from(den) * 2).unwrap_or(self.frame_rate),
+            None => self.frame_rate,
+        }
+    }
+
+    /// The pictures do not come out of the file at the size displayed, or may not.
+    pub(crate) fn is_resized(&self) -> bool {
+        self.series.is_some() || self.stored != (self.width, self.height)
+    }
+
+    /// The light of a renderer (OpenEXR, Radiance), as it is.
+    pub(crate) fn light(&self) -> Option<Light> {
+        let (planes, half) = match self.pix_fmt.as_str() {
+            "grayf32le" => (1, false),
+            "grayf16le" => (1, true),
+            "gbrpf32le" => (3, false),
+            "gbrpf16le" => (3, true),
+            "gbrapf32le" => (4, false),
+            "gbrapf16le" => (4, true),
+            _ => return None,
+        };
+        Some(Light { planes, half })
+    }
+
+    /// The filter that makes FFmpeg show this light as a screen does, up to white, where it is about to be
+    /// reduced to 8 bits.
+    pub(crate) fn as_seen(&self) -> String {
+        const CURVE: &str = "'maxval*if(gt(val/maxval,0.0031308),1.055*pow(val/maxval,1/2.4)-0.055,12.92*val/maxval)'";
+        if self.light().is_some() { format!(",format=gbrp16le,lutrgb=r={CURVE}:g={CURVE}:b={CURVE}") } else { String::new() }
+    }
+
         /// Color space from the file's tags (camera log footage is never tagged:
         /// it is picked by hand in the Color panel).
     pub fn color_space(&self) -> rveg_video::color::ColorSpace {
@@ -49,6 +110,12 @@ impl VideoInfo {
 }
 
 impl VideoInfo {
+    /// For the tests: one that says nothing.
+    #[cfg(test)]
+    pub(crate) fn for_tests() -> VideoInfo {
+        VideoInfo { width: 64, height: 48, frame_rate: FrameRate::FPS_30, duration: Some(Time::from_seconds(10.0)), still: false, bits: 8, pix_fmt: "yuv420p".into(), codec: "h264".into(), transfer: String::new(), primaries: String::new(), matrix: String::new(), full_range: false, stored: (64, 48), woven: None, series: None, before: Vec::new(), lead: 0 }
+    }
+
         /// More than 8 bits per component (camera log, HDR, ProRes): to be decoded without reducing
         /// to 8 bits, which would cause banding in gradients once graded.
     pub fn deep(&self) -> bool {
@@ -135,6 +202,91 @@ pub struct MediaInfo {
 }
 
 pub fn probe(path: &Path) -> Result<MediaInfo, String> {
+    probe_as(path, Reading::default())
+}
+
+/// The same for a file read as the user says.
+pub fn probe_as(path: &Path, reading: Reading) -> Result<MediaInfo, String> {
+    let Some((rate, series)) = reading.pictures.and_then(|rate| Some((rate, Series::from(path)?))) else {
+        let mut info = look(path)?;
+        if let Some(video) = info.video.as_mut().filter(|v| !v.still) {
+            weave(video, reading.fields, || combed(path, info.duration));
+        }
+        return Ok(info);
+    };
+    let first = series.any().ok_or_else(|| rveg_core::tr!("file not found"))?;
+    let mut info = look(&first)?;
+    let video = info.video.as_mut().ok_or_else(|| tr("unreadable file"))?;
+    let duration = Some(rate.time_of_frame(series.frames() as i64));
+    if let Some(format) = crate::numbered::common_format(&series, &video.pix_fmt) {
+        video.pix_fmt = format.into();
+    }
+    (video.still, video.frame_rate, video.duration, video.series) = (false, rate, duration, Some(series));
+    (info.duration, info.audio, info.timecode) = (duration, Vec::new(), None);
+    Ok(info)
+}
+
+/// The codecs whose frames say themselves whether they are interlaced, and how.
+const SAY_FIELDS: [&str; 9] = ["h264", "mpeg2video", "mpeg1video", "mpeg4", "vc1", "wmv3", "dvvideo", "prores", "dnxhd"];
+
+/// Sees two frames in each one of an interlaced video. `combed` looks at its pictures.
+fn weave(video: &mut VideoInfo, fields: Fields, combed: impl FnOnce() -> Option<bool>) {
+    let says = SAY_FIELDS.contains(&video.codec.as_str());
+    let declared = video.woven.take();
+    video.woven = match fields {
+        Fields::Whole => None,
+        Fields::Top => Some(Woven::Top),
+        Fields::Bottom => Some(Woven::Bottom),
+        Fields::Auto => match declared {
+            Some(_) if says => Some(Woven::Flagged),
+            Some(order) => Some(order),
+            None if video.codec == "dvvideo" => Some(Woven::Flagged),
+            // An old tape copied by a program that did not say it.
+            None if is_from_tape(video) => combed().map(|top| if top { Woven::Top } else { Woven::Bottom }),
+            None => None,
+        },
+    };
+    let FrameRate { num, den } = video.frame_rate;
+    if video.woven.is_some() {
+        match FrameRate::reduced(u64::from(num) * 2, u64::from(den)) {
+            Some(rate) => video.frame_rate = rate,
+            None => video.woven = None,
+        }
+    }
+}
+
+/// The size and the frame rate of a television of before high definition.
+fn is_from_tape(video: &VideoInfo) -> bool {
+    let fps = video.frame_rate.fps();
+    [480, 486, 576].contains(&video.stored.1) && (640..=768).contains(&video.stored.0) && ((fps - 25.0).abs() < 0.02 || (fps - 29.97).abs() < 0.02)
+}
+
+/// Looks for the comb that two moments make in one picture: `Some(true)`: it is there, and its first
+/// line is of the first moment. In two seconds of its middle.
+fn combed(path: &Path, duration: Option<Time>) -> Option<bool> {
+    let middle = duration.map_or(0.0, |d| (d.seconds() / 2.0 - 1.0).max(0.0));
+    let out = command(&tools()?.ffmpeg)
+        .args(["-hide_banner", "-nostats", "-nostdin", "-ss", &format!("{middle:.3}"), "-i"])
+        .arg(path)
+        .args(["-map", "0:v:0", "-an", "-sn", "-dn", "-frames:v", "60", "-vf", "idet", "-f", "null", "-"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .ok()?;
+    counted(&String::from_utf8_lossy(&out.stderr))
+}
+
+/// What the filter `idet` found, if it is sure: many combed pictures, nearly all of the same order, and few
+/// others.
+fn counted(text: &str) -> Option<bool> {
+    let line = text.lines().rev().find(|l| l.contains("Multi frame detection:"))?;
+    let after = |word: &str| -> Option<u32> { line.split(word).nth(1)?.split_whitespace().next()?.parse().ok() };
+    let (top, bottom, whole) = (after("TFF:")?, after("BFF:")?, after("Progressive:")?);
+    let (most, least) = (top.max(bottom), top.min(bottom));
+    (most >= 8 && most > least * 8 && most > whole * 3).then_some(top > bottom)
+}
+
+fn look(path: &Path) -> Result<MediaInfo, String> {
     let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
     if !path.is_file() {
         return Err(rveg_core::tr!("file not found").into());
@@ -142,8 +294,10 @@ pub fn probe(path: &Path) -> Result<MediaInfo, String> {
     if path.metadata().is_ok_and(|m| m.len() == 0) {
         return Err(rveg_core::tr!("empty file").into());
     }
+    let before = crate::exr::options(path);
     let out = command(&tools.ffprobe)
         .args(["-v", "error", "-print_format", "json", "-show_format", "-show_streams"])
+        .args(&before)
         .arg(path)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -157,7 +311,48 @@ pub fn probe(path: &Path) -> Result<MediaInfo, String> {
         return Err(rveg_core::tr!("unreadable file ({error})", error = first_error(&out.stderr)));
     }
     let v: Value = serde_json::from_slice(&out.stdout).map_err(|e| rveg_core::tr!("unreadable ffprobe output: {error}", error = e))?;
-    parse(&v)
+    let mut info = parse(&v)?;
+    if let Some(video) = info.video.as_mut().filter(|v| !v.still) {
+        video.lead = lead(&tools.ffprobe, path, &info.format, video);
+    }
+    if let Some(video) = &mut info.video {
+        video.before = before;
+    }
+    Ok(info)
+}
+
+/// See [`VideoInfo::lead`]. A camcorder's file, or that of a television, says nowhere where its pictures are:
+/// FFmpeg goes to one of about that time, and can only start at the next one that is whole.
+fn lead(ffprobe: &Path, path: &Path, format: &str, video: &VideoInfo) -> u32 {
+    /// Seconds: without any whole picture in what was read, and at most.
+    const UNKNOWN: f64 = 5.0;
+    const MOST: f64 = 12.0;
+    let frames = |seconds: f64| (seconds.min(MOST) * video.frame_rate.fps()).ceil() as u32;
+    let stream = matches!(format, "mpegts" | "mpeg") && matches!(video.codec.as_str(), "h264" | "hevc" | "vvc");
+    if !stream {
+        // The first frames of an FLV cannot be gone to: they are reached from its start.
+        return if format == "flv" { frames(0.25) } else { 0 };
+    }
+    let out = command(ffprobe)
+        .args(["-v", "quiet", "-select_streams", "v:0", "-read_intervals", "%+#500", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0"])
+        .arg(path)
+        .output();
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    frames(between_whole(&text).map_or(UNKNOWN, |s| s * 1.1 + 0.3))
+}
+
+/// The longest time between two whole pictures, or since the last one: `1.480000,K__` for each packet.
+fn between_whole(packets: &str) -> Option<f64> {
+    let packets = packets.lines().filter_map(|l| l.split_once(',')).filter_map(|(at, flags)| Some((at.parse::<f64>().ok()?, flags.starts_with('K'))));
+    let (mut last, mut most, mut whole) = (None, 0.0f64, 0);
+    for (at, key) in packets {
+        most = last.map_or(most, |from| most.max(at - from));
+        if key {
+            last = Some(at);
+            whole += 1;
+        }
+    }
+    (whole > 1).then_some(most)
 }
 
 fn num(v: &Value) -> Option<f64> {
@@ -193,6 +388,15 @@ fn stream_rate(s: &Value) -> FrameRate {
     }
 }
 
+/// That of the frames of an interlaced stream: some say that of its moments, two for each frame.
+fn frames_rate(s: &Value) -> FrameRate {
+    let said = stream_rate(s);
+    match rate(&s["avg_frame_rate"]) {
+        Some(avg) if (said.fps() / avg.fps() - 2.0).abs() < 0.1 => FrameRate::reduced(u64::from(said.num), u64::from(said.den) * 2).unwrap_or(avg),
+        _ => said,
+    }
+}
+
 /// The name of a sound track, unless it says nothing: "Track1" (OBS, by default), "SoundHandler"
 /// (most programs), "Stereo"…
 fn own_name(title: &str) -> String {
@@ -202,7 +406,7 @@ fn own_name(title: &str) -> String {
     if from_a_program || EMPTY.contains(&letters.as_str()) { String::new() } else { title.chars().filter(|c| !c.is_control()).take(60).collect() }
 }
 
-const IMAGE_CODECS: [&str; 8] = ["png", "mjpeg", "jpegls", "bmp", "tiff", "webp", "targa", "jpeg2000"];
+const IMAGE_CODECS: [&str; 10] = ["png", "mjpeg", "jpegls", "bmp", "tiff", "webp", "targa", "jpeg2000", "exr", "dpx"];
 
 pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
     let format = &v["format"];
@@ -222,16 +426,32 @@ pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
                 .and_then(|l| l.iter().find_map(|d| num(&d["rotation"])))
                 .or_else(|| num(&s["tags"]["rotate"]))
                 .unwrap_or(0.0);
+            let mut stored = (w, h);
+            // Pixels that are not square: as wide as the picture is to be seen.
+            let shape = s["sample_aspect_ratio"].as_str().and_then(|r| r.split_once(':')).and_then(|(a, b)| Some(a.parse::<f64>().ok()? / b.parse::<f64>().ok()?));
+            if let Some(shape) = shape.filter(|r| (0.2..5.0).contains(r) && (r - 1.0).abs() > 0.01) {
+                w = ((f64::from(w) * shape / 2.0).round() as u32 * 2).max(2);
+            }
             if (rotation.round() as i64).rem_euclid(180) == 90 {
                 std::mem::swap(&mut w, &mut h);
+                stored = (stored.1, stored.0);
             }
             let stream_duration = seconds(&s["duration"]).or(duration);
             let single = num(&s["nb_frames"]).is_some_and(|n| n <= 1.0);
             let still = format_name.contains("image2") || format_name.ends_with("_pipe") || (IMAGE_CODECS.contains(&codec.as_str()) && (single || stream_duration.is_none()));
+            // The pixels of a photo are square: what it says is about the paper it is printed on.
+            if still {
+                (w, h) = stored;
+            }
+            let woven = match s["field_order"].as_str() {
+                Some("tt" | "bt") => Some(Woven::Top),
+                Some("bb" | "tb") => Some(Woven::Bottom),
+                _ => None,
+            };
             VideoInfo {
                 width: w,
                 height: h,
-                frame_rate: stream_rate(s),
+                frame_rate: if woven.is_some() { frames_rate(s) } else { stream_rate(s) },
                 duration: if still { None } else { stream_duration },
                 still,
                 codec,
@@ -241,6 +461,11 @@ pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
                 full_range: s["color_range"] == "pc",
                 pix_fmt: s["pix_fmt"].as_str().unwrap_or("").to_owned(),
                 bits: num(&s["bits_per_raw_sample"]).unwrap_or(0.0) as u32,
+                stored,
+                woven,
+                series: None,
+                before: Vec::new(),
+                lead: 0,
             }
         })
         .filter(|v| v.width > 0 && v.height > 0);

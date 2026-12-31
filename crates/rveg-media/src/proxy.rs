@@ -23,10 +23,11 @@ use rveg_core::i18n::tr;
 use rveg_core::tr;
 use rveg_video::Frame;
 
+use crate::input::Input;
 use crate::jpeg;
 use crate::probe::VideoInfo;
 use crate::tools::{NO_FFMPEG, background, first_error, tools};
-use crate::video::{EXACT, seek_args};
+use crate::video::EXACT;
 
 const MAGIC: &[u8; 8] = b"RVPROXY1";
 const END: &[u8; 8] = b"RVPROXYE";
@@ -56,26 +57,42 @@ pub fn suits(info: &VideoInfo) -> bool {
 }
 
 /// Whether playing this video is likely to stutter without a proxy: larger than Full HD, more than
-/// 60 frames per second, or a codec that is slow to decode.
+/// 60 frames per second, or slow to decode (some codecs, and numbered pictures).
 pub fn heavy(info: &VideoInfo) -> bool {
     let pixels = u64::from(info.width) * u64::from(info.height);
-    let slow = info.deep() || ["hevc", "av1", "vp9", "vvc"].contains(&info.codec.as_str());
+    let slow = info.deep() || info.series.is_some() || ["hevc", "av1", "vp9", "vvc"].contains(&info.codec.as_str());
     pixels > 1920 * 1200 || info.frame_rate.fps() > 61.0 || (slow && pixels > 1280 * 720)
 }
 
 /// Name of the proxy of a file, without its folder: it follows the file when it moves, and changes
-/// with its contents. `None` if the file cannot be read.
-pub fn name_for(source: &Path) -> Option<String> {
-    Some(format!("{:016x}.{EXTENSION}", identity(source)?))
+/// with its contents and the way they are read. `None` if the file cannot be read.
+pub fn name_for(source: &Path, info: &VideoInfo) -> Option<String> {
+    let own = match &info.series {
+        // All its pictures count: any of them may be rendered again.
+        Some(series) => {
+            let (bytes, date) = series.stamp();
+            hash(&format!("{}|{bytes}|{}", series.name().to_lowercase(), since_1970(date?)))
+        }
+        None => identity(source)?,
+    };
+    let name = info.woven.map_or(own, |woven| hash(&format!("{own}|{woven:?}")));
+    Some(format!("{name:016x}.{EXTENSION}"))
 }
 
 /// What tells a file from the others and from what it was before: its name, its size and its date.
 pub(crate) fn identity(source: &Path) -> Option<u64> {
     let meta = std::fs::metadata(source).ok()?;
-    let changed = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let name = source.file_name()?.to_string_lossy().to_lowercase();
-    // FNV-1a.
-    Some(format!("{name}|{}|{changed}", meta.len()).bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)))
+    Some(hash(&format!("{name}|{}|{}", meta.len(), since_1970(meta.modified().ok()?))))
+}
+
+fn since_1970(date: std::time::SystemTime) -> u128 {
+    date.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos())
+}
+
+/// FNV-1a.
+fn hash(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
 }
 
 #[derive(Default)]
@@ -270,18 +287,14 @@ pub fn make(source: &Path, info: &VideoInfo, to: &Path, started: impl FnOnce(Arc
     let (w, h) = proxy.size();
     let mut cmd = background(&tools.ffmpeg);
     cmd.args(["-v", "error", "-nostdin"]);
-    let rate = seek_args(&mut cmd, first, info.frame_rate);
-    let mut child = cmd
-        .arg("-i")
-        .arg(source)
-        .args(["-map", "0:v:0", "-an", "-sn", "-dn"])
-        .args(["-vf", &format!("{rate},scale={w}:{h}:flags=area+{EXACT}:out_color_matrix=bt601:out_range=tv,format=yuv420p")])
+    let input = Input::of(&mut cmd, source, info, first);
+    cmd.args(["-map", "0:v:0", "-an", "-sn", "-dn"])
+        .args(["-vf", &format!("{}{},scale={w}:{h}:flags=area+{EXACT}:out_color_matrix=bt601:out_range=tv,format=yuv420p", input.filter, info.as_seen())])
         // Video levels in a JPEG picture: unusual, hence "unofficial" (see `jpeg`).
         .args(["-strict", "unofficial", "-c:v", "mjpeg", "-q:v", "3", "-f", "mjpeg", "-"])
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("ffmpeg: {e}"))?;
+        .stderr(Stdio::piped());
+    let mut child = input.start(&mut cmd).map_err(|e| format!("ffmpeg: {e}"))?;
     // Closed on every way out.
     struct Running(std::process::Child);
     impl Drop for Running {

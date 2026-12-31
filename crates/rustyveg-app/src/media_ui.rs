@@ -54,7 +54,9 @@ const THUMB: (f32, f32) = (256.0, 160.0);
 /// Pictures skimmed through under the mouse.
 const SKIM: f32 = 48.0;
 /// Files taken from a folder at most.
-const MOST_FILES: usize = 1000;
+pub const MOST_FILES: usize = 1000;
+/// The same, for the pictures of image sequences.
+const MOST_PICTURES: usize = 200_000;
 
 /// What the panel shows: a media, or a piece kept from one.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -382,9 +384,16 @@ pub fn place(st: &mut State, list: &[Piece], to: Where) {
 }
 
 /// The files of the folders among `paths`, with the names of the folders that lead to each; and the
-/// other paths as they are.
+/// other paths as they are. Numbered pictures count for one file.
 pub fn with_folders(paths: Vec<PathBuf>) -> Vec<(PathBuf, Vec<String>)> {
     let mut out = Vec::new();
+    let mut files = 0;
+    let mut counts = |path: &Path, last: &mut Option<String>, all: usize| {
+        let numbered = rveg_media::numbered::without_number(path);
+        files += usize::from(numbered.is_none() || numbered != *last);
+        *last = numbered;
+        files <= MOST_FILES && all < MOST_PICTURES
+    };
     for path in paths {
         if !path.is_dir() {
             out.push((path, Vec::new()));
@@ -397,12 +406,12 @@ pub fn with_folders(paths: Vec<PathBuf>) -> Vec<(PathBuf, Vec<String>)> {
             let Ok(entries) = std::fs::read_dir(&dir) else { continue };
             let mut entries: Vec<_> = entries.flatten().collect();
             entries.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
-            let mut folders = Vec::new();
+            let (mut folders, mut last) = (Vec::new(), None);
             for e in entries {
                 // Not followed: a link could lead back here.
                 match e.file_type() {
                     Ok(k) if k.is_dir() => folders.push((e.path(), names.clone())),
-                    Ok(k) if k.is_file() && crate::app::is_media_file(&e.path()) && out.len() < MOST_FILES => out.push((e.path(), names.clone())),
+                    Ok(k) if k.is_file() && crate::app::is_media_file(&e.path()) && counts(&e.path(), &mut last, out.len()) => out.push((e.path(), names.clone())),
                     _ => {}
                 }
             }
@@ -445,6 +454,7 @@ pub fn replace_file(st: &mut State, media: Id, path: &Path) {
     let (project, base) = (st.doc.project.clone(), st.rt.base_dir.clone());
     let written = |path: PathBuf| rveg_engine::gather::as_written(&project, base.as_deref(), path);
     let rt = st.rt.clone();
+    let named: std::collections::HashMap<Id, String> = project.media.iter().filter_map(|m| if let MediaSource::File { path } = &m.source { Some((m.id, crate::series_ui::name_of(&rt.resolve(path), m.reading))) } else { None }).collect();
     // What was taken apart of their sounds may have been moved with them.
     let lost = |a: &rveg_engine::apart::Apart| !rt.resolve(&a.path).is_file();
     let beside = (!missing.is_empty() || st.doc.project.media.iter().any(|m| m.apart.iter().any(lost))).then(|| rveg_engine::exchange::files::Beside::of(path, &[]));
@@ -452,7 +462,12 @@ pub fn replace_file(st: &mut State, media: Id, path: &Path) {
         let old = p.media_item(media).and_then(|m| if let MediaSource::File { path } = &m.source { Some(name_of(path).to_lowercase()) } else { None });
         if old.is_some_and(|old| old != name_of(path).to_lowercase()) {
             rveg_engine::apart::forget(p, &rt, media);
-            p.media.iter_mut().filter(|m| m.id == media).for_each(|m| m.talk.clear());
+            for m in p.media.iter_mut().filter(|m| m.id == media) {
+                m.talk.clear();
+                // What was chosen for the other file. Numbered pictures may replace others.
+                m.reading.fields = Default::default();
+                m.reading.pictures = m.reading.pictures.filter(|_| rveg_media::numbered::has_number(path));
+            }
         }
         for m in &mut p.media {
             for a in m.apart.iter_mut().filter(|a| lost(a)) {
@@ -473,8 +488,8 @@ pub fn replace_file(st: &mut State, media: Id, path: &Path) {
                     None => continue,
                 }
             };
-            if m.name == name_of(old) {
-                m.name = name_of(&new);
+            if m.name == name_of(old) || named.get(&m.id) == Some(&m.name) {
+                m.name = crate::series_ui::name_of(&new, m.reading);
             }
             *old = written(new);
         }
@@ -502,12 +517,12 @@ fn show_uses(st: &mut State, media: Id) {
 pub fn find_shots(st: &mut State, ctx: &egui::Context, media: Id) {
     let Some(m) = st.doc.project.media_item(media) else { return };
     let MediaSource::File { path } = &m.source else { return };
-    let (path, name) = (st.rt.resolve(path), m.name.clone());
+    let (path, name, reading) = (st.rt.resolve(path), m.name.clone(), m.reading);
     let (tx, done) = channel();
     let (progress, stop): (Arc<AtomicU32>, Arc<AtomicBool>) = Default::default();
     let (p, s, ctx) = (progress.clone(), stop.clone(), ctx.clone());
     std::thread::spawn(move || {
-        let found = rveg_media::probe(&path).and_then(|i| i.video.ok_or_else(|| tr!("no picture in this file").to_owned())).and_then(|info| {
+        let found = rveg_media::probe_as(&path, reading).and_then(|i| i.video.ok_or_else(|| tr!("no picture in this file").to_owned())).and_then(|info| {
             rveg_media::find_shots(&path, &info, |x| {
                 p.store(x.to_bits(), Ordering::Relaxed);
                 ctx.request_repaint();
@@ -625,6 +640,10 @@ impl Details {
             (_, _, Some((w, h, _))) => format!("{w}×{h}"),
             _ => String::new(),
         };
+        let about = match rt.decoder(m.id).and_then(|d| d.info().series.as_ref()) {
+            Some(series) => format!("{about} · {}", trn!("{n} picture", "{n} pictures", series.pictures())),
+            None => about,
+        };
         let about = match rt.own_sounds(m.id) {
             n if n > 1 && about.is_empty() => trn!("{n} sound", "{n} sounds", n),
             n if n > 1 => format!("{about} · {}", trn!("{n} sound", "{n} sounds", n)),
@@ -700,6 +719,9 @@ enum Action {
     MakeProxy(Id),
     DeleteProxy(Id),
     ClearMarks(Id),
+    /// Numbered pictures: one video, or a photo.
+    AsVideo(Id),
+    AsPhoto(Id),
     Remove(Vec<Item>, bool),
     Label(Vec<Id>, Label),
 }
@@ -1273,6 +1295,10 @@ fn menu(ui: &mut egui::Ui, project: &Project, drafts: &mut labels_ui::Drafts, ce
         together = true;
         ui.close();
     }
+    let numbered = e.media.reading.pictures.is_some();
+    push(ui, one && media && numbered, tr!("Read as a photo"), &|| Action::AsPhoto(e.id));
+    let photo = one && media && !numbered && e.kind == Kind::Image && d.path.as_deref().is_some_and(rveg_media::numbered::has_number);
+    push(ui, photo, tr!("Read as one video, with those numbered like it"), &|| Action::AsVideo(e.id));
     push(ui, one && media && e.kind == Kind::Video, tr!("Find the shots (a part for each)"), &|| Action::Shots(e.id));
     match d.proxy.as_ref().filter(|_| one && media) {
         Some(Status::None | Status::Failed(_)) => push(ui, true, tr!("Make a proxy"), &|| Action::MakeProxy(e.id)),
@@ -1390,6 +1416,8 @@ fn act(ctx: &egui::Context, st: &mut State, action: Action, order: &[Item]) {
         Action::Multicam(media) => crate::align_ui::multicam(st, &media),
         Action::MakeProxy(id) => st.proxies.ask(&st.rt, id),
         Action::DeleteProxy(id) => st.proxies.delete(&st.rt, id),
+        Action::AsVideo(id) => crate::series_ui::as_video(st, id),
+        Action::AsPhoto(id) => crate::series_ui::as_photo(st, id),
         Action::ClearMarks(id) => drop(st.marks.remove(&id)),
         Action::Remove(items, clips) => remove(st, &items, clips),
         Action::Label(media, label) => labels_ui::apply(st, &media, label),
@@ -1416,6 +1444,14 @@ pub fn capture_shots(st: &mut State, ctx: &egui::Context, media: Id) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn whatever_can_be_imported_can_go_in_a_template() {
+        use crate::app::{AUDIO_EXT, IMAGE_EXT, VIDEO_EXT};
+        let numbered = rveg_media::numbered::EXTENSIONS;
+        let lost: Vec<_> = VIDEO_EXT.iter().chain(&IMAGE_EXT).chain(&AUDIO_EXT).chain(&numbered).filter(|e| !rveg_engine::template::may_bring(e)).collect();
+        assert!(lost.is_empty(), "{lost:?}");
+    }
     use rveg_core::FrameRate;
     use rveg_engine::{Document, ProjectSettings};
 

@@ -14,6 +14,7 @@ use rveg_engine::pace::{Pace, picture_among};
 use rveg_engine::pieces::{self, Piece};
 use rveg_engine::document::Damage;
 use rveg_engine::{Document, Id, Project, Quality, Runtime, document};
+use rveg_video::Reading;
 use eframe::egui::{self, Color32, Key, Modifiers};
 
 use crate::autosave::Autosaves;
@@ -623,13 +624,19 @@ fn set_group(p: &mut Project, id: Id, g: Option<Id>) {
     }
 }
 
-pub(crate) const VIDEO_EXT: [&str; 14] = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mts", "m2ts", "mxf", "wmv", "flv", "mpg", "mpeg", "3gp"];
-pub(crate) const IMAGE_EXT: [&str; 9] = ["png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp", "tga", "gif"];
+/// With those of camcorders (mts, mod, tod, dv), of DVDs (vob) and of television (ts, m2t).
+pub(crate) const VIDEO_EXT: [&str; 23] = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mts", "m2ts", "m2t", "ts", "mxf", "wmv", "flv", "f4v", "mpg", "mpeg", "m2v", "vob", "mod", "tod", "dv", "ogv", "3gp"];
+pub(crate) const IMAGE_EXT: [&str; 13] = ["png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp", "tga", "gif", "exr", "hdr", "dpx", "jp2"];
 pub(crate) const AUDIO_EXT: [&str; 10] = ["wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma"];
 
 /// A sound file, by its extension.
 pub fn is_audio_file(path: &std::path::Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| AUDIO_EXT.iter().any(|a| e.eq_ignore_ascii_case(a)))
+}
+
+/// A picture that does not move, by its extension.
+pub fn is_photo(path: &std::path::Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| IMAGE_EXT.iter().any(|a| e.eq_ignore_ascii_case(a)) && !["gif", "webp"].iter().any(|a| e.eq_ignore_ascii_case(a)))
 }
 
 /// A video, image or sound file, by its extension.
@@ -831,6 +838,8 @@ pub struct App {
     files: Files,
     /// First media of a new project: offer to match the project to it.
     match_offer: Option<MatchOffer>,
+    /// Numbered pictures were brought, for these places: one video, or photos?
+    sequences: Option<(crate::series_ui::Question, Aim)>,
 }
 
 /// Settings that a new project could take from its first media.
@@ -843,8 +852,16 @@ struct MatchOffer {
 }
 
 /// Files being opened: they join the project together, in order, once all are ready.
+/// Where the files that are imported go.
+#[derive(Default)]
+struct Aim {
+    spot: Option<DropSpot>,
+    to: Option<To>,
+    onto: Option<crate::media_places::Place>,
+}
+
 struct Import {
-    paths: Vec<PathBuf>,
+    paths: Vec<(PathBuf, Reading)>,
     /// Where they go on the timeline (files dropped on the tracks).
     spot: Option<DropSpot>,
     /// Those that go in the montage, without changing it.
@@ -878,9 +895,9 @@ struct Capture {
     file_pos: Option<egui::Pos2>,
 }
 
-/// The media that is already this file.
-fn media_of_file(st: &State, path: &std::path::Path) -> Option<Id> {
-    st.doc.project.media.iter().find(|m| matches!(&m.source, rveg_engine::MediaSource::File { path: p } if p == path || st.rt.resolve(p) == path)).map(|m| m.id)
+/// The media that is already this file: a photo is not the video of those numbered after it.
+fn media_of_file(st: &State, path: &std::path::Path, reading: Reading) -> Option<Id> {
+    st.doc.project.media.iter().find(|m| m.reading.pictures.is_some() == reading.pictures.is_some() && matches!(&m.source, rveg_engine::MediaSource::File { path: p } if p == path || st.rt.resolve(p) == path)).map(|m| m.id)
 }
 
 /// File "dropped" by an automated check (`dropfile`).
@@ -953,6 +970,7 @@ impl App {
         st.reframe.on = updater.prefs().reframe;
         st.points_follow = updater.prefs().points_follow;
         let wheel_frame = updater.prefs().wheel_frame;
+        rveg_media::decode_on_card(updater.prefs().card_reads);
         let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
         st.templates.gpu = Some(gpu.clone());
         st.import = template.map(|p| vec![p]);
@@ -1015,6 +1033,7 @@ impl App {
             ram_play: None,
             files: Files::default(),
             match_offer: None,
+            sequences: None,
             robot: Robot::new(),
             capture: std::env::var_os("RUSTYVEG_CAPTURE").map(|p| Capture {
                 script: std::env::var("RUSTYVEG_SCRIPT").unwrap_or_default().split(';').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect(),
@@ -1166,6 +1185,12 @@ impl App {
                 // Answer to "Match project settings to this media?".
                 "adapt" => self.answer_match(true),
                 "keep" => self.answer_match(false),
+                // Numbered pictures: `sequence:FILE` as the menu does, then `asvideo` or `asphotos`.
+                "sequence" => self.import_sequence(std::path::Path::new(v)),
+                "asvideo" | "asphotos" => {
+                    self.answer_sequences(if k == "asvideo" { crate::series_ui::Answer::Video } else { crate::series_ui::Answer::Photos }, ctx);
+                    self.poll_imports(true, true);
+                }
                 "place" => {
                     if let Some(m) = self.st.selected_media {
                         let (rt, at) = (self.st.rt.clone(), self.st.cursor);
@@ -1737,7 +1762,7 @@ impl App {
         (self.st.fx_clipboard, self.st.audio_fx_clipboard) = (fx_clipboard, audio_fx_clipboard);
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
         self.st.points_follow = points_follow;
-        self.match_offer = None;
+        (self.match_offer, self.sequences) = (None, None);
         self.export.forget_file();
         self.regions.clear();
         self.settled_region = self.st.region;
@@ -1983,12 +2008,47 @@ impl App {
         let mut found = media_ui::with_folders(paths);
         let mut seen = std::collections::HashSet::new();
         found.retain(|(p, _)| seen.insert(p.clone()));
-        let (paths, names): (Vec<PathBuf>, Vec<Vec<String>>) = found.into_iter().unzip();
-        if paths.is_empty() {
+        let aim = Aim { spot, to, onto };
+        match crate::series_ui::Question::about(&found, self.st.doc.project.settings.frame_rate) {
+            Some(question) => self.sequences = Some((question, aim)),
+            None => {
+                found.truncate(media_ui::MOST_FILES);
+                self.import_read(found.into_iter().map(|(p, names)| (p, Reading::default(), names)).collect(), aim, ctx);
+            }
+        }
+        ctx.request_repaint();
+    }
+
+    /// The pictures numbered like this one, as a video.
+    fn import_sequence(&mut self, path: &std::path::Path) {
+        match crate::series_ui::Question::of_one(path, self.st.doc.project.settings.frame_rate) {
+            Some(question) => self.sequences = Some((question, Aim::default())),
+            None => self.st.status = crate::series_ui::alone(path),
+        }
+    }
+
+    /// What was brought: one video, or photos?
+    fn sequences_dialog(&mut self, ctx: &egui::Context) {
+        let Some((question, _)) = self.sequences.as_mut().filter(|_| self.pending.is_none()) else { return };
+        if let Some(answer) = question.window(ctx) {
+            self.answer_sequences(answer, ctx);
+        }
+    }
+
+    fn answer_sequences(&mut self, answer: crate::series_ui::Answer, ctx: &egui::Context) {
+        if let Some((question, aim)) = self.sequences.take() {
+            self.import_read(question.files(answer), aim, ctx);
+        }
+    }
+
+    /// Opens these files, read as they are to be.
+    fn import_read(&mut self, files: Vec<crate::series_ui::Wanted>, Aim { spot, to, onto }: Aim, ctx: &egui::Context) {
+        if files.is_empty() {
             return;
         }
+        let (paths, names): (Vec<(PathBuf, Reading)>, Vec<Vec<String>>) = files.into_iter().map(|(p, reading, names)| ((p, reading), names)).unzip();
         // Reading the headers and decoding the sound, a few files at a time.
-        let todo: Vec<(usize, PathBuf)> = paths.iter().cloned().enumerate().filter(|(_, p)| media_of_file(&self.st, p).is_none()).collect();
+        let todo: Vec<(usize, (PathBuf, Reading))> = paths.iter().cloned().enumerate().filter(|(_, (p, reading))| media_of_file(&self.st, p, *reading).is_none()).collect();
         let (tx, rx) = std::sync::mpsc::channel();
         let left = todo.len();
         let (todo, next) = (Arc::new(todo), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
@@ -1996,8 +2056,8 @@ impl App {
             let (todo, next, tx, ctx) = (todo.clone(), next.clone(), tx.clone(), ctx.clone());
             let (rt, settings) = (self.st.rt.clone(), self.st.doc.project.settings.clone());
             std::thread::spawn(move || {
-                while let Some((i, path)) = todo.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                    let media = rt.open_ahead(&rveg_engine::MediaSource::File { path: path.clone() }, &settings);
+                while let Some((i, (path, reading))) = todo.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                    let media = rt.open_ahead(&rveg_engine::MediaSource::File { path: path.clone() }, *reading, &settings);
                     // Nobody waits any more: canceled.
                     if tx.send((*i, media)).is_err() {
                         return;
@@ -2061,10 +2121,11 @@ impl App {
         let before = self.st.doc.project.clone();
         let mut ids = Vec::new();
         let mut opened = (*self.st.rt).clone();
-        for (path, media) in paths.iter().zip(ready) {
-            let name = path.file_name().map_or(tr!("media").into(), |n| n.to_string_lossy().into_owned());
-            let id = media_of_file(&self.st, path).unwrap_or_else(|| {
-                let id = self.st.doc.project.add_media(&name, rveg_engine::MediaSource::File { path: self.st.as_written(path.clone()) });
+        for ((path, reading), media) in paths.iter().zip(ready) {
+            let name = crate::series_ui::name_of(path, *reading);
+            let id = media_of_file(&self.st, path, *reading).unwrap_or_else(|| {
+                let id = self.st.doc.project.add_media(&name, rveg_engine::MediaSource::File { path: self.st.as_written(path.to_path_buf()) });
+                self.st.doc.project.media.iter_mut().filter(|m| m.id == id).for_each(|m| m.reading = *reading);
                 if let Some(media) = media {
                     opened.adopt(id, media);
                 }
@@ -2363,7 +2424,7 @@ impl App {
                     run = Some(Cmd::EarlierVersions);
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export the edit to another program…"), Cmd::ExportEdit), (tr!("Export subtitles…"), Cmd::ExportSubtitles), (tr!("Best moments…"), Cmd::FindHighlights), (tr!("Vertical version…"), Cmd::VerticalVersion), (tr!("Save as a template…"), Cmd::SaveTemplate)] {
+                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import an image sequence…"), Cmd::ImportSequence), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export the edit to another program…"), Cmd::ExportEdit), (tr!("Export subtitles…"), Cmd::ExportSubtitles), (tr!("Best moments…"), Cmd::FindHighlights), (tr!("Vertical version…"), Cmd::VerticalVersion), (tr!("Save as a template…"), Cmd::SaveTemplate)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2473,6 +2534,11 @@ impl App {
                 }
                 theme::settings_menu(ui, tr!("RAM preview memory"), |ui| self.ram_memory_menu(ui));
                 theme::settings_menu(ui, tr!("Proxies"), |ui| self.st.proxies.menu(ui, &mut self.updater));
+                let mut card = self.updater.prefs().card_reads;
+                let about = tr!("The videos that are the hardest to read (4:2:2 from cameras, HEVC, AV1 and VP9 in 4K) are read by the graphics card when it knows them: jumps are faster, and the processor is left for the rest. The pictures are exactly the same");
+                if ui.checkbox(&mut card, tr!("Read videos with the graphics card")).on_hover_text(about).changed() {
+                    self.updater.set_card_reads(card);
+                }
                 theme::settings_menu(ui, tr!("AI engine"), |ui| self.st.ai.menu(ui));
                 theme::settings_menu(ui, tr!("Audio plug-ins"), |ui| self.st.plugins.menu(ui));
                 let mut compare = self.st.compare.is_some() && self.st.compare_ref.is_none();
@@ -3324,7 +3390,7 @@ impl eframe::App for App {
         // dropped on the tracks, they are placed there (elsewhere, they join the project's media).
         let scripted = self.capture.as_ref().and_then(|c| c.file_pos).or(self.robot.as_ref().and_then(Robot::pointer));
         let (project, rt) = (&self.st.doc.project, &self.st.rt);
-        let open = |path: &std::path::Path| media_of_file(&self.st, path).filter(|id| !rt.is_offline(*id) && !rt.is_opening(*id)).map(|id| pieces::footprint(project, rt, &Piece::whole(id)).1);
+        let open = |path: &std::path::Path| media_of_file(&self.st, path, Reading::default()).filter(|id| !rt.is_offline(*id) && !rt.is_opening(*id)).map(|id| pieces::footprint(project, rt, &Piece::whole(id)).1);
         self.timeline.file_drag = self.files.hover(&ctx, open).map(|d| file_drop::FileDrag { pos: scripted.or(d.pos), ..d });
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
         if !dropped.is_empty() {
@@ -3353,7 +3419,7 @@ impl eframe::App for App {
         if let Some(choice) = self.keys.listen(&ctx, &self.updater.prefs().keys.clone().unwrap_or_default()) {
             self.updater.set_keys(choice);
         }
-        let asking = self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.st.plugins.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking() || self.versions.is_open();
+        let asking = self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.st.plugins.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.sequences.is_some() || self.autosaves.asking() || self.versions.is_open();
         self.full_screen_asks(&ctx);
         if asking {
             // What it asks is under the picture.
@@ -3762,11 +3828,12 @@ impl eframe::App for App {
         self.close_dialog(&ctx);
         self.leaving_dialog(&ctx);
         self.match_dialog(&ctx);
+        self.sequences_dialog(&ctx);
         if self.pending.is_none() {
             self.exchange.windows(&ctx);
             self.send.windows(&ctx);
             // One window at a time.
-            if !(self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.autosaves.asking() || self.versions.is_open() || self.match_offer.is_some() || self.leaving.is_some()) {
+            if !(self.keys.asks() || self.exchange.asking() || self.send.asking() || self.gather.asking() || self.autosaves.asking() || self.versions.is_open() || self.match_offer.is_some() || self.sequences.is_some() || self.leaving.is_some()) {
                 crate::plugins_ui::window(&mut self.st, &ctx);
             }
             if let Some(copy) = self.gather.windows(&ctx, &self.st) {

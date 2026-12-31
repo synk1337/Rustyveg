@@ -202,7 +202,7 @@ impl Shared {
     }
 
     fn path_for(&self, video: &FfmpegVideo) -> Option<PathBuf> {
-        proxy::name_for(video.path()).map(|n| self.dir.join(n))
+        proxy::name_for(video.path(), video.info()).map(|n| self.dir.join(n))
     }
 
     /// The finished proxy of a video, noted as used today.

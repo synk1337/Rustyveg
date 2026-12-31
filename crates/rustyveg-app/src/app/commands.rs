@@ -312,6 +312,12 @@ impl App {
                     self.import_files(paths, ctx, None);
                 }
             }
+            Cmd::ImportSequence => {
+                let pictures = rveg_media::numbered::EXTENSIONS;
+                if let Some(path) = outside::pick_file(rfd::FileDialog::new().set_title(tr!("One of the pictures of the sequence")).add_filter(tr!("Image files"), &pictures)) {
+                    self.import_sequence(&path);
+                }
+            }
             Cmd::Export => self.export.open(ctx, &self.st),
             Cmd::ImportSubtitles => self.import_subtitles(None),
             Cmd::ExportSubtitles => self.export_subtitles(),

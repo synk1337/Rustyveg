@@ -159,6 +159,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - **Your media sorted the way you think** *(next version)*: folders, tags, colors and notes, on one clip or on fifty at
   once. And folders that fill themselves: everything at 240 fps or more, what is not on the timeline yet, the videos where a word is
   said. What you import tomorrow goes in too.
+- **Videos that others refuse** *(next version)*: a folder of numbered pictures, as Blender makes them, opens as one video
+  (PNG, EXR, TIFF, DPX…). Old camcorders and DVDs lose their comb teeth, and move twice as smoothly.
 - **A project you can take with you**: gather it in one folder with its videos, sounds, pictures, LUTs
   and fonts, to archive it or open it on another computer. Long recordings can be cut down to what the edit shows,
   with nothing encoded again.
@@ -245,6 +247,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   programs, and gives some back when a game needs it.
 - Proxies made in the background, so 4K plays smoothly forward and backward, and so do ramps on clips filmed at 240
   or 600 fps.
+- **The 4:2:2 of recent cameras, read by the graphics card** *(next version)*, and so are HEVC, AV1 and VP9 in 4K: jumps are
+  up to a third faster, and the processor works three times less. The picture is the same to the last bit: Rustyveg checks it
+  before it lets the card do it.
 - Every picture stays on screen as long as the others: playback follows the sound without the small
   jumps of the sound card.
 - After a crash or a power cut, Rustyveg offers to recover the work that was not saved. Undo history
@@ -333,7 +338,8 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Tags, colors, notes and folders that fill themselves in the project media *(next version)*
 - [x] Earlier versions of a project, with their picture and what changed *(next version)*
 - [x] Sends, buses inside buses, and live loudness in the mixer *(next version)*
-- [ ] Image sequences, transparency, DNxHR, 4:2:2 on the graphics card, interlaced video, several sound tracks in one file, 5.1
+- [x] Image sequences, interlaced video, and 4:2:2 read by the graphics card *(next version)*
+- [ ] Exports with transparency, in DNxHR, with several sound tracks in one file, and in 5.1
 - [ ] Automatic file names, YouTube chapters, subtitles inside the file
 
 #### 0.14 · Professional picture

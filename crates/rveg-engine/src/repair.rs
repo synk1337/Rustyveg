@@ -17,7 +17,7 @@ use crate::model::{AudioTrack, Fade, Id, MAX_SEMITONES, MediaItem, MediaSource, 
 use crate::registry::Registry;
 
 /// Instants and identifiers beyond three years are damage: brought back to eleven days, so that
-/// editing them does not make them absurd again.
+/// editing them does not make them absurd again. The limit itself is one of them: it is where [`Time::scale`] stops.
 const ABSURD: i64 = 100 * FAR;
 const FAR: i64 = 1_000_000 * FLICKS_PER_SECOND;
 
@@ -30,7 +30,7 @@ pub(crate) fn tame(v: &mut Value) -> usize {
     match v {
         Value::Number(n) => {
             let tamed = match (n.as_i64(), n.as_f64()) {
-                (Some(i), _) if (-ABSURD..=ABSURD).contains(&i) => return 0,
+                (Some(i), _) if i.unsigned_abs() < ABSURD.unsigned_abs() => return 0,
                 (Some(i), _) => Value::from(i.clamp(-FAR, FAR)),
                 (None, _) if n.is_u64() => Value::from(FAR),
                 (None, Some(x)) if x.abs() <= HUGE => return 0,
@@ -187,6 +187,10 @@ impl Project {
         made.for_each(|fx| r.effect(&known, fx));
 
         for m in &mut self.media {
+            // A frame rate that is none.
+            if m.reading.pictures.is_some_and(|rate| FrameRate::reduced(rate.num.into(), rate.den.into()).is_none()) {
+                r.set(&mut m.reading.pictures, |_| Some(FrameRate::FPS_25));
+            }
             r.keep(&mut m.parts, |part| part.end > part.start);
             // Without a path, it is nowhere: what goes with it stays where it is.
             r.keep(&mut m.crosses, |c| !c.path.is_empty());
@@ -432,6 +436,17 @@ mod tests {
         let far = to_json(&crate::demo::build()).replacen("\"start\": 0", "\"start\": 9223372036854775807", 1).replacen("\"value\": 1.0", "\"value\": 1e300", 1);
         let back = from_json(&far).unwrap();
         assert!(back.validate().is_ok() && back.duration() > Time::ZERO);
+    }
+
+    #[test]
+    fn a_point_that_reached_the_limit_comes_back_from_it() {
+        let limit = Time(i64::MAX / 2).min(Time::from_seconds(1e6).scale(1e6));
+        assert_eq!(limit, Time(ABSURD), "where slowing down again and again stops");
+        for (at, back) in [(limit, Time(FAR)), (limit + Time::from_seconds(5.0), Time(FAR)), (Time(ABSURD - 1), Time(ABSURD - 1)), (Time(1 - ABSURD), Time(1 - ABSURD)), (Time(-ABSURD), Time(-FAR))] {
+            let mut point = json!({ "time": at.0 });
+            assert_eq!(tame(&mut point), usize::from(at != back), "{at:?}");
+            assert_eq!(point, json!({ "time": back.0 }), "{at:?}");
+        }
     }
 
     #[test]

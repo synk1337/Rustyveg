@@ -8,6 +8,8 @@
 //! Decoded frames stay in a small cache: in 8 bits, or in 10 bits for sources that have more
 //! (camera log, HDR, ProRes), at the same bit rate.
 //!
+//! The heaviest videos are decoded by the graphics card when it gives the very same pictures
+//! ([`crate::by_card`]).
 //!
 //! A picture that is about to be reduced (preview at ½ or ¼) is reduced by FFmpeg: half as much
 //! work per frame in 4K, most of it being the transfer and the conversion of the pixels. And a
@@ -17,16 +19,19 @@
 //! a variable-rate phone video.
 
 use std::collections::VecDeque;
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdout, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, Time};
+use rveg_video::frame::Light;
 use rveg_video::yuv::Layout;
 use rveg_video::{Frame, Picture, Planes, VideoSource};
 
+use crate::by_card::{self, Seat, Way};
+use crate::input::Input;
 use crate::probe::VideoInfo;
 use crate::proxy::Proxy;
 use crate::tools::{NO_FFMPEG, command, first_error, tools};
@@ -35,6 +40,8 @@ use crate::tools::{NO_FFMPEG, command, first_error, tools};
 const CACHE_BYTES: usize = 384 << 20;
 /// Beyond this forward gap, restarting with a seek costs less than decoding.
 const MAX_FORWARD: i64 = 90;
+/// The same for numbered pictures: each one is a whole picture to decode, and any of them can come first.
+const MAX_FORWARD_SERIES: i64 = 24;
 /// Frames decoded before the requested one after a seek.
 const PREROLL: i64 = 8;
 /// Frames a decoder already open goes through in no time.
@@ -44,35 +51,20 @@ const LEAST_KEPT: usize = 4;
 /// Simultaneous read positions of the same file.
 pub const MAX_DECODERS: usize = 4;
 
-/// Seek to frame `index`, plus a frame-rate filter that makes the first output frame exactly
-/// that one.
-///
-/// The seek aims ¼ frame before the target (FFmpeg then shifts the timestamps so that this point
-/// becomes 0) and the output grid is anchored on the target (`start_time` = ¼ frame): grid slot
-/// *k* is the file's time (index + k) / rate, as with decoding from the start. Aiming half a
-/// frame would leave the filter's rounding hesitating between two frames.
-pub(crate) fn seek_args(cmd: &mut std::process::Command, index: i64, rate: FrameRate) -> String {
-    let frame = 1.0 / rate.fps();
-    if index > 0 {
-        cmd.args(["-ss", &format!("{:.6}", (index as f64 - 0.25) * frame)]);
-        format!("fps={}/{}:start_time={:.6}", rate.num, rate.den, 0.25 * frame)
-    } else {
-        format!("fps={}/{}:start_time=0", rate.num, rate.den)
-    }
-}
-
 /// Flags of FFmpeg's conversion to RGB: by default it rounds down, one to two levels of 255 darker
 /// than the file. Exact, it takes no longer.
 pub(crate) const EXACT: &str = "accurate_rnd+full_chroma_int";
 
 struct Decoder {
     child: Child,
-    out: ChildStdout,
+    out: crate::pipe::From,
     next: i64,
     /// Its frames are reduced this many times.
     by: u32,
     /// Last use (the oldest is closed first).
     used: u64,
+    /// It is the graphics card that decodes.
+    seat: Option<Seat>,
 }
 
 /// A decoded frame, reduced `by` times.
@@ -90,9 +82,10 @@ impl Drop for Decoder {
 }
 
 impl State {
-    /// Frame `n`, reduced `by` times or less: the smallest one kept.
-    fn kept(&self, n: i64, by: u32) -> Option<(Arc<Vec<u8>>, u32)> {
-        self.cache.iter().filter(|k| k.n == n && k.by <= by).max_by_key(|k| k.by).map(|k| (k.data.clone(), k.by))
+    /// Frame `n`, reduced `by` times; or less, the smallest one kept, if it is only to be `quick`: it is not the very
+    /// same picture once shrunk, a hair on the edges of colors.
+    fn kept(&self, n: i64, by: u32, quick: bool) -> Option<(Arc<Vec<u8>>, u32)> {
+        self.cache.iter().filter(|k| k.n == n && (k.by == by || quick && k.by < by)).max_by_key(|k| k.by).map(|k| (k.data.clone(), k.by))
     }
 
     fn keep(&mut self, n: i64, by: u32, data: Arc<Vec<u8>>) {
@@ -121,17 +114,20 @@ struct State {
 /// Pixels requested from FFmpeg: the samples of the file as they are, whenever the engine can turn
 /// them into RGB itself (FFmpeg takes several times longer over it than over decoding), otherwise
 /// 8 bits, or 10 bits packed into 32 (same bit rate, no transparency), or 16 bits with transparency.
+/// The light of a renderer is given as it is: FFmpeg would cut what is brighter than white.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pixels {
     Rgba8,
     Rgb10,
     Rgba16,
+    Light(Light),
     Yuv(Layout),
 }
 
 impl Pixels {
     fn of(info: &VideoInfo) -> Pixels {
         match (info.layout(), info.deep(), info.has_alpha()) {
+            _ if info.light().is_some() => info.light().map_or(Pixels::Rgba16, Pixels::Light),
             (Some(layout), ..) => Pixels::Yuv(layout),
             (_, false, _) => Pixels::Rgba8,
             (_, true, false) => Pixels::Rgb10,
@@ -147,11 +143,29 @@ impl Pixels {
         }
     }
 
+    /// The filter that brings them to `size` (`None`: they have the right one), after others. Those of the
+    /// file as they are need none; and it cannot write numbers of 16 bits.
+    fn scaled(self, size: Option<(u32, u32)>, how: &str) -> String {
+        match (self, size) {
+            (Pixels::Light(Light { half: true, .. }), _) | (Pixels::Yuv(_), None) => String::new(),
+            (_, Some((w, h))) => format!(",scale={w}:{h}:flags={how}+{EXACT}"),
+            (_, None) => format!(",scale=flags={how}+{EXACT}"),
+        }
+    }
+
     fn ffmpeg(self) -> &'static str {
         match self {
             Pixels::Rgba8 => "rgba",
             Pixels::Rgb10 => "x2rgb10le",
             Pixels::Rgba16 => "rgba64le",
+            Pixels::Light(l) => match (l.planes, l.half) {
+                (1, false) => "grayf32le",
+                (1, true) => "grayf16le",
+                (3, false) => "gbrpf32le",
+                (3, true) => "gbrpf16le",
+                (_, false) => "gbrapf32le",
+                (_, true) => "gbrapf16le",
+            },
             Pixels::Yuv(l) => match (l.across, l.down, l.bits) {
                 (2, 2, 8) => "yuv420p",
                 (2, 1, 8) => "yuv422p",
@@ -172,6 +186,7 @@ impl Pixels {
         match self {
             Pixels::Rgba8 | Pixels::Rgb10 => pixels * 4,
             Pixels::Rgba16 => pixels * 8,
+            Pixels::Light(l) => l.bytes(width, height),
             Pixels::Yuv(layout) => layout.bytes(width, height),
         }
     }
@@ -181,9 +196,25 @@ impl Pixels {
             Pixels::Rgba8 => Picture::Rgb(Frame::from_rgba8(width, height, data)),
             Pixels::Rgb10 => Picture::Rgb(Frame::from_x2rgb10(width, height, data)),
             Pixels::Rgba16 => Picture::Rgb(Frame::from_rgba16(width, height, data)),
+            Pixels::Light(l) => Picture::Rgb(Frame::from_light(width, height, l, data)),
             Pixels::Yuv(layout) => Picture::Yuv(Planes::new(width, height, layout, data.clone())),
         }
     }
+}
+
+/// The command that reads a video from a frame on, reduced a number of times, by the processor or the card, and
+/// what it is given to read. `to`: what it makes of the frames.
+pub(crate) fn reader(path: &Path, info: &VideoInfo, (index, by): (i64, u32), way: Option<Way>, to: &[&str]) -> Option<(Command, Input)> {
+    let mut cmd = command(&tools()?.ffmpeg);
+    cmd.args(["-v", "error", "-nostdin"]).args(way.map(Way::args).unwrap_or_default());
+    let input = Input::of(&mut cmd, path, info, index);
+    let size = (info.width.div_ceil(by), info.height.div_ceil(by));
+    let resized = by > 1 || info.is_resized();
+    let pixels = Pixels::of(info).reduced(by);
+    let from_card = way.map(|_| by_card::back(info)).unwrap_or_default();
+    let filter = input.filter.clone() + &from_card + &pixels.scaled(resized.then_some(size), if by > 1 { "area" } else { "bicubic" });
+    cmd.args(["-map", "0:v:0", "-an", "-sn", "-dn", "-vf", &filter, "-pix_fmt", pixels.ffmpeg()]).args(to);
+    Some((cmd, input))
 }
 
 pub struct FfmpegVideo {
@@ -193,6 +224,8 @@ pub struct FfmpegVideo {
     frames: i64,
     state: Mutex<State>,
     proxy: RwLock<Option<Arc<Proxy>>>,
+    /// The graphics card gave up on this file.
+    card_lost: AtomicBool,
 }
 
 impl std::fmt::Debug for FfmpegVideo {
@@ -211,7 +244,28 @@ impl FfmpegVideo {
             info,
             state: Mutex::new(State::default()),
             proxy: RwLock::new(None),
+            card_lost: AtomicBool::new(false),
         }
+    }
+
+    /// It is for the graphics card to decode it.
+    pub fn for_card(&self) -> bool {
+        !self.card_lost.load(Ordering::Relaxed) && by_card::knows(&self.info)
+    }
+
+    /// For the tests: the card is decoding it.
+    #[cfg(test)]
+    pub(crate) fn on_card(&self) -> bool {
+        self.state.lock().unwrap().decoders.iter().any(|d| d.seat.is_some())
+    }
+
+    /// For the tests: the card is gone.
+    #[cfg(test)]
+    pub(crate) fn lose_the_card(&self) {
+        let mut st = self.state.lock().unwrap();
+        st.cache.clear();
+        st.decoders.retain(|d| d.seat.is_some());
+        st.decoders.iter_mut().for_each(|d| d.child.kill().unwrap());
     }
 
     pub fn info(&self) -> &VideoInfo {
@@ -237,17 +291,18 @@ impl FfmpegVideo {
     }
 
     /// How many times the frames can be reduced for a picture shown at `size`. With transparency,
-    /// never: FFmpeg would mix the color of what is transparent into the edges.
+    /// never: FFmpeg would mix the color of what is transparent into the edges. Nor the light of a
+    /// renderer.
     fn reduction(&self, size: (u32, u32)) -> u32 {
         let fits = |by: u32| {
             let (w, h) = self.reduced(by);
             w >= size.0 && h >= size.1
         };
-        if self.pixels == Pixels::Rgba16 || self.info.has_alpha() { 1 } else { [8, 4, 2].into_iter().find(|by| fits(*by)).unwrap_or(1) }
+        if matches!(self.pixels, Pixels::Rgba16 | Pixels::Light(_)) || self.info.has_alpha() { 1 } else { [8, 4, 2].into_iter().find(|by| fits(*by)).unwrap_or(1) }
     }
 
-    fn decoded(&self, n: i64, by: u32) -> Picture {
-        match self.data(n, by) {
+    fn decoded(&self, n: i64, by: u32, quick: bool) -> Picture {
+        match self.data(n, by, quick) {
             Some((data, by)) => {
                 let (w, h) = self.reduced(by);
                 self.pixels.reduced(by).picture(w, h, &data)
@@ -267,42 +322,25 @@ impl FfmpegVideo {
     }
 
     fn spawn(&self, index: i64, by: u32) -> Result<Decoder, String> {
-        let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
-        let rate = self.info.frame_rate;
-        let mut cmd = command(&tools.ffmpeg);
-        cmd.args(["-v", "error", "-nostdin"]);
-        let mut filter = seek_args(&mut cmd, index, rate);
-        if by > 1 {
-            let (w, h) = self.reduced(by);
-            filter += &format!(",scale={w}:{h}:flags=area+{EXACT}");
-        } else if !matches!(self.pixels, Pixels::Yuv(_)) {
-            filter += &format!(",scale=flags=bicubic+{EXACT}");
-        }
-        let pixels = self.pixels.reduced(by);
-        cmd.arg("-i")
-            .arg(&self.path)
-            .args(["-map", "0:v:0", "-an", "-sn", "-dn"])
-            .args(["-vf", &filter])
-            .args(["-pix_fmt", pixels.ffmpeg(), "-f", "rawvideo", "-"])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        let mut child = cmd.spawn().map_err(|e| format!("ffmpeg: {e}"))?;
-        let out = child.stdout.take().ok_or_else(|| rveg_core::tr!("ffmpeg: no output"))?;
-        Ok(Decoder { child, out, next: index, by, used: 0 })
+        let seat = if self.card_lost.load(Ordering::Relaxed) { None } else { by_card::seat(&self.path, &self.info) };
+        let (mut cmd, input) = reader(&self.path, &self.info, (index, by), seat.as_ref().map(|s| s.0), &["-f", "rawvideo", "-"]).ok_or_else(|| tr(NO_FFMPEG))?;
+        let (child, out) = crate::pipe::read(cmd.stderr(Stdio::null()), |cmd| input.start(cmd)).map_err(|e| format!("ffmpeg: {e}"))?;
+        Ok(Decoder { child, out, next: index, by, used: 0, seat })
     }
 
     /// Pixels of frame `n` (already clamped) reduced `by` times, or less if it was already
-    /// decoded: with the reduction found.
-    fn data(&self, n: i64, by: u32) -> Option<(Arc<Vec<u8>>, u32)> {
+    /// decoded and has to be `quick`: with the reduction found.
+    fn data(&self, n: i64, by: u32, quick: bool) -> Option<(Arc<Vec<u8>>, u32)> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let n = st.end.map_or(n, |end| n.min(end));
-        if let Some(kept) = st.kept(n, by) {
+        if let Some(kept) = st.kept(n, by, quick) {
             return Some(kept);
         }
         st.clock += 1;
         let clock = st.clock;
         // The nearest decoder upstream of the wanted frame, otherwise a new one.
-        let best = st.decoders.iter().enumerate().filter(|(_, d)| d.by == by && d.next <= n && n - d.next <= MAX_FORWARD).max_by_key(|(_, d)| d.next).map(|(i, _)| i);
+        let far = if self.info.series.is_some() { MAX_FORWARD_SERIES } else { MAX_FORWARD };
+        let best = st.decoders.iter().enumerate().filter(|(_, d)| d.by == by && d.next <= n && n - d.next <= far).max_by_key(|(_, d)| d.next).map(|(i, _)| i);
         let mut decoder = match best {
             Some(i) => st.decoders.swap_remove(i),
             None => {
@@ -340,6 +378,19 @@ impl FfmpegVideo {
                         return Some((data, by));
                     }
                 }
+                // The card has no memory left, its driver started again, or this is the end of the file: the
+                // processor tells.
+                Err(_) if decoder.seat.is_some() => {
+                    let last = decoder.next - 1;
+                    drop(decoder);
+                    st.decoders.retain(|d| d.seat.is_none());
+                    self.card_lost.store(true, Ordering::Relaxed);
+                    drop(st);
+                    let found = self.data(n, by, quick);
+                    let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                    self.card_lost.store(st.end != Some(last), Ordering::Relaxed);
+                    return found;
+                }
                 Err(_) => {
                     // End of file before the wanted frame: the video is shorter than announced.
                     let last = decoder.next - 1;
@@ -351,7 +402,7 @@ impl FfmpegVideo {
                     let end = st.end.map_or(last, |e| e.min(last));
                     st.end = Some(end);
                     drop(st);
-                    return self.data(end, by);
+                    return self.data(end, by, quick);
                 }
             }
         }
@@ -376,7 +427,7 @@ impl VideoSource for FfmpegVideo {
     }
 
     fn frame(&self, index: i64) -> Frame {
-        self.decoded(index.clamp(0, self.frames - 1), 1).into_frame()
+        self.decoded(index.clamp(0, self.frames - 1), 1, false).into_frame()
     }
 
     fn frame_for(&self, index: i64, size: (u32, u32), copy: bool) -> Frame {
@@ -386,7 +437,7 @@ impl VideoSource for FfmpegVideo {
     fn picture_for(&self, index: i64, size: (u32, u32), copy: bool) -> Picture {
         let n = index.clamp(0, self.frames - 1);
         let copied = self.proxy().filter(|p| copy && p.size().0 >= size.0 && p.size().1 >= size.1).and_then(|p| p.frame_for(n, size));
-        copied.map_or_else(|| self.decoded(n, self.reduction(size)), Picture::Rgb)
+        copied.map_or_else(|| self.decoded(n, self.reduction(size), copy), Picture::Rgb)
     }
 
     fn read_size(&self, size: (u32, u32)) -> (u32, u32) {
@@ -406,7 +457,7 @@ impl VideoSource for FfmpegVideo {
         // Busy decoding: not in no time.
         let Ok(st) = self.state.try_lock() else { return false };
         let n = st.end.map_or(n, |end| n.min(end));
-        st.kept(n, by).is_some() || st.decoders.iter().any(|d| d.by == by && (0..=NEAR).contains(&(n - d.next)))
+        st.kept(n, by, false).is_some() || st.decoders.iter().any(|d| d.by == by && (0..=NEAR).contains(&(n - d.next)))
     }
 
     fn thumbnail(&self, index: i64, width: u32, height: u32) -> Frame {
@@ -416,7 +467,7 @@ impl VideoSource for FfmpegVideo {
             return f.downscale(width, height);
         }
         // Already decoded for playback: we shrink it. (While it decodes, its lock is held.)
-        let cached = self.state.try_lock().ok().and_then(|st| st.kept(n, u32::MAX));
+        let cached = self.state.try_lock().ok().and_then(|st| st.kept(n, u32::MAX, true));
         if let Some((data, by)) = cached {
             let (w, h) = self.reduced(by);
             return self.pixels.reduced(by).picture(w, h, &data).into_frame().downscale(width, height);
@@ -425,18 +476,19 @@ impl VideoSource for FfmpegVideo {
         let Some(tools) = tools() else { return Frame::new(width, height) };
         let mut cmd = command(&tools.ffmpeg);
         cmd.args(["-v", "error", "-nostdin"]);
-        let filter = seek_args(&mut cmd, n, self.info.frame_rate);
-        let out = cmd
-            .arg("-i")
-            .arg(&self.path)
-            .args(["-map", "0:v:0", "-an", "-frames:v", "1"])
-            .args(["-vf", &format!("{filter},scale={width}:{height}:flags=area+{EXACT}")])
-            .args(["-pix_fmt", "rgba", "-f", "rawvideo", "-"])
+        let input = Input::of(&mut cmd, &self.path, &self.info, n);
+        // The light of a renderer is shrunk here, once seen as a screen shows it.
+        let (pixels, (w, h)) = match self.pixels {
+            Pixels::Light(_) => (self.pixels, self.size()),
+            _ => (Pixels::Rgba8, (width, height)),
+        };
+        cmd.args(["-map", "0:v:0", "-an", "-frames:v", "1"])
+            .args(["-vf", &(input.filter.clone() + &pixels.scaled(Some((w, h)), "area"))])
+            .args(["-pix_fmt", pixels.ffmpeg(), "-f", "rawvideo", "-"])
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .output();
-        match out {
-            Ok(o) if o.stdout.len() == width as usize * height as usize * 4 => Frame::from_rgba8(width, height, &o.stdout),
+            .stderr(Stdio::null());
+        match input.start(&mut cmd).and_then(|child| child.wait_with_output()) {
+            Ok(o) if o.stdout.len() == pixels.bytes(w, h) => pixels.picture(w, h, &Arc::new(o.stdout)).into_frame().downscale(width, height),
             _ => Frame::new(width, height),
         }
     }
@@ -455,11 +507,17 @@ impl StillImage {
     pub fn load(path: &Path, info: &VideoInfo, rate: FrameRate) -> Result<StillImage, String> {
         let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
         // Each depth in its own: FFmpeg darkens what it turns from 8 to 16 bits, by up to a level.
-        let pixels = if info.deep() { Pixels::Rgba16 } else { Pixels::Rgba8 };
+        let pixels = match info.light() {
+            Some(light) => Pixels::Light(light),
+            None if info.deep() => Pixels::Rgba16,
+            None => Pixels::Rgba8,
+        };
         let out = command(&tools.ffmpeg)
-            .args(["-v", "error", "-nostdin", "-i"])
+            .args(["-v", "error", "-nostdin"])
+            .args(&info.before)
+            .arg("-i")
             .arg(path)
-            .args(["-map", "0:v:0", "-frames:v", "1", "-vf", &format!("scale=flags=bicubic+{EXACT}"), "-pix_fmt", pixels.ffmpeg(), "-f", "rawvideo", "-"])
+            .args(["-map", "0:v:0", "-frames:v", "1", "-vf", &format!("null{}", pixels.scaled(None, "bicubic")), "-pix_fmt", pixels.ffmpeg(), "-f", "rawvideo", "-"])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .output()

@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, MAX_VELOCITY, MIN_VELOCITY, Param, ParamValue, PluginRef, Time, tr};
-use rveg_video::{CropRect, PanCrop};
+use rveg_video::{CropRect, PanCrop, Reading};
 
 use super::bends::{bent, follow, piece};
 use super::files::Beside;
@@ -29,6 +29,8 @@ pub struct Facts {
     pub timecode: Option<String>,
     /// Its picture has transparent parts.
     pub alpha: bool,
+    /// It is numbered pictures: other programs open only the first one.
+    pub numbered: bool,
 }
 
 impl Facts {
@@ -36,12 +38,13 @@ impl Facts {
         let v = info.video.as_ref();
         Facts {
             size: v.map(|v| (v.width, v.height)),
-            rate: v.filter(|v| !v.still).map(|v| v.frame_rate),
+            rate: v.filter(|v| !v.still).map(|v| v.file_rate()),
             still: v.is_some_and(|v| v.still),
             length: v.and_then(|v| v.duration).or(info.duration),
             sounds: info.audio.iter().map(|a| a.channels.max(1)).collect(),
             timecode: info.timecode.clone(),
             alpha: v.is_some_and(|v| v.has_alpha()),
+            numbered: v.is_some_and(|v| v.series.is_some()),
         }
     }
 }
@@ -74,12 +77,13 @@ pub fn open(path: &Path, folders: &[PathBuf], step: &(dyn Fn(usize, usize) + Syn
 /// Where the files `media` are, and what they say.
 fn look(media: &[Media], beside: &Beside, step: &(dyn Fn(usize, usize) + Sync)) -> Vec<Found> {
     let found: Vec<Option<PathBuf>> = media.iter().map(|m| beside.find(&m.path, &m.name)).collect();
-    let facts = facts_of(&found, step);
+    let files: Vec<Option<(PathBuf, Reading)>> = found.iter().map(|f| Some((f.clone()?, Reading::default()))).collect();
+    let facts = facts_of(&files, step);
     found.into_iter().zip(facts).collect()
 }
 
-/// What each of these files says; `None`: there is none, or it cannot be read.
-pub fn facts_of(files: &[Option<PathBuf>], step: &(dyn Fn(usize, usize) + Sync)) -> Vec<Option<Facts>> {
+/// What each of these files says, read as the project does; `None`: there is none, or it cannot be read.
+pub fn facts_of(files: &[Option<(PathBuf, Reading)>], step: &(dyn Fn(usize, usize) + Sync)) -> Vec<Option<Facts>> {
     let out: Vec<Mutex<Option<Facts>>> = files.iter().map(|_| Mutex::new(None)).collect();
     let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
     std::thread::scope(|s| {
@@ -88,7 +92,7 @@ pub fn facts_of(files: &[Option<PathBuf>], step: &(dyn Fn(usize, usize) + Sync))
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(file) = files.get(i) else { break };
-                    let facts = file.as_ref().and_then(|f| rveg_media::probe(f).ok()).map(|i| Facts::of(&i));
+                    let facts = file.as_ref().and_then(|(f, reading)| rveg_media::probe_as(f, *reading).ok()).map(|i| Facts::of(&i));
                     *out[i].lock().unwrap_or_else(|e| e.into_inner()) = facts;
                     step(done.fetch_add(1, Ordering::Relaxed) + 1, files.len());
                 }

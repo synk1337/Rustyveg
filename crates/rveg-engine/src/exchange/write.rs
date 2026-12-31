@@ -148,7 +148,7 @@ mod tests {
     fn project() -> (Project, HashMap<Id, Facts>, [Id; 2]) {
         let mut p = Project::new(settings(FrameRate::FPS_30));
         let ids = ["A b&é.mp4", "B.mp4"].map(|n| p.add_media(n, MediaSource::File { path: format!("D:/Films/{n}").into() }));
-        let facts = |size, rate| Facts { size: Some(size), rate: Some(rate), still: false, length: Some(s(20.0)), sounds: vec![2], alpha: false, timecode: None };
+        let facts = |size, rate| Facts { numbered: false, size: Some(size), rate: Some(rate), still: false, length: Some(s(20.0)), sounds: vec![2], alpha: false, timecode: None };
         let known = HashMap::from([(ids[0], facts((1280, 720), FrameRate::FPS_60)), (ids[1], facts((1920, 1080), FrameRate::FPS_30))]);
         (p, known, ids)
     }

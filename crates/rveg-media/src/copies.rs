@@ -16,7 +16,7 @@ pub use crate::convert::Tell;
 use crate::convert::run;
 use crate::probe::{MediaInfo, probe};
 use crate::tools::{command, tools};
-use crate::video::seek_args;
+use crate::input::seek_args;
 
 /// Why a file was not copied.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,7 +130,8 @@ pub fn copy_parts(from: &Path, info: &MediaInfo, to: &Path, parts: &[(Time, Time
         cmd.args(["-f", "concat", "-safe", "0", "-copyts", "-i"]).arg(list.path).arg("-i").arg(from);
         cmd.args(["-map", "0:v:0", "-map", "0:a?", "-map_metadata", "1", "-map_chapters", "-1", "-c", "copy"]);
         // What it says of itself, not what is found of its moments: a recording has small gaps.
-        cmd.arg("-r:v").arg(format!("{}/{}", video.frame_rate.num, video.frame_rate.den));
+        let rate = video.file_rate();
+        cmd.arg("-r:v").arg(format!("{}/{}", rate.num, rate.den));
         for (n, sound) in info.audio.iter().enumerate().filter(|(_, s)| !s.name.is_empty()) {
             cmd.arg(format!("-metadata:s:a:{n}")).arg(format!("title={}", sound.name));
         }
@@ -147,7 +148,7 @@ pub fn copy_parts(from: &Path, info: &MediaInfo, to: &Path, parts: &[(Time, Time
     if !tell(0.92) {
         return Err(Failed::Stopped);
     }
-    if !same_pictures(from, to, video.frame_rate, parts) {
+    if !same_pictures(from, to, video.file_rate(), parts) {
         return Err(other("its pictures"));
     }
     if !tell(0.97) {

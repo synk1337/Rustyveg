@@ -2033,7 +2033,7 @@ put in). Tests run a dozen edits of a sound in the three scopes and check that e
 
 | Layer | Proposed choice | Why |
 |---|---|---|
-| Decoding / encoding | FFmpeg as **external programs** (`ffprobe`, `ffmpeg`), raw frames over pipes, in the samples of the video and of the encoder — done (§ 5.2, § 5.3). Encoding on the NVIDIA, AMD and Intel cards. Hardware decoding (D3D11VA, NVDEC) was measured and brings nothing noticeable here (§ 5.2) | Every format; no linking, so no license constraints, and FFmpeg is updated separately. |
+| Decoding / encoding | FFmpeg as **external programs** (`ffprobe`, `ffmpeg`), raw frames over pipes, in the samples of the video and of the encoder — done (§ 5.2, § 5.3). Encoding on the NVIDIA, AMD and Intel cards; decoding too, for the videos that weigh on the processor (§ 5.2) | Every format; no linking, so no license constraints, and FFmpeg is updated separately. |
 | Frame access | Cache of decoded frames + **proxies** — done (§ 5.2) | Frame-accurate seeking; smooth scrubbing through long GOPs. |
 | Rendering | `wgpu` (DX12 / Vulkan / Metal) + WGSL shaders, per-frame render graph — done (§ 5.1) | Cross-platform; the current CPU engine serves as a fallback and as the **test reference**. |
 | Real-time audio | `cpal` + lock-free ring of slices (atomics, no `unsafe`), mixing on a separate render thread; no allocation or lock in the audio thread — done | The audio clock drives playback: no A/V drift, and a heavy project never makes the sound card crackle. |
@@ -2195,7 +2195,11 @@ and it goes through 4 to 6 times fewer bytes. The colors are computed by the eng
 with the matrix and the range announced by the file, the chroma brought back by a cubic; they match
 FFmpeg's to within a level (tested on 9 formats). What is shown smaller than it was filmed (4K in a
 Full HD project) is read at the smallest whole fraction that still has a pixel for each one on the
-screen, at full quality too, unless an effect works on the source itself.
+screen, at full quality too, unless an effect works on the source itself. Clips that show the same
+picture of a media at the same time (a video over its own blurred background) read it once, at the
+largest size one of them wants. A picture is read at the size asked, even when a larger one is there:
+shrunk, that one is not the very same, and an image would depend on what was looked at before it. Only
+where speed comes first, with the copies, does a larger one do.
 
 **Measurements** (Ryzen 9 9900X), for one frame read on one thread:
 
@@ -2208,8 +2212,62 @@ screen, at full quality too, unless an effect works on the source itself.
 (In RGB, the next frame took 43, 44 and 8.9 ms at full size, 9.2, 10 and 2.3 ms reduced.)
 
 In the editor, a 4K 60 fps project at ½ preview: a jump shows its picture in 60 to 80 ms with a
-proxy, 200 to 1,660 ms without. Hardware decoding does not help: the start of FFmpeg and the
-way back from the graphics card cost more than what it saves.
+proxy, 200 to 1,660 ms without.
+
+**The pipe** (`rveg_media::pipe`). A frame in 4K weighs 12 to 33 MB. Through a pipe of the usual size
+(64 KB at best), FFmpeg and Rustyveg wake each other up hundreds of times for each one; ours holds a
+megabyte. The next frame of a 4K video in 10 bits, at full size, went from 13.5 to 9.6 ms in 4:2:0, and from
+22 to 13 ms in 4:2:2. The frames given to the encoder go the same way.
+
+**The graphics card** (`rveg_media::by_card`) decodes the videos that weigh on the processor: 4:2:2 and
+4:4:4 in H.264 and HEVC, and HEVC, AV1 and VP9 in 4K. For H.264 in 4:2:0 it gains nothing: the start of FFmpeg and
+the way back from the card cost what it saves.
+
+- *The same picture, to the last bit*, whoever decodes: a clip cannot change color because another
+  program took the card. So the first time a kind of video is met (codec, samples, size), four frames of
+  that very file are decoded by both in the background, and their prints compared. The processor
+  decodes meanwhile, and for good if they differ. NVIDIA is asked through `cuda`, then any card
+  through Direct3D 11, which must not be slower than the processor either (a small graphics chip is).
+- *Never more than it can hold.* A decoder in 4K takes about 650 MB of the card's memory, with two
+  threads (1,100 MB with FFmpeg's own choice). There are at most four, fewer when the card has less than 4.3 GB
+  free; the next ones use the processor. A game takes that memory when it starts and gives it back when it ends:
+  what is left is looked at again every 20 seconds, when a decoder starts.
+- *When it gives up* (no memory left, a driver that starts again), the frame is asked of the
+  processor, and so are all the next ones of that file. A test kills the decoder on the way.
+- Thumbnails and proxies stay on the processor. View → Read videos with the graphics card turns it off, and
+  `RUSTYVEG_CARD=none` keeps away from all cards.
+
+Measured with an RTX 5070, on videos full of noise at 60 frames a second:
+
+| Video | Jump, by the processor | By the card | Next frame at ½, by the processor | By the card | Work of the processor for a frame |
+|---|---|---|---|---|---|
+| 4K HEVC 4:2:2 10-bit | 1,412 ms | 931 ms | 8.7 ms | 6.1 ms | 55 → 17 ms |
+| 4K H.264 4:2:2 10-bit | 1,629 ms | 1,352 ms | 8.0 ms | 7.1 ms | 88 → 17 ms |
+| 4K HEVC 4:2:0 10-bit | 1,193 ms | 849 ms | 6.8 ms | 5.5 ms | 40 → 11 ms |
+
+**How a file is read** (`rveg_video::Reading`, `rveg_media::input`). A file is not always one video with
+whole pictures and square pixels. What is chosen for a media is in the project (`MediaItem::reading`), and the
+same file can be there twice, read in two ways.
+
+- *Numbered pictures* (`rveg_media::numbered`). `shot_0001.png` to `shot_0100.png` are a video at
+  the rate one gives. Dropped together, ten or more ask the question; a menu entry and a right-click do it
+  for the others. FFmpeg is given the pictures from the wanted one on, so that a jump costs one picture: by their
+  pattern when none is missing, otherwise as a list, where the one before stands for each
+  one missing. In exports of the edit they go as a movie, a gathered project keeps them in a folder of
+  their own, and a template brings them all.
+- *The light of a render* (`exr`, `frame::from_light`). The values of an EXR or HDR file are light: they
+  come as floats, get the curve of a screen here, and keep what is brighter than white. FFmpeg's own conversion
+  would cut it.
+- *Interlaced video.* Each frame of the file holds two moments. Both become whole pictures (`bwdif`), at
+  twice the rate. The file says whether it is so and which half comes first; when it says nothing, as DV and
+  some captures do, a few frames are looked at. A jump starts a frame earlier, since a half is rebuilt with
+  what surrounds it, and gives the same picture as playing up to there.
+- *Pixels that are not square* (camcorders, DVD): the picture is stretched to the shape it was filmed in.
+- *A jump in the files of cameras and streams.* In a transport stream (`.mts`, `.ts`) in H.264 or HEVC, FFmpeg lands
+  after the wanted frame, up to a whole group of pictures too late. The longest distance between two whole pictures
+  is measured when the file is opened, and the jump asked for that much earlier; the frames in between are thrown
+  away. At the very start of an FLV, it gives nothing at all: these are read from the first one. Tests
+  go through such files frame by frame.
 
 **The sounds** (`rveg_media::store`). An hour of stereo takes 1.4 GB once decoded, and a recording
 may hold four such sounds. Each one is decoded once, in one go, to a file of its own, and read from
@@ -2385,7 +2443,7 @@ the same seed always gives the same session, so a failure can be replayed.
   read again, undone to its beginning and redone.
 - **Damaged projects** (same file): values of a project file are removed, exchanged or made absurd,
   the file is opened, and the robot goes on editing it.
-- **Damaged media** (`rveg-media/tests/damaged.rs`): 22 kinds of files cut short, emptied, with holes,
+- **Damaged media** (`rveg-media/tests/damaged.rs`): 27 kinds of files cut short, emptied, with holes,
   changed bytes or a wrong name, pictures of one pixel, sounds of three samples, names that a command
   line would misread. Each must open, or say why not in words, within a minute.
 - **A robot in the real editor** (`rustyveg-app/src/robot.rs`, `RUSTYVEG_ROBOT=SEED,MINUTES`) clicks,
@@ -2981,7 +3039,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated, as version 10 when a clip is off, and as version 11 when a bus goes to another one or gets a part of something (§ 4.2); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated, as version 10 when a clip is off, as version 11 when a bus goes to another one or gets a part of something (§ 4.2), and as version 12 when a media is read otherwise than by itself (§ 5.2); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older

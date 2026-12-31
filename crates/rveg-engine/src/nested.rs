@@ -39,7 +39,7 @@ pub struct Nested {
 /// What rendering needs to know of a media, without what is only for the editor: when someone speaks in it, if
 /// something `ducks`.
 fn bare(p: &Project, m: &MediaItem, ducks: bool) -> MediaItem {
-    MediaItem { talk: if ducks { duck::known_inside(p, m.id) } else { Vec::new() }, sounds: m.sounds.clone(), crosses: m.crosses.clone(), cutouts: m.cutouts.clone(), ..MediaItem::new(m.id, &m.name, m.source.clone()) }
+    MediaItem { talk: if ducks { duck::known_inside(p, m.id) } else { Vec::new() }, sounds: m.sounds.clone(), crosses: m.crosses.clone(), cutouts: m.cutouts.clone(), reading: m.reading, ..MediaItem::new(m.id, &m.name, m.source.clone()) }
 }
 
 /// Whether something goes down on a timeline while someone speaks.

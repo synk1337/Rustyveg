@@ -7,6 +7,7 @@ use std::time::{Instant, SystemTime};
 
 use rveg_core::tr;
 use rveg_media::VideoCodec;
+use rveg_video::Reading;
 
 use super::bake::{Baking, bake};
 use super::build::{Facts, facts_of};
@@ -38,21 +39,21 @@ pub struct Sending {
 
 /// What the files of a project say, each looked at once.
 #[derive(Default)]
-struct Known(HashMap<PathBuf, Option<Facts>>);
+struct Known(HashMap<(PathBuf, Reading), Option<Facts>>);
 
 impl Known {
     /// Those of `p`, by their media, which `more` says already for some.
     fn of(&mut self, p: &Project, base: Option<&Path>, more: &HashMap<Id, Facts>, step: &(dyn Fn(usize, usize) + Sync)) -> HashMap<Id, Facts> {
         let seen = p.shown_in(p.open_timeline);
-        let files: Vec<(Id, PathBuf)> = p
+        let files: Vec<(Id, (PathBuf, Reading))> = p
             .media
             .iter()
             .filter(|m| seen.contains(&m.id) && !more.contains_key(&m.id))
-            .filter_map(|m| if let MediaSource::File { path } = &m.source { Some((m.id, base.filter(|_| path.is_relative()).map_or(path.clone(), |b| b.join(path)))) } else { None })
+            .filter_map(|m| if let MediaSource::File { path } = &m.source { Some((m.id, (base.filter(|_| path.is_relative()).map_or(path.clone(), |b| b.join(path)), m.reading))) } else { None })
             .collect();
-        let new: Vec<&PathBuf> = files.iter().map(|f| &f.1).filter(|p| !self.0.contains_key(*p)).collect();
-        let there: Vec<Option<PathBuf>> = new.iter().map(|p| Some((*p).clone()).filter(|p| p.is_file())).collect();
-        let found: Vec<(PathBuf, Option<Facts>)> = new.into_iter().cloned().zip(facts_of(&there, step)).collect();
+        let new: Vec<&(PathBuf, Reading)> = files.iter().map(|f| &f.1).filter(|p| !self.0.contains_key(*p)).collect();
+        let there: Vec<Option<(PathBuf, Reading)>> = new.iter().map(|p| Some((*p).clone()).filter(|(p, reading)| p.is_file() || reading.pictures.is_some())).collect();
+        let found: Vec<((PathBuf, Reading), Option<Facts>)> = new.into_iter().cloned().zip(facts_of(&there, step)).collect();
         self.0.extend(found);
         files.into_iter().filter_map(|(id, path)| Some((id, self.0.get(&path)?.clone()?))).chain(more.iter().map(|(id, f)| (*id, f.clone()))).collect()
     }
@@ -216,7 +217,7 @@ mod tests {
     use super::*;
     use crate::exchange::build::open;
     use crate::run;
-    use crate::model::{AudioEvent, BlendMode, Fade, Marker, ProjectSettings, VideoEvent};
+    use crate::model::{AudioEvent, BlendMode, Fade, Marker, ProjectSettings, VideoEvent, VideoTrack};
     use crate::render_audio::render_audio;
     use crate::render_video::{Quality, plan_frame};
     use crate::subtitles::TITLE;
@@ -457,6 +458,45 @@ mod tests {
             let most = if *i < 15 { 15.0 } else { 2.0 };
             assert!(apart(a, b) < most, "frame {i}: {:.2}", apart(a, b));
         }
+    }
+
+    /// Another program opens the first picture only: it needs a movie of them all.
+    #[test]
+    fn numbered_pictures_are_given_as_a_movie() {
+        let dir = Folder::new("numbered");
+        let Some(tools) = rveg_media::tools() else { return eprintln!("FFmpeg missing: test skipped") };
+        let made = rveg_media::command(&tools.ffmpeg)
+            .args(["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2,format=rgb24", "-start_number", "1"])
+            .arg(dir.0.join("shot_%03d.png"))
+            .status();
+        assert!(made.unwrap().success());
+        let mut p = Project::new(ProjectSettings { width: 320, height: 180, frame_rate: FrameRate::FPS_30, ..Default::default() });
+        let first = dir.0.join("shot_001.png");
+        let render = p.add_media("shot_[001-060].png", MediaSource::File { path: first.clone() });
+        p.media[0].reading = Reading::pictures(FrameRate::FPS_30);
+        let photo = p.add_media("shot_001.png", MediaSource::File { path: first });
+        let track = p.new_id();
+        let mut track = VideoTrack::new(track, "V");
+        for (at, media, from) in [(0.0, render, 0.5), (1.0, photo, 0.0)] {
+            let mut e = VideoEvent::new(p.new_id(), media, s(at), s(1.0));
+            e.take_offset = s(from);
+            track.add(e);
+        }
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let frames = [0, 7, 20, 29, 40];
+        let was = played(&p, &frames).0;
+        for (program, form, file) in [(Program::Premiere, Form::Fcp7, "premiere.xml"), (Program::CapCut, Form::CapCut, "cut"), (Program::Resolve, Form::Otio, "resolve.otio")] {
+            let written = sent(&p, &rt, program, form, dir.0.join(file), (true, false));
+            assert_eq!((written.left.numbered, written.left.missing), (0, 0), "{form:?}: {:?}", written.left);
+            let back = open(&written.files[0], &[], &|_, _| {}).unwrap();
+            for (n, (a, b)) in frames.iter().zip(was.iter().zip(&played(&back.project, &frames).0)) {
+                assert!(apart(a, b) < 6.0, "{form:?}, frame {n}: {:.2}", apart(a, b));
+            }
+        }
+        // Without any movie, it is said.
+        let written = sent(&p, &rt, Program::Premiere, Form::Fcp7, dir.0.join("bare.xml"), (false, false));
+        assert_eq!(written.left.numbered, 1);
     }
 
     #[test]

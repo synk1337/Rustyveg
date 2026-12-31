@@ -51,7 +51,7 @@ use rveg_video::flare;
 use rveg_video::pancrop::Bars;
 use rveg_video::secondary::{Layer, Window, WindowKind, WindowShape};
 use rveg_video::tracking::Motion;
-use rveg_video::{CropRect, Frame, PanCrop};
+use rveg_video::{CropRect, Fields, Frame, PanCrop, Reading};
 
 /// Numbers drawn from a seed (SplitMix64).
 struct Dice(u64);
@@ -394,7 +394,21 @@ impl Robot<'_> {
         }
     }
 
+    /// Another way of reading a file: numbered pictures as a video or not, interlaced or not.
+    fn reading(&mut self) -> Reading {
+        let pictures = self.dice.once_in(2).then(|| *self.dice.pick(&[FrameRate::new(24, 1), FrameRate::FPS_30, FrameRate::new(50, 1), FrameRate::new(1, 1)]));
+        Reading { pictures, fields: *self.dice.pick(&Fields::ALL) }
+    }
+
     fn new_media(&mut self) {
+        let reading = self.reading();
+        if self.dice.once_in(6) && !self.p().media.is_empty() {
+            let media = self.media();
+            self.journal.note(format!("read media={media:?} reading={reading:?}"));
+            self.doc.edit("Reading", |p| p.media.iter_mut().filter(|m| m.id == media).for_each(|m| m.reading = reading));
+            self.rt.sync(&self.doc.project);
+            return;
+        }
         let (name, source) = match self.dice.below(4) {
             0 if !self.files.is_empty() => {
                 let f = self.dice.pick(self.files).clone();
@@ -414,6 +428,7 @@ impl Robot<'_> {
         };
         self.doc.edit("Media", |p| {
             let id = p.add_media(&name, source);
+            p.media.last_mut().unwrap().reading = reading;
             // The tempo of a music, now and then.
             if id.0 % 3 == 0 {
                 p.media.last_mut().unwrap().beats = Some(Beats { bpm: 60.0 + (id.0 % 140) as f64, first: Time::from_millis(id.0 as i64 % 700), free: Vec::new(), bar: 1 + (id.0 % 5) as u32, downbeat: 0 });
@@ -1726,7 +1741,7 @@ fn same(a: &Project, b: &Project, what: &str) {
 fn settled(p: &Project) -> Option<Project> {
     fn far(v: &Value) -> bool {
         match v {
-            Value::Number(n) => n.as_i64().is_some_and(|i| i.unsigned_abs() > Time::from_seconds(1e8).0 as u64),
+            Value::Number(n) => n.as_i64().is_some_and(|i| i.unsigned_abs() >= Time::from_seconds(1e8).0 as u64),
             Value::Array(all) => all.iter().any(far),
             Value::Object(all) => all.values().any(far),
             _ => false,
@@ -1994,7 +2009,7 @@ fn wounded(seed: u64, steps: usize, until: Option<Instant>, journal: &Journal, f
     let _ = std::fs::remove_dir_all(&robot.folder);
 }
 
-/// Small files to edit with: a video with two sounds, a photo, a music.
+/// Small files to edit with: a video with two sounds, a photo, a music, an interlaced video, numbered pictures.
 fn files(folder: &Path) -> Vec<PathBuf> {
     let Some(tools) = rveg_media::tools() else { return Vec::new() };
     let _ = std::fs::create_dir_all(folder);
@@ -2008,10 +2023,14 @@ fn files(folder: &Path) -> Vec<PathBuf> {
     let mut parts: Vec<&str> = sines.iter().flat_map(|s| ["-f", "lavfi", "-i", s]).collect();
     parts.extend(["-map", "0", "-map", "1", "-map", "2", "-map", "3", "-c:a", "flac"]);
     make("parts.mka", &parts);
+    make("shot_%02d.png", &["-f", "lavfi", "-i", "testsrc2=s=96x54:r=24:d=1,format=rgba"]);
+    let _ = std::fs::remove_file(folder.join("shot_05.png"));
     [
         make("video.mp4", &["-f", "lavfi", "-i", "testsrc2=s=160x90:r=30:d=4", "-f", "lavfi", "-i", "sine=440:d=4", "-f", "lavfi", "-i", "sine=880:d=3", "-map", "0", "-map", "1", "-map", "2", "-pix_fmt", "yuv420p"]),
         make("photo.png", &["-f", "lavfi", "-i", "testsrc2=s=120x200,format=rgba", "-frames:v", "1"]),
         make("music.wav", &["-f", "lavfi", "-i", "sine=220:d=5"]),
+        make("tape.avi", &["-f", "lavfi", "-i", "testsrc2=s=180x144:r=50:d=3", "-vf", "interlace=scan=tff:lowpass=0,setsar=16/15", "-flags", "+ildct+ilme", "-c:v", "mpeg4", "-q:v", "5"]),
+        Some(folder.join("shot_01.png")),
     ]
     .into_iter()
     .flatten()
@@ -2119,7 +2138,9 @@ fn bench(name: &str, usual: usize, session: Session) {
                 journal.over.store(true, Ordering::Relaxed);
             });
         }
-        // A step that never ends is a failure too: nothing else would tell.
+        // A step that never ends is a failure too: nothing else would tell. The longest ones, a clip with several effects
+        // that look at the frames around rendered by the processor, take half a minute alone, more beside other robots.
+        const NEVER: Duration = Duration::from_secs(180);
         let mut seen = vec![(0, Instant::now()); threads];
         let mut longest = (Duration::ZERO, String::new());
         while !journals.iter().all(|j| j.over.load(Ordering::Relaxed)) {
@@ -2132,9 +2153,9 @@ fn bench(name: &str, usual: usize, session: Session) {
                 }
                 if steps != seen.0 {
                     *seen = (steps, Instant::now());
-                } else if seen.1.elapsed() > Duration::from_secs(60) && !journal.over.load(Ordering::Relaxed) {
+                } else if seen.1.elapsed() > NEVER && !journal.over.load(Ordering::Relaxed) {
                     // Not `eprintln`: what the tests print that way is lost here.
-                    let _ = writeln!(std::io::stderr(), "{}\nseed {}, stuck for a minute:\n{}", failures.lock().unwrap().join("\n"), journal.seed.load(Ordering::Relaxed), journal.text());
+                    let _ = writeln!(std::io::stderr(), "{}\nseed {}, stuck for three minutes:\n{}", failures.lock().unwrap().join("\n"), journal.seed.load(Ordering::Relaxed), journal.text());
                     std::process::exit(101);
                 }
             }

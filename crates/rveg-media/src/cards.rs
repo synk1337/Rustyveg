@@ -151,7 +151,7 @@ fn ask(codec: VideoCodec, hdr: bool, device: Device, cancel: Cancel) -> Option<M
 
 /// The cards to ask: all, or only the one named by `RUSTYVEG_CARD` (`nvidia`, `amd`, `intel`,
 /// `none`), to test one on a computer that has several.
-fn wanted(device: Device) -> bool {
+pub(crate) fn wanted(device: Device) -> bool {
     static ONLY: OnceLock<Option<String>> = OnceLock::new();
     let only = ONLY.get_or_init(|| std::env::var("RUSTYVEG_CARD").ok());
     only.as_ref().is_none_or(|name| device.maker().is_some_and(|m| m.eq_ignore_ascii_case(name)))

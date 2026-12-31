@@ -11,6 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use rveg_audio::source::METRONOME_ID;
 use rveg_core::params::values;
 use rveg_core::{PluginRef, Time, tr};
+use rveg_media::Series;
 use rveg_video::color::Grade;
 use rveg_video::png;
 use serde::{Deserialize, Serialize};
@@ -33,9 +34,14 @@ const COVER_WITHIN: u64 = 16 << 20;
 const COVER_PIXELS: usize = 8 << 20;
 
 /// What a template file may bring, by extension: nothing that runs.
-const BRINGS: [&str; 31] = [
-    "mp4", "mov", "mkv", "webm", "avi", "m4v", "mxf", "ts", "mts", "gif", "png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "exr", "hdr", "wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma", "mka", "cube",
+const BRINGS: [&str; 53] = [
+    "mp4", "mov", "mkv", "webm", "avi", "m4v", "mxf", "ts", "m2t", "mts", "m2ts", "wmv", "flv", "f4v", "mpg", "mpeg", "m2v", "vob", "mod", "tod", "dv", "ogv", "3gp", "gif", "png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "exr", "hdr", "dpx", "tga", "jp2", "cin", "sgi", "ppm", "pgm", "pnm", "wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma", "mka", "cube",
 ];
+
+/// A template can come with files of this extension.
+pub fn may_bring(extension: &str) -> bool {
+    BRINGS.contains(&extension.to_lowercase().as_str())
+}
 
 /// What a template is, without opening its project.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -106,7 +112,12 @@ impl Cover {
 pub fn brings(p: &Project, rt: &Runtime) -> Vec<(Id, PathBuf)> {
     let places: HashSet<Id> = slots::all(p, rt).iter().filter(|s| !s.stays).map(|s| s.media).collect();
     let (used, inside) = (p.shown_in(p.open_timeline), inside_others(p));
-    p.media.iter().filter(|m| used.contains(&m.id) && (!places.contains(&m.id) || inside.contains(&m.id))).flat_map(|m| m.files().map(|path| (m.id, rt.resolve(path)))).collect()
+    p.media.iter().filter(|m| used.contains(&m.id) && (!places.contains(&m.id) || inside.contains(&m.id))).flat_map(|m| {
+        // Of numbered pictures, the first that is there stands for all of them.
+        let first = m.series(rt).and_then(|s| s.files().next());
+        let own = first.is_some() as usize;
+        first.into_iter().chain(m.files().skip(own).map(|path| rt.resolve(path))).map(|path| (m.id, path)).collect::<Vec<_>>()
+    }).collect()
 }
 
 /// The media shown by the timelines inside the one that is open.
@@ -181,8 +192,10 @@ pub fn make(p: &Project, rt: &Runtime, without: &HashSet<Id>) -> Made {
             name
         }
     };
+    let series: HashMap<Id, Series> = p.media.iter().filter_map(|m| Some((m.id, m.series(rt)?))).collect();
     for m in &mut p.media {
-        for path in m.files_mut() {
+        let own = usize::from(series.contains_key(&m.id));
+        for path in m.files_mut().skip(own) {
             *path = named(rt.resolve(path)).into();
         }
         m.parts.clear();
@@ -195,6 +208,19 @@ pub fn make(p: &Project, rt: &Runtime, without: &HashSet<Id>) -> Made {
             (Some(file), Some(lut)) if file.is_file() => lut.path = named(file),
             _ => g.lut = None,
         }
+    }
+    // Numbered pictures share the number that goes before a name: this is how they are found together.
+    let mut done: HashMap<PathBuf, String> = HashMap::new();
+    for m in &mut p.media {
+        let (Some(series), MediaSource::File { path }) = (series.get(&m.id), &mut m.source) else { continue };
+        let place = done.entry(series.first()).or_insert_with(|| {
+            let group = files.len() + 1;
+            let all: Vec<(PathBuf, String)> = series.files_named(&short(series.prefix())).map(|(from, name)| (from, format!("files/{group}-{name}"))).collect();
+            let first = all.first().map(|f| f.1.clone()).unwrap_or_default();
+            files.extend(all);
+            first
+        });
+        *path = PathBuf::from(&*place);
     }
     slots::number_cards(&mut p, rt);
     Made { project: p, files }
@@ -225,6 +251,12 @@ fn keep_time(p: &mut Project, music: Id) {
 fn inside(path: &str) -> Option<&str> {
     let name = path.strip_prefix("files/")?;
     (!name.is_empty() && !name.contains(['/', '\\', ':']) && name != "..").then_some(name)
+}
+
+/// What numbered pictures are called before their number, for every system. Never ends with a digit.
+fn short(prefix: &str) -> String {
+    let kept: String = prefix.chars().map(|c| if c.is_alphabetic() || " -_.".contains(c) || c.is_ascii_digit() { c } else { '_' }).take(40).collect();
+    format!("{}_", kept.trim_matches(['.', ' ', '_', '-']))
 }
 
 /// A name that every system takes for a file.
@@ -293,49 +325,57 @@ pub fn open(path: &Path, media: &Path) -> Result<(About, Project), String> {
     let project = a.entry("project.rveg").and_then(|e| a.read(&e, PROJECT_WITHIN)).ok_or_else(unreadable)?;
     let mut p = document::from_json(&String::from_utf8_lossy(&project))?;
 
-    let mut brought: HashMap<String, Option<PathBuf>> = HashMap::new();
-    let mut bring = |name: &str| -> Result<Option<PathBuf>, String> {
-        if let Some(known) = brought.get(name) {
+    let mut brought: HashMap<(String, bool), Option<PathBuf>> = HashMap::new();
+    // `series`: with those numbered after it.
+    let mut bring = |name: &str, series: bool| -> Result<Option<PathBuf>, String> {
+        if let Some(known) = brought.get(&(name.to_owned(), series)) {
             return Ok(known.clone());
         }
-        let known = |file: &str| Path::new(file).extension().is_some_and(|x| BRINGS.contains(&x.to_string_lossy().to_lowercase().as_str()));
+        let known = |file: &str| Path::new(file).extension().is_some_and(|x| may_bring(&x.to_string_lossy()));
         let entry = inside(name).filter(|file| known(file)).and_then(|file| Some((file, a.entry(name)?)));
         let to = match entry {
-            Some((file, e)) => {
-                let folder = media.join(format!("{:08x}-{:x}", e.crc, e.size));
+            Some((file, first)) => {
+                let folder = media.join(format!("{:08x}-{:x}", first.crc, first.size));
                 // The number before its name was for the archive.
-                let file = file.split_once('-').map_or(file, |(_, name)| name);
-                let to = folder.join(clean(file));
-                debug_assert!(to.components().all(|c| c != Component::ParentDir));
-                if std::fs::metadata(&to).map(|m| m.len()).ok() != Some(e.size) {
-                    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-                    a.extract(&e, &to)?;
+                let (group, own) = file.split_once('-').unwrap_or(("", file));
+                let mut all = vec![(clean(own), first)];
+                if series && !group.is_empty() {
+                    let others = a.entries.iter().filter_map(|e| Some((inside(&e.name).filter(|f| known(f) && *f != file)?.split_once('-')?, e)));
+                    all.extend(others.filter(|((g, _), _)| *g == group).map(|((_, own), e)| (clean(own), e.clone())));
                 }
-                Some(to)
+                for (name, e) in &all {
+                    let to = folder.join(name);
+                    debug_assert!(to.components().all(|c| c != Component::ParentDir));
+                    if std::fs::metadata(&to).map(|m| m.len()).ok() != Some(e.size) {
+                        std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+                        a.extract(e, &to)?;
+                    }
+                }
+                Some(folder.join(&all[0].0))
             }
             None => None,
         };
-        brought.insert(name.to_owned(), to.clone());
+        brought.insert((name.to_owned(), series), to.clone());
         Ok(to)
     };
     // A file that is not in it: nothing of this computer is looked for in its place.
     let (mut missing, mut silent): (Vec<Id>, Vec<Id>) = Default::default();
     for m in &mut p.media {
         if let MediaSource::File { path } = &mut m.source {
-            match bring(&path.to_string_lossy())? {
+            match bring(&path.to_string_lossy(), m.reading.pictures.is_some())? {
                 Some(file) => *path = file,
                 None => missing.push(m.id),
             }
         }
         for a in &mut m.apart {
-            match bring(&a.path.to_string_lossy())? {
+            match bring(&a.path.to_string_lossy(), false)? {
                 Some(file) => a.path = file,
                 None => silent.push(m.id),
             }
         }
     }
     for g in grades(&mut p) {
-        let file = g.lut.as_ref().map(|l| bring(&l.path)).transpose()?.flatten();
+        let file = g.lut.as_ref().map(|l| bring(&l.path, false)).transpose()?.flatten();
         match (file, &mut g.lut) {
             (Some(file), Some(lut)) => lut.path = file.to_string_lossy().into_owned(),
             _ => g.lut = None,
