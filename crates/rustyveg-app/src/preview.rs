@@ -525,6 +525,8 @@ pub struct Preview {
     ram: Option<Ram>,
     /// Looks at the memory while there is one.
     watch: Option<memory::Watch>,
+    /// What tells the memory that is free.
+    memory: fn() -> Option<Memory>,
     /// Memory it gave back, not told yet (bytes).
     given: usize,
     /// Frame at the cursor, and since when it rests there.
@@ -568,7 +570,7 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, watch: None, given: 0, still: (0, Instant::now()), late: None, chased: None, gpu, screen: Screen::default(), shown: None, shown_image: None, stamp: 0, scopes: 0, rough: None, pace: Pace::default(), lateness: Lateness::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, watch: None, memory: Memory::now, given: 0, still: (0, Instant::now()), late: None, chased: None, gpu, screen: Screen::default(), shown: None, shown_image: None, stamp: 0, scopes: 0, rough: None, pace: Pace::default(), lateness: Lateness::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Another one, beside that of the project: it keeps `part` times fewer frames.
@@ -688,7 +690,7 @@ impl Preview {
             let ctx = ctx.clone();
             memory::Watch::new(move || ctx.request_repaint())
         });
-        let Some(memory) = Memory::now() else { return usize::MAX };
+        let Some(memory) = (self.memory)() else { return usize::MAX };
         self.given += ram.heed(&memory);
         let room = if ram.grows() { memory.room() / ram.size } else { usize::MAX };
         if ram.kept.is_empty() {
@@ -1127,6 +1129,7 @@ mod tests {
         assert!(preview.shared.jobs.lock().unwrap().wanted.is_empty());
         // The RAM preview keeps the pictures alone: at rest on one of them, it is rendered again.
         let budget = Budget { most: 1 << 28, now: 1 << 28 };
+        preview.memory = || Some(Memory { free: 8 << 30, total: 16 << 30, spare: 1 << 30 });
         preview.build_ram(0, 250, 1, budget);
         at(&mut preview, 0, &|p| p.in_ram(250));
         assert!(!preview.cache.contains_key(&250));

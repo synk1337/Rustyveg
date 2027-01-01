@@ -35,6 +35,12 @@ const LOOKS: usize = 15;
 /// something, a part of it and a detail.
 const PRECISE: usize = 3;
 
+/// How sure the model is at least that the object is there, when what it found looks like it.
+const LEAST: f32 = 0.3;
+/// How alike two looks of the same object are, at least (0: nothing in common; 1: the same). Of other
+/// things, they have next to nothing in common.
+const ALIKE: f32 = 0.5;
+
 /// What everything is given in a mask where the object is not: well outside.
 const AWAY: f32 = -1024.0;
 
@@ -185,6 +191,16 @@ impl Memory {
     /// It was not in the picture before the one it is about to be looked for in.
     pub fn lose(&mut self) {
         self.lost = true;
+    }
+
+    /// Whether what was found is the object. Something else may be found once it is gone, after a cut for
+    /// instance: it takes more to believe that it is back than that it is still there. Unless it looks like
+    /// the object when it was last seen: of something drawn, or half hidden, the model is never that sure.
+    /// What it looked like where it was clicked on says less: someone else may look as much like it.
+    fn believes(&self, found: &Found) -> bool {
+        let alike = |known: &Vec<f32>| alike(known, &found.look) >= ALIKE;
+        let sure = if self.lost { found.there >= 3.0 && found.score >= 0.8 } else { found.there >= 1.0 };
+        sure || (found.there >= LEAST && found.score >= 0.7 && self.looks.iter().take(3).any(alike))
     }
 }
 
@@ -405,9 +421,7 @@ impl<'a, 'b> Eye<'a, 'b> {
         let (found, print) = self.found_again(asked)?;
         let next = next.map(|asked| self.seen(asked)).transpose()?;
         let mut found = found.tidied();
-        // Something else may look a bit like it once it is gone, after a cut for instance: it takes more
-        // to believe it is back than to believe it is still there.
-        memory.lost = if memory.lost { found.there < 3.0 || found.score < 0.8 } else { found.there < 1.0 };
+        memory.lost = !memory.believes(&found);
         if memory.lost {
             // Hidden, or out of the picture. What it was like before is worth more than such a picture
             // to find it again: this one is not remembered.
@@ -480,6 +494,12 @@ fn just_seen(memory: &mut Memory, print: Print, look: Vec<f32>) {
     memory.recent.truncate(RECENT);
     memory.looks.push_front(look);
     memory.looks.truncate(LOOKS);
+}
+
+/// How much two looks have in common: 1 for the same.
+fn alike(a: &[f32], b: &[f32]) -> f32 {
+    let with = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f32>();
+    with(a, b) / (with(a, a) * with(b, b)).sqrt().max(1e-6)
 }
 
 /// How much two masks have in common, from 0 to 1.
@@ -566,6 +586,19 @@ mod tests {
         // A tiny object is still one.
         assert_eq!(found(|x, y| x == 9 && y == 9).tidied().mask, found(|x, y| x == 9 && y == 9).mask);
         assert_eq!(found(|_, _| false).tidied().mask, vec![-5.0; MASK * MASK]);
+    }
+
+    #[test]
+    fn the_object_is_believed_to_be_back_when_it_looks_like_it() {
+        let seen = |there: f32, score: f32, look: [f32; 3]| Found { mask: Vec::new(), score, there, look: look.to_vec() };
+        let (own, other) = ([1.0, 0.2, 0.0], [0.1, -0.3, 1.0]);
+        let mut memory = Memory { looks: [own.to_vec()].into(), ..Memory::default() };
+        // Still there, somewhat; then hardly, and another.
+        assert!(memory.believes(&seen(1.2, 0.3, other)) && memory.believes(&seen(0.5, 0.8, [0.9, 0.4, 0.3])));
+        assert!(!memory.believes(&seen(0.5, 0.8, other)) && !memory.believes(&seen(0.1, 0.9, own)) && !memory.believes(&seen(0.5, 0.5, own)));
+        // Gone: another that is somewhat there is not it.
+        memory.lose();
+        assert!(!memory.believes(&seen(2.0, 0.9, other)) && memory.believes(&seen(3.5, 0.9, other)) && memory.believes(&seen(0.5, 0.8, own)));
     }
 
     /// Which places are inside.

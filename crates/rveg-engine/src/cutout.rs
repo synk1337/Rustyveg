@@ -235,11 +235,22 @@ fn windows(p: &mut Project) -> impl Iterator<Item = &mut Vec<Window>> {
     tracks.chain(of(&mut p.video_output_fx, &mut p.video_output_grade))
 }
 
-/// Takes an object away, and the windows that are around it, on every timeline.
+/// Takes an object away, and the windows that are around it, on every timeline. While a cross goes with it, it
+/// stays known.
 pub fn remove(p: &mut Project, object: Object) {
     p.timelines_mut(|_| true, |p| windows(p).for_each(|all| all.retain(|w| w.object != Some(object))));
     if let Some(m) = p.media.iter_mut().find(|m| m.id == object.media) {
-        m.cutouts.retain(|c| c.id != object.cutout);
+        let followed = m.crosses.iter().any(|c| c.cutout == Some(object.cutout));
+        m.cutouts.retain(|c| followed || c.id != object.cutout);
+    }
+}
+
+/// Takes an object away when nothing goes with it: neither a window, on any timeline, nor a cross.
+pub(crate) fn tidy(p: &mut Project, object: Object) {
+    let mut used = false;
+    p.timelines_mut(|_| true, |p| used = used || windows(p).flatten().any(|w| w.object == Some(object)));
+    if !used {
+        remove(p, object);
     }
 }
 

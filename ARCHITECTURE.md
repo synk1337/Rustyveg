@@ -1102,6 +1102,19 @@ still show as they did, and can be cleared.
   whether it hides with the object. A **second cross** gives the size and the rotation of the line
   between the two, much steadier than those of a detail. Detached, it stays where it is; or the motion
   becomes ordinary keyframes, as few as keep it within a pixel and a half in Full HD.
+- **A whole object** (`rveg_video::objects`, `rveg_engine::object`; `followed` in the editor). When the AI engine is there, what is
+  clicked is an object rather than a detail, unless *Precise detail* is chosen over the preview. It is cut out (§ 5.13) without a mask,
+  and a cross tied to it (`Cross::cutout`) gets its path from its outlines. An outline says where the object is, whatever
+  happened before, but it trembles, and shrinks when something passes in front. The details inside it say to a fraction of a
+  pixel how it moves from a picture to the next, but little errors add up, and nothing is left of them once it was hidden. So the
+  path is the one that agrees the most with both, over all the pictures at once (`objects::way`): where the details are sure, it
+  goes as they do; where there are none, it bends as little as it can, and behind something it goes on its way from where it
+  went in to where it came out. An outline cut by what is in front, or by the edge of the picture, counts for little. On ten films drawn
+  for it, twice each, in Full HD, half the paths stay within 3 px of the object (root mean square) while it is in sight, and within 11 to
+  31 px while it is hidden. An object that turns around is the hardest: 25 px, where a cross on a detail loses it.
+  Dragged, such a cross goes elsewhere on its object in all the pictures at once: there is nothing to follow again. Each time the
+  engine brings more outlines, or others, only the pictures that are new are looked at (1,800 pictures: 3.4 s on four threads, then 3 ms).
+  The object stays known as long as a mask or a cross goes with it.
 - `attached::Scene` tells where a cross is in the frame of reference of what is attached: through the
   speed, the stabilization and the Pan/Crop of the clip that shows it, and what that clip is itself
   attached to. The preview, both engines and the export ask it, so the handles are where the picture is.
@@ -2883,7 +2896,9 @@ whole object last.
 
 **Lost, and found again.** For each picture, the model says how sure it is that the object is there. Below a threshold it is
 hidden, and that picture is not remembered. It takes much more to believe that it is back than to believe that it is still
-there: after a cut, something else may look a bit like it. The masks are then tidied: specks and pinholes go away.
+there: after a cut, something else may look a bit like it. Less is enough when it looks like one of the last three pictures of it
+(`Memory::believes`): someone who comes out from behind a pillar is known again sooner. What it looked like where it was
+clicked does not count, or someone else would take its place after a cut. The masks are then tidied: specks and pinholes go away.
 
 **In the project.** A mask is a grid of 256 × 256 values. What is kept is its outline (`rveg_core::outline`): on which side
 each point is, and where the outline passes between two of them, written with an adaptive arithmetic coder. That is about 380 bytes
@@ -3154,7 +3169,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated, as version 10 when a clip is off, as version 11 when a bus goes to another one or gets a part of something (§ 4.2), and as version 12 when a media is read otherwise than by itself (§ 5.2); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated, as version 10 when a clip is off, as version 11 when a bus goes to another one or gets a part of something (§ 4.2), as version 12 when a media is read otherwise than by itself (§ 5.2), as version 13 when a sound has a place around who listens or a marker lasts, and as version 14 when a cross goes with a whole object (§ 4.5); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older

@@ -157,12 +157,12 @@ impl Pyramid {
 // Points
 
 /// Shi-Tomasi corners of rectangle `bbox` (x0, y0, x1, y1 inclusive) where `inside` is true,
-/// strongest first, at least `spacing` pixels apart.
-fn corners(lv: &Level, inside: &dyn Fn(f32, f32) -> bool, max: usize, spacing: f32) -> Vec<[f32; 2]> {
+/// strongest first, at least `spacing` pixels apart. `least`: how strong, of the strongest one.
+fn corners(lv: &Level, bbox: [i32; 4], inside: &dyn Fn(f32, f32) -> bool, max: usize, spacing: f32, least: f32) -> Vec<[f32; 2]> {
     let (w, h) = (lv.img.width as i32, lv.img.height as i32);
     const R: i32 = 2;
     let m = HALF + 2;
-    let (x0, y0, x1, y1) = (m, m, w - 1 - m, h - 1 - m);
+    let (x0, y0, x1, y1) = (m.max(bbox[0]), m.max(bbox[1]), (w - 1 - m).min(bbox[2]), (h - 1 - m).min(bbox[3]));
     if x1 - x0 < 4 || y1 - y0 < 4 {
         return Vec::new();
     }
@@ -210,7 +210,7 @@ fn corners(lv: &Level, inside: &dyn Fn(f32, f32) -> bool, max: usize, spacing: f
             best = best.max(l);
         }
     }
-    let threshold = (best * 0.03).max(2e-5);
+    let threshold = (best * least).max(2e-5);
     let mut cand = Vec::new();
     for j in 1..rh.saturating_sub(1) {
         for i in 1..rw - 1 {
@@ -395,7 +395,9 @@ fn step(prev: &Pyramid, next: &Pyramid, predict: Motion) -> Option<Motion> {
     let c = center(w, h);
     let inside = |x: f32, y: f32| (x - c[0]).abs() <= INSIDE * w as f32 && (y - c[1]).abs() <= INSIDE * h as f32;
     let spacing = ((w * h) as f32 / (MAX_POINTS as f32 * 2.0)).sqrt().clamp(4.0, 24.0);
-    let points = corners(&prev.levels[0], &inside, MAX_POINTS, spacing);
+    /// Of the best detail, what the faintest one is worth.
+    const STRONG: f32 = 0.03;
+    let points = corners(&prev.levels[0], [0, 0, w as i32, h as i32], &inside, MAX_POINTS, spacing, STRONG);
     if points.len() < MIN_INLIERS {
         return None;
     }
@@ -416,6 +418,60 @@ fn step(prev: &Pyramid, next: &Pyramid, predict: Motion) -> Option<Motion> {
     // A huge jump in size or rotation from one frame to the next is an error.
     let sane = (0.8..1.25).contains(&m.scale) && m.angle.abs() < 15.0;
     (sane && inliers >= MIN_INLIERS.max(pairs.len() / 4)).then_some(m)
+}
+
+/// How a part of a picture moves to the next one, by the details of it that go together.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shift {
+    /// In heights of the picture, from its center.
+    pub motion: Motion,
+    /// How many details go this way, of those that were found again.
+    pub agree: usize,
+    pub of: usize,
+    /// Their middle in the first picture, and how far from it they are.
+    pub middle: [f32; 2],
+    pub spread: f32,
+}
+
+impl Shift {
+    /// The part of the details that go this way.
+    pub fn share(&self) -> f32 {
+        self.agree as f32 / self.of.max(1) as f32
+    }
+}
+
+/// The motion from `a` to `b` of what is `inside` in `a` and `then` in `b`, near `guess`. `around`: the left,
+/// top, right and bottom of where to look. Places are in heights of the picture, from its center.
+pub fn motion_of(a: &Pyramid, b: &Pyramid, around: [f32; 4], inside: &dyn Fn(f32, f32) -> bool, then: &dyn Fn(f32, f32) -> bool, guess: Motion) -> Option<Shift> {
+    /// Of the best detail, what the faintest one is worth: once the best ones are hidden, others would
+    /// take their place.
+    const FAINTEST: f32 = 0.002;
+    let (w, h) = a.size();
+    if b.size() != (w, h) {
+        return None;
+    }
+    let (c, k) = (center(w, h), h as f32);
+    let (pixel, place) = (|p: [f32; 2]| [p[0] * k + c[0], p[1] * k + c[1]], |p: [f32; 2]| [(p[0] - c[0]) / k, (p[1] - c[1]) / k]);
+    let ([x0, y0], [x1, y1]) = (pixel([around[0], around[1]]), pixel([around[2], around[3]]));
+    let spacing = (((x1 - x0) * (y1 - y0)).max(1.0) / (MAX_POINTS as f32 * 2.0)).sqrt().clamp(3.0, 24.0);
+    let here = |x: f32, y: f32| { let [u, v] = place([x, y]); inside(u, v) };
+    let points = corners(&a.levels[0], [x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32], &here, MAX_POINTS, spacing, FAINTEST);
+    let pairs: Vec<Pair> = points.iter().filter_map(|p| {
+        let near = pixel(guess.apply(place(*p)));
+        let q = lucas_kanade(a, b, *p, [near[0] - p[0], near[1] - p[1]])?;
+        let back = lucas_kanade(b, a, q, [p[0] - q[0], p[1] - q[1]])?;
+        let [u, v] = place(q);
+        ((back[0] - p[0]).hypot(back[1] - p[1]) < ROUND_TRIP && then(u, v)).then_some((*p, q))
+    }).collect();
+    let (m, agree) = robust_fit(&pairs)?;
+    if agree < MIN_INLIERS || !(0.7..1.4).contains(&m.scale) || m.angle.abs() > 30.0 {
+        return None;
+    }
+    let kept: Vec<[f32; 2]> = pairs.iter().filter(|pq| residual(&m, pq) < INLIER).map(|pq| pq.0).collect();
+    let n = kept.len().max(1) as f32;
+    let middle = [0, 1].map(|i| kept.iter().map(|p| p[i]).sum::<f32>() / n);
+    let spread = (kept.iter().map(|p| (p[0] - middle[0]).powi(2) + (p[1] - middle[1]).powi(2)).sum::<f32>() / n).sqrt();
+    Some(Shift { motion: pixels_to_window(m, w, h), agree, of: pairs.len(), middle: place(middle), spread: spread / k })
 }
 
 /// Measures the camera's motion frame after frame, for stabilization ([`crate::stabilize`]): the

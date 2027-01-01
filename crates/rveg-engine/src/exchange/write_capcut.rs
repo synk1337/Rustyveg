@@ -961,7 +961,7 @@ mod tests {
 
     impl Folder {
         fn new(name: &str) -> Folder {
-            let dir = std::env::temp_dir().join(format!("rustyveg-{name}-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("rustyveg-capcut-{name}-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             Folder(dir)
         }

@@ -192,11 +192,18 @@ impl Project {
                 r.set(&mut m.reading.pictures, |_| Some(FrameRate::FPS_25));
             }
             r.keep(&mut m.parts, |part| part.end > part.start);
+            r.keep(&mut m.cutouts, |c| !c.outlines.is_empty());
             // Without a path, it is nowhere: what goes with it stays where it is.
             r.keep(&mut m.crosses, |c| !c.path.is_empty());
             for c in &mut m.crosses {
-                r.set(&mut c.look.radius, |v| v.clamp(crate::cross::MIN_RADIUS, crate::cross::MAX_RADIUS));
-                c.look.about.iter_mut().for_each(|a| r.set(a, |v| v.clamp(-crate::cross::MAX_RADIUS, crate::cross::MAX_RADIUS)));
+                // With an object that is not there, it stays where it was, and goes with what is there.
+                if c.cutout.is_some_and(|o| m.cutouts.iter().all(|c| c.id != o)) {
+                    (c.cutout, c.look) = (None, crate::cross::Look::default());
+                    r.0 += 1;
+                }
+                let far = if c.cutout.is_some() { crate::object::FARTHEST } else { crate::cross::MAX_RADIUS };
+                r.set(&mut c.look.radius, |v| v.clamp(crate::cross::MIN_RADIUS, far));
+                c.look.about.iter_mut().for_each(|a| r.set(a, |v| v.clamp(-far, far)));
                 r.set(&mut c.first, |v| v.clamp(0, i64::from(u32::MAX)));
                 r.keep(&mut c.hidden, |(a, b)| a <= b);
                 if !c.fixes.is_sorted() {
@@ -209,7 +216,6 @@ impl Project {
             for a in &mut m.apart {
                 r.set(&mut a.gain, |v| if v.is_finite() { v.clamp(0.0, 1000.0) } else { 1.0 });
             }
-            r.keep(&mut m.cutouts, |c| !c.outlines.is_empty());
             for c in &mut m.cutouts {
                 r.set(&mut c.step, |v| v.clamp(1, 1000));
                 r.set(&mut c.first, |v| v.clamp(0, i64::from(u32::MAX)));
@@ -498,6 +504,21 @@ mod tests {
         let c = &p.media[0].cutouts[0];
         assert!(c.shown.len() == 1 && c.outline(c.shown[0].picture).is_some_and(|o| !o.is_nothing()), "{:?}", c.shown);
         assert_eq!(p.repair(), 0);
+    }
+
+    #[test]
+    fn a_cross_lets_go_of_an_object_that_is_not_there() {
+        use crate::cross::Cross;
+        use crate::cutout::{Cutout, Shown, tests::disc};
+        let mut p = crate::demo::build();
+        let (object, cross) = (p.new_id(), p.new_id());
+        let c = Cutout::new(object, Shown { picture: 3, ..Shown::default() }, 1, disc([0.1, 0.0], 0.2, 1.5));
+        let on_it = Cross::on_object(cross, &c, 1.5);
+        p.media[0].cutouts.push(c);
+        p.media[0].crosses.push(on_it);
+        assert_eq!((p.repair(), p.media[0].crosses[0].cutout), (0, Some(object)));
+        p.media[0].cutouts.clear();
+        assert_eq!((p.repair(), p.media[0].crosses[0].cutout, p.media[0].crosses[0].path.len()), (1, None, 1));
     }
 
     /// A clip of one second that uses all there is to grade, mask and frame a picture, on a graded track.

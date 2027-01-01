@@ -89,8 +89,8 @@ by word. Delete a sentence from the text, and the video is cut with it.
 <td width="50%" valign="top">
 <img src="images/tracking.webp" alt="A label above a tower in a city at night; a small cross on the tower and the path it follows"><br>
 <b>Motion tracking</b><br>
-Put a small cross on anything, and attach a title, a picture, a mask or an effect to it. If the object is
-hidden for a while, the cross finds it again.
+Click a detail, or a whole person or object <i>(next version)</i>, and attach a title, a picture, a mask or an
+effect to it. Hidden for a while, it is found again.
 </td>
 </tr>
 <tr>
@@ -234,6 +234,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - **Cut out a person or an object with one click**: it is followed over the whole clip, and another one
   shows behind it. A click adds what was forgotten or takes away what is too much, all along the clip. The AI that finds it is
   included, and runs on your computer: about 10 seconds for a 10-second clip with an RTX 5070.
+- **Follow a whole person or object** *(next version)*: click it, and a title, a picture or an effect goes with it,
+  even behind something or out of the picture. The same AI finds it in each picture. For a logo or an eye, a tracking cross
+  on the detail is quicker, and right to less than a pixel.
 - Masks with a pen, a freehand tool and an edge that settles on the subject. Their points are animated, to cut a moving
   person out of a clip (rotoscoping) and show another one behind.
 - Chroma key, 26 blend modes, track mattes and adjustment clips.
@@ -346,7 +349,8 @@ costs nothing. Fourteen versions are out. The way there has three parts:
 The order can change with what you report. A crash always comes before a new feature.
 
 #### 0.14 · Professional picture
-- [ ] Motion tracking of a whole object, of a surface (a screen, a sign), and of the camera in 3D
+- [x] Motion tracking of a whole object, even hidden for a while
+- [ ] Motion tracking of a surface (a screen, a sign), and of the camera in 3D
 - [ ] OFX plug-ins
 - [x] Looks, correction layers and scopes on the graphics card, and pictures straight from it to the screen
 - [ ] HDR shown on HDR screens, more camera profiles

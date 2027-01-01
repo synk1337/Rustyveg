@@ -1588,6 +1588,14 @@ impl App {
                     let (x, y) = at.split_once(',').unwrap_or((at, "0.5"));
                     crate::crosses::automate(&mut self.st, what, [x, y].map(|n| n.parse().unwrap_or(0.5)));
                 }
+                // follow:clip,0.4,0.5 (the same words): a whole object there, found by the AI engine; followhover: it is
+                // only pointed at. Two more numbers: the other corner of a frame drawn around it.
+                "follow" | "followhover" => {
+                    let (what, at) = v.split_once(',').unwrap_or((v, ""));
+                    let at: Vec<f32> = at.split(',').filter_map(|n| n.parse().ok()).collect();
+                    let point = |k: usize| Some([*at.get(k)?, *at.get(k + 1)?]);
+                    crate::cutouts::automate_followed(&mut self.st, what, point(0), point(2), k == "follow");
+                }
                 // cutout:0.4,0.5: the object there in the preview is cut out of the selected clip; cutouthover: it is
                 // only pointed at. Two more numbers: the other corner of a frame drawn around it. cutoutpart and
                 // cutoutparthover: a part of the object of that clip, added to it or taken away (without a place: the
@@ -1743,7 +1751,7 @@ impl App {
         let audio_library = std::mem::take(&mut self.st.audio_library);
         let (fx_clipboard, audio_fx_clipboard) = (std::mem::take(&mut self.st.fx_clipboard), std::mem::take(&mut self.st.audio_fx_clipboard));
         let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
-        let points_follow = self.st.points_follow;
+        let (points_follow, detail) = (self.st.points_follow, self.st.crosses.detail);
         self.autosaves.opened(&doc);
         let window = self.st.window.take();
         self.st = State::open(doc, window);
@@ -1764,7 +1772,7 @@ impl App {
         self.st.audio_library = audio_library;
         (self.st.fx_clipboard, self.st.audio_fx_clipboard) = (fx_clipboard, audio_fx_clipboard);
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
-        self.st.points_follow = points_follow;
+        (self.st.points_follow, self.st.crosses.detail) = (points_follow, detail);
         (self.match_offer, self.sequences) = (None, None);
         self.export.forget_file();
         self.regions.clear();

@@ -44,6 +44,7 @@ pub mod media_folders;
 pub mod model;
 pub mod moves;
 pub mod nested;
+pub mod object;
 pub mod operator;
 pub mod order;
 pub mod own_moves;

@@ -1,6 +1,7 @@
 //! Objects cut out with one click ([`rveg_engine::cutout`]). "Cut out an object" waits for a click in the
 //! preview, and shows meanwhile what would be taken under the mouse: a person, a car, a weapon… It then
 //! becomes a window of a mask, or of a layer of a color grade, around the object all along the clip.
+//! An object to follow is clicked the same way ([`crate::crosses`]): a cross goes with it.
 //! The tool then stays, to adjust it: a click on a part that is missing adds it, a click on one that is too
 //! much takes it away, in whichever picture it shows; the others are followed anew from there.
 //!
@@ -20,6 +21,7 @@ use rveg_core::i18n::{decimal, n_};
 use rveg_core::outline::{Figure, Outline};
 use rveg_core::window::{Object, Window};
 use rveg_core::{PluginRef, Time, tr, trn};
+use rveg_engine::attaching::{self, Thing};
 use rveg_engine::cutout::{self, Change, Cutout, Shown};
 use rveg_engine::{Id, Project, VideoEvent, edit};
 use rveg_video::color::Grade;
@@ -61,6 +63,8 @@ pub struct Known {
 enum What {
     /// An object to cut out, for these windows.
     New(Goal),
+    /// An object to follow, for what the crosses wait for.
+    Followed,
     /// What is missing from an object, or too much.
     Part(Object),
 }
@@ -83,8 +87,11 @@ struct Asking {
     /// Where a part was just added or taken away: until the mouse goes elsewhere, the opposite is not
     /// proposed.
     done_at: Option<Pos2>,
-    /// Where the frame being drawn starts.
+    /// Where the frame being drawn starts, and whether it is on the picture of a clip by itself.
     from: Option<Pos2>,
+    alone: bool,
+    /// The clip it is pointed at in: its media may be in several.
+    clip: Option<Id>,
     /// The click was made: taken as soon as the engine says what is there.
     taking: Option<(Place, Question)>,
     /// For the automated checks: a place of the preview, the other corner of a frame drawn from it, and
@@ -191,8 +198,13 @@ impl Cutouts {
         self.requests.push(r);
     }
 
+    /// `object` is to be followed over these pictures of its media.
+    pub fn follow(&mut self, object: Object, wanted: (i64, i64)) {
+        self.queue.push_back(Errand { object, wanted: Some(wanted), done: Done::default(), share: 0.0 });
+    }
+
     /// How much of `object` is followed, while it is.
-    fn progress(&self, object: Object) -> Option<f32> {
+    pub fn progress(&self, object: Object) -> Option<f32> {
         let now = self.job.as_ref().filter(|j| j.object == object).map(Job::share);
         now.or_else(|| self.queue.iter().find(|e| e.object == object).map(|e| e.share))
     }
@@ -205,7 +217,12 @@ impl Cutouts {
     }
 }
 
-fn cutout_of(p: &Project, o: Object) -> Option<&Cutout> {
+/// The name of cut-out `i` of a media: its own, or its number.
+pub(crate) fn name(c: &Cutout, i: usize) -> String {
+    if c.name.trim().is_empty() { tr!("Object {number}", number = i + 1) } else { c.name.clone() }
+}
+
+pub(crate) fn cutout_of(p: &Project, o: Object) -> Option<&Cutout> {
     p.media_item(o.media)?.cutouts.iter().find(|c| c.id == o.cutout)
 }
 
@@ -216,7 +233,6 @@ fn change(p: &mut Project, o: Object, f: impl FnOnce(&mut Cutout)) {
 }
 
 fn known(p: &Project) -> Vec<Known> {
-    let name = |c: &Cutout, i: usize| if c.name.trim().is_empty() { tr!("Object {number}", number = i + 1) } else { c.name.clone() };
     let of = |m: &rveg_engine::MediaItem| m.cutouts.iter().enumerate().map(|(i, c)| Known { object: Object { media: m.id, cutout: c.id }, name: name(c, i), stopped: c.stopped }).collect::<Vec<_>>();
     p.media.iter().flat_map(of).collect()
 }
@@ -226,7 +242,8 @@ fn known(p: &Project) -> Vec<Known> {
 
 /// The keys while an object is waited for, taken before the shortcuts.
 pub fn keys(st: &mut State, ctx: &egui::Context) {
-    if !st.cutouts.is_waiting() {
+    // An object to follow is given up with what waits for it.
+    if st.cutouts.asking.as_ref().is_none_or(|a| a.what == What::Followed) {
         return;
     }
     let pressed = |key: egui::Key| ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
@@ -246,8 +263,17 @@ pub fn poll(st: &mut State, ctx: &egui::Context) {
         act(st, r, ctx);
     }
     // One tool at a time has the preview.
-    if st.pick.is_some() || st.masks.drawing.is_some() || st.crosses.is_waiting() {
+    let followed = crosses::wants_object(st);
+    if st.pick.is_some() || st.masks.drawing.is_some() || (st.crosses.is_waiting() && !followed) {
         st.cutouts.asking = None;
+    }
+    match (followed, st.cutouts.asking.as_ref().is_some_and(|a| a.what == What::Followed)) {
+        (true, false) => {
+            point_at(st, What::Followed);
+            look(st, None, ctx);
+        }
+        (false, true) => st.cutouts.asking = None,
+        _ => {}
     }
     if st.cutouts.job.is_some() && !st.cutouts.is_waiting() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         stop(st);
@@ -311,6 +337,7 @@ fn act(st: &mut State, r: Request, ctx: &egui::Context) {
         Request::GoOn(object) => {
             st.doc.note(|p| change(p, object, |c| c.stopped = false));
             st.cutouts.tried.retain(|t| t.0 != object.cutout);
+            alone(st, object);
         }
         Request::Stop => stop(st),
         Request::Remove(object) => {
@@ -319,6 +346,15 @@ fn act(st: &mut State, r: Request, ctx: &egui::Context) {
             }
             st.doc.edit(n_("Delete object"), |p| cutout::remove(p, object));
         }
+    }
+}
+
+/// What only goes with a cross that holds nothing is followed on around the cursor.
+fn alone(st: &mut State, object: Object) {
+    let holds_nothing = used(&st.doc.project).iter().all(|u| u.0 != object);
+    let clip = crosses::showing(st, object.media).filter(|_| holds_nothing);
+    if let Some(wanted) = clip.and_then(|e| crosses::needed(st, e, &[])) {
+        st.cutouts.follow(object, wanted);
     }
 }
 
@@ -365,10 +401,12 @@ fn go_to(st: &mut State, id: Id) {
 /// The mouse is for this in the preview, and for nothing else.
 fn point_at(st: &mut State, what: What) {
     (st.pick, st.masks.drawing) = (None, None);
-    st.crosses.give_up();
+    if what != What::Followed {
+        st.crosses.give_up();
+    }
     st.source.shown = false;
     let picture = i64::MIN;
-    st.cutouts.asking = Some(Asking { what, looker: None, ready: false, asked: None, since: Instant::now(), answered: false, found: None, turn: 0, turned_at: Pos2::ZERO, done_at: None, from: None, taking: None, by_itself: None, drawn: None, texture: None, picture });
+    st.cutouts.asking = Some(Asking { what, looker: None, ready: false, asked: None, since: Instant::now(), answered: false, found: None, turn: 0, turned_at: Pos2::ZERO, done_at: None, from: None, alone: false, clip: None, taking: None, by_itself: None, drawn: None, texture: None, picture });
 }
 
 /// Asks the engine, which leaves what it was doing. Without a question, it only gets ready for one.
@@ -382,7 +420,7 @@ fn look(st: &mut State, question: Option<(Place, Question)>, ctx: &egui::Context
     }
 }
 
-fn missing() -> &'static str {
+pub(crate) fn missing() -> &'static str {
     tr!("This copy of Rustyveg came without the AI engine")
 }
 
@@ -395,7 +433,7 @@ fn own(goal: Goal) -> Option<Id> {
 }
 
 /// Whether objects of `media` can be cut out: it shows some, always from the same camera.
-fn has_objects(st: &State, media: Id) -> bool {
+pub(crate) fn has_objects(st: &State, media: Id) -> bool {
     crosses::has_objects(&st.doc.project, media) && st.rt.cameras(media).is_empty() && !st.rt.awaits_picture(media)
 }
 
@@ -413,7 +451,7 @@ fn stop(st: &mut State) {
     st.doc.note(|p| objects.iter().for_each(|o| change(p, *o, |c| c.stopped = true)));
 }
 
-/// The objects that something shows, with the clips that show them for it.
+/// The objects that something shows, or goes with, with the clips that show them for it.
 fn used(p: &Project) -> Vec<(Object, &VideoEvent, Time, Time)> {
     let objects = |fx: &[PluginRef], grade: &Option<Grade>| -> Vec<Object> {
         let windows = fx.iter().flat_map(|f| &f.mask).chain(grade.iter().flat_map(|g| &g.layers).flat_map(|l| &l.windows));
@@ -441,6 +479,15 @@ fn used(p: &Project) -> Vec<(Object, &VideoEvent, Time, Time)> {
         }
     }
     out.extend(clips);
+    for thing in attaching::all(p) {
+        let Some(a) = thing.attach(p) else { continue };
+        let (from, to) = thing.extent(p);
+        let crosses = p.media_item(a.media).into_iter().flat_map(|m| &m.crosses).filter(|c| a.holds(a.media, c.id));
+        for cutout in crosses.filter_map(|c| c.cutout) {
+            let shown = all().filter(|e| e.media == a.media && thing != Thing::Clip(e.id) && e.start < to && e.end() > from);
+            out.extend(shown.map(|e| (Object { media: a.media, cutout }, e, from.max(e.start), to.min(e.end()))));
+        }
+    }
     out
 }
 
@@ -557,6 +604,7 @@ impl Job {
         (self.noted, self.news) = (Instant::now(), false);
         let now = &self.now;
         st.doc.note(|p| change(p, self.object, |c| (c.first, c.outlines, c.shown) = (now.first, now.outlines.clone(), now.shown.clone())));
+        st.crosses.objects.changed(self.object);
     }
 
     fn count(&mut self, news: &News) {
@@ -622,6 +670,38 @@ fn holder(st: &State, object: Object) -> Option<&VideoEvent> {
     selected.or_else(|| st.doc.project.video_tracks.iter().flat_map(|t| &t.events).find(shows))
 }
 
+/// Where an object to cut out or to follow is pointed at: the preview, or the picture of a clip by itself.
+#[derive(Clone, Copy)]
+struct Stage<'a> {
+    what: What,
+    img: Rect,
+    alone: Option<&'a VideoEvent>,
+}
+
+impl Stage<'_> {
+    /// From the picture of clip `e` to the screen.
+    fn map(&self, st: &State, e: &VideoEvent) -> Map {
+        if self.alone.is_some() { Map::upright(self.img.center(), self.img.height()) } else { crosses::picture_map(st, e, self.img) }
+    }
+
+    /// The clip whose own picture it has to be in.
+    fn own(&self, st: &State) -> Option<Id> {
+        match self.what {
+            What::New(goal) => own(goal),
+            _ => crosses::own_clip(st),
+        }
+    }
+
+    /// The clip whose picture is under `q`, and where in it.
+    fn under(&self, st: &State, q: Pos2) -> Option<(VideoEvent, [f32; 2])> {
+        match (self.what, self.alone) {
+            (_, Some(e)) => Some((e.clone(), crosses::inside(st, e, self.map(st, e).window(q))?)),
+            (What::New(goal), _) => under(st, goal, q, self.img),
+            _ => crosses::under(st, q, self.img),
+        }
+    }
+}
+
 /// The clip whose picture is under `q` for the windows of `goal`, and where in it.
 fn under(st: &State, goal: Goal, q: Pos2, img: Rect) -> Option<(VideoEvent, [f32; 2])> {
     let Some(id) = own(goal) else {
@@ -645,9 +725,24 @@ struct Mouse {
 /// While an object is waited for: what is under the mouse, the click, the frame. Returns whether it has
 /// the mouse.
 pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) -> bool {
+    over(ui, st, (img, area), None)
+}
+
+/// The same over the picture of clip `e` by itself, in its Pan/Crop panel, for an object to follow.
+pub fn on_picture(ui: &mut egui::Ui, st: &mut State, e: &VideoEvent, img: Rect, area: Rect) {
+    if st.cutouts.asking.as_ref().is_some_and(|a| a.what == What::Followed) {
+        over(ui, st, (img, area), Some(e));
+    }
+}
+
+fn over(ui: &mut egui::Ui, st: &mut State, (img, area): (Rect, Rect), alone: Option<&VideoEvent>) -> bool {
     let Some(a) = &mut st.cutouts.asking else { return false };
     if let Some(e) = a.listen() {
         st.status = tr!("The AI engine does not work here: {error}", error = e);
+        // Without it, a detail is followed.
+        if a.what == What::Followed {
+            st.crosses.detail = true;
+        }
         st.cutouts.asking = None;
         return false;
     }
@@ -655,6 +750,7 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) -> bool
     // It goes with its clip.
     let left = match what {
         What::New(goal) => own(goal).is_some_and(|id| !st.selection.contains(&id)),
+        What::Followed => false,
         What::Part(object) => {
             let other = |id: &Id| edit::video_event(&st.doc.project, *id).is_none_or(|e| e.media != object.media);
             cutout_of(&st.doc.project, object).is_none() || (!st.selection.is_empty() && st.selection.iter().all(other))
@@ -680,9 +776,9 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) -> bool
     let out = if keys.alt { Some(true) } else if keys.shift { Some(false) } else { None };
     let mut mouse = Mouse { at: resp.hover_pos().or(resp.interact_pointer_pos()), clicked: resp.clicked(), down, dropped: resp.drag_stopped(), out };
     if resp.drag_started_by(egui::PointerButton::Primary) {
-        a.from = origin.filter(|q| img.contains(*q));
+        (a.from, a.alone) = (origin.filter(|q| img.contains(*q)), alone.is_some());
     }
-    if let Some((at, corner, click)) = a.by_itself {
+    if let Some((at, corner, click)) = a.by_itself.filter(|_| alone.is_none()) {
         let on = |at: [f32; 2]| Some(img.min + vec2(at[0], at[1]) * img.size());
         (mouse.at, a.from) = corner.map_or((on(at), None), |c| (on(c), on(at)));
         (mouse.clicked, mouse.down) = (click && a.taking.is_none(), true);
@@ -694,10 +790,17 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) -> bool
         a.turn = 0;
     }
     let text = match what {
-        What::New(goal) => point_object(ui.ctx(), &painter, st, goal, img, &mouse),
         What::Part(object) => point_part(ui.ctx(), &painter, st, object, img, &mouse),
+        _ => point_object(ui.ctx(), &painter, st, Stage { what, img, alone }, &mouse),
     };
-    crate::masks::hint(&painter, img.intersect(area), text, area.width() - 24.0);
+    // The picture of a clip by itself is small: what is said stays around it, while the mouse is there.
+    let seen = if alone.is_some() { area } else { img.intersect(area) };
+    if alone.is_none() || mouse.at.is_some() {
+        crate::masks::hint(&painter, seen, text, area.width() - 24.0);
+    }
+    if what == What::Followed {
+        crosses::modes(ui, st, seen);
+    }
     if let Some(a) = st.cutouts.asking.as_mut().filter(|_| !mouse.down) {
         a.from = None;
     }
@@ -711,27 +814,40 @@ fn corner(painter: &egui::Painter, from: Pos2, q: Pos2, map: &Map, aspect: f32) 
     [x.clamp(-0.5 * aspect, 0.5 * aspect), y.clamp(-0.5, 0.5)]
 }
 
-/// An object to cut out is pointed at: what to say about it.
-fn point_object(ctx: &egui::Context, painter: &egui::Painter, st: &mut State, goal: Goal, img: Rect, mouse: &Mouse) -> &'static str {
-    let Some(a) = &st.cutouts.asking else { return asked() };
-    let (from, taking) = (a.from.filter(|q| under(st, goal, *q, img).is_some()), a.taking.is_some());
+/// An object to cut out, or to follow, is pointed at: what to say about it.
+fn point_object(ctx: &egui::Context, painter: &egui::Painter, st: &mut State, on: Stage, mouse: &Mouse) -> &'static str {
+    let (img, said) = (on.img, if on.what == What::Followed { crosses::asked_object() } else { asked() });
+    let Some(a) = &st.cutouts.asking else { return said };
+    // The frame is drawn on one of the pictures on screen.
+    let from = a.from.filter(|q| a.alone == on.alone.is_some() && on.under(st, *q).is_some());
+    let taking = a.taking.is_some();
     // Where it is in the picture of its clip, and what is meant there.
-    let at = from.or(mouse.at.filter(|q| img.contains(*q))).and_then(|q| under(st, goal, q, img));
+    let at = from.or(mouse.at.filter(|q| img.contains(*q))).and_then(|q| on.under(st, q));
+    // With several cameras, there is only a detail to follow.
+    if let Some((e, p)) = at.as_ref().filter(|(e, _)| mouse.clicked && on.what == What::Followed && !has_objects(st, e.media)) {
+        crosses::pick_in(st, e, *p);
+        return said;
+    }
+    let at = at.filter(|(e, _)| has_objects(st, e.media));
+    let own = on.own(st);
     let mut wish = None;
     if let Some((e, p)) = &at {
         ctx.set_cursor_icon(CursorIcon::Crosshair);
         let place = Place { media: e.media, picture: crosses::picture(st, e) };
-        let (map, aspect) = (crosses::picture_map(st, e, img), work::aspect(st.rt.video(e.media).as_ref()));
+        let (map, aspect) = (on.map(st, e), work::aspect(st.rt.video(e.media).as_ref()));
         let mut shown = shown_at(place.picture, *p);
         if let (Some(from), Some(q)) = (from, mouse.at) {
             shown = Shown { frame: Some([*p, corner(painter, from, q, &map, aspect)]), clicks: Vec::new(), ..shown };
         }
         wish = Some((place, Question::Object(shown)));
         if let Some(a) = &mut st.cutouts.asking {
+            if !taking {
+                a.clip = Some(e.id);
+            }
             a.draw(ctx, painter, place, None, &map, aspect);
         }
     } else if a.asked.is_none()
-        && let Some(e) = own(goal).and_then(|id| edit::video_event(&st.doc.project, id)).filter(|e| has_objects(st, e.media))
+        && let Some(e) = own.and_then(|id| edit::video_event(&st.doc.project, id)).filter(|e| has_objects(st, e.media))
     {
         // The picture is looked at before the mouse gets there.
         wish = Some((Place { media: e.media, picture: crosses::picture(st, e) }, Question::Look));
@@ -743,7 +859,11 @@ fn point_object(ctx: &egui::Context, painter: &egui::Painter, st: &mut State, go
     }
     // The engine said what is there: it is taken.
     if let Some((place, Question::Object(shown), found, turn)) = answer(st) {
-        let object = take(st, goal, place, shown, &found.guesses, turn);
+        let object = match on.what {
+            What::New(goal) => take(st, goal, place, shown, &found.guesses, turn),
+            // It is followed: the click is waited for no more.
+            _ => return take_followed(st, place, shown, &found.guesses, turn, said),
+        };
         match (&mut st.cutouts.asking, object) {
             (asking, _) if asking.as_ref().is_some_and(|a| a.by_itself.is_some()) => *asking = None,
             // Its parts are at hand, for what was forgotten.
@@ -751,7 +871,7 @@ fn point_object(ctx: &egui::Context, painter: &egui::Painter, st: &mut State, go
             _ => {}
         }
     }
-    if st.cutouts.asking.as_ref().is_some_and(|a| !a.ready) { tr!("The AI engine is getting ready…") } else { asked() }
+    if st.cutouts.asking.as_ref().is_some_and(|a| !a.ready) { tr!("The AI engine is getting ready…") } else { said }
 }
 
 /// A part of an object is pointed at: what to say about it.
@@ -913,13 +1033,33 @@ impl Asking {
     }
 }
 
+/// The guess that is meant, as what was shown and its outline.
+fn meant(st: &mut State, shown: Shown, guesses: &[Guess], turn: usize) -> Option<(Shown, Outline)> {
+    let guess = guesses.get(turn % guesses.len().max(1)).filter(|g| g.mask.iter().any(|v| *v > 0.0));
+    if guess.is_none() {
+        st.status = nothing_there().to_owned();
+    }
+    guess.map(|g| (Shown { choice: g.choice, ..shown }, Outline::of(&g.mask)))
+}
+
+/// One of the guesses is followed, for what the crosses wait for. Returns what to say meanwhile.
+fn take_followed(st: &mut State, place: Place, shown: Shown, guesses: &[Guess], turn: usize, said: &'static str) -> &'static str {
+    let at = if let [click] = shown.clicks[..] { Some(click.at) } else { None };
+    let clicked = st.cutouts.asking.as_ref().and_then(|a| a.clip).or_else(|| crosses::own_clip(st));
+    let clip = clicked.and_then(|id| edit::video_event(&st.doc.project, id)).filter(|e| e.media == place.media).cloned();
+    if let (Some((shown, outline)), Some(e)) = (meant(st, shown, guesses, turn), clip)
+        && crosses::follow_object(st, &e, at, shown, outline).is_some()
+    {
+        st.cutouts.asking = None;
+    } else if let Some(a) = st.cutouts.asking.as_mut().filter(|a| a.by_itself.is_some()) {
+        a.by_itself = None;
+    }
+    said
+}
+
 /// One of the guesses becomes an object of its media, and a window of `goal` around it.
 fn take(st: &mut State, goal: Goal, place: Place, shown: Shown, guesses: &[Guess], turn: usize) -> Option<Object> {
-    let Some(guess) = guesses.get(turn % guesses.len().max(1)).filter(|g| g.mask.iter().any(|v| *v > 0.0)) else {
-        st.status = nothing_there().to_owned();
-        return None;
-    };
-    let (shown, outline) = (Shown { choice: guess.choice, ..shown }, Outline::of(&guess.mask));
+    let (shown, outline) = meant(st, shown, guesses, turn)?;
     let step = cutout::step(st.rt.video(place.media).frame_rate().fps());
     let mut object = None;
     crate::masks::give(st, goal, n_("Cut out an object"), |p| {
@@ -953,6 +1093,7 @@ fn change_part(st: &mut State, object: Object, place: Place, known: &Outline, at
     }
     let (made, outline) = (Change { out: guess.out, choice: guess.choice, ..at }, Outline::of(&guess.mask));
     st.doc.edit(n_("Adjust the object"), |p| change(p, object, |c| c.change(place.picture, made, outline)));
+    st.crosses.objects.changed(object);
     if stopped {
         st.cutouts.anyway.insert(object.cutout);
     }
@@ -972,6 +1113,18 @@ pub fn automate(st: &mut State, at: Option<[f32; 2]>, corner: Option<[f32; 2]>, 
     }
     if let Some(a) = &mut st.cutouts.asking {
         a.by_itself = at.map(|at| (at, corner, click));
+    }
+}
+
+/// For the automated checks: the object at `at` in the preview, or in the frame from there to `corner`, is
+/// pointed at, or clicked, to follow it for `what` ([`crosses::automate`]).
+pub fn automate_followed(st: &mut State, what: &str, at: Option<[f32; 2]>, corner: Option<[f32; 2]>, click: bool) {
+    st.cutouts.ready = work::is_ready(&st.ai.engine);
+    if st.cutouts.ready && crosses::ask_for(st, what) {
+        point_at(st, What::Followed);
+        if let Some(a) = &mut st.cutouts.asking {
+            a.by_itself = at.map(|at| (at, corner, click));
+        }
     }
 }
 
@@ -1000,6 +1153,31 @@ pub fn window_tools(ui: &mut egui::Ui, cutouts: &mut Cutouts, goal: Goal, media:
     }
 }
 
+/// The button that corrects the outline of an object in the preview.
+pub fn adjust_button(ui: &mut egui::Ui, cutouts: &mut Cutouts, object: Object) {
+    let on = cutouts.adjusted() == Some(object);
+    let tip = if cutouts.ready { tr!("Click in the preview what is missing from it to add it, or what is too much to take it away: the other frames follow") } else { missing() };
+    let button = ui.add_enabled_ui(cutouts.ready, |ui| theme::switch(ui, icons::PEN, tr!("Adjust"), on).on_hover_text(tip).on_disabled_hover_text(tip)).inner;
+    if button.clicked() {
+        cutouts.ask(Request::Adjust(object));
+    }
+}
+
+/// How far an object is followed: while it is, or when it was stopped.
+pub fn following(ui: &mut egui::Ui, cutouts: &mut Cutouts, object: Object) {
+    if let Some(share) = cutouts.progress(object) {
+        theme::progress_bar(ui, &tr!("Following the object: {share}% · Esc: stop", share = format!("{:.0}", 100.0 * share)), share);
+    } else if cutouts.ready && cutouts.known.iter().any(|k| k.object == object && k.stopped) {
+        go_on_button(ui, cutouts, object);
+    }
+}
+
+fn go_on_button(ui: &mut egui::Ui, cutouts: &mut Cutouts, object: Object) {
+    if ui.button(icons::with(icons::REFRESH, tr!("Follow on"))).on_hover_text(tr!("It was stopped before the end: it goes on from there")).clicked() {
+        cutouts.ask(Request::GoOn(object));
+    }
+}
+
 /// What there is to say and to do about the object of a window.
 pub fn object_ui(ui: &mut egui::Ui, cutouts: &mut Cutouts, object: Object) {
     let Some(k) = cutouts.known.iter().find(|k| k.object == object).cloned() else {
@@ -1012,18 +1190,13 @@ pub fn object_ui(ui: &mut egui::Ui, cutouts: &mut Cutouts, object: Object) {
     }
     theme::row(ui, tr!("Cut-out object"), tr!("Found in each picture of the clip; it can be used by other effects and corrections too"), |ui| {
         ui.label(&k.name);
-        let on = cutouts.adjusted() == Some(object);
-        let tip = if cutouts.ready { tr!("Click in the preview what is missing from it to add it, or what is too much to take it away: the other frames follow") } else { missing() };
-        let button = ui.add_enabled_ui(cutouts.ready, |ui| theme::switch(ui, icons::PEN, tr!("Adjust"), on).on_hover_text(tip).on_disabled_hover_text(tip)).inner;
-        if button.clicked() {
-            cutouts.ask(Request::Adjust(object));
-        }
+        adjust_button(ui, cutouts, object);
         if progress.is_some() {
             if ui.button(tr!("Stop")).clicked() {
                 cutouts.ask(Request::Stop);
             }
-        } else if k.stopped && ui.button(icons::with(icons::REFRESH, tr!("Follow on"))).on_hover_text(tr!("It was stopped before the end: it goes on from there")).clicked() {
-            cutouts.ask(Request::GoOn(object));
+        } else if k.stopped {
+            go_on_button(ui, cutouts, object);
         }
         if theme::tool(ui, icons::TRASH, tr!("Delete this object, and the windows around it")).clicked() {
             cutouts.ask(Request::Remove(object));
@@ -1329,5 +1502,172 @@ mod tests {
         }
         assert!(seen.iter().all(|i| i % 2 == 1) && seen[..4].is_sorted() && seen[3] > seen[6], "{seen:?}");
         assert_eq!(seen[0], seen[6]);
+    }
+
+    /// The outline of the disc of the film in picture `i`, as the engine finds it: none behind the bar.
+    fn outline(i: i64) -> Outline {
+        use crate::crosses::tests::{H, W, place};
+        let ([x, y], aspect) = (place(i as f64), W as f32 / H as f32);
+        let at = |k: usize| (k as f32 + 0.5) / MASK_SIDE as f32 - 0.5;
+        let hidden = (60..67).contains(&i);
+        Outline::of(&(0..MASK_SIDE * MASK_SIDE).map(|k| if hidden { -1.0 } else { 0.09 - (at(k % MASK_SIDE) * aspect - x).hypot(at(k / MASK_SIDE) - y) }).collect::<Vec<_>>())
+    }
+
+    /// The engine follows what it was asked to, in the film.
+    fn follow_film(st: &mut State) -> Vec<(i64, i64)> {
+        let errands: Vec<Errand> = st.cutouts.queue.drain(..).collect();
+        for e in &errands {
+            let Some((from, to)) = e.wanted else { continue };
+            let c = cutout_of(&st.doc.project, e.object).unwrap();
+            let n = [(to - c.last()).max(0), (c.first - from).max(0)];
+            let (ends, tx) = ([c.last(), c.first], at_work(st, e.object, n));
+            for (k, way) in [1, -1].into_iter().enumerate() {
+                for i in (0..n[k]).map(|i| ends[k] + way * (i + 1)) {
+                    tx.send(News::Reached { of: None, picture: i, outline: Some(outline(i)) }).unwrap();
+                }
+            }
+            tx.send(News::Over(Ok(()))).unwrap();
+            receive(st, &egui::Context::default());
+        }
+        crate::crosses::tests::work(st);
+        errands.into_iter().filter_map(|e| e.wanted).collect()
+    }
+
+    #[test]
+    fn a_title_goes_with_a_whole_object_even_after_it_was_hidden() {
+        use crate::crosses::tests::{CLOSE, place, strays};
+        let (mut st, clip, title) = shot();
+        let (steps, before) = (st.doc.history.len(), st.doc.project.clone());
+        st.selection = vec![title];
+        st.cutouts.ready = true;
+        assert!(crosses::ask_for(&mut st, "clip") && crosses::wants_object(&st));
+        // Clicked near its middle, in picture 25.
+        let e = edit::video_event(&st.doc.project, clip).unwrap().clone();
+        let [x, y] = place(25.0);
+        let object = crosses::follow_object(&mut st, &e, Some([x + 0.01, y]), shown_at(25, [x + 0.01, y]), outline(25)).unwrap();
+        assert!(!st.crosses.is_waiting() && st.doc.history.len() == steps + 1);
+        assert_eq!(follow_film(&mut st), [(0, 125)], "all that the title needs, and a second more");
+        let thing = Thing::Clip(title);
+        let cross = |st: &State| st.doc.project.media[0].crosses[0].clone();
+        let c = cross(&st);
+        assert_eq!((c.cutout, c.first, c.last(), &c.hidden[..]), (Some(object.cutout), 0, 125, &[(60, 66)][..]));
+        assert!(strays(&st, &thing, 1.4, 5.0) < 2.0 * CLOSE, "{}", strays(&st, &thing, 1.4, 5.0));
+        // Where it is hidden, it goes on its way.
+        let there = |i: i64| { let (a, b) = (c.at(i as f64), place(i as f64)); (a.x - b[0]).hypot(a.y - b[1]) };
+        assert!((60..67).all(|i| there(i) < 0.012), "{:?}", (60..67).map(there).collect::<Vec<_>>());
+        assert_eq!(st.doc.history.len(), steps + 1, "one step");
+        // The title made longer: it is followed on. The clip is its own: nothing to follow for it.
+        st.doc.edit("longer", |p| edit::video_event_mut(p, title).unwrap().length = Time::from_seconds(4.5));
+        follow_missing(&mut st);
+        assert_eq!(follow_film(&mut st), [], "known already");
+        // Put elsewhere on it, for all the pictures at once; it stays there when the outlines change.
+        st.doc.edit("put", |p| p.media[0].crosses[0].put_on(25, [x, y - 0.06]));
+        let put = cross(&st);
+        let off = |c: &rveg_engine::cross::Cross, i: i64| [c.at(i as f64).x - place(i as f64)[0], c.at(i as f64).y - place(i as f64)[1] + 0.06];
+        assert!([5, 25, 50, 90, 120].iter().all(|i| off(&put, *i)[0].hypot(off(&put, *i)[1]) < 0.006), "{:?}", [5, 25, 50, 90, 120].map(|i| off(&put, i)));
+        st.doc.note(|p| change(p, object, |c| c.put(40, outline(41))));
+        st.crosses.objects.changed(object);
+        crate::crosses::tests::work(&mut st);
+        assert!(cross(&st) != put && [5, 50, 120].iter().all(|i| off(&cross(&st), *i)[1].abs() < 0.006));
+        // Undone, its way is that of before: nothing is looked for.
+        crosses::cancel(&mut st);
+        (0..3).for_each(|_| drop(st.doc.undo()));
+        crate::crosses::tests::work(&mut st);
+        assert_eq!(st.doc.project, before);
+        st.doc.redo();
+        let again = st.doc.project.clone();
+        crate::crosses::tests::work(&mut st);
+        assert!(st.doc.project == again && cross(&st).last() == 125);
+        // Taken away, the object goes with it; the title stays where it is.
+        st.crosses.ask(crosses::Request::Remove(object.media, c.id));
+        crate::crosses::tests::work(&mut st);
+        assert!(st.doc.project.media[0].cutouts.is_empty() && thing.attach(&st.doc.project).is_none());
+    }
+
+    #[test]
+    fn an_object_that_is_cut_out_is_followed_at_once_and_the_other_way_round() {
+        use crate::crosses::tests::{CLOSE, place, strays};
+        let (mut st, clip, title) = shot();
+        let media = edit::video_event(&st.doc.project, clip).unwrap().media;
+        let [x, y] = place(25.0);
+        let guess = Guess { mask: outline(25).values(), choice: 0, out: false };
+        let object = take(&mut st, Goal::Clip(clip), Place { media, picture: 25 }, shown_at(25, [x, y]), &[guess], 0).unwrap();
+        follow_missing(&mut st);
+        assert_eq!(follow_film(&mut st), [(0, 125)]);
+        assert!(st.doc.project.media[0].crosses.is_empty());
+        let (thing, steps) = (Thing::Clip(title), st.doc.history.len());
+        st.crosses.ask(crosses::Request::Object(vec![thing.clone()], object));
+        crate::crosses::tests::work(&mut st);
+        assert!(st.doc.history.len() == steps + 1 && st.cutouts.queue.is_empty());
+        assert!(strays(&st, &thing, 1.4, 5.0) < 2.0 * CLOSE, "{}", strays(&st, &thing, 1.4, 5.0));
+        // No longer cut out: it is still followed, and can be cut out again.
+        st.doc.edit("whole", |p| cutout::remove(p, object));
+        assert!(windows(&st, clip).is_empty() && cutout_of(&st.doc.project, object).is_some());
+        act(&mut st, Request::Use(Goal::Clip(clip), object), &egui::Context::default());
+        assert_eq!(windows(&st, clip), [object]);
+        // With nothing that could go with it, nothing is made.
+        let (was, steps) = (st.doc.project.clone(), st.doc.history.len());
+        st.cursor = Time::from_seconds(7.0);
+        st.crosses.ask(crosses::Request::Object(vec![Thing::Clip(clip)], object));
+        crate::crosses::tests::work(&mut st);
+        assert!(st.doc.project == was && st.doc.history.len() == steps);
+    }
+
+    #[test]
+    fn the_frame_of_a_clip_goes_with_a_whole_object_of_it() {
+        use crate::crosses::tests::place;
+        let (mut st, clip, _) = shot();
+        st.selection = vec![clip];
+        st.cutouts.ready = true;
+        assert!(crosses::ask_for(&mut st, "frame") && crosses::wants_object(&st) && crosses::own_clip(&st) == Some(clip));
+        point_at(&mut st, What::Followed);
+        assert!(st.crosses.is_waiting() && st.cutouts.asking.is_some());
+        let media = edit::video_event(&st.doc.project, clip).unwrap().media;
+        let ([x, y], steps) = (place(25.0), st.doc.history.len());
+        // Nothing where it was clicked: it is still waited for.
+        let empty = Guess { mask: vec![-1.0; MASK_SIDE * MASK_SIDE], choice: 0, out: false };
+        take_followed(&mut st, Place { media, picture: 25 }, shown_at(25, [0.6, 0.4]), &[empty], 0, "");
+        assert!(st.crosses.is_waiting() && st.cutouts.asking.is_some() && st.doc.history.len() == steps);
+        // Clicked far from its middle: that is where the frame goes.
+        let at = [x + 0.06, y - 0.05];
+        let guess = || Guess { mask: outline(25).values(), choice: 0, out: false };
+        take_followed(&mut st, Place { media, picture: 25 }, shown_at(25, at), &[guess()], 0, "");
+        assert!(!st.crosses.is_waiting() && st.cutouts.asking.is_none() && st.doc.history.len() == steps + 1);
+        let wanted = follow_film(&mut st);
+        assert!(wanted.len() == 1 && wanted[0].0 == 0, "{wanted:?}");
+        let c = &st.doc.project.media[0].crosses[0];
+        for i in [5, 25, 90, 120] {
+            let (is, [x, y]) = (c.at(i as f64), place(i as f64));
+            assert!((is.x - x - 0.06).hypot(is.y - y + 0.05) < 0.012, "{i}: {is:?}, the object at {x}, {y}");
+        }
+        assert!(Thing::Frame(clip).attach(&st.doc.project).is_some());
+        // Given up, nothing is waited for.
+        crosses::ask_for(&mut st, "frame");
+        st.crosses.give_up();
+        poll(&mut st, &egui::Context::default());
+        assert!(st.cutouts.asking.is_none());
+    }
+
+    #[test]
+    fn a_copy_of_a_clip_goes_with_what_is_clicked_in_the_one_under_it() {
+        use crate::crosses::tests::place;
+        let (mut st, clip, _) = shot();
+        let under = edit::video_event(&st.doc.project, clip).unwrap().clone();
+        let mut copy = Id(0);
+        st.doc.edit("copy", |p| {
+            let (track, event) = (p.new_id(), p.new_id());
+            copy = event;
+            let like = p.video_tracks.iter().find(|t| t.events.iter().any(|e| e.id == clip)).unwrap().clone();
+            p.video_tracks.insert(0, rveg_engine::VideoTrack { id: track, events: vec![VideoEvent { id: event, ..under.clone() }], ..like });
+        });
+        st.selection = vec![copy];
+        st.cutouts.ready = true;
+        assert!(crosses::ask_for(&mut st, "clip"));
+        point_at(&mut st, What::Followed);
+        st.cutouts.asking.as_mut().unwrap().clip = Some(clip);
+        let at = place(25.0);
+        let guess = Guess { mask: outline(25).values(), choice: 0, out: false };
+        take_followed(&mut st, Place { media: under.media, picture: 25 }, shown_at(25, at), &[guess], 0, "");
+        assert!(!st.crosses.is_waiting() && Thing::Clip(copy).attach(&st.doc.project).is_some() && Thing::Clip(clip).attach(&st.doc.project).is_none());
     }
 }

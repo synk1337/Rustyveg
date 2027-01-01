@@ -7,6 +7,9 @@
 //! It is put by hand on a picture, and followed from there both ways ([`follow`]). Where it
 //! drifted, it is put back by hand: only the stretch up to the pictures where it was put before is
 //! followed again ([`Cross::stretch`], [`Cross::learn`]).
+//!
+//! It can also go with a whole object cut out of the pictures: its path is then that of the object
+//! ([`crate::object`]).
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -62,6 +65,9 @@ pub struct Cross {
     /// The pictures where it was put by hand, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fixes: Vec<i64>,
+    /// It goes with this whole object of its media, rather than with a detail ([`crate::object`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cutout: Option<Id>,
 }
 
 /// What is looked at to follow a cross: around a plain spot, the outline of the object rather than
@@ -124,7 +130,7 @@ impl Cross {
     /// Put at `at` in picture `picture` of a media, not followed yet.
     pub fn new(id: Id, at: [f32; 2], picture: i64) -> Cross {
         let there = Motion { x: at[0], y: at[1], ..Motion::IDENTITY };
-        Cross { id, name: String::new(), look: Look::default(), sized: false, first: picture, path: Arc::new(vec![path_text::as_read(there)]), hidden: Vec::new(), fixes: vec![picture] }
+        Cross { id, name: String::new(), look: Look::default(), sized: false, first: picture, path: Arc::new(vec![path_text::as_read(there)]), hidden: Vec::new(), fixes: vec![picture], cutout: None }
     }
 
     /// The last picture of its path.
@@ -233,6 +239,12 @@ impl Cross {
             self.fixes.insert(i, at);
         }
         self.set(lo, &all);
+    }
+
+    /// The path is this one, from picture `first`.
+    pub(crate) fn follows(&mut self, first: i64, path: impl IntoIterator<Item = Motion>, hidden: Vec<(i64, i64)>) {
+        (self.first, self.hidden) = (first, hidden);
+        self.path = Arc::new(path.into_iter().map(path_text::as_read).collect());
     }
 
     /// The path made of these sightings, the first one in picture `first`.

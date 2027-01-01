@@ -540,7 +540,8 @@ pub fn held(p: &Project, media: Id, cross: Id) -> Vec<Thing> {
     all(p).into_iter().filter(|thing| thing.attach(p).is_some_and(|a| a.holds(media, cross))).collect()
 }
 
-/// Takes a cross away: what was attached to it stays where it is at `t`.
+/// Takes a cross away: what was attached to it stays where it is at `t`. The object it went with is no longer
+/// cut out, unless something shows it.
 pub fn remove(p: &mut Project, rt: &Runtime, media: Id, cross: Id, t: Time) {
     // On the other timelines too: at the start of what follows it, there.
     let open = p.open_timeline;
@@ -554,8 +555,11 @@ pub fn remove(p: &mut Project, rt: &Runtime, media: Id, cross: Id, t: Time) {
             }
         }
     });
-    if let Some(m) = p.media.iter_mut().find(|m| m.id == media) {
-        m.crosses.retain(|c| c.id != cross);
+    let Some(m) = p.media.iter_mut().find(|m| m.id == media) else { return };
+    let object = m.crosses.iter().find(|c| c.id == cross).and_then(|c| c.cutout);
+    m.crosses.retain(|c| c.id != cross);
+    if let Some(cutout) = object {
+        crate::cutout::tidy(p, rveg_core::window::Object { media, cutout });
     }
 }
 

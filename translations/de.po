@@ -303,6 +303,10 @@ msgstr "Ein anderer Übergang auf jedem Schnitt. Noch einmal: eine neue Auswahl"
 msgid "A face, a license plate, a sky: the area of the effect, placed then in the preview"
 msgstr "Ein Gesicht, ein Kennzeichen, ein Himmel: der Bereich des Effekts, danach in der Vorschau platziert"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "A face, a person, a car, a weapon… It is recognized in each picture: it is found again after something hid it, or after it left the picture"
+msgstr "Ein Gesicht, eine Person, ein Auto, eine Waffe… Es wird in jedem Bild erkannt: Es wird wiedergefunden, nachdem etwas es verdeckt hat oder es aus dem Bild war"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A face, an object, a sky: the area to correct, placed then in the preview"
 msgstr "Ein Gesicht, ein Objekt, ein Himmel: der zu korrigierende Bereich, danach in der Vorschau platziert"
@@ -779,7 +783,7 @@ msgstr "Nachbessern"
 msgid "Adjust it (handles in the preview)"
 msgstr "Anpassen (Griffe in der Vorschau)"
 
-#: crates/rustyveg-app/src/cutouts.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "Adjust the object"
 msgstr "Objekt nachbessern"
 
@@ -990,6 +994,10 @@ msgstr "Ein eleganter Titel"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "An export can then keep them out of the picture, in the file or beside it: whoever watches the movie shows or hides them"
 msgstr "Ein Export kann sie dann aus dem Bild heraushalten, in der Datei oder daneben: Wer den Film ansieht, blendet sie ein oder aus"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "An eye, a logo, a corner: quicker, and to less than a pixel, as long as it is in sight"
+msgstr "Ein Auge, ein Logo, eine Ecke: schneller und auf weniger als ein Pixel genau, solange es zu sehen ist"
 
 #: crates/rveg-video/src/flare.rs
 msgid "An image of yours laid in the light: a texture, a photo of dirt, a logo"
@@ -2707,7 +2715,7 @@ msgstr "Klick: den Ausschnitt wieder selbst wählen lassen"
 msgid "Click another shade to add to the selection"
 msgstr "Weitere Nuance anklicken, um sie zur Auswahl hinzuzufügen"
 
-#: crates/rustyveg-app/src/cutouts.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "Click in the preview what is missing from it to add it, or what is too much to take it away: the other frames follow"
 msgstr "In der Vorschau anklicken, was fehlt, um es hinzuzufügen, oder was zu viel ist, um es zu entfernen: Die anderen Frames folgen"
 
@@ -2754,6 +2762,10 @@ msgstr "Klick auf das Objekt, dem gefolgt wird: ein Gesicht, ein Logo, ein auff�
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Click the object, on this picture or in the preview."
 msgstr "Klicken Sie auf das Objekt, in diesem Bild oder in der Vorschau."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Click the person or the object to follow · Drag a frame around it · Right-click: a part of it only · Esc: cancel"
+msgstr "Klick auf die Person oder das Objekt, dem gefolgt wird · Einen Rahmen darum ziehen · Rechtsklick: nur ein Teil davon · Esc: abbrechen"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."
@@ -3676,6 +3688,10 @@ msgstr "Auf den Beat schneiden"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Cut out already: a window around the same object"
 msgstr "Bereits freigestellt: ein Fenster um dasselbe Objekt"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Cut out already: it is followed at once"
+msgstr "Bereits freigestellt: wird sofort verfolgt"
 
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Cut out an object"
@@ -5962,6 +5978,10 @@ msgid "Followed over {n} frame"
 msgid_plural "Followed over {n} frames"
 msgstr[0] "Über {n} Frame verfolgt"
 msgstr[1] "Über {n} Frames verfolgt"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Following the object: {share}%"
+msgstr "Objekt wird verfolgt: {share} %"
 
 #: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "Following the object: {share}% · Esc: stop"
@@ -12034,6 +12054,10 @@ msgstr "Power-up"
 #: crates/rveg-media/src/speech.rs
 msgid "Precise"
 msgstr "Genau"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Precise detail"
+msgstr "Genaues Detail"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Preserve luminosity"
@@ -18655,6 +18679,10 @@ msgstr "Was daran angeheftet ist, bleibt, wo es gerade ist"
 msgid "What is chosen in the media, on the timeline at the cursor"
 msgstr "Das im Medium Gewählte, auf der Timeline am Cursor"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "What is followed: all that is inside"
+msgstr "Was verfolgt wird: alles, was darin liegt"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What is heard when the clip is slowed down, sped up, stopped or reversed"
 msgstr "Was zu hören ist, wenn der Clip verlangsamt, beschleunigt, angehalten oder umgekehrt wird"
@@ -18920,6 +18948,10 @@ msgstr "Ganz"
 #: crates/rustyveg-app/src/attributes_ui.rs
 msgid "Whole clip"
 msgstr "Ganzer Clip"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Whole object"
+msgstr "Ganzes Objekt"
 
 #: crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/transform.rs
 msgid "Whole picture"
@@ -20474,6 +20506,10 @@ msgstr[1] "{name}: ein Ordner mit {n} Bildern"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more"
 msgstr "{name}: dort, wo es abgedriftet ist, wieder auf das Objekt ziehen; nur dieser Abschnitt wird erneut verfolgt. Alt: was darunter liegt. Rechtsklick: mehr"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "{name}: drag it where it should be on the object, for all the pictures at once. Alt: what is under it. Right-click: more"
+msgstr "{name}: an die gewünschte Stelle auf dem Objekt ziehen, für alle Bilder auf einmal. Alt: was darunter liegt. Rechtsklick: mehr"
 
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "{name}: lowered when someone speaks on the other tracks"
@@ -22436,6 +22472,11 @@ msgstr "Fenster"
 msgctxt "moment of a marker"
 msgid "At"
 msgstr "Zeitpunkt"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgctxt "object"
+msgid "Outline"
+msgstr "Umriss"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgctxt "pan/crop"

@@ -43,6 +43,7 @@ mod export_words;
 mod file_drop;
 mod film;
 mod flare_ui;
+mod followed;
 mod font_picker;
 mod full_screen;
 mod fx_keys;

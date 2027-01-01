@@ -32,6 +32,7 @@ use rveg_engine::cameras;
 use rveg_engine::changes;
 use rveg_engine::cross::Cross;
 use rveg_engine::cutout::{self, Change, Click, Cutout, Shown};
+use rveg_engine::object::{self, Measured};
 use rveg_engine::edit::{self, EditPoint, Ripple};
 use rveg_engine::markers::{self, MarkerColor};
 use rveg_engine::moves::{self, CAMERA_MOVES, MoveOptions};
@@ -1251,7 +1252,7 @@ impl Robot<'_> {
             }
         }
         let thing = self.dice.pick(&things).clone();
-        let how = self.dice.below(14);
+        let how = self.dice.below(17);
         let takes = [0; 4].map(|_| self.dice.once_in(2));
         let smooth = *self.dice.pick(&[0.0, 0.3, 2.0]);
         self.journal.note(format!("attaching how={how} media={media:?} crosses={crosses:?} {cross:?} {second:?} at={at} {thing:?} t={t:?} takes={takes:?} smooth={smooth}"));
@@ -1281,6 +1282,17 @@ impl Robot<'_> {
             }
             11 => thing.leave(p, rt, t),
             12 => thing.to_keys(p, rt),
+            // With a whole object that is cut out; put elsewhere on it; its way found again.
+            13..=15 => {
+                let id = p.new_id();
+                let Some(m) = p.media.iter_mut().find(|m| m.id == media) else { return };
+                if how == 13 && m.crosses.len() < 5 && let Some(c) = m.cutouts.last() {
+                    m.crosses.push(Cross::on_object(id, c, 1.5));
+                    thing.follow(p, rt, media, id, t, takes[0]);
+                } else if let Some((cross, c)) = m.crosses.iter_mut().find_map(|x| Some((m.cutouts.iter().find(|c| Some(c.id) == x.cutout)?, x))).map(|(c, x)| (x, c)) {
+                    if how == 14 { cross.put_on(at, first) } else { cross.goes_along(&object::path(c, &Measured::default(), 1.5, 25.0)) }
+                }
+            }
             _ => attaching::remove(p, rt, media, cross, t),
         });
     }
@@ -1896,6 +1908,10 @@ fn faults(p: &Project) -> Vec<String> {
         if c.path.is_empty() || !c.path.iter().all(sane) || !c.fixes.is_sorted() || c.hidden.iter().any(|(a, b)| a > b) {
             all.push(format!("cross {:?}: {} pictures from {}, put at {:?}, hidden {:?}", c.id, c.path.len(), c.first, c.fixes, c.hidden));
         }
+    }
+    for m in &p.media {
+        let lost = m.crosses.iter().filter(|c| c.cutout.is_some_and(|o| m.cutouts.iter().all(|c| c.id != o)));
+        all.extend(lost.map(|c| format!("cross {:?} goes with an object that is not there: {:?}", c.id, c.cutout)));
     }
     for c in p.media.iter().flat_map(|m| &m.cutouts) {
         if c.outlines.is_empty() || c.step < 1 || c.shown.is_empty() {

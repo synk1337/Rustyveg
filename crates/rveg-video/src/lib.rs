@@ -67,6 +67,7 @@ pub mod optics;
 pub mod pancrop;
 pub mod creative;
 pub mod enhance;
+pub mod objects;
 pub mod particles;
 pub mod pinpoint;
 pub mod png;
