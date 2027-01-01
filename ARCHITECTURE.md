@@ -2525,6 +2525,15 @@ A short session of the first three runs with the tests (`cargo test`), timelines
 deleted included. For hours:
 `RUSTYVEG_ROBOT_MINUTES=480 cargo test --release -p rveg-engine --test robot -- --nocapture`.
 
+**The editor filmed** (`film.rs`). An automated capture (`RUSTYVEG_CAPTURE`) plays a script of the mouse and the
+keyboard (`RUSTYVEG_SCRIPT`), one step per frame, in a window that nobody sees. With `RUSTYVEG_FILM=FILE,FPS` it
+is filmed from the step `roll` to the step `wrap`: the three videos that present the editor are made this way, then
+edited with it. A screen recorder would have needed the screen, would have shown a 4K window at the pace the card
+can draw it, and would have missed or doubled frames. Here time belongs to the film: the interface and
+`playback::clock` both move forward by one picture at each picture, whatever it took to draw, to decode and to
+write, and a picture whose preview is not ready is drawn again before it is taken. An animation, a double-click
+and the playback therefore last in the film exactly what they last on the screen.
+
 ### 5.5 Several timelines, one inside another
 
 A project may hold several timelines (`rveg_engine::timelines`), and a timeline may be a clip of another

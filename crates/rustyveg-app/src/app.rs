@@ -878,8 +878,9 @@ struct Import {
 }
 
 struct Capture {
-    /// Simulated inputs (`RUSTYVEG_SCRIPT`), one step per frame.
+    /// Simulated inputs (`RUSTYVEG_SCRIPT`, or `@FILE` where they are), one step per frame.
     script: std::collections::VecDeque<String>,
+    film: Option<crate::film::Film>,
     modifiers: Modifiers,
     shot: Option<(egui::ViewportId, PathBuf)>,
     path: PathBuf,
@@ -1036,7 +1037,8 @@ impl App {
             sequences: None,
             robot: Robot::new(),
             capture: std::env::var_os("RUSTYVEG_CAPTURE").map(|p| Capture {
-                script: std::env::var("RUSTYVEG_SCRIPT").unwrap_or_default().split(';').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect(),
+                film: crate::film::Film::asked(),
+                script: std::env::var("RUSTYVEG_SCRIPT").map(|s| s.strip_prefix('@').and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or(s)).unwrap_or_default().split([';', '\n']).map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect(),
                 modifiers: Modifiers::NONE,
                 shot: None,
                 path: p.into(),
@@ -1094,6 +1096,7 @@ impl App {
             let n: usize = v.parse().unwrap_or(0);
             let p = &self.st.doc.project;
             match k {
+                "scale" => ctx.set_zoom_factor(v.parse().unwrap_or(1.0)),
                 "welcome" => self.keys = KeysWindow::new(true),
                 "keys" => self.updater.set_keys(Choice::of(Profile::from_id(v).unwrap_or_default())),
                 "new" => self.replace_document(Document::new(Project::new(Default::default()))),
@@ -3247,7 +3250,7 @@ impl App {
         }
         // Files "dragged from Explorer": they hover over the window on every frame.
         raw.hovered_files = c.files.iter().map(|p| egui::HoveredFile { path: Some(p.clone()), ..Default::default() }).collect();
-        if c.frames < 20 {
+        if c.frames < 20 || c.film.as_mut().is_some_and(|f| !f.next(raw)) {
             return;
         }
         let Some(step) = c.script.pop_front() else { return };
@@ -3319,12 +3322,25 @@ impl App {
                     c.script.push_front("noop".into());
                 }
             }
-            // ready: once the templates have done what the setup asked of them.
-            Some("ready") if crate::templates_ui::waits(&self.st) => c.script.push_front(step),
+            // sleep MILLISECONDS: what is made in the background gets on, before a film.
+            Some("sleep") => std::thread::sleep(std::time::Duration::from_millis(num(1) as u64)),
+            // ready: once the templates have done what the setup asked of them, and the voice is written down.
+            Some("ready") if crate::templates_ui::waits(&self.st) || self.st.speech.busy() => c.script.push_front(step),
             // cursor SECONDS: the cursor placed there.
             Some("cursor") => {
                 self.st.cursor = Time::from_seconds(f64::from(num(1)));
                 self.st.cursor_moved = true;
+            }
+            // roll … wrap: what is in between is filmed.
+            Some("roll") => {
+                // What was said when the project opened names its folders.
+                self.st.status.clear();
+                c.film.iter_mut().for_each(|f| f.roll(raw));
+            }
+            Some("wrap") => {
+                if c.film.as_mut().is_some_and(|f| !f.wrap()) {
+                    c.script.push_front(step);
+                }
             }
             Some("shot") => c.shot = w.get(1).map(|p| (there, PathBuf::from(p))),
             Some("crash") => panic!("crash asked by the script"),
@@ -3340,6 +3356,9 @@ impl App {
                 raw.dropped_files = std::mem::take(&mut c.files).into_iter().map(|p| Arc::new(ScriptedFile(p)) as egui::DroppedFileHandle).collect();
             }
             _ => {}
+        }
+        if let Some(f) = &mut c.film {
+            f.follow(&raw.events[already..]);
         }
         if there != egui::ViewportId::ROOT {
             crate::windows::Acted::add(ctx, there, raw.events.split_off(already));
@@ -4101,6 +4120,9 @@ impl App {
         }
         if let Some((window, path)) = c.shot.take() {
             ctx.send_viewport_cmd_to(window, egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| save_png(&path, &img))));
+        }
+        if let Some(f) = &mut c.film {
+            f.take(ctx, self.preview.is_ready(frame));
         }
         if !c.script.is_empty() {
             return;

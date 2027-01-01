@@ -47,8 +47,12 @@ const SILENT: u64 = 1_500_000_000;
 /// Time between two attempts at another sound card.
 const AGAIN: Duration = Duration::from_secs(2);
 
-/// The clock of everything that is played and recorded, in nanoseconds since the program started.
+/// The clock of everything that is played and recorded, in nanoseconds since the program started. That of
+/// the film, when the editor is being filmed.
 pub fn clock() -> u64 {
+    if let Some(now) = crate::film::now() {
+        return now;
+    }
     static EPOCH: LazyLock<Instant> = LazyLock::new(Instant::now);
     EPOCH.elapsed().as_nanos() as u64
 }
@@ -440,7 +444,7 @@ impl Drop for Playback {
 /// Output device and configuration: the project's rate if possible, otherwise the device's
 /// (with resampling).
 fn pick_output(project_rate: u32) -> Result<(cpal::Device, cpal::StreamConfig, String), String> {
-    if crate::robot::is_on() || (cfg!(test) && std::env::var_os("RUSTYVEG_REAL_SOUND").is_none()) {
+    if crate::robot::is_on() || crate::film::is_wanted() || (cfg!(test) && std::env::var_os("RUSTYVEG_REAL_SOUND").is_none()) {
         return Err("robot".into());
     }
     let host = cpal::default_host();

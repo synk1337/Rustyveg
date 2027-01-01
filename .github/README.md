@@ -53,13 +53,13 @@ opens in two seconds, never loses your work, and is a pleasure to use for any vi
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="images/velocity.webp" alt="A speed ramp drawn on a clip, with the beat of the music marked on its waveform"><br>
+<img src="images/velocity.webp" alt="The editor at work: a velocity envelope is added to a clip, its points are dragged to 25% and 400%, a ready-made ramp goes on the next clip, and the result plays on the beat"><br>
 <b>Velocity on the beat</b><br>
 Draw the speed of a clip right on it: ramps, freezes, reverse. Rustyveg finds the beat of your music,
 and cuts, clips and speed points snap to it. The sound follows, with its pitch kept.
 </td>
 <td width="50%" valign="top">
-<img src="images/transitions.webp" alt="A 3D cube transition between two clips, with the library previewing cubes on the same cut"><br>
+<img src="images/transitions.webp" alt="The editor at work: a clip dropped over another, the library playing transitions on a real cut, a cube, then a different transition on every cut"><br>
 <b>54 transitions</b><br>
 Light, 3D, wipes, motion, stylized, and a smooth cut that hides jump cuts. The library plays each one on
 your own clips before you choose.
@@ -81,7 +81,7 @@ animated and mixed.
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="images/subtitles.webp" alt="The transcript of a voice on the left, and a caption over the picture whose current word is highlighted"><br>
+<img src="images/subtitles.webp" alt="The editor at work: a voice is written down, a sentence and the silences are taken out with the video, and captions appear whose current word is highlighted"><br>
 <b>Subtitles, and editing by the text</b><br>
 Rustyveg writes down what is said, on your own computer and without limits, then lays animated captions word
 by word. Delete a sentence from the text, and the video is cut with it.
