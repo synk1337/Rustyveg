@@ -1704,6 +1704,10 @@ msgstr ""
 msgid "Black ink"
 msgstr ""
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Black: {share}%"
+msgstr ""
+
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Blade slash"
 msgstr ""
@@ -18812,6 +18816,10 @@ msgstr ""
 msgid "White outline"
 msgstr ""
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "White: {share}%"
+msgstr ""
+
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "Who the video is for: each asks for its own level"
 msgstr ""
@@ -20281,6 +20289,10 @@ msgstr ""
 msgid "{length} of this track are not written yet"
 msgstr ""
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{level} · cut in the file"
+msgstr ""
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{maker} graphics card"
 msgstr ""
@@ -21419,7 +21431,11 @@ msgstr ""
 msgid "{trouble}: what was said until then is kept"
 msgstr ""
 
-#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{value} cd/m²"
+msgstr ""
+
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/scopes.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr ""
 
@@ -22383,6 +22399,11 @@ msgstr ""
 #: crates/rveg-engine/src/media_folders.rs
 msgctxt "rule"
 msgid "yes"
+msgstr ""
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "scopes"
+msgid "All"
 msgstr ""
 
 #: crates/rustyveg-app/src/crosses.rs

@@ -73,6 +73,7 @@ pub mod png;
 pub mod font;
 pub mod reading;
 pub mod repair;
+pub mod scope;
 pub mod secondary;
 mod squash;
 pub mod stabilize;

@@ -1745,6 +1745,10 @@ msgstr "Kara delik"
 msgid "Black ink"
 msgstr "Siyah mürekkep"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Black: {share}%"
+msgstr "Siyah: %{share}"
+
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Blade slash"
 msgstr "Kılıç darbesi"
@@ -18899,6 +18903,10 @@ msgstr "Beyaz dengesi: sıcaklık {temperature}, renk tonu {tint}"
 msgid "White outline"
 msgstr "Beyaz kontur"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "White: {share}%"
+msgstr "Beyaz: %{share}"
+
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "Who the video is for: each asks for its own level"
 msgstr "Videonun kimin için olduğu: her biri kendi düzeyini ister"
@@ -20375,6 +20383,10 @@ msgstr "{layout}  (varsayılan)"
 msgid "{length} of this track are not written yet"
 msgstr "Bu parçanın {length} kadarı henüz yazılmadı"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{level} · cut in the file"
+msgstr "{level} · dosyada kesilir"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{maker} graphics card"
 msgstr "{maker} ekran kartı"
@@ -21513,7 +21525,11 @@ msgstr "{track} (kapalı)"
 msgid "{trouble}: what was said until then is kept"
 msgstr "{trouble}: o ana kadar söylenenler saklandı"
 
-#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{value} cd/m²"
+msgstr "{value} cd/m²"
+
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/scopes.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "%{value}"
 
@@ -22478,6 +22494,11 @@ msgstr "hayır"
 msgctxt "rule"
 msgid "yes"
 msgstr "evet"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "scopes"
+msgid "All"
+msgstr "Tümü"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgctxt "second cross"

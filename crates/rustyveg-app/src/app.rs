@@ -1414,7 +1414,7 @@ impl App {
                 "fx" => self.st.show_tab(Tab::Fx),
                 "color" => self.st.show_tab(Tab::Color),
                 "scopes" => {
-                    self.scopes.mode = scopes::ScopeMode::ALL[n.min(3)];
+                    self.scopes.mode = scopes::ScopeMode::ALL[n.min(4)];
                     self.st.show_tab(Tab::Scopes);
                 }
                 "compare" => self.st.compare = Some(v.replace(',', ".").parse().unwrap_or(0.5)),
@@ -3576,7 +3576,7 @@ impl eframe::App for App {
             ctx.request_repaint_after(Duration::from_millis(16));
         }
         {
-            let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &self.preview };
+            let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &mut self.preview };
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
             self.dock.side_panels(ui, &mut show);
         }
@@ -3592,7 +3592,7 @@ impl eframe::App for App {
         }
         self.dock.center_targets(center);
         {
-            let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &self.preview };
+            let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &mut self.preview };
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
             self.dock.show_windows(&ctx, crate::windows::Handle::of(frame), asking, &mut show);
         }
@@ -3824,6 +3824,7 @@ impl eframe::App for App {
             self.wall.rest();
             frames
         };
+        self.preview.set_scopes(if self.dock.is_visible(Tab::Scopes) { self.scopes.mode.wanted() } else { 0 });
         self.preview.request(&ctx, &frames, used);
         self.finer.follow(&ctx, &self.gpu, &self.preview, current, self.wide);
         self.ram_preview_poll();
@@ -3912,7 +3913,7 @@ struct Panels<'a> {
     color: &'a mut ColorPanel,
     scopes: &'a mut Scopes,
     gallery: &'a mut Gallery,
-    preview: &'a Preview,
+    preview: &'a mut Preview,
 }
 
 impl Panels<'_> {
@@ -3927,7 +3928,7 @@ impl Panels<'_> {
             Tab::Fx => inspector::fx_panel(ui, st),
             Tab::Project => inspector::project_panel(ui, st),
             Tab::Color => self.color.show(ui, st),
-            Tab::Scopes => self.scopes.show(ui, st, self.preview.shown(), self.preview.shown_signal()),
+            Tab::Scopes => self.scopes.show(ui, st, self.preview.measured()),
             Tab::Gallery => self.gallery.show(ui, st),
             Tab::Text => crate::text_ui::show(ui, st),
             Tab::Highlights => crate::highlights_ui::show(ui, st),

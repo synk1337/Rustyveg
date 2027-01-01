@@ -1,5 +1,5 @@
 // Rustyveg — conversion of a rendered frame to 8-bit pixels for the editor screen
-// (port of `preview::display_rgb` and of the scopes' HDR signal).
+// (port of `preview::display_rgb` and of the scopes' HDR signal), and what the scopes measure on it.
 //
 // Parameters: 0 width, 1 height, 2 mode (0 SDR, 1 HDR preview, 2 HDR signal), 3 extent of the HDR
 // preview, 4 peak value. Output: one word per pixel, bytes R, G, B, 255. Mode 2: `T` holds the
@@ -71,4 +71,73 @@ fn display(@builtin(global_invocation_id) id: vec3<u32>) {
         default: { rgb = vec3<u32>(q8(p.r), q8(p.g), q8(p.b)); }
     }
     out8[i] = rgb.x | (rgb.y << 8u) | (rgb.z << 16u) | (255u << 24u);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The scopes (port of `scope::Plan::count`): how many pixels fall on each of their points.
+//
+// Parameters: 0 width, 1 height, 2 HDR, 3 extent of the HDR preview, 4 level of white, 5 scopes
+// wanted (bits), 6 highest level, 7 one over the span of the levels, 8 columns of the waveform,
+// 9 columns of a color of the parade, 10 to 13 where the counts of each scope start.
+
+@group(0) @binding(2) var<storage, read_write> counts: array<atomic<u32>>;
+
+const ROWS: u32 = 512u;
+const SIDE: u32 = 512u;
+const REACH: f32 = 240.0;
+const BINS: u32 = 256u;
+const HALF_STEP: f32 = 0.0019607844;
+
+fn luma(c: vec3<f32>) -> f32 { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }
+
+/// Image value to the PQ signal of its luminance (`Hdr::pq_signal`).
+fn pq(v: f32) -> f32 {
+    let y = fpow(max(display_decode(v) * 0.0203, 0.0), 0.15930176);
+    return fpow((0.8359375 + 18.851563 * y) / (1.0 + 18.6875 * y), 78.84375);
+}
+
+fn cell(v: f32, n: u32) -> u32 { return u32(clamp(v + 0.5, 0.0, f32(n - 1u))); }
+fn level_row(v: f32) -> u32 { return cell((pf(6u) - v) * pf(7u) * f32(ROWS - 1u), ROWS); }
+
+@compute @workgroup_size(16, 16)
+fn measure(@builtin(global_invocation_id) id: vec3<u32>) {
+    let w = u32(pf(0u));
+    if (id.x >= w || id.y >= u32(pf(1u))) { return; }
+    let c = img_a[id.y * w + id.x].rgb;
+    var v = c;
+    var shown = c;
+    if (pf(2u) > 0.5) {
+        v = vec3<f32>(pq(c.r), pq(c.g), pq(c.b));
+        shown = to_sdr(c);
+    }
+    let y = luma(v);
+    let wanted = u32(pf(5u));
+    if ((wanted & 1u) != 0u) {
+        let n = u32(pf(8u));
+        atomicAdd(&counts[u32(pf(10u)) + level_row(y) * n + id.x * n / w], 1u);
+    }
+    if ((wanted & 2u) != 0u) {
+        let n = u32(pf(9u));
+        let at = u32(pf(11u)) + id.x * n / w;
+        atomicAdd(&counts[at + level_row(v.r) * 3u * n], 1u);
+        atomicAdd(&counts[at + level_row(v.g) * 3u * n + n], 1u);
+        atomicAdd(&counts[at + level_row(v.b) * 3u * n + 2u * n], 1u);
+    }
+    if ((wanted & 4u) != 0u) {
+        let l = luma(shown);
+        let x = cell(f32(SIDE) * 0.5 + (shown.b - l) / 1.8556 * 2.0 * REACH, SIDE);
+        let down = cell(f32(SIDE) * 0.5 - (shown.r - l) / 1.5748 * 2.0 * REACH, SIDE);
+        atomicAdd(&counts[u32(pf(12u)) + down * SIDE + x], 1u);
+    }
+    if ((wanted & 8u) != 0u) {
+        let at = u32(pf(13u));
+        let top = f32(BINS - 1u);
+        atomicAdd(&counts[at + cell(v.r * top, BINS)], 1u);
+        atomicAdd(&counts[at + BINS + cell(v.g * top, BINS)], 1u);
+        atomicAdd(&counts[at + 2u * BINS + cell(v.b * top, BINS)], 1u);
+        atomicAdd(&counts[at + 3u * BINS + cell(y * top, BINS)], 1u);
+        let most = max(max(v.r, v.g), v.b);
+        if (most >= pf(4u) - HALF_STEP) { atomicAdd(&counts[at + 4u * BINS], 1u); }
+        if (most <= HALF_STEP) { atomicAdd(&counts[at + 4u * BINS + 1u], 1u); }
+    }
 }

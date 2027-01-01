@@ -8,7 +8,7 @@
 //   46 lift/gamma/gain, 47 lift (3), 50 gain (3), 53 1/gamma (3), 56 tone curves,
 //   57 color stage, 58 saturation, 59 vibrance, 60 LUT stage, 61 LUT intensity,
 //   62 size, 63 3D LUT, 64 domain min (3), 67 domain max (3), 70 start in T,
-//   71 intensity, 72 neutral correction, 73 AP1 luminance (3), 76 nine curves (start, points,
+//   71 intensity, 72 neutral correction (112: straight colors out, for the layers), 73 AP1 luminance (3), 76 nine curves (start, points,
 //   extended, circular): master, R, G, B, hue/hue, hue/sat., hue/lum.,
 //   lum./sat., sat./sat.
 
@@ -375,18 +375,22 @@ fn base(src: vec3<f32>) -> vec3<f32> {
     return c;
 }
 
+/// `GradeOp::pixel`.
+fn graded(src: vec3<f32>) -> vec3<f32> {
+    let mix = g(71u);
+    if (mix == 0.0 || gon(72u)) { return src; }
+    let b = base(src);
+    if (mix < 1.0) { return lerp3(src, b, mix); }
+    return b;
+}
+
 @compute @workgroup_size(16, 16)
 fn grade(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
     let i = id.y * out_w() + id.x;
     let p = img_a[i];
-    if (p.a <= 1e-6) { img_out[i] = p; return; }
-    let src = straight(p);
-    let mix = g(71u);
-    var c = src;
-    if (!(mix == 0.0 || gon(72u))) {
-        let b = base(src);
-        if (mix < 1.0) { c = lerp3(src, b, mix); } else { c = b; }
-    }
-    img_out[i] = premul(c, p.a);
+    let whole = gon(112u);
+    if (p.a <= 1e-6 && !whole) { img_out[i] = p; return; }
+    let c = graded(straight(p));
+    if (whole) { img_out[i] = vec4<f32>(c, 1.0); } else { img_out[i] = premul(c, p.a); }
 }

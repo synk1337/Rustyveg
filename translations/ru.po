@@ -1745,6 +1745,10 @@ msgstr "Чёрная дыра"
 msgid "Black ink"
 msgstr "Чёрная краска"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Black: {share}%"
+msgstr "Чёрный: {share}%"
+
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Blade slash"
 msgstr "Удар клинка"
@@ -18958,6 +18962,10 @@ msgstr "Баланс белого: температура {temperature}, отт�
 msgid "White outline"
 msgstr "Белая обводка"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "White: {share}%"
+msgstr "Белый: {share}%"
+
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "Who the video is for: each asks for its own level"
 msgstr "Для кого видео: у каждого свой уровень"
@@ -20447,6 +20455,10 @@ msgstr "{layout}  (по умолчанию)"
 msgid "{length} of this track are not written yet"
 msgstr "Ещё не записано: {length} этой дорожки"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{level} · cut in the file"
+msgstr "{level} · в файле обрезается"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{maker} graphics card"
 msgstr "видеокарта {maker}"
@@ -21740,7 +21752,11 @@ msgstr "{track} (выкл.)"
 msgid "{trouble}: what was said until then is kept"
 msgstr "{trouble}: всё, что было сказано до этого, сохранено"
 
-#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{value} cd/m²"
+msgstr "{value} кд/м²"
+
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/scopes.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "{value}%"
 
@@ -22715,6 +22731,11 @@ msgstr "нет"
 msgctxt "rule"
 msgid "yes"
 msgstr "да"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "scopes"
+msgid "All"
+msgstr "Все"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgctxt "second cross"

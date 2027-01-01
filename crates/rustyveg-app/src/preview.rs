@@ -12,6 +12,9 @@
 //! the luminance of each component on the PQ scale —, read by the scopes and the
 //! zebras: they measure the exported frame, not the softened preview.
 //!
+//! While the scopes are open, each frame also brings what they read on it, measured where it is
+//! rendered ([`rveg_video::scope`]), on its floating-point pixels.
+//!
 //! Frames are computed on the GPU when it is available ([`crate::gpu`]),
 //! otherwise on the CPU: the result is the same.
 //!
@@ -37,6 +40,7 @@ use std::time::{Duration, Instant};
 use rveg_core::{FrameRate, Time};
 use rveg_engine::{Copies, GradeSlot, Project, Quality, Runtime, frame_prints};
 use rveg_video::color::Hdr;
+use rveg_video::scope::{Measure, Plan};
 use rveg_video::secondary::MaskView;
 use rveg_video::{Frame, Rgba};
 use eframe::egui;
@@ -130,6 +134,8 @@ struct Jobs {
     snapshot: Option<Arc<Snapshot>>,
     wanted: Vec<(i64, From)>,
     in_flight: HashSet<(i64, From)>,
+    /// The scopes to measure on the frames ([`rveg_video::scope`]).
+    scopes: u8,
     /// Frames being rendered, outdated ones too.
     rendering: usize,
     quit: bool,
@@ -290,8 +296,8 @@ pub struct RamBand {
 
 /// Memory of a ready frame (displayed pixels, and HDR signal if there is one).
 fn picture_bytes(p: &Picture) -> usize {
-    let size = |i: &egui::ColorImage| i.pixels().len() * 4;
-    size(&p.0) + p.1.as_ref().map_or(0, size)
+    let size = |i: &Arc<egui::ColorImage>| i.pixels().len() * 4;
+    size(&p.image) + p.signal.as_ref().map_or(0, size)
 }
 
 impl Ram {
@@ -353,7 +359,8 @@ impl Ram {
     fn add(&mut self, frame: i64, image: &Picture) {
         let Some(k) = self.place(frame).filter(|k| self.frame(*k) == frame && self.shown[*k] == self.own[*k] && !self.right(*k)) else { return };
         let print = self.own[k];
-        self.put(k, image.clone(), print);
+        // Without what the scopes read: its memory is counted for the pictures alone.
+        self.put(k, Picture { measure: None, ..image.clone() }, print);
     }
 
     fn put(&mut self, k: usize, image: Picture, print: u64) {
@@ -520,6 +527,11 @@ pub struct Preview {
     /// Copy of the displayed frame (scopes, eyedropper) and its number, which changes with it.
     shown_image: Option<Picture>,
     stamp: u64,
+    /// The scopes that are open.
+    scopes: u8,
+    /// What they read on the displayed frame (its number), from its 8-bit pixels: until it is rendered
+    /// again with them.
+    rough: Option<(u64, Arc<Measure>)>,
     pub pace: Pace,
     lateness: Lateness,
     /// Duration of a render lately (ms).
@@ -542,7 +554,7 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, watch: None, given: 0, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), lateness: Lateness::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, watch: None, given: 0, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, scopes: 0, rough: None, pace: Pace::default(), lateness: Lateness::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Another one, beside that of the project: it keeps `part` times fewer frames.
@@ -771,6 +783,16 @@ impl Preview {
             }
             (None, _) => self.resting = None,
         }
+        // The scopes have just been opened: the frame at rest again, with what they read.
+        if let (Use::Still, Some(f)) = (used, frames.first().copied()) {
+            let made = self.cache.get(&f).map(|(p, exact)| (p.measure.as_ref().is_some_and(|m| m.has(self.scopes)), *exact));
+            match made {
+                _ if self.scopes == 0 || wanted.iter().any(|(w, _)| *w == f) => {}
+                Some((false, exact)) => wanted.push((f, if exact { From::Originals } else { from })),
+                None if in_ram(&f) => wanted.push((f, From::Originals)),
+                _ => {}
+            }
+        }
         // RAM preview: after the requested frames, the rest of the range.
         if let (Use::Still, Some(f)) = (used, frames.first().filter(|f| **f != self.still.0)) {
             self.still = (*f, Instant::now());
@@ -821,8 +843,8 @@ impl Preview {
         self.shown_image = Some(image.clone());
         self.stamp += 1;
         match &mut self.texture {
-            Some(t) => t.set(image.0, egui::TextureOptions::LINEAR),
-            None => self.texture = Some(ctx.load_texture("preview", image.0, egui::TextureOptions::LINEAR)),
+            Some(t) => t.set(image.image, egui::TextureOptions::LINEAR),
+            None => self.texture = Some(ctx.load_texture("preview", image.image, egui::TextureOptions::LINEAR)),
         }
         self.shown = Some(key);
     }
@@ -835,12 +857,51 @@ impl Preview {
 
     /// Displayed image and its number (it changes with every new frame).
     pub fn shown(&self) -> Option<(u64, &egui::ColorImage)> {
-        self.shown_image.as_ref().map(|i| (self.stamp, &i.0))
+        self.shown_image.as_ref().map(|i| (self.stamp, &*i.image))
     }
 
     /// HDR signal of the displayed frame (luminances on the PQ scale); `None` in SDR.
     pub fn shown_signal(&self) -> Option<&egui::ColorImage> {
-        self.shown_image.as_ref().and_then(|i| i.1.as_ref())
+        self.shown_image.as_ref().and_then(|i| i.signal.as_deref())
+    }
+
+    /// The scopes that are open (bits of [`rveg_video::scope`]): measured on the frames to come.
+    pub fn set_scopes(&mut self, scopes: u8) {
+        if self.scopes != scopes {
+            self.scopes = scopes;
+            self.rough = None;
+            self.shared.jobs.lock().expect("render queue").scopes = scopes;
+        }
+    }
+
+    /// What the scopes read on the displayed frame, and its number; a frame made before they were open
+    /// is read from its 8-bit pixels until it is rendered again, once at rest.
+    pub fn measured(&mut self) -> Option<(u64, Arc<Measure>)> {
+        let shown = self.shown_image.as_ref()?;
+        // Rendered again since it is on screen: the same image, with what was missing.
+        let again = self.shown.filter(|(g, ..)| *g == self.generation).and_then(|(_, f, _)| self.cache.get(&f)).and_then(|(p, _)| p.measure.as_ref());
+        // One bit more: the two are not the same picture of it.
+        if let Some(m) = [shown.measure.as_ref(), again].into_iter().flatten().find(|m| m.has(self.scopes)) {
+            return Some((self.stamp << 1, m.clone()));
+        }
+        let hdr = self.content.as_ref().and_then(|(snap, _)| snap.project.settings.hdr);
+        let hdr = hdr.as_ref().filter(|_| shown.signal.is_some());
+        let rough = match &self.rough {
+            Some((stamp, m)) if *stamp == self.stamp => m.clone(),
+            _ => {
+                // One pixel out of two each way of a large picture: this is done on the interface's thread.
+                let [whole, h] = shown.image.resolution();
+                let step = if whole * h > 400_000 { 2 } else { 1 };
+                let w = whole / step;
+                let plan = Plan::new(w as u32, (h / step) as u32, hdr, self.scopes);
+                let (seen, levels) = (shown.image.pixels(), shown.signal.as_ref().unwrap_or(&shown.image).pixels());
+                let value = |p: &egui::Color32| [p.r(), p.g(), p.b()].map(|v| v as f32 / 255.0);
+                let m = Arc::new(plan.measure(&plan.count(|i| { let i = i / w * step * whole + i % w * step; (value(&levels[i]), value(&seen[i])) })));
+                self.rough = Some((self.stamp, m.clone()));
+                m
+            }
+        };
+        Some((self.stamp << 1 | 1, rough))
     }
 
     /// Is frame `frame` of the current generation ready, made from the originals?
@@ -931,7 +992,7 @@ impl Drop for Preview {
 fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Shared) {
     let room = rooms().1;
     loop {
-        let (snap, (frame, from)) = {
+        let (snap, (frame, from), scopes) = {
             let mut jobs = shared.jobs.lock().expect("render queue");
             loop {
                 if jobs.quit {
@@ -943,7 +1004,7 @@ fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Sh
                 {
                     jobs.in_flight.insert(f);
                     jobs.rendering += 1;
-                    break (snap, f);
+                    break (snap, f, jobs.scopes);
                 }
                 jobs = shared.cv.wait(jobs).expect("render queue");
             }
@@ -960,7 +1021,7 @@ fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Sh
             From::AtHand => snap.quality,
         };
         let exact = quality.copies == Copies::Never || !rveg_engine::reading(&snap.project, &snap.rt, frame, quality).copied;
-        let (image, on_gpu) = gpu.render_display(&snap.project, &snap.rt, frame, quality);
+        let (image, on_gpu) = gpu.render_display(&snap.project, &snap.rt, frame, quality, scopes);
         let millis = t0.elapsed().as_secs_f32() * 1000.0;
         // Send before freeing the slot: the interface will not request a frame that is on its way again.
         if tx.send(Done { generation: snap.generation, frame, image, exact, millis, on_gpu }).is_err() {
@@ -985,7 +1046,62 @@ mod tests {
 
     /// A 10 × 10 frame: 400 bytes.
     fn picture() -> Picture {
-        (egui::ColorImage::filled([10, 10], egui::Color32::WHITE), None)
+        Picture { image: egui::ColorImage::filled([10, 10], egui::Color32::WHITE).into(), signal: None, measure: None }
+    }
+
+    #[test]
+    fn the_scopes_read_the_frame_on_screen_wherever_it_comes_from() {
+        use rveg_engine::model::{MediaSource, ProjectSettings, VideoEvent, VideoTrack};
+        use rveg_video::scope::{HISTOGRAM, WAVEFORM};
+        let ctx = egui::Context::default();
+        let mut p = Project::new(ProjectSettings { width: 64, height: 36, frame_rate: FrameRate::FPS_30, sample_rate: 48_000, channels: 2, motion_blur: None, hdr: None });
+        let source = MediaSource::VideoGenerator { generator: rveg_core::PluginRef::new("rveg.gen.landscape", Default::default()), width: 64, height: 36 };
+        let media = p.add_media("photo", source);
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, media, rveg_core::Time::ZERO, rveg_core::Time::from_seconds(10.0)));
+        p.video_tracks.push(track);
+        let rt = Arc::new(Runtime::for_project(&p));
+        let mut preview = Preview::new(&ctx, gpu::Shared::default());
+        preview.set_content(1, Quality::FULL, true, || (Arc::new(p), rt));
+        // Frame `f`, once it is there, and what the scopes read on it once `done`.
+        let at = |preview: &mut Preview, f: i64, done: &dyn Fn(&mut Preview) -> bool| {
+            let start = Instant::now();
+            loop {
+                preview.request(&ctx, &[f], Use::Still);
+                if preview.is_ready(f) && preview.texture(&ctx, f).is_some() && done(preview) {
+                    return;
+                }
+                assert!(start.elapsed().as_secs() < 30, "frame {f}");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        };
+        let measured = |p: &mut Preview| p.measured().map(|(stamp, m)| (stamp % 2 == 1, m));
+        at(&mut preview, 0, &|_| true);
+        // Opened on a frame that is already there: read at once from its 8-bit pixels, then for good.
+        preview.set_scopes(WAVEFORM | HISTOGRAM);
+        let (rough, first) = measured(&mut preview).unwrap();
+        assert!(rough && first.has(WAVEFORM | HISTOGRAM));
+        at(&mut preview, 0, &|p| measured(p).is_some_and(|(rough, _)| !rough));
+        let (_, last) = measured(&mut preview).unwrap();
+        for (a, b) in first.histogram.as_ref().unwrap().bins.iter().zip(&last.histogram.as_ref().unwrap().bins) {
+            assert!(a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).sum::<u32>() < 64 * 36 / 4);
+        }
+        // And nothing more is asked for.
+        preview.request(&ctx, &[0], Use::Still);
+        assert!(preview.shared.jobs.lock().unwrap().wanted.is_empty());
+        // The RAM preview keeps the pictures alone: at rest on one of them, it is rendered again.
+        let budget = Budget { most: 1 << 28, now: 1 << 28 };
+        preview.build_ram(0, 250, 1, budget);
+        at(&mut preview, 0, &|p| p.in_ram(250));
+        assert!(!preview.cache.contains_key(&250));
+        at(&mut preview, 250, &|p| measured(p).is_some_and(|(rough, _)| !rough));
+        // Another scope: what was measured does not have it.
+        preview.set_scopes(HISTOGRAM);
+        assert!(!measured(&mut preview).unwrap().0);
+        preview.set_scopes(rveg_video::scope::VECTOR);
+        assert!(measured(&mut preview).unwrap().0);
+        at(&mut preview, 250, &|p| measured(p).is_some_and(|(rough, m)| !rough && m.vector.is_some()));
     }
 
     #[test]

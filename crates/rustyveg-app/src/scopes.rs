@@ -1,17 +1,17 @@
 //! Scopes (step 5): waveform, RGB parade, vectorscope and histogram of the image
 //! shown in the preview; zebras on clipped highlights.
 //!
-//! Everything is computed from the preview image (the one you see), only once per displayed
-//! frame: nothing is recomputed while the preview does not change. HDR project: the waveform,
-//! parade, histogram and zebras read the image's signal (luminance of each component on the PQ
-//! scale, graduated in cd/m²) and not the softened preview; the zebras mark what reaches the
-//! peak, clipped at export.
+//! What they read is measured where the frame is rendered, on its floating-point pixels
+//! ([`rveg_video::scope`]): here it is only drawn, once per displayed frame. HDR project: the
+//! waveform, parade and histogram are on the PQ scale, graduated in cd/m², and the zebras mark what
+//! reaches the peak, clipped at export.
 
-use eframe::egui::{self, Align2, Color32, ColorImage, Rect, Stroke, TextureHandle, TextureOptions, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, ColorImage, Pos2, Rect, Stroke, TextureHandle, TextureOptions, pos2, vec2};
 
-use rveg_core::i18n::{n_, tr, trc};
+use rveg_core::i18n::{decimal, n_, tr, trc};
 use rveg_core::tr;
 use rveg_video::color::{Hdr, REFERENCE_WHITE};
+use rveg_video::scope::{self, Histogram, Measure, Trace};
 
 use crate::app::State;
 use crate::{icons, theme};
@@ -22,10 +22,13 @@ pub enum ScopeMode {
     Parade,
     Vector,
     Histogram,
+    /// The four of them.
+    All,
 }
 
 impl ScopeMode {
-    pub const ALL: [ScopeMode; 4] = [ScopeMode::Waveform, ScopeMode::Parade, ScopeMode::Vector, ScopeMode::Histogram];
+    const EACH: [ScopeMode; 4] = [ScopeMode::Waveform, ScopeMode::Parade, ScopeMode::Vector, ScopeMode::Histogram];
+    pub const ALL: [ScopeMode; 5] = [ScopeMode::Waveform, ScopeMode::Parade, ScopeMode::Vector, ScopeMode::Histogram, ScopeMode::All];
 
     fn label(self) -> &'static str {
         tr(match self {
@@ -33,15 +36,26 @@ impl ScopeMode {
             ScopeMode::Parade => n_("RGB parade"),
             ScopeMode::Vector => n_("Vectorscope"),
             ScopeMode::Histogram => n_("Histogram"),
+            ScopeMode::All => return trc("scopes", "All"),
         })
+    }
+
+    /// What it takes to draw it.
+    pub fn wanted(self) -> u8 {
+        match self {
+            ScopeMode::Waveform => scope::WAVEFORM,
+            ScopeMode::Parade => scope::PARADE,
+            ScopeMode::Vector => scope::VECTOR,
+            ScopeMode::Histogram => scope::HISTOGRAM,
+            ScopeMode::All => ScopeMode::EACH.iter().fold(0, |all, m| all | m.wanted()),
+        }
     }
 }
 
 pub struct Scopes {
     pub mode: ScopeMode,
-    texture: Option<TextureHandle>,
-    key: Option<(u64, ScopeMode)>,
-    histogram: Option<(u64, Box<[[u32; 256]; 4]>)>,
+    /// The waveform, the parade and the vectorscope, and the measure each was drawn from.
+    textures: [Option<(u64, TextureHandle)>; 3],
     zebra: Option<(u64, TextureHandle)>,
 }
 
@@ -63,124 +77,47 @@ pub fn sample(img: &ColorImage, u: f32, v: f32) -> [f32; 3] {
     sum.map(|s| s / n.max(1.0) / 255.0)
 }
 
-/// Sampling step: a large image is read one pixel out of two.
-fn step(img: &ColorImage) -> usize {
-    if img.resolution()[0] * img.resolution()[1] > 400_000 { 2 } else { 1 }
+/// A waveform or a parade (`red, green, blue` side by side) in its colors, to add to what is beneath.
+fn waveform(t: &Trace, parade: bool) -> ColorImage {
+    const ONE: [[f32; 3]; 1] = [[150.0, 255.0, 175.0]];
+    const THREE: [[f32; 3]; 3] = [[255.0, 80.0, 80.0], [80.0, 255.0, 100.0], [100.0, 140.0, 255.0]];
+    let tints: &[[f32; 3]] = if parade { &THREE } else { &ONE };
+    let tables: Vec<[Color32; 256]> = tints.iter().map(|c| std::array::from_fn(|v| { let [r, g, b] = c.map(|c| (c * v as f32 / 255.0) as u8); Color32::from_rgb_additive(r, g, b) })).collect();
+    let part = t.w / tables.len();
+    let pixels = t.light.chunks(t.w).flat_map(|row| row.iter().enumerate().map(|(x, v)| tables[(x / part).min(tables.len() - 1)][*v as usize])).collect();
+    ColorImage::new([t.w, t.h], pixels)
 }
 
-fn luma8(p: Color32) -> usize {
-    (0.2126 * p.r() as f32 + 0.7152 * p.g() as f32 + 0.0722 * p.b() as f32).round().clamp(0.0, 255.0) as usize
-}
-
-/// Waveform (luminance) or parade (red, green, blue side by side): 256 levels tall.
-fn waveform(img: &ColorImage, parade: bool) -> ColorImage {
-    let (w, h) = (img.resolution()[0], img.resolution()[1]);
-    // About as many columns as the scope displays: more points per cell,
-    // a readable trace even for a thin line.
-    let cols = w.clamp(3, 384);
-    let mut counts = vec![[0u32; 3]; cols * 256];
-    let s = step(img);
-    let part = cols / 3;
-    for y in (0..h).step_by(s) {
-        for x in (0..w).step_by(s) {
-            let p = img.pixels()[y * w + x];
-            if parade {
-                for (c, v) in [p.r(), p.g(), p.b()].into_iter().enumerate() {
-                    let col = c * part + x * part / w;
-                    counts[(255 - v as usize) * cols + col][c] += 1;
-                }
-            } else {
-                let col = x * cols / w;
-                counts[(255 - luma8(p)) * cols + col][0] += 1;
-            }
-        }
-    }
-    // Average density of a cell if the pixels of a column were spread over 64 levels.
-    let samples_per_col = (h / s) as f32 * (w / s) as f32 / if parade { part as f32 } else { cols as f32 };
-    let norm = (samples_per_col / 64.0).max(1.0);
-    let tint: [[f32; 3]; 3] = if parade { [[255.0, 80.0, 80.0], [80.0, 255.0, 100.0], [100.0, 140.0, 255.0]] } else { [[150.0, 255.0, 175.0]; 3] };
-    let pixels = counts
+/// A vectorscope: each point has the color it stands for, lightened where the pixels are numerous.
+fn vectorscope(t: &Trace) -> ColorImage {
+    static COLORS: std::sync::LazyLock<Vec<[u8; 3]>> = std::sync::LazyLock::new(|| {
+        let middle = scope::SIDE as f32 / 2.0;
+        (0..scope::SIDE * scope::SIDE)
+            .map(|i| {
+                let (cb, cr) = (((i % scope::SIDE) as f32 - middle) / (2.0 * scope::REACH), (middle - (i / scope::SIDE) as f32) / (2.0 * scope::REACH));
+                // That chrominance, as bright as it can be.
+                let (r, b) = (1.5748 * cr, 1.8556 * cb);
+                let c = [r, (-0.2126 * r - 0.0722 * b) / 0.7152, b];
+                let (low, high) = (c[0].min(c[1]).min(c[2]), c[0].max(c[1]).max(c[2]));
+                let lift = (1.0 - high).max(-low);
+                c.map(|v| ((v + lift) / (high + lift) * 255.0).clamp(0.0, 255.0) as u8)
+            })
+            .collect()
+    });
+    let pixels = t
+        .light
         .iter()
-        .map(|c| {
-            let mut rgb = [0.0f32; 3];
-            for (k, n) in c.iter().enumerate() {
-                if *n > 0 {
-                    let v = (*n as f32 / norm).powf(0.45).clamp(0.3, 1.0);
-                    for i in 0..3 {
-                        rgb[i] += tint[k][i] * v;
-                    }
-                }
-            }
-            Color32::from_rgb(rgb[0].min(255.0) as u8, rgb[1].min(255.0) as u8, rgb[2].min(255.0) as u8)
-        })
-        .collect();
-    ColorImage::new([cols, 256], pixels)
-}
-
-/// (Cb, Cr) position of a color, each in −0.5..0.5.
-fn cbcr(r: f32, g: f32, b: f32) -> (f32, f32) {
-    let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    ((b - y) / 1.8556, (r - y) / 1.5748)
-}
-
-const VECTOR_N: usize = 256;
-/// Radius (in cells) of a chrominance of 0.5.
-const VECTOR_R: f32 = 120.0;
-
-/// Colored vectorscope: each cell takes the average color of the pixels that fall in it.
-fn vectorscope(img: &ColorImage) -> ColorImage {
-    let n = VECTOR_N;
-    let mut count = vec![0u32; n * n];
-    let mut sum = vec![[0u32; 3]; n * n];
-    let s = step(img);
-    let (w, h) = (img.resolution()[0], img.resolution()[1]);
-    for y in (0..h).step_by(s) {
-        for x in (0..w).step_by(s) {
-            let p = img.pixels()[y * w + x];
-            let (cb, cr) = cbcr(p.r() as f32 / 255.0, p.g() as f32 / 255.0, p.b() as f32 / 255.0);
-            let px = (n as f32 / 2.0 + cb * 2.0 * VECTOR_R).round() as isize;
-            let py = (n as f32 / 2.0 - cr * 2.0 * VECTOR_R).round() as isize;
-            if (0..n as isize).contains(&px) && (0..n as isize).contains(&py) {
-                let i = py as usize * n + px as usize;
-                count[i] += 1;
-                sum[i][0] += p.r() as u32;
-                sum[i][1] += p.g() as u32;
-                sum[i][2] += p.b() as u32;
-            }
-        }
-    }
-    let total = (h / s * (w / s)) as f32;
-    let norm = (total / 4000.0).max(1.0);
-    let pixels = (0..n * n)
-        .map(|i| {
-            if count[i] == 0 {
+        .zip(COLORS.iter())
+        .map(|(v, c)| {
+            if *v == 0 {
                 return Color32::TRANSPARENT;
             }
-            let v = (count[i] as f32 / norm).sqrt().clamp(0.25, 1.0);
-            let avg = sum[i].map(|c| c as f32 / count[i] as f32);
-            let top = avg.iter().cloned().fold(1.0, f32::max);
-            // Color of the pixels, lightened toward white where they are numerous.
-            let c = avg.map(|a| ((a / top * 255.0) * 0.7 + 255.0 * 0.3 * v) * v);
-            Color32::from_rgb(c[0].min(255.0) as u8, c[1].min(255.0) as u8, c[2].min(255.0) as u8)
+            let v = *v as f32 / 255.0;
+            let [r, g, b] = c.map(|c| (((c as f32) * 0.7 + 255.0 * 0.3 * v) * v) as u8);
+            Color32::from_rgb_additive(r, g, b)
         })
         .collect();
-    ColorImage::new([n, n], pixels)
-}
-
-fn histogram(img: &ColorImage) -> Box<[[u32; 256]; 4]> {
-    let mut hist = Box::new([[0u32; 256]; 4]);
-    let s = step(img);
-    let (w, h) = (img.resolution()[0], img.resolution()[1]);
-    for y in (0..h).step_by(s) {
-        for x in (0..w).step_by(s) {
-            let p = img.pixels()[y * w + x];
-            hist[0][p.r() as usize] += 1;
-            hist[1][p.g() as usize] += 1;
-            hist[2][p.b() as usize] += 1;
-            hist[3][luma8(p)] += 1;
-        }
-    }
-    hist
+    ColorImage::new([t.w, t.h], pixels)
 }
 
 /// Zebra threshold (8-bit): 98% in SDR; in HDR, 98% of the peak on the PQ scale.
@@ -207,7 +144,7 @@ fn zebra_image(img: &ColorImage, threshold: u8) -> ColorImage {
 
 impl Scopes {
     pub fn new() -> Scopes {
-        Scopes { mode: ScopeMode::Waveform, texture: None, key: None, histogram: None, zebra: None }
+        Scopes { mode: ScopeMode::Waveform, textures: [None, None, None], zebra: None }
     }
 
     /// Zebra overlay of the displayed frame (`stamp`: number of this frame).
@@ -225,8 +162,8 @@ impl Scopes {
         &self.zebra.as_ref().expect("zebras").1
     }
 
-    /// `signal`: in HDR, the signal of the displayed frame (see the module header).
-    pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State, image: Option<(u64, &ColorImage)>, signal: Option<&ColorImage>) {
+    /// `measured`: what the scopes read on the displayed frame, and its number.
+    pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State, measured: Option<(u64, std::sync::Arc<Measure>)>) {
         let hdr = st.doc.project.settings.hdr;
         theme::flow(ui, |ui| {
             theme::choice(ui, &mut self.mode, &ScopeMode::ALL.map(|m| (m, m.label(), "")));
@@ -238,79 +175,141 @@ impl Scopes {
                 ui.label(egui::RichText::new(tr!("{hdr} · scale in cd/m²", hdr = h.label())).size(theme::SMALL).color(theme::MARK));
             }
         });
-        let Some((stamp, display)) = image else {
+        let Some((stamp, measure)) = measured else {
             theme::empty(ui, icons::IMAGE, tr!("The preview has no frame yet."));
             return;
         };
-        // Levels are read from the HDR signal; the vectorscope (hues) from the image as seen.
-        let levels = signal.filter(|_| hdr.is_some()).unwrap_or(display);
-        let img = if self.mode == ScopeMode::Vector { display } else { levels };
         let avail = ui.available_rect_before_wrap();
-        let rect = Rect::from_min_size(avail.min, vec2(avail.width(), avail.height().max(140.0)));
-        ui.allocate_rect(rect, egui::Sense::hover());
-        let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, theme::ROUND, theme::STAGE);
-        if self.mode == ScopeMode::Histogram {
-            if self.histogram.as_ref().is_none_or(|(s, _)| *s != stamp) {
-                self.histogram = Some((stamp, histogram(img)));
-            }
-            let hist = &self.histogram.as_ref().expect("histogram").1;
-            paint_histogram(&painter, rect.shrink(8.0), hist);
+        let rect = Rect::from_min_size(avail.min, vec2(avail.width(), avail.height().max(60.0)));
+        let hover = ui.allocate_rect(rect, egui::Sense::hover()).hover_pos();
+        if self.mode != ScopeMode::All {
+            self.paint(ui, rect, self.mode, (stamp, &measure), hdr.as_ref(), hover);
             return;
         }
-        if self.key != Some((stamp, self.mode)) {
-            let image = match self.mode {
-                ScopeMode::Waveform => waveform(img, false),
-                ScopeMode::Parade => waveform(img, true),
-                _ => vectorscope(img),
-            };
-            match &mut self.texture {
-                Some(t) => t.set(image, TextureOptions::LINEAR),
-                None => self.texture = Some(ui.ctx().load_texture("oscilloscope", image, TextureOptions::LINEAR)),
+        for (cell, mode) in cells(rect).into_iter().zip(ScopeMode::EACH) {
+            self.paint(ui, cell, mode, (stamp, &measure), hdr.as_ref(), hover.filter(|p| cell.contains(*p)));
+            // In a narrow one, its name would cover it: what it is can be seen.
+            if cell.width() > 170.0 {
+                theme::badge(&ui.painter_at(cell), cell.right_top() + vec2(-4.0, 3.0), Align2::RIGHT_TOP, mode.label(), theme::DIM);
             }
-            self.key = Some((stamp, self.mode));
         }
-        let tex = self.texture.as_ref().expect("texture");
+    }
+
+    /// One scope in `rect`; `hover`: where the mouse is on it.
+    fn paint(&mut self, ui: &egui::Ui, rect: Rect, mode: ScopeMode, (stamp, measure): (u64, &Measure), hdr: Option<&Hdr>, hover: Option<Pos2>) {
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, theme::ROUND, theme::STAGE);
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-        match self.mode {
-            ScopeMode::Vector => {
-                let side = rect.width().min(rect.height()) - 12.0;
-                let r = Rect::from_center_size(rect.center(), vec2(side, side));
-                paint_vector_graticule(&painter, r);
-                painter.image(tex.id(), r, uv, Color32::WHITE);
-            }
+        let (slot, trace) = match mode {
+            ScopeMode::Waveform => (0, &measure.waveform),
+            ScopeMode::Parade => (1, &measure.parade),
+            ScopeMode::Vector => (2, &measure.vector),
             _ => {
-                let r = rect.shrink2(vec2(30.0, 8.0)).translate(vec2(12.0, 0.0));
-                painter.image(tex.id(), r, uv, Color32::WHITE);
-                match &hdr {
-                    Some(h) => paint_nits_graticule(&painter, r, self.mode == ScopeMode::Parade, h),
-                    None => paint_level_graticule(&painter, r, self.mode == ScopeMode::Parade),
+                if let Some(h) = &measure.histogram {
+                    paint_histogram(&painter, rect.shrink(8.0), h, hdr, hover);
                 }
+                return;
             }
+        };
+        let Some(trace) = trace else { return };
+        if self.textures[slot].as_ref().is_none_or(|(s, _)| *s != stamp) {
+            let image = if mode == ScopeMode::Vector { vectorscope(trace) } else { waveform(trace, mode == ScopeMode::Parade) };
+            match &mut self.textures[slot] {
+                Some((s, t)) => {
+                    t.set(image, TextureOptions::LINEAR);
+                    *s = stamp;
+                }
+                empty => *empty = Some((stamp, ui.ctx().load_texture("oscilloscope", image, TextureOptions::LINEAR))),
+            }
+        }
+        let texture = self.textures[slot].as_ref().expect("texture").1.id();
+        if mode == ScopeMode::Vector {
+            let side = rect.width().min(rect.height()) - 12.0;
+            let r = Rect::from_center_size(rect.center(), vec2(side, side));
+            paint_vector_graticule(&painter, r);
+            painter.image(texture, r, uv, Color32::WHITE);
+            return;
+        }
+        let r = Rect::from_min_max(rect.min + vec2(34.0, 8.0), rect.max - vec2(8.0, 8.0));
+        let scale = Scale { r, span: scope::span(hdr.is_some()) };
+        match hdr {
+            Some(h) => paint_nits_graticule(&painter, &scale, h),
+            None => paint_level_graticule(&painter, &scale),
+        }
+        if mode == ScopeMode::Parade {
+            for k in 1..3 {
+                let x = r.left() + r.width() * k as f32 / 3.0;
+                painter.line_segment([pos2(x, r.top()), pos2(x, r.bottom())], Stroke::new(1.0, Color32::from_white_alpha(40)));
+            }
+        }
+        painter.image(texture, r, uv, Color32::WHITE);
+        if let Some(p) = hover.filter(|p| r.contains(*p)) {
+            painter.line_segment([pos2(r.left(), p.y), pos2(r.right(), p.y)], Stroke::new(1.0, Color32::from_white_alpha(110)));
+            let up = p.y > r.center().y;
+            theme::badge(&painter, p + vec2(10.0, if up { -6.0 } else { 6.0 }), if up { Align2::LEFT_BOTTOM } else { Align2::LEFT_TOP }, &level_text(scale.level(p.y), hdr), theme::BRIGHT);
         }
     }
 }
 
-/// 0 to 100% graduations of a waveform.
-fn paint_level_graticule(painter: &egui::Painter, r: Rect, parade: bool) {
-    let line = Stroke::new(1.0, Color32::from_white_alpha(28));
-    for k in 0..=4 {
-        let y = r.bottom() - r.height() * k as f32 / 4.0;
-        painter.line_segment([pos2(r.left(), y), pos2(r.right(), y)], line);
-        painter.text(pos2(r.left() - 4.0, y), Align2::RIGHT_CENTER, format!("{}", k * 25), theme::digits(theme::TINY), theme::DIM);
-    }
-    if parade {
-        for k in 1..3 {
-            let x = r.left() + r.width() * k as f32 / 3.0;
-            painter.line_segment([pos2(x, r.top()), pos2(x, r.bottom())], Stroke::new(1.0, Color32::from_white_alpha(40)));
+/// The four scopes in `rect`: two by two, or in a line where it is very wide or very tall.
+fn cells(rect: Rect) -> [Rect; 4] {
+    const GAP: f32 = 4.0;
+    let shape = rect.width() / rect.height().max(1.0);
+    let across = if shape > 3.0 { 4 } else if shape < 0.45 { 1 } else { 2 };
+    let down = 4 / across;
+    let size = vec2((rect.width() - GAP * (across - 1) as f32) / across as f32, (rect.height() - GAP * (down - 1) as f32) / down as f32);
+    std::array::from_fn(|k| Rect::from_min_size(rect.min + vec2((k % across) as f32 * (size.x + GAP), (k / across) as f32 * (size.y + GAP)), size))
+}
+
+/// "62%", or in HDR "203 cd/m²"; past black or white, the file does not have it.
+fn level_text(level: f32, hdr: Option<&Hdr>) -> String {
+    let (text, white) = match hdr {
+        Some(h) => {
+            let nits = Hdr::nits_of_signal(level);
+            (tr!("{value} cd/m²", value = decimal(nits as f64, if nits < 10.0 { 1 } else { 0 })), Hdr::pq_signal(h.peak))
         }
+        None => (tr!("{value}%", value = decimal((level * 100.0) as f64, 1)), 1.0),
+    };
+    if (0.0..=white).contains(&level) { text } else { tr!("{level} · cut in the file", level = text) }
+}
+
+/// Where the levels of a waveform are.
+struct Scale {
+    r: Rect,
+    /// The lowest and the highest.
+    span: (f32, f32),
+}
+
+impl Scale {
+    fn y(&self, level: f32) -> f32 {
+        self.r.bottom() - (level - self.span.0) / (self.span.1 - self.span.0) * self.r.height()
+    }
+
+    fn level(&self, y: f32) -> f32 {
+        self.span.0 + (self.r.bottom() - y) / self.r.height() * (self.span.1 - self.span.0)
+    }
+}
+
+/// 0 to 100% graduations of a waveform; what is past them, tinted, is cut in the file.
+fn paint_level_graticule(painter: &egui::Painter, s: &Scale) {
+    let r = s.r;
+    let cut = Color32::from_rgba_unmultiplied(255, 90, 80, 16);
+    painter.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), s.y(1.0))), 0.0, cut);
+    painter.rect_filled(Rect::from_min_max(pos2(r.left(), s.y(0.0)), r.max), 0.0, cut);
+    // Fewer numbers where they would touch each other.
+    for k in (0..=4).step_by(if r.height() < 70.0 { 2 } else { 1 }) {
+        let y = s.y(k as f32 / 4.0);
+        painter.line_segment([pos2(r.left(), y), pos2(r.right(), y)], Stroke::new(1.0, Color32::from_white_alpha(if k % 4 == 0 { 60 } else { 28 })));
+        painter.text(pos2(r.left() - 4.0, y), Align2::RIGHT_CENTER, format!("{}", k * 25), theme::digits(theme::TINY), theme::DIM);
     }
 }
 
 /// Graduations in cd/m² (PQ scale) of an HDR waveform; the project's reference white and peak
-/// are underlined.
-fn paint_nits_graticule(painter: &egui::Painter, r: Rect, parade: bool, h: &Hdr) {
-    let y = |nits: f32| r.bottom() - r.height() * Hdr::pq_signal(nits);
+/// are underlined, and what is past the peak, tinted, is cut in the file.
+fn paint_nits_graticule(painter: &egui::Painter, s: &Scale, h: &Hdr) {
+    let r = s.r;
+    let y = |nits: f32| s.y(Hdr::pq_signal(nits));
+    painter.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), y(h.peak))), 0.0, Color32::from_rgba_unmultiplied(255, 90, 80, 16));
     let label = |nits: f32| if nits >= 1000.0 { format!("{}k", nits / 1000.0) } else { format!("{nits}") };
     for nits in [0.0, 10.0, 100.0, 1000.0, 4000.0, 10_000.0] {
         if (nits - h.peak).abs() < 1.0 {
@@ -324,27 +323,21 @@ fn paint_nits_graticule(painter: &egui::Painter, r: Rect, parade: bool, h: &Hdr)
         painter.text(pos2(r.left() - 4.0, y(nits)), Align2::RIGHT_CENTER, label(nits.round()), theme::digits(theme::TINY), color.to_opaque());
         painter.text(pos2(r.right() - 3.0, y(nits) - 1.0), Align2::RIGHT_BOTTOM, name, theme::digits(theme::TINY), color.to_opaque());
     }
-    if parade {
-        for k in 1..3 {
-            let x = r.left() + r.width() * k as f32 / 3.0;
-            painter.line_segment([pos2(x, r.top()), pos2(x, r.bottom())], Stroke::new(1.0, Color32::from_white_alpha(40)));
-        }
-    }
 }
 
 /// Circles, targets of the primary colors at 75% and the skin-tone line.
 fn paint_vector_graticule(painter: &egui::Painter, r: Rect) {
     let c = r.center();
-    let scale = r.width() / VECTOR_N as f32;
-    let at = |cb: f32, cr: f32| c + vec2(cb * 2.0 * VECTOR_R * scale, -cr * 2.0 * VECTOR_R * scale);
+    let scale = r.width() / scope::SIDE as f32;
+    let at = |cb: f32, cr: f32| c + vec2(cb * 2.0 * scope::REACH * scale, -cr * 2.0 * scope::REACH * scale);
     let faint = Stroke::new(1.0, Color32::from_white_alpha(30));
-    painter.circle_stroke(c, VECTOR_R * scale, faint);
-    painter.circle_stroke(c, VECTOR_R * scale * 0.5, faint);
-    painter.line_segment([c - vec2(VECTOR_R * scale, 0.0), c + vec2(VECTOR_R * scale, 0.0)], faint);
-    painter.line_segment([c - vec2(0.0, VECTOR_R * scale), c + vec2(0.0, VECTOR_R * scale)], faint);
+    painter.circle_stroke(c, scope::REACH * scale, faint);
+    painter.circle_stroke(c, scope::REACH * scale * 0.5, faint);
+    painter.line_segment([c - vec2(scope::REACH * scale, 0.0), c + vec2(scope::REACH * scale, 0.0)], faint);
+    painter.line_segment([c - vec2(0.0, scope::REACH * scale), c + vec2(0.0, scope::REACH * scale)], faint);
     // Skin-tone line (I axis, at 123°): well-rendered skin falls on it.
     let a = 123f32.to_radians();
-    painter.line_segment([c, c + vec2(a.cos(), -a.sin()) * VECTOR_R * scale], Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 190, 140, 90)));
+    painter.line_segment([c, c + vec2(a.cos(), -a.sin()) * scope::REACH * scale], Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 190, 140, 90)));
     for (name, rgb) in [
         (trc("vectorscope", "R"), [0.75, 0.0, 0.0]),
         (trc("vectorscope", "Yl"), [0.75, 0.75, 0.0]),
@@ -353,7 +346,7 @@ fn paint_vector_graticule(painter: &egui::Painter, r: Rect) {
         (trc("vectorscope", "B"), [0.0, 0.0, 0.75]),
         (trc("vectorscope", "Mg"), [0.75, 0.0, 0.75]),
     ] {
-        let (cb, cr) = cbcr(rgb[0], rgb[1], rgb[2]);
+        let (cb, cr) = scope::chroma(rgb);
         let p = at(cb, cr);
         painter.rect_stroke(Rect::from_center_size(p, vec2(9.0, 9.0)), 0.0, Stroke::new(1.0, Color32::from_white_alpha(70)), egui::StrokeKind::Middle);
         let out = (p - c).normalized() * 12.0;
@@ -361,7 +354,9 @@ fn paint_vector_graticule(painter: &egui::Painter, r: Rect) {
     }
 }
 
-fn paint_histogram(painter: &egui::Painter, r: Rect, hist: &[[u32; 256]; 4]) {
+/// The histogram; `hover`: the level under the mouse is told.
+fn paint_histogram(painter: &egui::Painter, r: Rect, h: &Histogram, hdr: Option<&Hdr>, hover: Option<Pos2>) {
+    let hist = &h.bins;
     // Scale on the inner levels: a clipped black or white does not squash the rest.
     let top = (0..3).flat_map(|c| hist[c][2..254].iter().copied()).max().unwrap_or(1).max(1) as f32;
     let colors = [
@@ -369,7 +364,7 @@ fn paint_histogram(painter: &egui::Painter, r: Rect, hist: &[[u32; 256]; 4]) {
         Color32::from_rgba_unmultiplied(70, 255, 100, 110),
         Color32::from_rgba_unmultiplied(90, 130, 255, 110),
     ];
-    let bw = r.width() / 256.0;
+    let bw = r.width() / scope::BINS as f32;
     for (c, color) in colors.iter().enumerate() {
         for (k, n) in hist[c].iter().enumerate() {
             if *n == 0 {
@@ -387,39 +382,97 @@ fn paint_histogram(painter: &egui::Painter, r: Rect, hist: &[[u32; 256]; 4]) {
         let x = r.left() + r.width() * k as f32 / 4.0;
         painter.line_segment([pos2(x, r.top()), pos2(x, r.bottom())], Stroke::new(1.0, Color32::from_white_alpha(22)));
     }
+    // How much of the picture is at the ends, if that leaves the rest to be seen.
+    let share = |v: f32| decimal((v * 100.0) as f64, 1);
+    for (k, text) in [tr!("Black: {share}%", share = share(h.black)), tr!("White: {share}%", share = share(h.white))].iter().enumerate().filter(|_| r.height() > 90.0) {
+        theme::badge(painter, r.left_top() + vec2(2.0, 2.0 + 16.0 * k as f32), Align2::LEFT_TOP, text, theme::DIM);
+    }
+    if let Some(p) = hover.filter(|p| r.contains(*p)) {
+        painter.line_segment([pos2(p.x, r.top()), pos2(p.x, r.bottom())], Stroke::new(1.0, Color32::from_white_alpha(110)));
+        let left = p.x > r.center().x;
+        theme::badge(painter, p + vec2(if left { -8.0 } else { 8.0 }, 0.0), if left { Align2::RIGHT_BOTTOM } else { Align2::LEFT_BOTTOM }, &level_text((p.x - r.left()) / r.width(), hdr), theme::BRIGHT);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rveg_video::scope::Plan;
 
     fn image(f: impl Fn(usize, usize) -> Color32) -> ColorImage {
         let (w, h) = (64, 36);
         ColorImage::new([w, h], (0..w * h).map(|i| f(i % w, i / w)).collect())
     }
 
+    /// What they cost the interface: `cargo test --release -p rustyveg-app what_the_scopes_cost --
+    /// --ignored --nocapture`.
     #[test]
-    fn scopes_place_pixels_where_they_belong() {
-        // 50% gray: a single horizontal line in the middle of the waveform.
-        let grey = image(|_, _| Color32::from_gray(128));
-        let wf = waveform(&grey, false);
-        let lit: Vec<usize> = (0..256).filter(|row| wf.pixels()[row * wf.resolution()[0] + 10] != Color32::BLACK).collect();
-        assert_eq!(lit, vec![127]);
-        // Pure red: top left of the vectorscope; gray: at the center.
-        let red = vectorscope(&image(|_, _| Color32::from_rgb(200, 0, 0)));
-        let (n, mut found) = (VECTOR_N, None);
-        for (i, p) in red.pixels().iter().enumerate() {
-            if *p != Color32::TRANSPARENT {
-                found = Some((i % n, i / n));
-            }
+    #[ignore = "measure"]
+    fn what_the_scopes_cost() {
+        for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
+            let img = ColorImage::new([w, h], (0..w * h).map(|i| Color32::from_rgb((i % w * 255 / w) as u8, (i / w * 255 / h) as u8, (i * 7 % 256) as u8)).collect());
+            let time = |name: &str, f: &dyn Fn()| {
+                f();
+                let t0 = std::time::Instant::now();
+                (0..5).for_each(|_| f());
+                println!("{w} × {h}, {name}: {:.1} ms", t0.elapsed().as_secs_f64() * 200.0);
+            };
+            let plan = Plan::new(w as u32, h as u32, None, ScopeMode::All.wanted());
+            let count = |plan: &Plan| plan.count(|i| { let p = img.pixels()[i]; let c = [p.r(), p.g(), p.b()].map(|v| v as f32 / 255.0); (c, c) });
+            let counts = count(&plan);
+            let m = plan.measure(&counts);
+            let quarter = |mode: ScopeMode| Plan::new(w as u32 / 2, h as u32 / 2, None, mode.wanted());
+            time("a pixel out of four counted here for the four", &|| drop(count(&quarter(ScopeMode::All))));
+            time("for the waveform", &|| drop(count(&quarter(ScopeMode::Waveform))));
+            time("their light", &|| drop(plan.measure(&counts)));
+            time("waveform drawn", &|| drop(waveform(m.waveform.as_ref().unwrap(), false)));
+            time("parade drawn", &|| drop(waveform(m.parade.as_ref().unwrap(), true)));
+            time("vectorscope drawn", &|| drop(vectorscope(m.vector.as_ref().unwrap())));
+            time("zebras", &|| drop(zebra_image(&img, 250)));
         }
-        let (x, y) = found.unwrap();
-        assert!(x < n / 2 && y < n / 2, "{x}, {y}");
-        let centre = vectorscope(&grey);
-        assert_ne!(centre.pixels()[n / 2 * n + n / 2], Color32::TRANSPARENT);
-        // Histogram and zebras.
-        let h = histogram(&image(|x, _| if x < 32 { Color32::BLACK } else { Color32::WHITE }));
-        assert_eq!(h[3][0] + h[3][255], 64 * 36);
+    }
+
+    #[test]
+    fn each_scope_is_drawn_in_its_colors() {
+        let plan = Plan::new(64, 36, None, ScopeMode::All.wanted());
+        let m = plan.measure(&plan.count(|_| ([0.8, 0.0, 0.0], [0.8, 0.0, 0.0])));
+        let lit = |img: &ColorImage| img.pixels().iter().filter(|p| **p != Color32::TRANSPARENT && **p != Color32::from_rgb_additive(0, 0, 0)).copied().collect::<Vec<_>>();
+        // The parade: red on the left, blue on the right.
+        let parade = waveform(m.parade.as_ref().unwrap(), true);
+        let (w, third) = (parade.resolution()[0], parade.resolution()[0] / 3);
+        for (c, strongest) in [(0, 0), (1, 1), (2, 2)] {
+            let p = (0..parade.resolution()[1]).map(|y| parade.pixels()[y * w + c * third + third / 2]).max_by_key(|p| p[strongest]).unwrap();
+            assert!((0..3).all(|k| k == strongest || p[k] < p[strongest]), "{c}: {p:?}");
+        }
+        // Red is red on the vectorscope.
+        let vector = lit(&vectorscope(m.vector.as_ref().unwrap()));
+        assert!(!vector.is_empty() && vector.iter().all(|p| p.r() > p.g() && p.r() > p.b()), "{vector:?}");
+    }
+
+    #[test]
+    fn a_level_past_white_says_that_the_file_cuts_it() {
+        assert_eq!(level_text(0.5, None), "50.0%");
+        assert_eq!(level_text(1.06, None), "106.0% · cut in the file");
+        assert!(level_text(-0.02, None).contains("cut"));
+        let h = Hdr::default();
+        assert_eq!(level_text(Hdr::pq_signal(203.0), Some(&h)), "203 cd/m²");
+        assert!(level_text(Hdr::pq_signal(h.peak * 2.0), Some(&h)).contains("cut"));
+    }
+
+    #[test]
+    fn the_four_scopes_share_the_room() {
+        for (size, across) in [((600.0, 400.0), 2), ((1600.0, 300.0), 4), ((200.0, 900.0), 1)] {
+            let whole = Rect::from_min_size(pos2(10.0, 20.0), vec2(size.0, size.1));
+            let cells = cells(whole);
+            assert_eq!(cells.iter().filter(|c| c.top() == whole.top()).count(), across);
+            assert!(cells.iter().all(|c| whole.expand(0.01).contains_rect(*c) && c.area() > 0.2 * whole.area()));
+            assert!((0..4).all(|i| (0..i).all(|j| !cells[i].shrink(0.1).intersects(cells[j]))));
+        }
+    }
+
+    #[test]
+    fn zebras_and_the_eyedropper_read_the_picture() {
+        let grey = image(|_, _| Color32::from_gray(128));
         let z = zebra_image(&image(|x, _| if x < 32 { Color32::from_gray(100) } else { Color32::WHITE }), zebra_threshold(None));
         assert_eq!(z.pixels()[5], Color32::TRANSPARENT);
         assert_ne!(z.pixels()[40], Color32::TRANSPARENT);

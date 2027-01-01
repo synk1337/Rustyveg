@@ -17,9 +17,14 @@ pub const PRELUDE: &str = include_str!("wgsl/prelude.wgsl");
 pub const KERNELS: &str = include_str!("wgsl/kernels.wgsl");
 /// The passes of Open Flare, compiled with [`KERNELS`].
 pub const FLARE: &str = include_str!("wgsl/flare.wgsl");
+/// The windows of a mask, compiled with [`KERNELS`] and with [`GRADE`].
+pub const MASK: &str = include_str!("wgsl/mask.wgsl");
 /// Primary grading.
 pub const GRADE: &str = include_str!("wgsl/grade.wgsl");
-/// Conversion to 8-bit pixels for the screen (and HDR signal for the scopes).
+/// Correction layers, compiled with [`GRADE`].
+pub const LAYERS: &str = include_str!("wgsl/layers.wgsl");
+/// Conversion to 8-bit pixels for the screen (and HDR signal), and the scopes
+/// ([`crate::scope::Plan`]).
 pub const DISPLAY: &str = include_str!("wgsl/display.wgsl");
 /// Samples of a decoded frame to RGBA pixels ([`crate::yuv::Planes`]).
 pub const YUV_IN: &str = include_str!("wgsl/yuv_in.wgsl");
@@ -36,6 +41,32 @@ pub const K: usize = 8;
 pub struct Block {
     pub params: Vec<f32>,
     pub tables: Vec<f32>,
+}
+
+/// A color grade as the GPU engine runs it ([`crate::color::GradeOp::gpu`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Grading {
+    /// The primary correction (`grade`); with layers, it gives straight colors.
+    pub base: Block,
+    /// The layers, in groups: those of a group read the same picture.
+    pub groups: Vec<Vec<LayerPass>>,
+    /// The mask of the last layer in place of the picture (`layer_view`): in black and white, or over
+    /// the picture.
+    pub view: Option<bool>,
+    /// How much of the whole is kept (`layer_end`).
+    pub mix: f32,
+    /// Only the primary correction: none of the passes of the layers.
+    pub plain: bool,
+}
+
+/// One correction layer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LayerPass {
+    /// Its qualifier apart (`layer_key`), when its mask is blurred: by three moving averages of so
+    /// many pixels on each side (`layer_soft`).
+    pub blurred: Option<(Vec<f32>, usize)>,
+    /// Its correction and its mask (`layer`).
+    pub layer: Block,
 }
 
 /// A video effect as the GPU engine runs it (settings already evaluated at the rendered instant).

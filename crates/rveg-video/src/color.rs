@@ -36,7 +36,8 @@ use rveg_core::i18n::{n_, tr};
 use rveg_core::{Envelope, Lerp, Time};
 use serde::{Deserialize, Serialize};
 
-use crate::secondary::{Layer, LayerOp, MaskView, apply_layers, par_chunks};
+use crate::gpu::Grading;
+use crate::secondary::{Layer, LayerOp, MaskView, apply_layers, layer_passes, par_chunks};
 use crate::{Frame, Rgba};
 
 // ---------------------------------------------------------------------------------------------
@@ -679,6 +680,11 @@ impl Hdr {
     /// PQ signal (0..1) of a luminance: the scale of the HDR scopes.
     pub fn pq_signal(nits: f32) -> f32 {
         pq_inverse_eotf(nits)
+    }
+
+    /// The luminance (cd/m²) of a PQ signal.
+    pub fn nits_of_signal(signal: f32) -> f32 {
+        pq_eotf(signal.clamp(0.0, 1.0))
     }
 
     /// Image color (extended Rec.709, screen-encoded) → Rec.2020 output signal (0..1), clipped at
@@ -1764,14 +1770,30 @@ impl GradeOp {
         Lut { title: String::new(), size, three_d: true, min: [0.0; 3], max: [1.0; 3], data }
     }
 
-    /// Settings of the `grade` GPU pass (layout described in `wgsl/grade.wgsl`). `None` if
-    /// correction layers are active: for now they stay on the CPU.
-    pub fn gpu(&self) -> Option<crate::gpu::Block> {
-        if !self.layers.iter().all(LayerOp::is_noop) {
-            return None;
+    /// The passes that grade a picture `h` pixels high on the graphics card, as [`GradeOp::apply_with`]
+    /// does on the processor.
+    pub fn gpu(&self, h: u32, view: Option<MaskView>) -> Grading {
+        let view = self.shown(view);
+        let mut base = self.gpu_block(Vec::new());
+        let plain = view.is_none() && self.layers.iter().all(LayerOp::is_noop);
+        if plain {
+            return Grading { base, groups: Vec::new(), view: None, mix: self.mix, plain };
         }
-        let mut p = vec![0.0f32; 112];
-        let mut t: Vec<f32> = Vec::new();
+        // Straight colors, at full strength: that of the grade scales the layers too, at the end.
+        (base.params[71], base.params[112]) = (1.0, 1.0);
+        let (groups, shown) = layer_passes(&self.layers, h, view);
+        Grading { base, groups, view: shown, mix: if view.is_some() { 1.0 } else { self.mix }, plain }
+    }
+
+    /// The mask to show, if it is that of an active layer.
+    fn shown(&self, view: Option<MaskView>) -> Option<MaskView> {
+        view.filter(|v| self.layers.iter().any(|l| l.index == v.layer))
+    }
+
+    /// Settings of the `grade` GPU pass (layout described in `wgsl/grade.wgsl`); its tables come after
+    /// `t`, which the pass reads for something else.
+    pub(crate) fn gpu_block(&self, mut t: Vec<f32>) -> crate::gpu::Block {
+        let mut p = vec![0.0f32; 113];
         let flag = |b: bool| if b { 1.0 } else { 0.0 };
         fn put(p: &mut [f32], i: usize, v: [f32; 3]) {
             p[i..i + 3].copy_from_slice(&v);
@@ -1841,7 +1863,7 @@ impl GradeOp {
         }
         (p[71], p[72]) = (self.mix, flag(self.base_identity));
         put(&mut p, 73, *AP1_LUMA);
-        Some(crate::gpu::Block { params: p, tables: t })
+        crate::gpu::Block { params: p, tables: t }
     }
 
     /// Grades a frame (premultiplied alpha preserved); a large frame is shared between
@@ -1853,7 +1875,7 @@ impl GradeOp {
     /// Like [`GradeOp::apply`]; with `view`, shows a layer's mask (or the image entering it)
     /// instead of the result.
     pub fn apply_with(&self, frame: &mut Frame, view: Option<MaskView>) {
-        let view = view.filter(|v| self.layers.iter().any(|l| l.index == v.layer));
+        let view = self.shown(view);
         if self.identity && view.is_none() {
             return;
         }

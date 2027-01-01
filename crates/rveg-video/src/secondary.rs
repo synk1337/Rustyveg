@@ -19,6 +19,7 @@ use rveg_core::{Envelope, Time};
 use serde::{Deserialize, Serialize};
 
 use crate::color::{ColorSpace, Grade, GradeOp, Rendering, hue_sat};
+use crate::gpu::LayerPass;
 use rveg_core::window::MaskOp;
 
 // ---------------------------------------------------------------------------------------------
@@ -301,23 +302,90 @@ impl LayerOp {
     }
 }
 
+/// Pixels on each side that a moving average of the mask takes, for a blur of `radius` pixels.
+fn blur_reach(radius: f32) -> usize {
+    (radius * 0.5).round() as usize
+}
+
+impl LayerOp {
+    /// The passes of this layer on the graphics card, on pictures `h` pixels high (`wgsl/layers.wgsl`).
+    fn gpu(&self, h: u32) -> LayerPass {
+        let flag = |b: bool| if b { 1.0 } else { 0.0 };
+        let windows = self.windows.as_ref().map_or_else(Vec::new, MaskOp::pack);
+        let mut layer = self.op.gpu_block(windows);
+        layer.params.resize(132, 0.0);
+        let p = &mut layer.params;
+        p[113] = self.opacity;
+        p[114] = self.windows.as_ref().map_or(0, MaskOp::len) as f32;
+        p[131] = flag(!self.op.is_identity());
+        let mut blurred = None;
+        if let Some(q) = &self.qualifier {
+            let span = 1.0 - q.clean_white - q.clean_black;
+            let cleaned = (q.clean_black > 0.0 || q.clean_white > 0.0) && span > 0.01;
+            let (cut, span) = if cleaned { (q.clean_black, span) } else { (0.0, 1.0) };
+            let key = [
+                flag(q.use_hue && q.hue_width < 1.0),
+                q.hue_center,
+                q.hue_width.max(0.0) * 0.5,
+                q.hue_soft.max(1e-4),
+                flag(q.use_sat),
+                q.sat_low,
+                q.sat_high,
+                q.sat_soft,
+                flag(q.use_lum),
+                q.lum_low,
+                q.lum_high,
+                q.lum_soft,
+                flag(q.invert),
+                cut,
+                span,
+            ];
+            let reach = blur_reach(q.blur.max(0.0) / 100.0 * h as f32);
+            p[115] = if reach > 0 { 2.0 } else { 1.0 };
+            p[116..131].copy_from_slice(&key);
+            blurred = (reach > 0).then(|| (key.to_vec(), reach));
+        }
+        LayerPass { blurred, layer }
+    }
+}
+
+/// The layers as the graphics card runs them, as [`apply_layers`] does, and whether the mask of the
+/// last one is shown (`true`: in black and white).
+pub(crate) fn layer_passes(layers: &[LayerOp], h: u32, view: Option<MaskView>) -> (Vec<Vec<LayerPass>>, Option<bool>) {
+    let mut groups = Vec::new();
+    for group in groups_of(layers) {
+        let target = view.filter(|v| group.iter().any(|l| l.index == v.layer));
+        if target.is_some_and(|v| v.style == MaskStyle::Input) {
+            break;
+        }
+        let mut active: Vec<&LayerOp> = group.iter().filter(|l| !l.is_noop() || target.is_some()).collect();
+        // The mask that is shown comes last: what the layers of a group add does not depend on their order.
+        active.sort_by_key(|l| target.is_some_and(|v| l.index == v.layer));
+        if !active.is_empty() {
+            groups.push(active.iter().map(|l| l.gpu(h)).collect());
+        }
+        if let Some(v) = target {
+            return (groups, Some(v.style == MaskStyle::Matte));
+        }
+    }
+    (groups, None)
+}
+
+/// The layers, those that read the same image together.
+fn groups_of(layers: &[LayerOp]) -> impl Iterator<Item = &[LayerOp]> {
+    layers.chunk_by(|_, next| next.parallel)
+}
+
 /// Applies the layers to the image `colors` (straight colors, already graded by the primary).
 /// With `view`, stops at the shown layer and displays its mask instead.
 pub(crate) fn apply_layers(layers: &[LayerOp], colors: &mut [[f32; 3]], w: usize, h: usize, view: Option<MaskView>) {
-    let mut i = 0;
-    while i < layers.len() {
-        let mut j = i + 1;
-        while j < layers.len() && layers[j].parallel {
-            j += 1;
-        }
-        let group = &layers[i..j];
+    for group in groups_of(layers) {
         let target = view.and_then(|v| group.iter().position(|l| l.index == v.layer).map(|k| (k, v.style)));
         if let Some((_, MaskStyle::Input)) = target {
             return;
         }
         let active: Vec<&LayerOp> = group.iter().filter(|l| !l.is_noop() || target.is_some()).collect();
         if active.is_empty() {
-            i = j;
             continue;
         }
         let masks: Vec<Vec<f32>> = active.iter().map(|l| l.mask(colors, w, h)).collect();
@@ -355,7 +423,6 @@ pub(crate) fn apply_layers(layers: &[LayerOp], colors: &mut [[f32; 3]], w: usize
             });
             return;
         }
-        i = j;
     }
 }
 
@@ -388,7 +455,7 @@ pub(crate) fn par_chunks<T: Send>(data: &mut [T], align: usize, f: impl Fn(usize
 
 /// Blur of a mask (three passes of moving average ≈ Gaussian), radius in pixels.
 fn box_blur3(m: &mut [f32], w: usize, h: usize, radius: f32) {
-    let b = (radius * 0.5).round() as usize;
+    let b = blur_reach(radius);
     if b == 0 || w == 0 || h == 0 {
         return;
     }

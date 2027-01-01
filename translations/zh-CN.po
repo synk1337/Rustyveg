@@ -1742,6 +1742,10 @@ msgstr "黑洞"
 msgid "Black ink"
 msgstr "黑色油墨"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Black: {share}%"
+msgstr "黑: {share}%"
+
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Blade slash"
 msgstr "刀光"
@@ -18837,6 +18841,10 @@ msgstr "白平衡：色温 {temperature}，色调 {tint}"
 msgid "White outline"
 msgstr "白色描边"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "White: {share}%"
+msgstr "白: {share}%"
+
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "Who the video is for: each asks for its own level"
 msgstr "视频的用途：各有各的电平要求"
@@ -20300,6 +20308,10 @@ msgstr "{layout}（默认）"
 msgid "{length} of this track are not written yet"
 msgstr "此轨道还有 {length} 未转写"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{level} · cut in the file"
+msgstr "{level} · 在文件中被裁掉"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{maker} graphics card"
 msgstr "{maker} 显卡"
@@ -21283,7 +21295,11 @@ msgstr "{track}（已关闭）"
 msgid "{trouble}: what was said until then is kept"
 msgstr "{trouble}：在此之前说的内容已保留"
 
-#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{value} cd/m²"
+msgstr "{value} cd/m²"
+
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/scopes.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "{value}%"
 
@@ -22238,6 +22254,11 @@ msgstr "否"
 msgctxt "rule"
 msgid "yes"
 msgstr "是"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "scopes"
+msgid "All"
+msgstr "全部"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgctxt "second cross"

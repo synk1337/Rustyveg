@@ -1746,6 +1746,10 @@ msgstr "Buraco negro"
 msgid "Black ink"
 msgstr "Tinta preta"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Black: {share}%"
+msgstr "Preto: {share}%"
+
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Blade slash"
 msgstr "Golpe de lâmina"
@@ -18900,6 +18904,10 @@ msgstr "Balanço de branco: temperatura {temperature}, tonalidade {tint}"
 msgid "White outline"
 msgstr "Contorno branco"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "White: {share}%"
+msgstr "Branco: {share}%"
+
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "Who the video is for: each asks for its own level"
 msgstr "Para quem é o vídeo: cada um pede o seu próprio nível"
@@ -20376,6 +20384,10 @@ msgstr "{layout}  (padrão)"
 msgid "{length} of this track are not written yet"
 msgstr "Faltam escrever {length} desta trilha"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{level} · cut in the file"
+msgstr "{level} · cortado no arquivo"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{maker} graphics card"
 msgstr "placa de vídeo {maker}"
@@ -21514,7 +21526,11 @@ msgstr "{track} (desativada)"
 msgid "{trouble}: what was said until then is kept"
 msgstr "{trouble}: o que foi dito até ali foi guardado"
 
-#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{value} cd/m²"
+msgstr "{value} cd/m²"
+
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/scopes.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "{value}%"
 
@@ -22479,6 +22495,11 @@ msgstr "não"
 msgctxt "rule"
 msgid "yes"
 msgstr "sim"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "scopes"
+msgid "All"
+msgstr "Todos"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgctxt "second cross"

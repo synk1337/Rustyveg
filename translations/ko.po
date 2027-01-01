@@ -1732,6 +1732,10 @@ msgstr "블랙홀"
 msgid "Black ink"
 msgstr "검정 잉크"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Black: {share}%"
+msgstr "검정: {share}%"
+
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Blade slash"
 msgstr "칼날 베기"
@@ -18827,6 +18831,10 @@ msgstr "화이트 밸런스: 색온도 {temperature}, 틴트 {tint}"
 msgid "White outline"
 msgstr "흰색 외곽선"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "White: {share}%"
+msgstr "흰색: {share}%"
+
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "Who the video is for: each asks for its own level"
 msgstr "비디오의 용도: 저마다 요구하는 레벨이 있습니다"
@@ -20290,6 +20298,10 @@ msgstr "{layout}  (기본값)"
 msgid "{length} of this track are not written yet"
 msgstr "이 트랙의 {length}가 아직 글로 옮겨지지 않았습니다"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{level} · cut in the file"
+msgstr "{level} · 파일에서 잘림"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{maker} graphics card"
 msgstr "{maker} 그래픽 카드"
@@ -21273,7 +21285,11 @@ msgstr "{track} (꺼짐)"
 msgid "{trouble}: what was said until then is kept"
 msgstr "{trouble}: 그때까지 말한 내용은 남아 있습니다"
 
-#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{value} cd/m²"
+msgstr "{value} cd/m²"
+
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/scopes.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "{value}%"
 
@@ -22228,6 +22244,11 @@ msgstr "아니요"
 msgctxt "rule"
 msgid "yes"
 msgstr "예"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "scopes"
+msgid "All"
+msgstr "전체"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgctxt "second cross"

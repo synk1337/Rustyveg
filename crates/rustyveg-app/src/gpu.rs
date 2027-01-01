@@ -2,8 +2,8 @@
 //! shaders of `rveg_video::gpu`.
 //!
 //! It renders the same frame as the CPU engine (the GPU = CPU tests below): each pass is a
-//! port of a CPU function. What is not ported yet (correction layers, mask view, timecode,
-//! plug-ins with no GPU equivalent) is computed on the CPU in the middle of the graph: the
+//! port of a CPU function. What is not ported yet (timecode, plug-ins with
+//! no GPU equivalent) is computed on the CPU in the middle of the graph: the
 //! frame is read back, processed, then uploaded again. Without a usable GPU, or after a GPU
 //! error, the editor falls back to the CPU.
 //!
@@ -11,9 +11,10 @@
 //! in parallel, then frames are computed on the GPU as long as their video memory fits in
 //! [`BUDGET`] (many small frames at once, a single very large one).
 
+use std::collections::VecDeque;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::task::{Context, Poll, Wake};
 use std::time::Duration;
 
@@ -27,14 +28,35 @@ use rveg_engine::{BlendMode, FlowKey, Node, Project, Quality, Runtime, plan_fram
 use rveg_video::color::{GradeOp, Hdr};
 use rveg_video::exposure::Seen;
 use rveg_video::flow::Flow;
+use rveg_video::scope::{Measure, Plan};
 use rveg_video::secondary::MaskView;
 use rveg_video::gpu::{self as wg, FxKernel, K, PARAMS};
 use rveg_video::transition::Side;
 use rveg_video::yuv::{Coding, Planes};
 use rveg_video::{Bars, CropRect, Fit, Frame, Placing, Rgba, Transition};
 
-/// Frame for the screen and, in HDR, its signal (see [`crate::preview`]).
-pub type Picture = (egui::ColorImage, Option<egui::ColorImage>);
+/// A frame as the editor shows it (see [`crate::preview`]).
+#[derive(Clone)]
+pub struct Picture {
+    pub image: Arc<egui::ColorImage>,
+    /// In HDR, its signal.
+    pub signal: Option<Arc<egui::ColorImage>>,
+    /// What the scopes read on it, if they are open.
+    pub measure: Option<Arc<Measure>>,
+}
+
+impl Picture {
+    /// From the processor; `wanted`: the scopes to measure ([`rveg_video::scope`]).
+    fn of(frame: &Frame, hdr: Option<&Hdr>, wanted: u8) -> Picture {
+        let plan = Plan::new(frame.width(), frame.height(), hdr, wanted);
+        let px = frame.pixels();
+        Picture {
+            image: crate::preview::display_image(frame, hdr).into(),
+            signal: hdr.map(|h| crate::preview::signal_image(frame, h).into()),
+            measure: (!plan.is_empty()).then(|| plan.measure(&plan.count(|i| plan.levels([px[i].r, px[i].g, px[i].b]))).into()),
+        }
+    }
+}
 
 /// Size of an upload buffer (bytes): the sources of a frame follow one another in it, and what does
 /// not fit goes on in another.
@@ -136,6 +158,15 @@ const KERNELS: [&str; 114] = [
     "fx_edges",
 ];
 
+/// What nearly every picture goes through: the card works as soon as these passes are compiled.
+const FIRST: [&str; 11] = ["gain", "fill", "downscale", "place", "composite", "blend_layer", "grade", "display", "measure", "yuv_in", "yuv_out"];
+/// Then this one, for the crossfades. Its compilation is the longest, like that of the last ones.
+const NEXT: &str = "transition";
+const LAST: [&str; 3] = ["fx_patch", "fx_flare_bins", "fx_open_flare"];
+
+/// Passes of the color module (prelude, masks, `grade.wgsl` and `layers.wgsl`).
+const GRADES: [&str; 6] = ["grade", "layer_key", "layer_soft", "layer", "layer_view", "layer_end"];
+
 /// Graphics APIs to try in turn, for the window (`window`: OpenGL too, as a last resort) and
 /// for rendering. `WGPU_BACKEND=dx12, vulkan, gl…` chooses one (troubleshooting).
 ///
@@ -180,11 +211,7 @@ pub struct Gpu {
     layout: wgpu::BindGroupLayout,
     display_layout: wgpu::BindGroupLayout,
     samples_layout: wgpu::BindGroupLayout,
-    pipes: Vec<(&'static str, wgpu::ComputePipeline)>,
-    display: wgpu::ComputePipeline,
-    /// The two ends: decoded samples to pixels, pixels to the samples of the encoders.
-    yuv_in: wgpu::ComputePipeline,
-    yuv_out: wgpu::ComputePipeline,
+    passes: Arc<Passes>,
     dummy: wgpu::Buffer,
     pool: Mutex<Vec<wgpu::Buffer>>,
     staging: Mutex<Vec<wgpu::Buffer>>,
@@ -200,6 +227,73 @@ pub struct Gpu {
     active: std::sync::atomic::AtomicUsize,
     /// Largest pixel array a pass can read (bytes).
     max_binding: u64,
+}
+
+/// The passes, in the order they are compiled: on threads of their own, while the first frames are
+/// computed. The compiler of DirectX 12 (FXC) takes up to several seconds over the largest.
+struct Passes {
+    list: Vec<(&'static str, OnceLock<wgpu::ComputePipeline>)>,
+    /// How many are not compiled yet.
+    left: (Mutex<usize>, Condvar),
+    /// Those to compile (their places in `list`): the next one first.
+    next: Mutex<VecDeque<usize>>,
+    /// The card is closed: the others are not worth it.
+    quit: AtomicBool,
+}
+
+impl Passes {
+    /// Compiles what is left, one pass after the other, on as many threads as the processor can spare.
+    fn compile(self: &Arc<Self>, compile: impl Fn(&'static str) -> Result<wgpu::ComputePipeline, String> + Send + Sync + 'static, failed: &Arc<Mutex<Option<String>>>) {
+        let compile = Arc::new(compile);
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).saturating_sub(1).clamp(2, 24);
+        let work = |this: Arc<Passes>, failed: Arc<Mutex<Option<String>>>| {
+            move || {
+                let next = || this.next.lock().expect("passes").pop_front();
+                while let Some((entry, pipe)) = next().map(|i| &this.list[i]) {
+                    if !this.quit.load(Ordering::Relaxed) {
+                        let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(entry)));
+                        match made.unwrap_or_else(|_| Err(tr("the graphics driver crashed while opening").into())) {
+                            Ok(made) => drop(pipe.set(made)),
+                            Err(e) => drop(failed.lock().expect("GPU state").get_or_insert(e)),
+                        }
+                    }
+                    *this.left.0.lock().expect("passes") -= 1;
+                    this.left.1.notify_all();
+                }
+            }
+        };
+        let started = (0..threads).filter(|_| std::thread::Builder::new().name("gpu-shaders".into()).stack_size(8 << 20).spawn(work.clone()(self.clone(), failed.clone())).is_ok()).count();
+        if started == 0 {
+            work(self.clone(), failed.clone())();
+        }
+    }
+
+    /// Waits until the first `n` of them are compiled, or one is refused (`failed`).
+    fn wait(&self, n: usize, failed: &Mutex<Option<String>>) {
+        let (lock, cv) = &self.left;
+        let waits = |left: &mut usize| *left > 0 && failed.lock().expect("GPU state").is_none() && self.list[..n].iter().any(|(_, p)| p.get().is_none());
+        drop(cv.wait_while(lock.lock().expect("passes"), waits).expect("passes"));
+    }
+
+    /// The pass `entry`, if it is compiled; otherwise it comes before the others: a frame needs it.
+    fn get(&self, entry: &str) -> Option<&wgpu::ComputePipeline> {
+        let i = self.list.iter().position(|(e, _)| *e == entry).expect("known pass");
+        let pipe = self.list[i].1.get();
+        if pipe.is_none() {
+            let mut next = self.next.lock().expect("passes");
+            if let Some(k) = next.iter().position(|n| *n == i) {
+                next.remove(k);
+                next.push_front(i);
+            }
+        }
+        pipe
+    }
+}
+
+impl Drop for Gpu {
+    fn drop(&mut self) {
+        self.passes.quit.store(true, Ordering::Relaxed);
+    }
 }
 
 fn storage(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
@@ -327,42 +421,51 @@ impl Gpu {
         });
         let pipeline_layout = |l: &wgpu::BindGroupLayout| device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(l)], immediate_size: 0 });
         let module = |label: &str, src: String| device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source: wgpu::ShaderSource::Wgsl(src.into()) });
-        let kernels = module("passes", format!("{}\n{}\n{}", wg::PRELUDE, wg::KERNELS, wg::FLARE));
-        let grade = module("grade", format!("{}\n{}", wg::PRELUDE, wg::GRADE));
+        let kernels = module("passes", [wg::PRELUDE, wg::MASK, wg::KERNELS, wg::FLARE].join("\n"));
+        let grade = module("grade", [wg::PRELUDE, wg::MASK, wg::GRADE, wg::LAYERS].join("\n"));
         let display = module("display", wg::DISPLAY.to_owned());
         let (yuv_in, yuv_out) = (module("yuv_in", wg::YUV_IN.to_owned()), module("yuv_out", wg::YUV_OUT.to_owned()));
         let (main, disp, ends) = (pipeline_layout(&layout), pipeline_layout(&display_layout), pipeline_layout(&samples_layout));
         if let Some(e) = block_on(scope.pop()) {
             return Err(tr!("shaders rejected by {name}: {error}", name = info.name, error = e));
         }
-        // The pipelines are compiled side by side: the compiler of DirectX 12 (FXC) takes more
-        // than a second over the largest. wgpu keeps the errors per thread: each has its scope.
-        let compile = |(entry, m, l): (&'static str, &wgpu::ShaderModule, &wgpu::PipelineLayout)| {
-            let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(l),
-                module: m,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            });
-            (entry, pipeline, block_on(scope.pop()))
+        let first = || FIRST.into_iter().chain([NEXT]);
+        let others = KERNELS.into_iter().chain(GRADES).filter(|e| !first().any(|f| f == *e) && !LAST.contains(e));
+        let list: Vec<_> = first().chain(others).chain(LAST).map(|e| (e, OnceLock::new())).collect();
+        let passes = Arc::new(Passes { left: (Mutex::new(list.len()), Condvar::new()), next: Mutex::new((0..list.len()).collect()), list, quit: Default::default() });
+        // wgpu keeps the errors per thread: each pass has its scope.
+        let compile = {
+            let (device, name) = (device.clone(), info.name.clone());
+            move |entry: &'static str| {
+                let (m, l) = match entry {
+                    "display" => (&display, &disp),
+                    "measure" => (&display, &ends),
+                    "yuv_in" => (&yuv_in, &ends),
+                    "yuv_out" => (&yuv_out, &ends),
+                    e if GRADES.contains(&e) => (&grade, &main),
+                    _ => (&kernels, &main),
+                };
+                let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some(entry),
+                    layout: Some(l),
+                    module: m,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    cache: None,
+                });
+                match block_on(scope.pop()) {
+                    None => Ok(pipeline),
+                    Some(e) => Err(tr!("shaders rejected by {name}: {error}", name = name, error = e)),
+                }
+            }
         };
-        // Those with a layout of their own last.
-        let own = [("display", &display, &disp), ("yuv_in", &yuv_in, &ends), ("yuv_out", &yuv_out, &ends)];
-        let jobs: Vec<_> = KERNELS.iter().map(|e| (*e, &kernels, &main)).chain([("grade", &grade, &main)]).chain(own).collect();
-        let built: Vec<_> = std::thread::scope(|s| {
-            let threads: Vec<_> = jobs.iter().map(|&job| std::thread::Builder::new().name("gpu-shaders".into()).stack_size(8 << 20).spawn_scoped(s, move || compile(job))).collect();
-            // A thread that could not start: its pipeline is compiled here.
-            threads.into_iter().zip(&jobs).map(|(t, &job)| t.map_or_else(|_| compile(job), |t| t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))).collect()
-        });
-        if let Some(e) = built.iter().find_map(|(_, _, e)| e.as_ref()) {
-            return Err(tr!("shaders rejected by {name}: {error}", name = info.name, error = e));
+        passes.compile(compile, &failed);
+        passes.wait(FIRST.len(), &failed);
+        if let Some(e) = failed.lock().expect("GPU state").take() {
+            passes.quit.store(true, Ordering::Relaxed);
+            return Err(e);
         }
-        let mut pipes: Vec<(&'static str, wgpu::ComputePipeline)> = built.into_iter().map(|(entry, p, _)| (entry, p)).collect();
-        let mut last = || pipes.pop().expect("a pass of its own").1;
-        let (yuv_out, yuv_in, display) = (last(), last(), last());
         let dummy = device.create_buffer(&wgpu::BufferDescriptor { label: Some("empty"), size: 16, usage: wgpu::BufferUsages::STORAGE, mapped_at_creation: false });
         let name = format!("{} · {:?}", info.name, info.backend);
         let max_binding = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size);
@@ -373,11 +476,8 @@ impl Gpu {
             software: is_software,
             layout,
             display_layout,
-            pipes,
-            display,
+            passes,
             samples_layout,
-            yuv_in,
-            yuv_out,
             dummy,
             pool: Mutex::new(Vec::new()),
             staging: Mutex::new(Vec::new()),
@@ -408,20 +508,36 @@ impl Gpu {
         Ok(bytes_frame(w, h, &data, threads))
     }
 
-    /// Renders a graph to pixels for the editor screen, and in HDR the scopes signal.
-    pub fn render_display(&self, node: Node, hdr: Option<&Hdr>) -> Result<Picture, String> {
-        let (size, shown, signal) = self.frame(node, |x, img| {
+    /// Renders a graph to pixels for the editor screen, and in HDR their signal; `wanted`: the scopes
+    /// to measure on it ([`rveg_video::scope`]).
+    pub fn render_display(&self, node: Node, hdr: Option<&Hdr>, wanted: u8) -> Result<Picture, String> {
+        let (size, shown, signal, counted) = self.frame(node, |x, img| {
+            let plan = Plan::new(img.w, img.h, hdr, wanted);
+            let counts = (!plan.is_empty()).then(|| x.count(&img, &plan));
             let shown = x.display(&img, hdr.map_or(0, |_| 1), hdr)?;
             let signal = match hdr {
                 Some(h) => Some(x.display(&img, 2, Some(h))?),
                 None => None,
             };
+            // Counted before the pixels were read back: ready.
+            let counted = match counts {
+                Some(buf) => {
+                    let data = x.read(&buf, buf.size())?;
+                    x.gpu.give([buf]);
+                    Some((plan, data))
+                }
+                None => None,
+            };
             let size = [img.w as usize, img.h as usize];
             x.free(img);
-            Ok((size, shown, signal))
+            Ok((size, shown, signal, counted))
         })?;
-        let image = |data: Vec<u8>| egui::ColorImage::from_rgba_premultiplied(size, &data[..size[0] * size[1] * 4]);
-        Ok((image(shown), signal.map(image)))
+        let image = |data: Vec<u8>| Arc::new(egui::ColorImage::from_rgba_premultiplied(size, &data[..size[0] * size[1] * 4]));
+        let measure = counted.map(|(plan, data)| {
+            let counts: Vec<u32> = data.chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+            Arc::new(plan.measure(&counts))
+        });
+        Ok(Picture { image: image(shown), signal: signal.map(image), measure })
     }
 
     /// Renders a graph to the samples an encoder takes: converted here, a frame weighs a tenth of its
@@ -431,7 +547,7 @@ impl Gpu {
             let bytes = coding.bytes(img.w, img.h);
             let words = (bytes as u64).next_multiple_of(4);
             let out = x.gpu.take(words.max(16));
-            x.samples(&x.gpu.yuv_out, &img.buf, &out, &coding.params(img.w, img.h), (1024, (words / 4).div_ceil(1024) as u32));
+            x.samples("yuv_out", &img.buf, &out, &coding.params(img.w, img.h), (1024, (words / 4).div_ceil(1024) as u32));
             let mut data = x.read(&out, words.max(16))?;
             x.gpu.give([out]);
             x.free(img);
@@ -467,7 +583,7 @@ impl Gpu {
         }
         let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let mut x = Exec { gpu: self, enc: self.encoder(), dead: Vec::new(), staged: Vec::new(), filled: 0, sources, below: Vec::new() };
+        let mut x = Exec { gpu: self, enc: self.encoder(), dead: Vec::new(), staged: Vec::new(), filled: 0, sources, below: Vec::new(), missing: false };
         let mut sent = Ok(());
         for (i, frame) in frames.into_iter().enumerate() {
             match x.send(frame) {
@@ -490,15 +606,14 @@ impl Gpu {
             self.failed.lock().expect("GPU state").get_or_insert_with(|| msg.clone());
             return Err(msg);
         }
+        if x.missing {
+            return Err("its shaders are still being compiled".into());
+        }
         result
     }
 
     fn encoder(&self) -> wgpu::CommandEncoder {
         self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("image") })
-    }
-
-    fn pipe(&self, entry: &str) -> &wgpu::ComputePipeline {
-        &self.pipes.iter().find(|(e, _)| *e == entry).expect("known pass").1
     }
 
     /// An upload buffer of [`STAGING`] bytes, ready to write.
@@ -714,6 +829,8 @@ struct Exec<'g> {
     /// The picture beneath the layer being computed, one per stack entered (blend modes, light
     /// wrap).
     below: Vec<Img>,
+    /// A pass is not compiled yet: this frame is for the processor.
+    missing: bool,
 }
 
 impl Exec<'_> {
@@ -783,7 +900,7 @@ impl Exec<'_> {
                     self.enc.copy_buffer_to_buffer(&staging, at, &raw, done as u64, n);
                     done += part.len();
                 }
-                self.samples(&self.gpu.yuv_in, &raw, &buf, &p.params(), (w, h));
+                self.samples("yuv_in", &raw, &buf, &p.params(), (w, h));
                 self.dead.push(raw);
                 return Ok(buf);
             }
@@ -894,6 +1011,10 @@ impl Exec<'_> {
 
     /// A pass: `out` ← `entry`(`a`, `b`) with its settings (from `K`) and its tables.
     fn pass(&mut self, entry: &str, out: &Img, a: Option<&Img>, b: Option<&Img>, params: &[f32], tables: &[f32]) {
+        let Some(pipe) = self.gpu.passes.get(entry) else {
+            self.missing = true;
+            return;
+        };
         let mut block = [0f32; PARAMS];
         block[..6].copy_from_slice(&[
             out.w as f32,
@@ -917,13 +1038,13 @@ impl Exec<'_> {
         ];
         let bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.gpu.layout, entries: &entries });
         let mut cp = self.enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some(entry), timestamp_writes: None });
-        cp.set_pipeline(self.gpu.pipe(entry));
+        cp.set_pipeline(pipe);
         cp.set_bind_group(0, &bg, &[]);
         cp.dispatch_workgroups(out.w.div_ceil(16), out.h.div_ceil(16), 1);
     }
 
     /// A pass between pixels and samples: `calls` across and down.
-    fn samples(&mut self, pipe: &wgpu::ComputePipeline, from: &wgpu::Buffer, to: &wgpu::Buffer, params: &[f32], calls: (u32, u32)) {
+    fn samples(&mut self, entry: &str, from: &wgpu::Buffer, to: &wgpu::Buffer, params: &[f32], calls: (u32, u32)) {
         let mut block = [0f32; PARAMS];
         block[..params.len()].copy_from_slice(params);
         let device = &self.gpu.device;
@@ -935,7 +1056,7 @@ impl Exec<'_> {
         ];
         let bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.gpu.samples_layout, entries: &entries });
         let mut cp = self.enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("samples"), timestamp_writes: None });
-        cp.set_pipeline(pipe);
+        cp.set_pipeline(self.gpu.passes.get(entry).expect("compiled first"));
         cp.set_bind_group(0, &bg, &[]);
         cp.dispatch_workgroups(calls.0.div_ceil(16), calls.1.div_ceil(16), 1);
     }
@@ -1029,43 +1150,49 @@ impl Exec<'_> {
 
     /// A color grade; `view`: the mask of a layer shown in place of the result.
     fn grade(&mut self, a: Img, op: &GradeOp, view: Option<MaskView>) -> Result<Img, String> {
-        match (view, op.gpu()) {
-            (None, Some(block)) => self.map("grade", a, &block.params, &block.tables),
-            _ => {
-                let a = self.kept(a)?;
-                let mut frame = self.download(a)?;
-                op.apply_with(&mut frame, view);
-                self.upload(Source::Frame(&frame))
+        let g = op.gpu(a.h, view);
+        if g.plain {
+            return self.map("grade", a, &g.base.params, &g.base.tables);
+        }
+        let (w, h) = (a.w, a.h);
+        let mut colors = self.alloc(w, h)?;
+        self.pass("grade", &colors, Some(&a), None, &g.base.params, &g.base.tables);
+        for group in &g.groups {
+            // What the layers of the group add up, from the picture all of them read.
+            let mut sum: Option<Img> = None;
+            for l in group {
+                if let Some((key, reach)) = &l.blurred {
+                    let mut keyed = self.alloc(w, h)?;
+                    self.pass("layer_key", &keyed, Some(&colors), Some(sum.as_ref().unwrap_or(&colors)), key, &[]);
+                    sum.into_iter().for_each(|s| self.free(s));
+                    for down in [0.0, 1.0].repeat(3) {
+                        keyed = self.map("layer_soft", keyed, &[down, *reach as f32], &[])?;
+                    }
+                    sum = Some(keyed);
+                }
+                let next = self.alloc(w, h)?;
+                self.pass("layer", &next, Some(&colors), Some(sum.as_ref().unwrap_or(&colors)), &l.layer.params, &l.layer.tables);
+                sum.into_iter().for_each(|s| self.free(s));
+                sum = Some(next);
+            }
+            if let Some(sum) = sum {
+                self.free(std::mem::replace(&mut colors, sum));
             }
         }
-    }
-
-    /// `a`, or a copy of its own if it is read elsewhere too.
-    fn kept(&mut self, a: Img) -> Result<Img, String> {
-        if a.shared { self.map("gain", a, &[1.0], &[]) } else { Ok(a) }
-    }
-
-    /// Computes `input` on the GPU, then `f` on the CPU (computation not ported yet).
-    fn on_cpu(&mut self, input: Node, f: impl FnOnce(&mut Frame)) -> Result<Img, String> {
-        let mut frame = match input {
-            Node::Image(frame) => {
-                self.sources.next();
-                frame
-            }
-            Node::Planes(planes) => {
-                self.sources.next();
-                planes.to_frame()
-            }
-            other => {
-                let img = self.exec(other)?;
-                self.download(img)?
-            }
-        };
-        f(&mut frame);
-        self.upload(Source::Frame(&frame))
+        if let Some(matte) = g.view {
+            colors = self.map("layer_view", colors, &[if matte { 1.0 } else { 0.0 }], &[])?;
+        }
+        let out = self.alloc(w, h)?;
+        self.pass("layer_end", &out, Some(&a), Some(&colors), &[g.mix], &[]);
+        self.free(colors);
+        self.free(a);
+        Ok(out)
     }
 
     fn exec(&mut self, node: Node) -> Result<Img, String> {
+        if self.missing {
+            return Err("its shaders are still being compiled".into());
+        }
         match node {
             Node::Image(frame) => self.source(Source::Frame(&frame)),
             Node::Planes(planes) => self.source(Source::Planes(&planes)),
@@ -1081,13 +1208,10 @@ impl Exec<'_> {
                 self.free(a);
                 Ok(out)
             }
-            Node::Grade { input, op, view } => match (view, op.gpu()) {
-                (None, Some(block)) => {
-                    let a = self.exec(*input)?;
-                    self.map("grade", a, &block.params, &block.tables)
-                }
-                _ => self.on_cpu(*input, |f| op.apply_with(f, view)),
-            },
+            Node::Grade { input, op, view } => {
+                let a = self.exec(*input)?;
+                self.grade(a, &op, view)
+            }
             Node::Fx { input, fx, params, ctx, mix, mask } => {
                 let p = Params::new(fx.info().params, &params);
                 let a = self.exec(*input)?;
@@ -1828,6 +1952,14 @@ impl Exec<'_> {
         Ok(cur)
     }
 
+    /// The pixels of `img` counted for the scopes of `plan`.
+    fn count(&mut self, img: &Img, plan: &Plan) -> wgpu::Buffer {
+        let counts = self.gpu.take((plan.len() as u64 * 4).next_multiple_of(16));
+        self.enc.clear_buffer(&counts, 0, None);
+        self.samples("measure", &img.buf, &counts, &plan.params(), (img.w, img.h));
+        counts
+    }
+
     /// 8-bit pixels (RGBA) for the screen: `mode` 0 SDR, 1 HDR preview, 2 HDR signal.
     fn display(&mut self, img: &Img, mode: u32, hdr: Option<&Hdr>) -> Result<Vec<u8>, String> {
         let (w, h) = (img.w, img.h);
@@ -1855,7 +1987,7 @@ impl Exec<'_> {
         let bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.gpu.display_layout, entries: &entries });
         {
             let mut cp = self.enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("display"), timestamp_writes: None });
-            cp.set_pipeline(&self.gpu.display);
+            cp.set_pipeline(self.gpu.passes.get("display").expect("compiled first"));
             cp.set_bind_group(0, &bg, &[]);
             cp.dispatch_workgroups(w.div_ceil(16), h.div_ceil(16), 1);
         }
@@ -1938,23 +2070,23 @@ impl Shared {
     /// The graph made by `plan`, for the screen.
     pub fn picture(&self, plan: &dyn Fn() -> Node, hdr: Option<&Hdr>) -> egui::ColorImage {
         if let Some(g) = self.get()
-            && let Ok((picture, _)) = g.render_display(plan(), hdr)
+            && let Ok(picture) = g.render_display(plan(), hdr, 0)
         {
-            return picture;
+            return Arc::unwrap_or_clone(picture.image);
         }
         crate::preview::display_image(&rveg_engine::run(plan()), hdr)
     }
 
-    /// Frame `index` ready for the editor screen (see [`crate::preview`]).
-    pub fn render_display(&self, project: &Project, rt: &Runtime, index: i64, q: Quality) -> (Picture, bool) {
+    /// Frame `index` ready for the editor screen (see [`crate::preview`]), with the scopes `wanted`.
+    pub fn render_display(&self, project: &Project, rt: &Runtime, index: i64, q: Quality, wanted: u8) -> (Picture, bool) {
         let hdr = project.settings.hdr.as_ref();
         if let Some(g) = self.get()
-            && let Ok(picture) = g.render_display(plan_frame(project, rt, index, q), hdr)
+            && let Ok(picture) = g.render_display(plan_frame(project, rt, index, q), hdr, wanted)
         {
             return (picture, true);
         }
         let frame = rveg_engine::render_frame(project, rt, index, q);
-        ((crate::preview::display_image(&frame, hdr), hdr.map(|h| crate::preview::signal_image(&frame, h))), false)
+        (Picture::of(&frame, hdr, wanted), false)
     }
 
     /// Is the GPU, if chosen, still opening?
@@ -2016,6 +2148,11 @@ mod tests {
         let software = std::env::var_os("RUSTYVEG_GPU_LOGICIEL").is_some();
         match Gpu::new(software) {
             Ok(gpu) => {
+                // Every pass: no frame of a test is left to the processor.
+                gpu.passes.wait(gpu.passes.list.len(), &gpu.failed);
+                if let Some(e) = gpu.failure() {
+                    panic!("a shader does not pass: {e}");
+                }
                 eprintln!("testing on {}", gpu.name);
                 Some(Essai { gpu, _tour: tour })
             }
@@ -3411,7 +3548,7 @@ mod tests {
             compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), &format!("LUT {stage:?}"));
         }
         let _ = std::fs::remove_dir_all(&dir);
-        // Track and output, and a correction layer (computed on the CPU).
+        // Track and output, and a correction layer.
         p.video_tracks[0].events[0].grade = None;
         p.video_tracks[0].grade = Some(look.clone());
         p.video_output_grade = Some(Grade { saturation: Envelope::constant(0.5), ..Grade::default() });
@@ -3419,7 +3556,69 @@ mod tests {
         use rveg_video::secondary::{Layer, Window, WindowKind};
         let layer = Layer { windows: vec![Window::new(WindowKind::Ellipse)], correction: Grade { saturation: Envelope::constant(0.0), ..Grade::default() }, ..Layer::default() };
         p.video_tracks[0].grade = Some(Grade { layers: vec![layer], ..look });
-        compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), "correction layer (CPU fallback)");
+        compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), "correction layer");
+    }
+
+    #[test]
+    fn correction_layers_and_their_masks_match_the_cpu() {
+        use rveg_engine::GradeSlot;
+        use rveg_video::secondary::{Layer, MaskStyle, Qualifier};
+        let Some(g) = gpu() else { return };
+        let c = Envelope::constant;
+        let mut p = project(192, 108);
+        let ph = photo(&mut p);
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, ph, Time::ZERO, s(2.0)));
+        p.video_tracks.push(track);
+        let mut grey = Grade { saturation: c(0.0), ..Grade::default() };
+        grey.curves.master = vec![[0.0, 0.1], [0.5, 0.45], [1.0, 1.0]];
+        let warm = Grade { gain: Envelope::constant(Wheel { x: 0.2, y: 0.05, master: 0.1 }), exposure: c(0.3), intensity: c(0.7), ..Grade::default() };
+        let by_color = Qualifier { hue_center: 0.55, hue_width: 0.3, use_lum: true, lum_low: 0.2, lum_high: 0.9, ..Qualifier::default() };
+        let window = |kind, x: f64, invert, join| {
+            let shape = WindowShape { x: x as f32, y: 0.05, width: 0.7, height: 0.5, soft: 0.15, angle: 20.0, ..WindowShape::default() };
+            Window { shape: Envelope::constant(shape), invert, join, ..Window::new(kind) }
+        };
+        let masked = Layer { qualifier: Some(by_color.clone()), windows: vec![window(WindowKind::Ellipse, -0.2, false, Join::Add), window(WindowKind::Rectangle, 0.3, false, Join::Add), window(WindowKind::Gradient, 0.0, true, Join::Intersect)], correction: grey.clone(), opacity: c(0.9), ..Layer::default() };
+        let blurred = Layer { qualifier: Some(Qualifier { blur: 6.0, clean_black: 0.1, clean_white: 0.15, invert: true, ..by_color.clone() }), correction: warm.clone(), ..Layer::default() };
+        let beside = |l: &Layer| Layer { parallel: true, ..l.clone() };
+        let plain = Layer { correction: warm.clone(), opacity: c(0.6), ..Layer::default() };
+        let primary = Grade { contrast: c(1.2), temperature: c(0.2), intensity: c(0.8), ..Grade::default() };
+        for (layers, what) in [
+            (vec![plain.clone()], "a layer over the whole picture"),
+            (vec![masked.clone()], "a color and three windows"),
+            (vec![blurred.clone()], "a blurred and cleaned mask, everything but a color"),
+            (vec![blurred.clone(), masked.clone(), plain.clone()], "three layers in series"),
+            (vec![masked.clone(), beside(&blurred), beside(&plain), beside(&blurred)], "four layers on the same picture"),
+            (vec![Layer { enabled: false, ..plain.clone() }, beside(&masked), blurred.clone(), beside(&plain)], "a layer switched off, and two groups"),
+        ] {
+            for (base, of) in [(Grade::default(), "alone"), (primary.clone(), "after the primary grade")] {
+                p.video_tracks[0].events[0].grade = Some(Grade { layers: layers.clone(), ..base });
+                for (q, size) in [(Quality::FULL, "full"), (Quality::preview(0.5), "half")] {
+                    compare(&g, &p, s(0.5), q, (1e-4, 6e-3), &format!("{what}, {of}, {size} size"));
+                }
+                // The mask of each of them in place of the picture.
+                for (layer, style) in (0..layers.len()).flat_map(|l| [MaskStyle::Matte, MaskStyle::Highlight, MaskStyle::Input].map(|s| (l, s))) {
+                    let q = Quality { mask_view: Some((GradeSlot::Event(eid), MaskView { layer, style })), ..Quality::FULL };
+                    compare(&g, &p, s(0.5), q, (1e-4, 6e-3), &format!("{style:?} of layer {layer}: {what}, {of}"));
+                }
+            }
+        }
+        // A picture with transparent parts, and the grades of the track and of the output.
+        p.video_tracks[0].events[0].grade = Some(Grade { layers: vec![blurred.clone(), masked.clone()], ..primary.clone() });
+        p.video_tracks[0].events[0].fx = vec![PluginRef::new("rveg.mask", Default::default())];
+        p.video_tracks[0].events[0].fx[0].mask = vec![window(WindowKind::Ellipse, 0.0, false, Join::Add)];
+        p.video_tracks[0].grade = Some(Grade { layers: vec![masked], ..Grade::default() });
+        p.video_output_grade = Some(Grade { layers: vec![blurred], ..primary });
+        compare(&g, &p, s(0.5), Quality::FULL, (1e-4, 6e-3), "layers on a clip cut out, its track and the output");
+        // Every ready-made look.
+        (p.video_tracks[0].grade, p.video_output_grade) = (None, None);
+        for look in &rveg_video::looks::LOOKS {
+            let mut grade = Grade::default();
+            rveg_video::looks::apply(&mut grade, look);
+            p.video_tracks[0].events[0].grade = Some(grade);
+            compare(&g, &p, s(0.5), Quality::FULL, (1e-4, 6e-3), look.name);
+        }
     }
 
     #[test]
@@ -3435,7 +3634,8 @@ mod tests {
             p.settings.hdr = hdr;
             let rt = Runtime::for_project(&p);
             let frame = run(plan_at(&p, &rt, s(0.5), Quality::FULL));
-            let (shown, signal) = g.render_display(plan_at(&p, &rt, s(0.5), Quality::FULL), hdr.as_ref()).unwrap();
+            let Picture { image: shown, signal, measure } = g.render_display(plan_at(&p, &rt, s(0.5), Quality::FULL), hdr.as_ref(), 0).unwrap();
+            assert!(measure.is_none());
             let want = crate::preview::display_image(&frame, hdr.as_ref());
             let close = |a: &egui::ColorImage, b: &egui::ColorImage| a.pixels().iter().zip(b.pixels()).all(|(x, y)| (0..3).all(|k| x[k].abs_diff(y[k]) <= 1));
             assert_eq!(shown.resolution(), want.resolution());
@@ -3443,6 +3643,124 @@ mod tests {
             assert_eq!(signal.is_some(), hdr.is_some());
             if let (Some(sig), Some(h)) = (signal, hdr.as_ref()) {
                 assert!(close(&sig, &crate::preview::signal_image(&frame, h)), "HDR signal");
+            }
+        }
+    }
+
+    #[test]
+    fn a_card_still_compiling_its_shaders_makes_the_frames_it_can() {
+        let _tour = SEUL.lock().unwrap_or_else(|e| e.into_inner());
+        let Ok(g) = Gpu::new(std::env::var_os("RUSTYVEG_GPU_LOGICIEL").is_some()) else { return };
+        let mut p = project(192, 108);
+        let ph = photo(&mut p);
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, ph, Time::ZERO, s(2.0)));
+        p.video_tracks.push(track);
+        let frame = |p: &Project| g.render_display(plan_at(p, &Runtime::for_project(p), s(0.5), Quality::FULL), None, 15);
+        // A clip, its color and the scopes: at once.
+        p.video_tracks[0].events[0].grade = Some(Grade { contrast: Envelope::constant(1.2), ..Grade::default() });
+        assert!(frame(&p).unwrap().measure.is_some());
+        // The heaviest effect: refused or right, never wrong, and the card goes on.
+        p.video_tracks[0].events[0].fx.push(rveg_video::flare::LOOKS[0].plugin());
+        let early = frame(&p);
+        g.passes.wait(g.passes.list.len(), &g.failed);
+        let late = frame(&p).unwrap();
+        assert!(g.failure().is_none() && g.passes.list.iter().all(|(_, pipe)| pipe.get().is_some()));
+        match early {
+            Ok(early) => assert_eq!(early.image, late.image),
+            Err(e) => assert!(e.contains("still being compiled"), "{e}"),
+        }
+    }
+
+    #[test]
+    fn the_scopes_match_the_cpu_in_sdr_and_hdr() {
+        use rveg_video::scope::{HISTOGRAM, PARADE, VECTOR, WAVEFORM};
+        let Some(g) = gpu() else { return };
+        let mut p = project(192, 108);
+        let ph = photo(&mut p);
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, ph, Time::ZERO, s(2.0)));
+        // Well past white, and under black.
+        track.events[0].grade = Some(Grade { lift: Envelope::constant(Wheel { x: 0.0, y: 0.0, master: -0.8 }), gain: Envelope::constant(Wheel { x: 0.1, y: 0.0, master: 1.5 }), ..Grade::default() });
+        p.video_tracks.push(track);
+        for hdr in [None, Some(Hdr::default())] {
+            p.settings.hdr = hdr;
+            let rt = Runtime::for_project(&p);
+            let frame = run(plan_at(&p, &rt, s(0.5), Quality::FULL));
+            for wanted in [WAVEFORM | PARADE | VECTOR | HISTOGRAM, PARADE, HISTOGRAM] {
+                let card = g.render_display(plan_at(&p, &rt, s(0.5), Quality::FULL), hdr.as_ref(), wanted).unwrap().measure.unwrap();
+                let cpu = Picture::of(&frame, hdr.as_ref(), wanted).measure.unwrap();
+                assert!(card.has(wanted) && card.waveform.is_some() == (wanted & WAVEFORM != 0) && card.histogram.is_some() == (wanted & HISTOGRAM != 0));
+                // A level between two rows may fall on either.
+                for (a, b) in [(&card.waveform, &cpu.waveform), (&card.parade, &cpu.parade), (&card.vector, &cpu.vector)] {
+                    let (Some(a), Some(b)) = (a, b) else { continue };
+                    assert_eq!((a.w, a.h), (b.w, b.h));
+                    let (sum, off) = a.light.iter().zip(&b.light).fold((0u64, 0u64), |(s, o), (x, y)| (s + *y as u64, o + x.abs_diff(*y) as u64));
+                    assert!(sum > 10_000 && off * 50 < sum, "{hdr:?}: {off} of {sum}");
+                }
+                if let (Some(a), Some(b)) = (&card.histogram, &cpu.histogram) {
+                    assert!(b.white > 0.01 && (a.white - b.white).abs() < 1e-3 && (a.black - b.black).abs() < 1e-3, "{hdr:?}: {} {}, {} {}", a.white, b.white, a.black, b.black);
+                    for (x, y) in a.bins.iter().zip(&b.bins) {
+                        assert_eq!(x.iter().sum::<u32>(), 192 * 108);
+                        assert!(x.iter().zip(y).map(|(x, y)| x.abs_diff(*y)).sum::<u32>() < 192 * 108 / 50);
+                    }
+                }
+            }
+        }
+    }
+
+    /// What the color grades cost on this graphics card: `cargo test --release -p rustyveg-app
+    /// what_the_color_costs -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "measure"]
+    fn what_the_color_costs() {
+        use rveg_video::secondary::{Layer, Qualifier, Window, WindowKind};
+        use rveg_video::yuv::Colors;
+        let opening = std::time::Instant::now();
+        let since = |what: &str| println!("{what} after {:.0} ms", opening.elapsed().as_secs_f64() * 1000.0);
+        drop(Gpu::new(std::env::var_os("RUSTYVEG_GPU_LOGICIEL").is_some()).map(|g| { since("ready for the first frames"); g.passes.wait(g.passes.list.len(), &g.failed); since("every pass compiled") }));
+        let Some(g) = gpu() else { return };
+        for (w, h) in [(1920, 1080), (3840, 2160)] {
+            let mut p = project(w, h);
+            let ph = p.add_media("photo", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.landscape", Default::default()), width: w, height: h });
+            let (tid, eid) = (p.new_id(), p.new_id());
+            let mut track = VideoTrack::new(tid, "V1");
+            track.add(VideoEvent::new(eid, ph, Time::ZERO, s(2.0)));
+            p.video_tracks.push(track);
+            let primary = Grade { exposure: Envelope::constant(0.3), contrast: Envelope::constant(1.2), saturation: Envelope::constant(1.2), ..Grade::default() };
+            let mut look = primary.clone();
+            rveg_video::looks::apply(&mut look, &rveg_video::looks::LOOKS[0]);
+            let secondary = Layer {
+                qualifier: Some(Qualifier { hue_center: 0.6, hue_width: 0.3, blur: 1.0, ..Qualifier::default() }),
+                windows: vec![Window::new(WindowKind::Ellipse), Window::new(WindowKind::Rectangle)],
+                correction: Grade { saturation: Envelope::constant(0.0), ..Grade::default() },
+                ..Layer::default()
+            };
+            let heavy = Grade { layers: vec![secondary], ..look.clone() };
+            for (name, grade) in [("no grade", None), ("primary", Some(primary.clone())), ("a look", Some(look.clone())), ("a masked color", Some(heavy))] {
+                p.video_tracks[0].events[0].grade = grade;
+                let rt = Runtime::for_project(&p);
+                let time = |f: &dyn Fn()| {
+                    f();
+                    f();
+                    let t0 = std::time::Instant::now();
+                    (0..10).for_each(|_| f());
+                    t0.elapsed().as_secs_f64() * 100.0
+                };
+                let card = time(&|| {
+                    g.render_display(plan_at(&p, &rt, s(0.5), Quality::FULL), None, 0).unwrap();
+                });
+                let scopes = time(&|| {
+                    g.render_display(plan_at(&p, &rt, s(0.5), Quality::FULL), None, 15).unwrap();
+                });
+                let coded = time(&|| {
+                    let c = Coding { deep: false, tall: false, hdr: None, colors: Colors::Halved };
+                    g.render_coded(plan_at(&p, &rt, s(0.5), Quality::FULL), &c).unwrap();
+                });
+                let plan = time(&|| drop(plan_at(&p, &rt, s(0.5), Quality::FULL)));
+                println!("{w} × {h}, {name}: {:.1} ms for the screen, {:.1} ms with the four scopes, {:.1} ms for a file, its source apart ({plan:.1} ms)", card - plan, scopes - plan, coded - plan);
             }
         }
     }

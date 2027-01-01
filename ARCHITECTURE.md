@@ -1780,17 +1780,27 @@ follows cuts and trims.
 3. **Live scopes** (dockable tab, Ctrl+Shift+O). **Done**:
    - luma waveform and RGB parade;
    - vectorscope, with the 75% targets and the skin tone line;
-   - histogram;
+   - histogram, with the share of the pixels that are black and of those cut at white;
+   - the four of them together;
    - zebras on clipped highlights.
 
-   They read the displayed image, so at preview quality and in 8 bits. HDR project: the waveform,
-   parade, histogram and zebras read the image signal — the luminance of each component on the PQ
-   scale, graduated in cd/m² (10, 100, 1000…), with reference white and the peak highlighted —
-   and not the softened preview; the zebras mark what reaches the peak. The vectorscope keeps the
-   image as viewed. **To do**:
+   They are measured where the frame is rendered, on every one of its floating-point pixels
+   (`rveg_video::scope`): a `Plan` says what to count and where; the pixels are counted by column and
+   level, by the `measure` pass on the graphics card or by `Plan::count` on the processor; then
+   `Plan::measure` makes the light of each point from the counts, the same way for both. Only the
+   counts come back from the card. Levels go from −5 to 115%: what is past black and white, on a
+   tinted background, is cut in the file. HDR project: the waveform, parade and histogram are the
+   luminance of each component on the PQ scale, graduated in cd/m² (10, 100, 1000…), with reference
+   white and the peak highlighted, and the zebras mark what reaches the peak. The vectorscope keeps
+   the image as viewed. The picture is that of the preview, at its quality.
+
+   The measure comes with the picture (`gpu::Picture`), only while the Scopes tab is in sight
+   (`Preview::set_scopes`). A frame made before, or kept by the RAM preview (pictures alone), is read
+   from its 8-bit pixels in the meantime, and rendered again once at rest (`Preview::measured`).
+   **To do**:
    - CIE diagram with the gamuts, and out-of-gamut warnings;
    - scopes overlaid on the preview;
-   - floating-point measurement on the full-size image.
+   - measurement on the full-size image at rest, whatever the preview quality.
 4. **Secondary corrections.**
    - **Done**: HSL qualifier. It isolates a color (skin, a sky) by ranges of hue (circular),
      saturation and luminance, with softened edges.
@@ -1874,9 +1884,9 @@ follows cuts and trims.
    (◇ next to each control). Example: a grade that follows a change in lighting.
 
 The reference computation runs on the CPU, covered by accuracy tests. The GPU engine
-(stage 6, § 5.1) computes the primary grade in WGSL: decoding of the 19 camera spaces, wheels,
-curves, 1D / 3D LUTs, HDR output. Still on the CPU: correction layers (qualifier,
-windows, tracking), the mask view and the scopes.
+(stage 6, § 5.1) computes all of it in WGSL: decoding of the 19 camera spaces, wheels, curves,
+1D / 3D LUTs, HDR output, and the correction layers with their qualifier (blurred and cleaned),
+their windows, their parallel and serial groups, and the mask view.
 
 ### 4.7 Project media: see, trim, place
 
@@ -2085,10 +2095,9 @@ re-exported by eframe: no extra dependency). The WGSL shaders and the descriptio
 parameters are in `rveg_video::gpu` (prelude, passes, color grading, display). Each pass is a
 port of a CPU function: effects describe their kernel (`VideoFx::kernel`), transitions
 their built-in variant (`TransitionFx::builtin`), color grading its settings and tables
-(`GradeOp::gpu`).
+(`GradeOp::gpu`, a list of passes: the primary correction, then each group of layers).
 
-**Fallback.** Whatever is not ported yet (correction layers, mask view, timecode,
-plug-ins without a GPU kernel) goes through the CPU in the middle of the graph: the image goes
+**Fallback.** Whatever is not ported yet (timecode, plug-ins without a GPU kernel) goes through the CPU in the middle of the graph: the image goes
 back down, is processed, and goes back up. With no usable GPU (or software rendering only), after a
 GPU error (driver, memory, device lost) or by choice, everything goes through the CPU. The GPU
 is opened on its own thread at startup; the GPU / CPU choice is under the preview, remembered in
@@ -2098,9 +2107,10 @@ is opened on its own thread at startup; the GPU / CPU choice is under the previe
 (`gpu::backends`); Vulkan, and OpenGL for the window, only when DirectX 12 finds no graphics
 card (the window is then opened again on them). On some PCs, Vulkan froze Rustyveg before its
 first frame: the graphics driver, or a program that hooks into Vulkan (game overlays, screen
-recorders). The cost: FXC, the shader compiler of DirectX 12, is slow, so the GPU is ready
-about 2 s after the window instead of 0.2 s (its 22 pipelines are compiled side by side, the
-largest take more than a second); the preview goes through the CPU until then.
+recorders). The cost: FXC, the shader compiler of DirectX 12, is slow: 46 s of work for the 124
+passes, up to 5 s for the largest. They are compiled on threads of their own (`gpu::Passes`), those of
+nearly every frame first: the GPU is ready 1.5 s after the window, and every pass 4 s later. A frame
+that needs one that is not there yet goes through the CPU, and that pass is compiled before the others.
 `WGPU_BACKEND=vulkan` (`dx12`, `gl`) forces an API, for troubleshooting.
 
 **Memory and uploads.** Images = `array<vec4<f32>>` buffers (premultiplied RGBA, like `Frame`),
@@ -2148,7 +2158,8 @@ clip of their own; animated: typed with its cursor, letters popping outlined wit
 rising from the center lit and glowing, spinning out, scrambled with the highlight sweeping, lines
 slammed in at random, credits rolling, a wave and a flicker; also at ½ preview), before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
-output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
+output, input and output LUTs, correction layers and looks (groups, qualifiers, windows, every mask
+view, at ½ preview), SDR and HDR display pixels, the scopes in SDR and HDR,
 every layout of video samples read and written (8 and 10 bits, odd sizes, PQ and HLG),
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and
 on Windows software rendering (WARP, with `RUSTYVEG_GPU_LOGICIEL=1`); without a GPU, they are
@@ -2160,10 +2171,12 @@ together crashed there (access violation).
 crossfade): **13 ms per frame on the GPU versus 130 ms on the CPU**, display included
 (10 ms versus 41 ms at ½ preview). About 10 ms of source reading remains on the CPU, which the
 GPU does not speed up: exporting the demo project (generators, motion blur) takes 4.5 s,
-limited by its generators.
+limited by its generators. Color alone, one frame for the screen: a look took 48 ms in 1080p and 187 ms in
+4K while the layers went through the CPU, and takes 5.4 and 22 ms; a color isolated by a qualifier
+and a window, 6.2 and 27 ms. The four scopes add 3.5 ms in 1080p and 5 ms in 4K, off the interface's
+thread. `cargo test --release -p rustyveg-app what_the_color_costs -- --ignored --nocapture`.
 
-**To do.** Correction layers and scopes in WGSL; display the GPU texture without
-reading it back; the command line still renders on the CPU (but encodes on the card with `--fast`).
+**To do.** Display the GPU texture without reading it back; the command line still renders on the CPU (but encodes on the card with `--fast`).
 
 ### 5.2 Reading the videos and the sounds
 

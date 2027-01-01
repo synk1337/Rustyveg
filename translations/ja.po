@@ -1733,6 +1733,10 @@ msgstr "ブラックホール"
 msgid "Black ink"
 msgstr "黒インク"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Black: {share}%"
+msgstr "黒: {share}%"
+
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Blade slash"
 msgstr "刃の一閃"
@@ -18828,6 +18832,10 @@ msgstr "ホワイトバランス：色温度 {temperature}、ティント {tint}
 msgid "White outline"
 msgstr "白い境界線"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "White: {share}%"
+msgstr "白: {share}%"
+
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "Who the video is for: each asks for its own level"
 msgstr "ビデオの用途：それぞれに求められるレベルがあります"
@@ -20291,6 +20299,10 @@ msgstr "{layout}（既定）"
 msgid "{length} of this track are not written yet"
 msgstr "このトラックの {length} がまだ文字になっていません"
 
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{level} · cut in the file"
+msgstr "{level} · ファイルでは切り捨て"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{maker} graphics card"
 msgstr "{maker} グラフィックカード"
@@ -21274,7 +21286,11 @@ msgstr "{track}（オフ）"
 msgid "{trouble}: what was said until then is kept"
 msgstr "{trouble}：それまでに話した内容は残っています"
 
-#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{value} cd/m²"
+msgstr "{value} cd/m²"
+
+#: crates/rustyveg-app/src/curves.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/scopes.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "{value}%"
 
@@ -22229,6 +22245,11 @@ msgstr "いいえ"
 msgctxt "rule"
 msgid "yes"
 msgstr "はい"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "scopes"
+msgid "All"
+msgstr "すべて"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgctxt "second cross"
