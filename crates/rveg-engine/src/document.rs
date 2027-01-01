@@ -38,7 +38,7 @@ pub const EXTENSION: &str = "rveg";
 /// several timelines; 3: a clip shows one of the cameras of a timeline; 4: an object is cut out of a picture, or
 /// the AI engine makes the frames a slowed-down clip lacks; 5: a sound is taken apart; 6: sounds go through a bus; 7: one
 /// goes down while someone speaks; 8: a timeline is brought to a loudness; 9: a plug-in keeps more than its settings, or what
-/// an effect has on or chosen in a list is animated; 10: a clip is off; 11: a bus goes to another one, or gets a part of what
+/// an effect has on or chosen in a list is animated; 10: a clip is off, or a curve is drawn by hand ([`draws_by_hand`]); 11: a bus goes to another one, or gets a part of what
 /// goes elsewhere; 12: numbered pictures are one video, or the user says how a video is interlaced; 13: a sound has a
 /// place around who listens, or a marker lasts.
 fn version_of(p: &Project) -> u32 {
@@ -72,6 +72,13 @@ fn version_of(p: &Project) -> u32 {
     } else {
         2
     }
+}
+
+/// Whether the text of a project has a curve drawn by hand. They can be in any setting of anything: looking for
+/// how one is written misses none. What a user types cannot be taken for it, as its quotes are escaped.
+fn draws_by_hand(text: &str) -> bool {
+    const KEY: &str = "\"curve\": {";
+    text.match_indices(KEY).any(|(at, _)| text[at + KEY.len()..].trim_start().starts_with("\"free\":"))
 }
 
 /// Where one is on a timeline that is not open.
@@ -225,7 +232,11 @@ fn file_text(project: &Project, view: &View, autosave: Option<&Autosave>) -> Str
     let write = |out: &FileOut| serde_json::to_string_pretty(out).expect("a project is always serializable");
     let text = write(&out);
     out.pictures = pictures::used(&text);
-    if out.pictures.is_empty() { text } else { write(&out) }
+    let by_hand = out.version < 10 && draws_by_hand(&text);
+    if by_hand {
+        out.version = 10;
+    }
+    if out.pictures.is_empty() && !by_hand { text } else { write(&out) }
 }
 
 /// File text → project.
@@ -927,7 +938,7 @@ mod tests {
     use super::*;
     use crate::model::*;
     use rveg_core::params::values;
-    use rveg_core::{Curve, Envelope, PluginRef, Time};
+    use rveg_core::{Curve, Envelope, Handles, Keyframe, Param, PluginRef, Time};
 
     fn sample() -> Project {
         let mut p = Project::default();
@@ -1052,6 +1063,18 @@ mod tests {
         crate::markers::pull(&mut p, id, crate::markers::Edge::End, Time::from_seconds(3.0));
         assert_eq!(version_of(&p), 13);
         assert_eq!(from_json(&to_json(&p)).unwrap(), p);
+        // A curve drawn by hand, wherever it is: an older one cannot read the word, and would say that the file is damaged.
+        let said = |p: &Project| serde_json::from_str::<FileHeader>(&to_json(p)).unwrap().version;
+        let mut p = sample();
+        p.video_tracks[0].name = r#""curve": {"free": [0, 0, 1, 1]}"#.into();
+        assert_eq!(said(&p), usual);
+        let mut by_hand = p.clone();
+        let handles = Handles::new([0.5, 0.0], [0.4, 1.0]);
+        by_hand.master_volume_db = Param::from_keys([Keyframe::new(Time::ZERO, 0.0, Curve::Free(handles)), Keyframe::new(Time::from_seconds(2.0), -6.0, Curve::Linear)]);
+        assert_eq!((said(&by_hand), from_json(&to_json(&by_hand)).unwrap() == by_hand), (10, true));
+        // What needs more says more.
+        by_hand.add_audio_track("Around").around.depth = 1.0.into();
+        assert_eq!(said(&by_hand), 13);
         assert!(from_json(r#"{"format":"autre","version":1}"#).unwrap_err().contains("not a Rustyveg project"));
         assert!(from_json("{{{").is_err());
     }

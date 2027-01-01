@@ -36,7 +36,7 @@ It started with gaming montages, where every cut lands on the beat. The goal is 
 opens in two seconds, never loses your work, and is a pleasure to use for any video.
 
 > [!NOTE]
-> Rustyveg is at version 0.12 and moves fast. It edits real footage today, but it is not
+> Rustyveg is at version 0.13 and moves fast. It edits real footage today, but it is not
 > finished: keep copies of important projects, and [tell us](https://github.com/synk1337/Rustyveg/issues)
 > what goes wrong.
 
@@ -156,10 +156,10 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   layouts, with the player's camera above, below or over the game. The wide one stays as it is.
 - **Big projects stay tidy**: put tracks in folders that open, close and mute together, and find
   any clip, title, effect, marker or spoken word with <kbd>Ctrl</kbd>+<kbd>F</kbd>.
-- **Your media sorted the way you think** *(next version)*: folders, tags, colors and notes, on one clip or on fifty at
+- **Your media sorted the way you think**: folders, tags, colors and notes, on one clip or on fifty at
   once. And folders that fill themselves: everything at 240 fps or more, what is not on the timeline yet, the videos where a word is
   said. What you import tomorrow goes in too.
-- **Videos that others refuse** *(next version)*: a folder of numbered pictures, as Blender makes them, opens as one video
+- **Videos that others refuse**: a folder of numbered pictures, as Blender makes them, opens as one video
   (PNG, EXR, TIFF, DPX…). Old camcorders and DVDs lose their comb teeth, and move twice as smoothly.
 - **A project you can take with you**: gather it in one folder with its videos, sounds, pictures, LUTs
   and fonts, to archive it or open it on another computer. Long recordings can be cut down to what the edit shows,
@@ -174,13 +174,13 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   Pan/Crop move with the edge.
 - **Ramps that do what they say**: linear, smooth, fast or slow, the speed follows the very line you
   see on the clip, as smooth on the way down as on the way up. Older projects keep their timing to the frame.
-- **Curves you draw yourself** *(next version)*: every keyframe shows as a line, with handles to pull. Decide exactly
+- **Curves you draw yourself**: every keyframe shows as a line, with handles to pull. Decide exactly
   how a zoom lands, how a ramp brakes, how an effect bounces. It works for the speed, the Pan/Crop, the opacity, the volume, the
   colors and the settings of the effects. Keep the shapes you like for every project, copy one from a move to another, and see
   how fast a move goes.
-- **Paste only what you choose** *(next version)*: copy a clip, then give the others its framing, its effects, its
+- **Paste only what you choose**: copy a clip, then give the others its framing, its effects, its
   colors, its speed or its volume, one of them or several. A window shows what the clip has, and one undo takes it all back.
-- **Turn a clip off** *(next version)*: it stays on the timeline with everything you did to it, but nothing is seen or heard of
+- **Turn a clip off**: it stays on the timeline with everything you did to it, but nothing is seen or heard of
   it, and it is not exported. Turn it back on whenever you like, to compare two ideas for example.
 - **Animate by hand, while it plays**: give a setting a keyframe, press play and move its slider. What your
   hand does is written down, with as few keyframes as it takes. Switches and lists can be animated too.
@@ -190,10 +190,10 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   edges, its cuts, its fades and its points go right where you put them, and a sound grouped with its picture stays in sync with it.
 - **Markers you can handle**: click a flag to choose it, drag it, double-click it to name it in place, give
   it a color. Several move together, and a panel lists them all, with a search. A marker can also cover a whole passage, a round
-  or a scene *(next version)*, and each of these passages can come out as a file of its own.
+  or a scene, and each of these passages can come out as a file of its own.
 - Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
-- **The picture, and nothing else** *(next version)*: one key fills the screen with it. With a second screen, it can stay
+- **The picture, and nothing else**: one key fills the screen with it. With a second screen, it can stay
   there while you edit on the first. What it shows can be saved as a photo in full quality, or copied to be pasted elsewhere.
 - Any panel can leave the editor for a window of its own, and fill another screen.
 - Optical flow for smooth slow motion, and sources up to 1000 frames per second. New pictures are made only where the clip
@@ -207,18 +207,18 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - **Buses**: all the voices, or all the sounds of the game, under one volume and the same effects. They stand
   beside the master in the mixer.
 - **Sends, and buses inside buses**: one reverb for all your voices, each with as much of it as you like. The volume of a
-  bus is a line under the tracks, to turn it all down at the right moment *(next version)*.
+  bus is a line under the tracks, to turn it all down at the right moment.
 - **Music that lowers itself when someone speaks**: one box on the music, and it goes down just before each
   voice, then comes back. Move, cut or record a voice, and it follows. No points to place, and nothing sent: your computer listens.
 - **Your own audio plug-ins, VST3 and CLAP**: the effects already on your computer are in the list with ours, and open
   in their own window, with their real buttons. What you do there is saved in the project, can be animated, and is undone like the rest.
   They follow the beats found in your music. Each library runs in a program of its own: if one crashes, your edit goes on. If one is
   not on this computer, the editor says so when the project opens, and gives it its place back once it is installed.
-- **Sound all around, in 5.1** *(next version)*: drag a dot in a small square, and the sound comes from in front, from behind or from
+- **Sound all around, in 5.1**: drag a dot in a small square, and the sound comes from in front, from behind or from
   the side. It can move with time. No home cinema at your desk? On two speakers, you hear what they would play of it.
 - **The right loudness for YouTube, podcasts or the television**: one box, and the whole edit is measured and
   brought to the level they expect, without distortion. You hear it at once, and a graph shows where it is too quiet.
-  In the mixer, you see how loud it is while it plays *(next version)*.
+  In the mixer, you see how loud it is while it plays.
 - Titles with your own fonts, animated by letter, word or line. SRT and VTT files are read too.
 - Recordings with several sound tracks (OBS): the game, the microphone and the chat each get their own.
 - The volume of each clip on its waveform, and its pitch in semitones.
@@ -244,11 +244,11 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   frames per second on an RTX 5070.
 - Ready-to-publish exports for YouTube, TikTok, Shorts, Reels and Discord (never over the size limit), with
   presets of your own and a queue that works while you edit.
-- MP4 (H.264, HEVC, AV1), MOV (ProRes), GIF, or the sound alone, in SDR or HDR.
-- **Exports made for what comes next** *(next version)*: a title without its background, to lay over a stream or another video (WebM,
+- MP4 (H.264, HEVC, AV1), MOV (ProRes, DNxHR), WebM, PNG pictures, GIF, or the sound alone, in SDR or HDR.
+- **Exports made for what comes next**: a title without its background, to lay over a stream or another video (WebM,
   ProRes, PNG); DNxHR, which editing programs read without effort; and the voice, the game and the music as sounds of their own in
   the same file, next to the mix.
-- **Ready for the people who watch** *(next version)*: your named markers become chapters, in the file and in the description of
+- **Ready for the people who watch**: your named markers become chapters, in the file and in the description of
   your YouTube video. Your subtitles can stay out of the picture, for viewers to show, hide or pick in their language. And
   files name themselves: the project, the site, the date, the size.
 - Projects open at once, even with hours of recordings, and their sound does not fill the memory.
@@ -256,14 +256,14 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   programs, and gives some back when a game needs it.
 - Proxies made in the background, so 4K plays smoothly forward and backward, and so do ramps on clips filmed at 240
   or 600 fps.
-- **The 4:2:2 of recent cameras, read by the graphics card** *(next version)*, and so are HEVC, AV1 and VP9 in 4K: jumps are
+- **The 4:2:2 of recent cameras, read by the graphics card**, and so are HEVC, AV1 and VP9 in 4K: jumps are
   up to a third faster, and the processor works three times less. The picture is the same to the last bit: Rustyveg checks it
   before it lets the card do it.
 - Every picture stays on screen as long as the others: playback follows the sound without the small
   jumps of the sound card.
 - After a crash or a power cut, Rustyveg offers to recover the work that was not saved. Undo history
   is kept when you reopen a project.
-- **Your edit of last night is still there** *(next version)*: earlier versions of each project are kept by themselves,
+- **Your edit of last night is still there**: earlier versions of each project are kept by themselves,
   with their picture and what was done in each. See both edits at the same instant, with what changed in color, then go back, or
   open the old one beside to copy only what you miss. Going back loses nothing: what you had is a version too.
 - Robots edit at random for hours, and damaged files are opened on purpose, to find crashes before you do.
@@ -300,7 +300,7 @@ this off in the Help menu.
 ## Roadmap
 
 The goal of 1.0: a complete editor, free and open source, that people choose because it is the best one for them, not because it
-costs nothing. Thirteen versions are out. The way there has three parts:
+costs nothing. Fourteen versions are out. The way there has three parts:
 
 1. **Have everything** (0.12 to 0.18): what a complete editor needs and Rustyveg does not have yet.
 2. **Rework everything** (from 0.20): each part is taken again, one at a time, and compared with the best editors on the same
@@ -324,13 +324,13 @@ costs nothing. Thirteen versions are out. The way there has three parts:
 | **0.10** | Several cameras, takes, folders of tracks, search, XML and EDL from and to other editors, their shortcuts, projects gathered in one folder |
 | **0.11** | AI on your own computer: cut-outs in one click, clean voices, sounds separated into their parts, sharper slow motion. Speed ramps and mouse moves made exact |
 | **0.12** | Professional sound: voice recording, buses, music that lowers itself, loudness standards, VST3 and CLAP plug-ins. Edits taken to CapCut and other programs, new markers |
+| **0.13** | The basics, all of them: curves drawn by hand, media sorted in folders and tags, earlier versions of a project, a full mixer with 5.1, image sequences, transparent exports, chapters |
 
 ### To come
 
 | Version | Theme | Status |
 |:--:|---|:--:|
-| **0.13** | [The basics, all of them](#013--the-basics-all-of-them) | **Next** |
-| **0.14** | [Professional picture](#014--professional-picture) | Planned |
+| **0.14** | [Professional picture](#014--professional-picture) | **Next** |
 | **0.15** | [Titles and motion graphics](#015--titles-and-motion-graphics) | Planned |
 | **0.16** | [More AI on your computer](#016--more-ai-on-your-computer) | Planned |
 | **0.17** | [Open to everyone's work](#017--open-to-everyones-work) | Planned |
@@ -339,17 +339,6 @@ costs nothing. Thirteen versions are out. The way there has three parts:
 | **1.0** | [Trust](#10--trust) | Planned |
 
 The order can change with what you report. A crash always comes before a new feature.
-
-#### 0.13 · The basics, all of them
-- [x] Paste only what you choose from a clip, and turn a clip off without deleting it *(next version)*
-- [x] A curve editor with free handles, for every keyframe *(next version)*
-- [x] The picture alone in full screen, and saved as a photo *(next version)*
-- [x] Tags, colors, notes and folders that fill themselves in the project media *(next version)*
-- [x] Earlier versions of a project, with their picture and what changed *(next version)*
-- [x] Sends, buses inside buses, and live loudness in the mixer *(next version)*
-- [x] Image sequences, interlaced video, and 4:2:2 read by the graphics card *(next version)*
-- [x] Exports with transparency, in DNxHR, with several sound tracks in one file, and in 5.1 *(next version)*
-- [x] Automatic file names, YouTube chapters, subtitles inside the file, markers that last *(next version)*
 
 #### 0.14 · Professional picture
 - [ ] Motion tracking of a whole object, of a surface (a screen, a sign), and of the camera in 3D
@@ -413,6 +402,7 @@ the tests. `powershell -File packaging\ai-engine.ps1` puts the AI engine beside 
 | `rveg-audio` | Audio effects and sound effects |
 | `rveg-media` | Import and export through FFmpeg, kept in a separate process |
 | `rveg-ai` | AI models, run in a separate process |
+| `rveg-plugins` | VST3 and CLAP plug-ins, each library in a separate process |
 | `rveg-engine` | Projects, editing operations, undo, rendering, export |
 | `rustyveg-app` | The editor |
 | `rustyveg-cli` | Rendering from the command line |
