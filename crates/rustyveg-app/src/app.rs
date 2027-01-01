@@ -972,7 +972,7 @@ impl App {
         st.points_follow = updater.prefs().points_follow;
         let wheel_frame = updater.prefs().wheel_frame;
         rveg_media::decode_on_card(updater.prefs().card_reads);
-        let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
+        let gpu = gpu::Shared::open(&cc.egui_ctx, cc.wgpu_render_state.clone(), updater.prefs().gpu);
         st.templates.gpu = Some(gpu.clone());
         st.import = template.map(|p| vec![p]);
         crate::crash::step("GPU opening started, in the background");
@@ -3045,12 +3045,12 @@ impl App {
             None => (&self.preview, 0),
         };
         if self.st.zebra {
-            if let Some((stamp, image)) = front.shown() {
+            if let Some((stamp, picture)) = front.shown() {
                 // In HDR, zebras read the frame's signal (what touches the peak).
                 let hdr = self.st.doc.project.settings.hdr;
-                let levels = front.shown_signal().filter(|_| hdr.is_some()).unwrap_or(image);
-                let tex = self.scopes.zebra(&ctx, stamp | of, levels, scopes::zebra_threshold(hdr.as_ref()));
-                ui.painter().image(tex.id(), img, uv, Color32::WHITE);
+                if let Some(tex) = self.scopes.zebra(&ctx, stamp | of, picture, scopes::zebra_threshold(hdr.as_ref())) {
+                    ui.painter().image(tex.id(), img, uv, Color32::WHITE);
+                }
             }
         }
         if let Some(f) = self.st.compare {
@@ -3090,7 +3090,7 @@ impl App {
                 ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
             }
             if resp.clicked() {
-                if let (Some(p), Some((_, image))) = (resp.interact_pointer_pos(), front.shown()) {
+                if let (Some(p), Some((image, _))) = (resp.interact_pointer_pos(), front.shown().and_then(|(_, picture)| picture.pixels())) {
                     let rgb = scopes::sample(image, (p.x - img.left()) / img.width(), (p.y - img.top()) / img.height());
                     // In HDR, the preview is softened: the frame's color is restored.
                     let rgb = self.st.doc.project.settings.hdr.map_or(rgb, |h| h.from_sdr(rgb));

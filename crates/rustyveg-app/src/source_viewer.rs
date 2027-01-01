@@ -538,7 +538,7 @@ impl Viewer {
             let (w, h, _) = st.rt.video_format(media).unwrap_or((16, 9, rate));
             let k = (area.width() / w as f32).min(area.height() / h as f32);
             let img = Rect::from_center_size(area.center(), vec2(w as f32 * k, h as f32 * k));
-            match preview.texture(&ctx, now).map(egui::TextureHandle::id) {
+            match preview.texture(&ctx, now).map(crate::direct::Shown::id) {
                 Some(tex) => drop(ui.painter().image(tex, img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE)),
                 None => drop(media_ui::paint_frame(&ctx, st.media.thumbs(), ui.painter(), img, &st.rt.video(media), st.source.at)),
             }

@@ -243,6 +243,8 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - **Color at full speed** *(next version)*: looks, correction layers and their masks are computed on the graphics card
   too, and so are the scopes. A look is about eight times faster on an RTX 5070. The scopes read every pixel, tell you the
   level under the mouse, and show what is too bright or too dark for the file. All four can be open at once.
+- **A faster preview** *(next version)*: pictures go straight from the graphics card to the screen. Each picture of a 4K
+  video takes half the time, and less than a third of it in HDR: that leaves room for effects.
 - **Fast exports**, with the encoders of NVIDIA, AMD and Intel cards: a plain 1080p clip exports at about 260
   frames per second on an RTX 5070.
 - Ready-to-publish exports for YouTube, TikTok, Shorts, Reels and Discord (never over the size limit), with
@@ -346,7 +348,7 @@ The order can change with what you report. A crash always comes before a new fea
 #### 0.14 · Professional picture
 - [ ] Motion tracking of a whole object, of a surface (a screen, a sign), and of the camera in 3D
 - [ ] OFX plug-ins
-- [x] Looks, correction layers and scopes on the graphics card
+- [x] Looks, correction layers and scopes on the graphics card, and pictures straight from it to the screen
 - [ ] HDR shown on HDR screens, more camera profiles
 
 #### 0.15 · Titles and motion graphics

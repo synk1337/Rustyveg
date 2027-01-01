@@ -13,12 +13,13 @@
 
 use std::collections::VecDeque;
 use std::future::Future;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::task::{Context, Poll, Wake};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use eframe::egui;
+use eframe::egui_wgpu::RenderState;
 use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
 use rveg_core::Params;
@@ -35,14 +36,22 @@ use rveg_video::transition::Side;
 use rveg_video::yuv::{Coding, Planes};
 use rveg_video::{Bars, CropRect, Fit, Frame, Placing, Rgba, Transition};
 
+use crate::direct::{self, OnCard, Pixels};
+
 /// A frame as the editor shows it (see [`crate::preview`]).
 #[derive(Clone)]
 pub struct Picture {
-    pub image: Arc<egui::ColorImage>,
-    /// In HDR, its signal.
-    pub signal: Option<Arc<egui::ColorImage>>,
+    pub at: At,
     /// What the scopes read on it, if they are open.
     pub measure: Option<Arc<Measure>>,
+}
+
+/// Where the pixels of a picture are.
+#[derive(Clone)]
+pub enum At {
+    Here(Pixels),
+    /// Left on the graphics card, where the window takes them ([`crate::direct`]).
+    OnCard(Arc<OnCard>),
 }
 
 impl Picture {
@@ -51,10 +60,31 @@ impl Picture {
         let plan = Plan::new(frame.width(), frame.height(), hdr, wanted);
         let px = frame.pixels();
         Picture {
-            image: crate::preview::display_image(frame, hdr).into(),
-            signal: hdr.map(|h| crate::preview::signal_image(frame, h).into()),
+            at: At::Here((crate::preview::display_image(frame, hdr).into(), hdr.map(|h| crate::preview::signal_image(frame, h).into()))),
             measure: (!plan.is_empty()).then(|| plan.measure(&plan.count(|i| plan.levels([px[i].r, px[i].g, px[i].b]))).into()),
         }
+    }
+
+    /// Its pixels, if they are in the memory of the computer.
+    pub fn here(&self) -> Option<&Pixels> {
+        match &self.at {
+            At::Here(pixels) => Some(pixels),
+            At::OnCard(card) => card.here(),
+        }
+    }
+
+    /// Its pixels, read back from the card if they are there: that waits for it. `None`: it no longer
+    /// answers.
+    pub fn pixels(&self) -> Option<&Pixels> {
+        match &self.at {
+            At::Here(pixels) => Some(pixels),
+            At::OnCard(card) => card.pixels(),
+        }
+    }
+
+    /// Was it left on a card that no longer answers?
+    pub fn is_lost(&self) -> bool {
+        matches!(&self.at, At::OnCard(card) if card.is_lost())
     }
 }
 
@@ -68,6 +98,8 @@ const STAGING_KEPT: usize = 16;
 const BUDGET: u64 = 1 << 30;
 /// Memory kept in reserve for the following frames (bytes).
 const POOL_BYTES: u64 = 512 << 20;
+/// Memory of the pictures left on the card for the window, at most (bytes).
+const MOST_ON_CARD: u64 = 1536 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
 const KERNELS: [&str; 114] = [
@@ -159,7 +191,7 @@ const KERNELS: [&str; 114] = [
 ];
 
 /// What nearly every picture goes through: the card works as soon as these passes are compiled.
-const FIRST: [&str; 11] = ["gain", "fill", "downscale", "place", "composite", "blend_layer", "grade", "display", "measure", "yuv_in", "yuv_out"];
+const FIRST: [&str; 12] = ["gain", "fill", "downscale", "place", "composite", "opaque", "blend_layer", "grade", "display", "measure", "yuv_in", "yuv_out"];
 /// Then this one, for the crossfades. Its compilation is the longest, like that of the last ones.
 const NEXT: &str = "transition";
 const LAST: [&str; 3] = ["fx_patch", "fx_flare_bins", "fx_open_flare"];
@@ -183,7 +215,7 @@ pub fn backends(window: bool) -> Vec<wgpu::Backends> {
 }
 
 /// Waits for a future on the current thread (native wgpu resolves them without an event loop).
-fn block_on<F: Future>(f: F) -> F::Output {
+pub(crate) fn block_on<F: Future>(f: F) -> F::Output {
     struct Unpark(std::thread::Thread);
     impl Wake for Unpark {
         fn wake(self: Arc<Self>) {
@@ -227,6 +259,11 @@ pub struct Gpu {
     active: std::sync::atomic::AtomicUsize,
     /// Largest pixel array a pass can read (bytes).
     max_binding: u64,
+    /// Memory taken by the pictures left on the card for the window (bytes).
+    on_card: AtomicU64,
+    /// What they may take, and when that was looked at.
+    room: Mutex<Option<(Instant, u64)>>,
+    adapter: wgpu::Adapter,
 }
 
 /// The passes, in the order they are compiled: on threads of their own, while the first frames are
@@ -239,6 +276,9 @@ struct Passes {
     next: Mutex<VecDeque<usize>>,
     /// The card is closed: the others are not worth it.
     quit: AtomicBool,
+    /// Those the frames have needed.
+    #[cfg(test)]
+    asked: Mutex<std::collections::BTreeSet<&'static str>>,
 }
 
 impl Passes {
@@ -279,6 +319,8 @@ impl Passes {
     fn get(&self, entry: &str) -> Option<&wgpu::ComputePipeline> {
         let i = self.list.iter().position(|(e, _)| *e == entry).expect("known pass");
         let pipe = self.list[i].1.get();
+        #[cfg(test)]
+        self.asked.lock().expect("passes").insert(self.list[i].0);
         if pipe.is_none() {
             let mut next = self.next.lock().expect("passes");
             if let Some(k) = next.iter().position(|n| *n == i) {
@@ -432,7 +474,7 @@ impl Gpu {
         let first = || FIRST.into_iter().chain([NEXT]);
         let others = KERNELS.into_iter().chain(GRADES).filter(|e| !first().any(|f| f == *e) && !LAST.contains(e));
         let list: Vec<_> = first().chain(others).chain(LAST).map(|e| (e, OnceLock::new())).collect();
-        let passes = Arc::new(Passes { left: (Mutex::new(list.len()), Condvar::new()), next: Mutex::new((0..list.len()).collect()), list, quit: Default::default() });
+        let passes = Arc::new(Passes { left: (Mutex::new(list.len()), Condvar::new()), next: Mutex::new((0..list.len()).collect()), list, quit: Default::default(), #[cfg(test)] asked: Default::default() });
         // wgpu keeps the errors per thread: each pass has its scope.
         let compile = {
             let (device, name) = (device.clone(), info.name.clone());
@@ -486,6 +528,9 @@ impl Gpu {
             slots: (Mutex::new(0), Condvar::new()),
             active: Default::default(),
             max_binding,
+            on_card: Default::default(),
+            room: Default::default(),
+            adapter,
         })
     }
 
@@ -511,15 +556,43 @@ impl Gpu {
     /// Renders a graph to pixels for the editor screen, and in HDR their signal; `wanted`: the scopes
     /// to measure on it ([`rveg_video::scope`]).
     pub fn render_display(&self, node: Node, hdr: Option<&Hdr>, wanted: u8) -> Result<Picture, String> {
-        let (size, shown, signal, counted) = self.frame(node, |x, img| {
+        let ((size, shown, signal), measure) = self.displayed(node, hdr, wanted, |x, size, shown, signal| {
+            let mut read = |buf: wgpu::Buffer| {
+                let data = x.read(&buf, buf.size())?;
+                x.gpu.give([buf]);
+                Ok::<_, String>(data)
+            };
+            Ok((size, read(shown)?, signal.map(read).transpose()?))
+        })?;
+        let image = |data: Vec<u8>| Arc::new(direct::image_of(size, &data));
+        Ok(Picture { at: At::Here((image(shown), signal.map(image))), measure })
+    }
+
+    /// The same, its pixels left on the card for `window` if it can show them from there and if there is
+    /// room for them.
+    pub fn render_for(self: &Arc<Self>, window: &Arc<direct::Window>, size: [u32; 2], node: Node, hdr: Option<&Hdr>, wanted: u8) -> Result<Picture, String> {
+        if !window.takes(size) || self.is_crowded() {
+            return self.render_display(node, hdr, wanted);
+        }
+        let (card, measure) = self.displayed(node, hdr, wanted, |x, size, shown, signal| {
+            // Over before the window hears of it.
+            let index = x.submit();
+            x.gpu.wait(index)?;
+            Ok(OnCard::new(self.clone(), window.clone(), size, shown, signal))
+        })?;
+        Ok(Picture { at: At::OnCard(Arc::new(card)), measure })
+    }
+
+    /// Renders a graph to its pixels for the screen and in HDR their signal, for `f` to take, and to what
+    /// the scopes `wanted` read on it.
+    fn displayed<T>(&self, node: Node, hdr: Option<&Hdr>, wanted: u8, f: impl FnOnce(&mut Exec, [u32; 2], wgpu::Buffer, Option<wgpu::Buffer>) -> Result<T, String>) -> Result<(T, Option<Arc<Measure>>), String> {
+        let (taken, counted) = self.frame(node, |x, img| {
             let plan = Plan::new(img.w, img.h, hdr, wanted);
             let counts = (!plan.is_empty()).then(|| x.count(&img, &plan));
-            let shown = x.display(&img, hdr.map_or(0, |_| 1), hdr)?;
-            let signal = match hdr {
-                Some(h) => Some(x.display(&img, 2, Some(h))?),
-                None => None,
-            };
-            // Counted before the pixels were read back: ready.
+            let shown = x.display(&img, hdr.map_or(0, |_| 1), hdr);
+            let signal = hdr.map(|h| x.display(&img, 2, Some(h)));
+            let taken = f(x, [img.w, img.h], shown, signal)?;
+            // Counted before the pixels were taken: ready.
             let counted = match counts {
                 Some(buf) => {
                     let data = x.read(&buf, buf.size())?;
@@ -528,16 +601,14 @@ impl Gpu {
                 }
                 None => None,
             };
-            let size = [img.w as usize, img.h as usize];
             x.free(img);
-            Ok((size, shown, signal, counted))
+            Ok((taken, counted))
         })?;
-        let image = |data: Vec<u8>| Arc::new(egui::ColorImage::from_rgba_premultiplied(size, &data[..size[0] * size[1] * 4]));
         let measure = counted.map(|(plan, data)| {
             let counts: Vec<u32> = data.chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
             Arc::new(plan.measure(&counts))
         });
-        Ok(Picture { image: image(shown), signal: signal.map(image), measure })
+        Ok((taken, measure))
     }
 
     /// Renders a graph to the samples an encoder takes: converted here, a frame weighs a tenth of its
@@ -647,7 +718,7 @@ impl Gpu {
     }
 
     /// Returns buffers to the reserve (only after submitting the commands that use them).
-    fn give(&self, bufs: impl IntoIterator<Item = wgpu::Buffer>) {
+    pub(crate) fn give(&self, bufs: impl IntoIterator<Item = wgpu::Buffer>) {
         let mut pool = self.pool.lock().expect("image pool");
         for b in bufs {
             pool.push(b);
@@ -657,6 +728,113 @@ impl Gpu {
         while total > POOL_BYTES && !pool.is_empty() {
             total -= pool.remove(0).size();
         }
+    }
+
+    pub(crate) fn device(&self) -> &wgpu::Device {
+        &self.device
+    }
+
+    /// Waits for the computations of a submission, and those before it.
+    fn wait(&self, index: wgpu::SubmissionIndex) -> Result<(), String> {
+        self.device.poll(wgpu::PollType::Wait { submission_index: Some(index), timeout: Some(Duration::from_secs(20)) }).map(drop).map_err(|e| e.to_string())
+    }
+
+    /// A buffer of `bytes` bytes that the processor can read (from the reserve, otherwise new).
+    fn staging(&self, bytes: u64) -> wgpu::Buffer {
+        let mut pool = self.staging.lock().expect("readback pool");
+        match pool.iter().position(|b| b.size() == bytes) {
+            Some(i) => pool.swap_remove(i),
+            None => self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("readback"),
+                size: bytes,
+                usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }),
+        }
+    }
+
+    /// What the submission `index` copied into `staging` (waits for it).
+    fn collect(&self, staging: wgpu::Buffer, index: wgpu::SubmissionIndex) -> Result<Vec<u8>, String> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        staging.slice(..).map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        self.wait(index)?;
+        let mut mapped = None;
+        for _ in 0..2000 {
+            match rx.try_recv() {
+                Ok(r) => {
+                    mapped = Some(r);
+                    break;
+                }
+                Err(_) => {
+                    let _ = self.device.poll(wgpu::PollType::Poll);
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            }
+        }
+        match mapped {
+            Some(Ok(())) => {}
+            Some(Err(e)) => return Err(e.to_string()),
+            None => return Err("the GPU no longer responds".into()),
+        }
+        let data = staging.get_mapped_range(..).map_err(|e| e.to_string())?.to_vec();
+        staging.unmap();
+        let mut pool = self.staging.lock().expect("readback pool");
+        if pool.len() < 8 {
+            pool.push(staging);
+        }
+        Ok(data)
+    }
+
+    /// Reads back a buffer that no frame in progress uses.
+    pub(crate) fn fetch(&self, buf: &wgpu::Buffer) -> Result<Vec<u8>, String> {
+        if let Some(e) = self.failure() {
+            return Err(e);
+        }
+        let staging = self.staging(buf.size());
+        let mut enc = self.encoder();
+        enc.copy_buffer_to_buffer(buf, 0, &staging, 0, buf.size());
+        let index = self.queue.submit([enc.finish()]);
+        self.collect(staging, index)
+    }
+
+    /// `bytes` more (or less) are taken by the pictures left on the card.
+    pub(crate) fn count_on_card(&self, bytes: i64) {
+        self.on_card.fetch_add(bytes as u64, Ordering::Relaxed);
+    }
+
+    /// Do the pictures left on the card take all they may? Half of what Windows leaves the program on
+    /// it: the other half is for the frames being rendered, and the other programs.
+    pub fn is_crowded(&self) -> bool {
+        let taken = self.on_card.load(Ordering::Relaxed);
+        let mut room = self.room.lock().expect("room on the card");
+        let most = match *room {
+            Some((since, most)) if since.elapsed() < Duration::from_millis(250) => most,
+            _ => {
+                let most = free_on(&self.adapter).map_or(MOST_ON_CARD / 3, |free| ((free + taken) / 2).min(MOST_ON_CARD));
+                room.insert((Instant::now(), most)).1
+            }
+        };
+        taken >= most
+    }
+}
+
+/// Memory of the card that the program may still take (bytes), as Windows sees it: it depends on what the
+/// other programs use.
+fn free_on(adapter: &wgpu::Adapter) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        // SAFETY: the adapter is only asked a question, and let go of here.
+        let adapter = unsafe { adapter.as_hal::<wgpu::hal::api::Dx12>() }?;
+        // The memory of the card itself: the first of the two kinds.
+        let info = adapter.raw_adapter().query_video_memory_info(Default::default()).ok()?;
+        Some(info.Budget.saturating_sub(info.CurrentUsage))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = adapter;
+        None
     }
 }
 
@@ -949,50 +1127,10 @@ impl Exec<'_> {
 
     /// Reads back `bytes` bytes from a buffer (waits for the computations to finish).
     fn read(&mut self, buf: &wgpu::Buffer, bytes: u64) -> Result<Vec<u8>, String> {
-        let staging = {
-            let mut pool = self.gpu.staging.lock().expect("readback pool");
-            match pool.iter().position(|b| b.size() == bytes) {
-                Some(i) => pool.swap_remove(i),
-                None => self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("readback"),
-                    size: bytes,
-                    usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                }),
-            }
-        };
+        let staging = self.gpu.staging(bytes);
         self.enc.copy_buffer_to_buffer(buf, 0, &staging, 0, bytes);
         let index = self.submit();
-        let (tx, rx) = std::sync::mpsc::channel();
-        staging.slice(..).map_async(wgpu::MapMode::Read, move |r| {
-            let _ = tx.send(r);
-        });
-        self.gpu.device.poll(wgpu::PollType::Wait { submission_index: Some(index), timeout: Some(Duration::from_secs(20)) }).map_err(|e| e.to_string())?;
-        let mut mapped = None;
-        for _ in 0..2000 {
-            match rx.try_recv() {
-                Ok(r) => {
-                    mapped = Some(r);
-                    break;
-                }
-                Err(_) => {
-                    let _ = self.gpu.device.poll(wgpu::PollType::Poll);
-                    std::thread::sleep(Duration::from_millis(1));
-                }
-            }
-        }
-        match mapped {
-            Some(Ok(())) => {}
-            Some(Err(e)) => return Err(e.to_string()),
-            None => return Err("the GPU no longer responds".into()),
-        }
-        let data = staging.get_mapped_range(..).map_err(|e| e.to_string())?.to_vec();
-        staging.unmap();
-        let mut pool = self.gpu.staging.lock().expect("readback pool");
-        if pool.len() < 8 {
-            pool.push(staging);
-        }
-        Ok(data)
+        self.gpu.collect(staging, index)
     }
 
     fn download(&mut self, img: Img) -> Result<Frame, String> {
@@ -1961,7 +2099,7 @@ impl Exec<'_> {
     }
 
     /// 8-bit pixels (RGBA) for the screen: `mode` 0 SDR, 1 HDR preview, 2 HDR signal.
-    fn display(&mut self, img: &Img, mode: u32, hdr: Option<&Hdr>) -> Result<Vec<u8>, String> {
+    fn display(&mut self, img: &Img, mode: u32, hdr: Option<&Hdr>) -> wgpu::Buffer {
         let (w, h) = (img.w, img.h);
         let bytes = (w as u64 * h as u64 * 4).max(16);
         let out = self.gpu.take(bytes);
@@ -1991,9 +2129,7 @@ impl Exec<'_> {
             cp.set_bind_group(0, &bg, &[]);
             cp.dispatch_workgroups(w.div_ceil(16), h.div_ceil(16), 1);
         }
-        let data = self.read(&out, bytes)?;
-        self.gpu.give([out]);
-        Ok(data)
+        out
     }
 }
 
@@ -2003,6 +2139,8 @@ pub struct Shared {
     state: Arc<Mutex<State>>,
     /// Chosen engine: GPU (if it is ready) or CPU.
     pub enabled: Arc<AtomicBool>,
+    /// The window, if it can show what is left on the card.
+    window: Arc<OnceLock<Arc<direct::Window>>>,
 }
 
 #[derive(Default)]
@@ -2014,9 +2152,10 @@ enum State {
 }
 
 impl Shared {
-    /// Opens the GPU on a separate thread (shader compilation takes a while);
-    /// `enabled`: chosen engine. `RUSTYVEG_GPU=0` or `1` forces the CPU or the GPU.
-    pub fn open(ctx: &egui::Context, enabled: bool) -> Shared {
+    /// Opens the GPU on a separate thread (shader compilation takes a while), then what shows its
+    /// pictures straight in the window drawn by `render`; `enabled`: chosen engine. `RUSTYVEG_GPU=0`
+    /// or `1` forces the CPU or the GPU.
+    pub fn open(ctx: &egui::Context, render: Option<RenderState>, enabled: bool) -> Shared {
         let shared = Shared::default();
         let enabled = match std::env::var("RUSTYVEG_GPU").as_deref() {
             Ok("0") => false,
@@ -2024,12 +2163,22 @@ impl Shared {
             _ => enabled,
         };
         shared.enabled.store(enabled, Ordering::Relaxed);
-        let (state, ctx) = (shared.state.clone(), ctx.clone());
+        let (state, window, ctx) = (shared.state.clone(), shared.window.clone(), ctx.clone());
         let _ = std::thread::Builder::new().name("gpu-open".into()).spawn(move || {
             let opened = std::panic::catch_unwind(|| Gpu::new(false)).unwrap_or_else(|_| Err(tr("the graphics driver crashed while opening").into()));
             *state.lock().expect("GPU state") = match opened {
                 Ok(g) => {
                     eprintln!("Rendering on the GPU: {}", g.name);
+                    match render.ok_or_else(|| "no window".to_owned()).and_then(|r| direct::Window::open(&r, &g)) {
+                        Ok(w) => {
+                            let _ = window.set(w);
+                            crate::crash::note("Pictures", "straight from the card");
+                        }
+                        Err(e) => {
+                            eprintln!("Its pictures go through the memory of the computer: {e}");
+                            crate::crash::note("Pictures", format!("through the memory: {e}"));
+                        }
+                    }
                     crate::crash::step("GPU opened");
                     crate::crash::note("Rendering", g.name.clone());
                     State::Ready(Arc::new(g))
@@ -2072,18 +2221,27 @@ impl Shared {
         if let Some(g) = self.get()
             && let Ok(picture) = g.render_display(plan(), hdr, 0)
         {
-            return Arc::unwrap_or_clone(picture.image);
+            return match picture.at {
+                At::Here((image, _)) => Arc::unwrap_or_clone(image),
+                At::OnCard(_) => unreachable!("rendered to the memory"),
+            };
         }
         crate::preview::display_image(&rveg_engine::run(plan()), hdr)
     }
 
     /// Frame `index` ready for the editor screen (see [`crate::preview`]), with the scopes `wanted`.
-    pub fn render_display(&self, project: &Project, rt: &Runtime, index: i64, q: Quality, wanted: u8) -> (Picture, bool) {
+    /// `kept`: it will stay in the memory of the computer, hence not on the card.
+    pub fn render_display(&self, project: &Project, rt: &Runtime, index: i64, q: Quality, wanted: u8, kept: bool) -> (Picture, bool) {
         let hdr = project.settings.hdr.as_ref();
-        if let Some(g) = self.get()
-            && let Ok(picture) = g.render_display(plan_frame(project, rt, index, q), hdr, wanted)
-        {
-            return (picture, true);
+        if let Some(g) = self.get() {
+            let node = plan_frame(project, rt, index, q);
+            let picture = match self.window.get().filter(|_| !kept) {
+                Some(window) => g.render_for(window, rveg_engine::output_size(&project.settings, q).into(), node, hdr, wanted),
+                None => g.render_display(node, hdr, wanted),
+            };
+            if let Ok(picture) = picture {
+                return (picture, true);
+            }
         }
         let frame = rveg_engine::render_frame(project, rt, index, q);
         (Picture::of(&frame, hdr, wanted), false)
@@ -2130,8 +2288,17 @@ mod tests {
 
     /// The GPU of a test and its turn: the GPU is closed before handing control back.
     struct Essai {
-        gpu: Gpu,
+        gpu: Arc<Gpu>,
         _tour: std::sync::MutexGuard<'static, ()>,
+    }
+
+    impl Drop for Essai {
+        fn drop(&mut self) {
+            // The passes that were not worth waiting for: none is being compiled when the next card opens.
+            self.gpu.passes.quit.store(true, Ordering::Relaxed);
+            let (lock, cv) = &self.gpu.passes.left;
+            drop(cv.wait_while(lock.lock().unwrap_or_else(|e| e.into_inner()), |left| *left > 0));
+        }
     }
 
     impl std::ops::Deref for Essai {
@@ -2144,17 +2311,27 @@ mod tests {
     /// The machine's GPU. Software rendering (WARP) only with RUSTYVEG_GPU_LOGICIEL=1;
     /// the test then fails if it cannot open it, so that CI does not skip it silently.
     fn gpu() -> Option<Essai> {
+        // Every pass: no frame of a test is left to the processor.
+        opened(true)
+    }
+
+    /// The same, as soon as its first passes are compiled: for plain pictures (and much sooner on a small
+    /// machine).
+    fn plain_gpu() -> Option<Essai> {
+        opened(false)
+    }
+
+    fn opened(every_pass: bool) -> Option<Essai> {
         let tour = SEUL.lock().unwrap_or_else(|e| e.into_inner());
         let software = std::env::var_os("RUSTYVEG_GPU_LOGICIEL").is_some();
         match Gpu::new(software) {
             Ok(gpu) => {
-                // Every pass: no frame of a test is left to the processor.
-                gpu.passes.wait(gpu.passes.list.len(), &gpu.failed);
+                gpu.passes.wait(if every_pass { gpu.passes.list.len() } else { FIRST.len() }, &gpu.failed);
                 if let Some(e) = gpu.failure() {
                     panic!("a shader does not pass: {e}");
                 }
                 eprintln!("testing on {}", gpu.name);
-                Some(Essai { gpu, _tour: tour })
+                Some(Essai { gpu: Arc::new(gpu), _tour: tour })
             }
             Err(e) if software => panic!("RUSTYVEG_GPU_LOGICIEL=1, but software rendering does not open: {e}"),
             // Skipped only without a graphics card: a card that rejects the shaders (or fails to
@@ -3634,15 +3811,16 @@ mod tests {
             p.settings.hdr = hdr;
             let rt = Runtime::for_project(&p);
             let frame = run(plan_at(&p, &rt, s(0.5), Quality::FULL));
-            let Picture { image: shown, signal, measure } = g.render_display(plan_at(&p, &rt, s(0.5), Quality::FULL), hdr.as_ref(), 0).unwrap();
-            assert!(measure.is_none());
+            let picture = g.render_display(plan_at(&p, &rt, s(0.5), Quality::FULL), hdr.as_ref(), 0).unwrap();
+            assert!(picture.measure.is_none());
+            let (shown, signal) = picture.here().unwrap();
             let want = crate::preview::display_image(&frame, hdr.as_ref());
             let close = |a: &egui::ColorImage, b: &egui::ColorImage| a.pixels().iter().zip(b.pixels()).all(|(x, y)| (0..3).all(|k| x[k].abs_diff(y[k]) <= 1));
             assert_eq!(shown.resolution(), want.resolution());
-            assert!(close(&shown, &want), "preview {hdr:?}");
+            assert!(close(shown, &want), "preview {hdr:?}");
             assert_eq!(signal.is_some(), hdr.is_some());
             if let (Some(sig), Some(h)) = (signal, hdr.as_ref()) {
-                assert!(close(&sig, &crate::preview::signal_image(&frame, h)), "HDR signal");
+                assert!(close(sig, &crate::preview::signal_image(&frame, h)), "HDR signal");
             }
         }
     }
@@ -3658,9 +3836,18 @@ mod tests {
         track.add(VideoEvent::new(eid, ph, Time::ZERO, s(2.0)));
         p.video_tracks.push(track);
         let frame = |p: &Project| g.render_display(plan_at(p, &Runtime::for_project(p), s(0.5), Quality::FULL), None, 15);
-        // A clip, its color and the scopes: at once.
+        // A clip, moved, that fades in over another one, its color and the scopes: at once.
         p.video_tracks[0].events[0].grade = Some(Grade { contrast: Envelope::constant(1.2), ..Grade::default() });
         assert!(frame(&p).unwrap().measure.is_some());
+        let mut over = p.video_tracks[0].events[0].clone();
+        (over.id, over.fade_in.length, over.pan_crop) = (p.new_id(), s(1.0), Some(PanCrop::new(Envelope::constant(CropRect { center_x: 90.0, center_y: 50.0, width: 150.0, height: 84.0, rotation: 8.0 }))));
+        let mut track = VideoTrack::new(p.new_id(), "V2");
+        track.add(over);
+        p.video_tracks.insert(0, track);
+        assert!(frame(&p).unwrap().measure.is_some());
+        // Not by chance: these are the ones it waits for when it opens.
+        let asked = g.passes.asked.lock().unwrap().clone();
+        assert!(asked.iter().all(|e| FIRST.contains(e)), "{asked:?}");
         // The heaviest effect: refused or right, never wrong, and the card goes on.
         p.video_tracks[0].events[0].fx.push(rveg_video::flare::LOOKS[0].plugin());
         let early = frame(&p);
@@ -3668,7 +3855,7 @@ mod tests {
         let late = frame(&p).unwrap();
         assert!(g.failure().is_none() && g.passes.list.iter().all(|(_, pipe)| pipe.get().is_some()));
         match early {
-            Ok(early) => assert_eq!(early.image, late.image),
+            Ok(early) => assert_eq!(early.here(), late.here()),
             Err(e) => assert!(e.contains("still being compiled"), "{e}"),
         }
     }
@@ -3676,7 +3863,7 @@ mod tests {
     #[test]
     fn the_scopes_match_the_cpu_in_sdr_and_hdr() {
         use rveg_video::scope::{HISTOGRAM, PARADE, VECTOR, WAVEFORM};
-        let Some(g) = gpu() else { return };
+        let Some(g) = plain_gpu() else { return };
         let mut p = project(192, 108);
         let ph = photo(&mut p);
         let (tid, eid) = (p.new_id(), p.new_id());
@@ -3708,6 +3895,293 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// What draws the interface on the card of `g`, as eframe makes it, without a window.
+    fn interface(g: &Gpu) -> RenderState {
+        use eframe::egui_wgpu::{RendererOptions, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
+        let (software, mut setup) = (g.software, WgpuSetupCreateNew::without_display_handle());
+        setup.instance_descriptor.backends = backends(true)[0];
+        if software {
+            setup.native_adapter_selector = Some(Arc::new(|all, _| all.iter().find(|a| a.get_info().device_type == wgpu::DeviceType::Cpu).cloned().ok_or_else(|| "no software card".into())));
+        }
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        desc.backends = backends(true)[0];
+        let config = WgpuConfiguration { wgpu_setup: WgpuSetup::CreateNew(setup), ..Default::default() };
+        block_on(RenderState::create(&config, &wgpu::Instance::new(desc), None, RendererOptions::default())).expect("the interface's device")
+    }
+
+    /// The pixels of what the interface would draw.
+    fn drawn(render: &RenderState, shown: &direct::Shown) -> egui::ColorImage {
+        let crate::direct::Shown::Direct(canvas) = shown else { panic!("sent from the memory") };
+        assert!(render.renderer.read().texture(&shown.id()).is_some());
+        let (texture, [w, h]) = (canvas.texture(), shown.resolution().map(|v| v as u32));
+        let row = (w * 4).next_multiple_of(256);
+        let buffer = render.device.create_buffer(&wgpu::BufferDescriptor { label: None, size: row as u64 * h as u64, usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let mut enc = render.device.create_command_encoder(&Default::default());
+        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None };
+        enc.copy_texture_to_buffer(texture.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &buffer, layout }, texture.size());
+        render.queue.submit([enc.finish()]);
+        buffer.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
+        render.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let data = buffer.get_mapped_range(..).unwrap().to_vec();
+        let pixels: Vec<u8> = data.chunks(row as usize).flat_map(|r| r[..w as usize * 4].to_vec()).collect();
+        direct::image_of([w, h], &pixels)
+    }
+
+    /// A clip of a picture, well past white.
+    fn bright(w: u32, h: u32) -> Project {
+        let mut p = project(w, h);
+        let ph = p.add_media("photo", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.landscape", Default::default()), width: w, height: h });
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, ph, Time::ZERO, s(2.0)));
+        track.events[0].grade = Some(Grade { gain: Envelope::constant(Wheel { x: 0.1, y: 0.0, master: 1.5 }), ..Grade::default() });
+        p.video_tracks.push(track);
+        p
+    }
+
+    #[test]
+    fn a_picture_left_on_the_card_is_shown_to_the_pixel() {
+        let Some(g) = plain_gpu() else { return };
+        let (render, ctx) = (interface(&g), egui::Context::default());
+        // Vulkan, on a PC without DirectX 12: through the memory.
+        let window = match direct::Window::open(&render, &g) {
+            Ok(w) => w,
+            Err(e) if render.adapter.get_info().backend != wgpu::Backend::Dx12 => return eprintln!("skipped: {e}"),
+            Err(e) => panic!("{e}"),
+        };
+        let (mut screen, mut zebras) = (direct::Screen::default(), direct::Screen::default());
+        for ((w, h), hdr) in [((64, 36), None), ((37, 23), None), ((1, 1), None), ((1080, 1920), None), ((1920, 1080), Some(Hdr::default())), ((1366, 768), Some(Hdr::default()))] {
+            let mut p = bright(w, h);
+            p.settings.hdr = hdr;
+            let rt = Runtime::for_project(&p);
+            let node = || plan_at(&p, &rt, s(0.5), Quality::FULL);
+            let want = g.render_display(node(), hdr.as_ref(), 15).unwrap();
+            let card = g.gpu.render_for(&window, [w, h], node(), hdr.as_ref(), 15).unwrap();
+            assert!(matches!(card.at, At::OnCard(_)) && card.here().is_none() && card.measure == want.measure);
+            screen.show(&ctx, &card);
+            let threshold = crate::scopes::zebra_threshold(hdr.as_ref());
+            zebras.zebra(&ctx, &card, threshold, |_, _| panic!("read back"));
+            assert!(card.here().is_none(), "shown without being read back");
+            let (image, signal) = want.here().unwrap();
+            assert_eq!(signal.is_some(), hdr.is_some());
+            assert!(drawn(&render, screen.shown().unwrap()) == **image, "{w} × {h}");
+            assert!(drawn(&render, zebras.shown().unwrap()) == crate::scopes::zebra_image(signal.as_ref().unwrap_or(image), threshold), "zebras, {w} × {h}");
+            // Then read back: the same.
+            assert!(card.pixels() == want.here() && card.here() == want.here());
+            // From the memory, then from the card again.
+            let before = screen.shown().unwrap().id();
+            screen.show(&ctx, &want);
+            assert!(matches!(screen.shown(), Some(direct::Shown::Sent(_))));
+            screen.show(&ctx, &card);
+            assert_eq!(screen.shown().unwrap().id(), before);
+        }
+        // Given back once nothing uses them.
+        render.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        assert_eq!(g.on_card.load(Ordering::Relaxed), 0);
+        assert!(g.failure().is_none());
+    }
+
+    #[test]
+    fn pictures_shown_while_others_are_rendered_stay_themselves() {
+        let Some(g) = plain_gpu() else { return };
+        let (render, ctx) = (interface(&g), egui::Context::default());
+        let Ok(window) = direct::Window::open(&render, &g) else { return };
+        let (w, h) = (320, 180);
+        // Every frame has its own grey.
+        let color = |k: usize| (k % 250) as f32 / 255.0;
+        let make = |k: usize| {
+            let mut p = project(w, h);
+            let params = values([("color", ParamValue::Color([color(k), color(k), color(k), 1.0]))]);
+            let m = p.add_media("color", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.solid", params), width: w, height: h });
+            let (tid, eid) = (p.new_id(), p.new_id());
+            let mut track = VideoTrack::new(tid, "V1");
+            track.add(VideoEvent::new(eid, m, Time::ZERO, s(2.0)));
+            p.video_tracks.push(track);
+            g.gpu.render_for(&window, [w, h], plan_at(&p, &Runtime::for_project(&p), s(0.5), Quality::FULL), None, 0).unwrap()
+        };
+        const EACH: usize = 60;
+        let (tx, rx) = std::sync::mpsc::sync_channel(8);
+        std::thread::scope(|threads| {
+            for t in 0..4 {
+                let (tx, make) = (tx.clone(), &make);
+                threads.spawn(move || (0..EACH).for_each(|k| tx.send((t * EACH + k, make(t * EACH + k))).unwrap()));
+            }
+            drop(tx);
+            let (mut screen, mut count) = (direct::Screen::default(), 0);
+            while let Ok((k, picture)) = rx.recv() {
+                screen.show(&ctx, &picture);
+                // Its memory is free for another frame as soon as the card has gone through it.
+                drop(picture);
+                let seen = drawn(&render, screen.shown().unwrap());
+                let grey = (color(k) * 255.0 + 0.5) as u8;
+                assert!(seen.pixels().iter().all(|p| *p == egui::Color32::from_gray(grey)), "frame {k}: {:?} for {grey}", seen.pixels()[0]);
+                count += 1;
+            }
+            assert_eq!(count, 4 * EACH);
+        });
+        render.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        assert_eq!(g.on_card.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn the_preview_leaves_its_pictures_on_the_card_until_they_are_read() {
+        use crate::preview::{Preview, Use};
+        let Some(g) = plain_gpu() else { return };
+        let (render, ctx) = (interface(&g), egui::Context::default());
+        let Ok(window) = direct::Window::open(&render, &g) else { return };
+        let shared = super::Shared { state: Arc::new(Mutex::new(State::Ready(g.gpu.clone()))), enabled: Arc::new(AtomicBool::new(true)), window: Arc::new(window.into()) };
+        let p = bright(320, 180);
+        let rt = Arc::new(Runtime::for_project(&p));
+        let want = |f: i64| g.render_display(plan_frame(&p, &rt, f, Quality::FULL), None, 0).unwrap();
+        let mut preview = Preview::new(&ctx, shared);
+        preview.set_content(1, Quality::FULL, true, || (Arc::new(p.clone()), rt.clone()));
+        let wait = |preview: &mut Preview, f: i64, done: &dyn Fn(&mut Preview) -> bool| {
+            let start = Instant::now();
+            loop {
+                preview.request(&ctx, &[f], Use::Still);
+                if preview.is_ready(f) && preview.texture(&ctx, f).is_some() && done(preview) {
+                    return;
+                }
+                assert!(start.elapsed().as_secs() < 60, "frame {f}");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        };
+        (0..3).for_each(|f| wait(&mut preview, f, &|_| true));
+        let (_, shown) = preview.shown().unwrap();
+        assert!(matches!(shown.at, At::OnCard(_)) && shown.here().is_none());
+        assert!(drawn(&render, preview.texture(&ctx, 2).unwrap()) == *want(2).here().unwrap().0);
+        // The scopes, opened on a frame that is there: read back once, at once.
+        preview.set_scopes(15);
+        assert!(preview.measured().is_some_and(|(_, m)| m.has(15)));
+        assert!(preview.shown().unwrap().1.here() == want(2).here());
+        // The RAM preview has its pictures in the memory: those that were on the card are read back, the
+        // others never stay on it.
+        preview.set_scopes(0);
+        let budget = crate::memory::Budget { most: 1 << 28, now: 1 << 28 };
+        preview.build_ram(0, 20, 1, budget);
+        wait(&mut preview, 2, &|p| p.ram_status().is_some_and(|r| r.ready == 21));
+        assert_eq!(preview.ram_status().unwrap().bytes, 21 * 320 * 180 * 4);
+        for f in [0, 2, 20] {
+            preview.texture(&ctx, f);
+            let (_, shown) = preview.shown().unwrap();
+            assert!(matches!(shown.at, At::Here(_)) && shown.here() == want(f).here(), "frame {f}");
+        }
+        // Nothing left behind.
+        drop(preview);
+        render.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        assert_eq!(g.on_card.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn a_full_card_or_one_that_refuses_shows_the_same_pictures() {
+        use crate::preview::{Preview, Use};
+        let Some(g) = plain_gpu() else { return };
+        let (render, ctx) = (interface(&g), egui::Context::default());
+        let Ok(window) = direct::Window::open(&render, &g) else { return };
+        let p = bright(320, 180);
+        let (rt, each) = (Arc::new(Runtime::for_project(&p)), 320 * 180 * 4);
+        let want = g.render_display(plan_frame(&p, &rt, 0, Quality::FULL), None, 0).unwrap();
+        let render_for = || g.gpu.render_for(&window, [320, 180], plan_frame(&p, &rt, 0, Quality::FULL), None, 0).unwrap();
+        // Room for so many pictures, whatever Windows says.
+        let room = |pictures: u64| *g.room.lock().unwrap() = Some((Instant::now() + Duration::from_secs(3600), pictures * each));
+        room(1);
+        let first = render_for();
+        assert!(matches!(first.at, At::OnCard(_)) && g.is_crowded());
+        let second = render_for();
+        assert!(matches!(second.at, At::Here(_)) && second.here() == want.here());
+        drop(first);
+        assert!(!g.is_crowded());
+
+        // Playing with room for a few: those that were played leave, and the others still go on the card.
+        room(12);
+        let shared = super::Shared { state: Arc::new(Mutex::new(State::Ready(g.gpu.clone()))), enabled: Arc::new(AtomicBool::new(true)), window: Arc::new(window.clone().into()) };
+        let mut preview = Preview::new(&ctx, shared);
+        preview.set_content(1, Quality::FULL, true, || (Arc::new(p.clone()), rt.clone()));
+        let (mut on_card, mut most) = (0, 0);
+        for f in 0..40 {
+            let ahead: Vec<i64> = (f..f + 4).collect();
+            let start = Instant::now();
+            loop {
+                preview.request(&ctx, &ahead, Use::Playing { each: 1000.0, any_copy: false });
+                most = most.max(g.on_card.load(Ordering::Relaxed) / each);
+                if preview.is_ready(f) {
+                    break;
+                }
+                assert!(start.elapsed().as_secs() < 60, "frame {f}");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            preview.texture(&ctx, f);
+            on_card += usize::from(matches!(preview.shown().unwrap().1.at, At::OnCard(_)));
+        }
+        // One more for each render thread, and for what is on its way to the screen.
+        assert!(on_card >= 36 && most <= 12 + 8 + 3, "{on_card} on the card, {most} at most");
+        drop(preview);
+
+        // The card refuses: what it kept is read back, what comes goes through the memory.
+        room(12);
+        let (kept, gone, mut screen) = (render_for(), render_for(), direct::Screen::default());
+        screen.show(&ctx, &kept);
+        assert!(matches!(screen.shown(), Some(crate::direct::Shown::Direct(_))));
+        window.refuse();
+        screen.show(&ctx, &kept);
+        assert!(matches!(screen.shown(), Some(crate::direct::Shown::Sent(_))) && kept.here() == want.here());
+        assert!(matches!(render_for().at, At::Here(_)));
+        // The engine itself stops: what was not read back is lost, the rest is not.
+        *g.failed.lock().unwrap() = Some("stopped".into());
+        assert!(gone.is_lost() && !kept.is_lost() && gone.pixels().is_none());
+        screen.show(&ctx, &gone);
+        assert!(matches!(screen.shown(), Some(crate::direct::Shown::Sent(_))), "what was there stays");
+    }
+
+    /// What the way to the screen costs on this graphics card, on the render threads and on that of the
+    /// interface: `cargo test --release -p rustyveg-app what_showing_costs -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "measure"]
+    fn what_showing_costs() {
+        let Some(g) = plain_gpu() else { return };
+        let (render, ctx) = (interface(&g), egui::Context::default());
+        let window = direct::Window::open(&render, &g).unwrap();
+        let time = |f: &mut dyn FnMut()| {
+            (0..3).for_each(|_| f());
+            let t0 = Instant::now();
+            (0..20).for_each(|_| f());
+            t0.elapsed().as_secs_f64() * 50.0
+        };
+        for ((w, h), hdr) in [((1920, 1080), None), ((3840, 2160), None), ((3840, 2160), Some(Hdr::default()))] {
+            let mut p = bright(w, h);
+            p.settings.hdr = hdr;
+            let rt = Runtime::for_project(&p);
+            let node = || plan_at(&p, &rt, s(0.5), Quality::FULL);
+            let plan = time(&mut || drop(node()));
+            let memory = time(&mut || drop(g.render_display(node(), hdr.as_ref(), 0).unwrap())) - plan;
+            let card = time(&mut || drop(g.gpu.render_for(&window, [w, h], node(), hdr.as_ref(), 0).unwrap())) - plan;
+            // On the thread of the interface: what egui does to send a picture, and the pass over one
+            // that is on the card; then the wait for the card, apart.
+            let image = g.render_display(node(), hdr.as_ref(), 0).unwrap().here().unwrap().0.clone();
+            let id = egui::TextureId::Managed(7);
+            let settle = || assert!(render.device.poll(wgpu::PollType::wait_indefinitely()).is_ok());
+            let sent = time(&mut || {
+                let delta = egui::epaint::ImageDelta::full(image.clone(), egui::TextureOptions::LINEAR);
+                render.renderer.write().update_texture(&render.device, &render.queue, id, &delta);
+                render.queue.submit([]);
+            });
+            settle();
+            let picture = g.gpu.render_for(&window, [w, h], node(), hdr.as_ref(), 0).unwrap();
+            let mut screen = direct::Screen::default();
+            let shown = time(&mut || screen.show(&ctx, &picture));
+            settle();
+            let whole = time(&mut || { screen.show(&ctx, &picture); settle(); });
+            let mut back = 0.0;
+            for _ in 0..10 {
+                let p = g.gpu.render_for(&window, [w, h], node(), hdr.as_ref(), 0).unwrap();
+                let t0 = Instant::now();
+                p.pixels().unwrap();
+                back += t0.elapsed().as_secs_f64() * 100.0;
+            }
+            println!("{w} × {h}{}: a frame {memory:.1} ms through the memory, {card:.1} ms left on the card; the interface {sent:.2} ms to send it, {shown:.2} ms to show it from the card ({whole:.2} ms with the card); read back on demand {back:.1} ms", if hdr.is_some() { ", HDR" } else { "" });
         }
     }
 

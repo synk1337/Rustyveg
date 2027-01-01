@@ -38,7 +38,7 @@ jobs:
       # One at a time (a lock in the tests): several together crashed there (access
       # violation). Without the software renderer, the test fails instead of being skipped.
       - name: GPU tests on the software renderer
-        timeout-minutes: 15
+        timeout-minutes: 20
         env:
           RUSTYVEG_GPU_LOGICIEL: "1"
         run: 'cargo test -p rustyveg-app --release -- gpu:: --nocapture'

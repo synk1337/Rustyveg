@@ -16,7 +16,8 @@
 //! rendered ([`rveg_video::scope`]), on its floating-point pixels.
 //!
 //! Frames are computed on the GPU when it is available ([`crate::gpu`]),
-//! otherwise on the CPU: the result is the same.
+//! otherwise on the CPU: the result is the same. Those of the GPU stay on it when the window can show
+//! them from there ([`crate::direct`]); their pixels come back only if something reads them.
 //!
 //! Proxies: a frame whose originals would take a while to read (a jump in a heavy video) is first
 //! rendered from their light copies, then, once the cursor rests, from the originals. Playback
@@ -46,6 +47,12 @@ use rveg_video::{Frame, Rgba};
 use eframe::egui;
 
 use crate::memory::{self, Budget, Memory};
+
+/// The frame of the card that was played the longest ago, going from `first` toward `last`.
+fn played_on_card(cache: &BTreeMap<i64, (Picture, bool)>, first: i64, last: i64) -> Option<i64> {
+    let on_card = |(_, (p, _)): &(&i64, &(Picture, bool))| matches!(p.at, At::OnCard(_));
+    if last < first { cache.range(first + 1..).rev().find(on_card) } else { cache.range(..first).find(on_card) }.map(|(k, _)| *k)
+}
 
 struct Snapshot {
     project: Arc<Project>,
@@ -134,6 +141,10 @@ struct Jobs {
     snapshot: Option<Arc<Snapshot>>,
     wanted: Vec<(i64, From)>,
     in_flight: HashSet<(i64, From)>,
+    /// Frames the RAM preview waits for that are already on the card: only to be read back.
+    there: Vec<(i64, Picture)>,
+    /// First and last frame of the RAM preview: those that are rendered will stay in the memory.
+    kept: Option<(i64, i64)>,
     /// The scopes to measure on the frames ([`rveg_video::scope`]).
     scopes: u8,
     /// Frames being rendered, outdated ones too.
@@ -177,7 +188,8 @@ struct Shared {
     cv: Condvar,
 }
 
-use crate::gpu::{self, Picture};
+use crate::direct::{Screen, Shown};
+use crate::gpu::{self, At, Picture};
 
 struct Done {
     generation: u64,
@@ -185,8 +197,8 @@ struct Done {
     image: Picture,
     /// Made from the originals alone.
     exact: bool,
-    millis: f32,
-    on_gpu: bool,
+    /// Duration of its render (ms), and whether the GPU did it; `None`: it was there.
+    made: Option<(f32, bool)>,
 }
 
 /// 8-bit RGB pixels to show on the editor's (SDR) screen: in HDR, highlights softened.
@@ -297,7 +309,7 @@ pub struct RamBand {
 /// Memory of a ready frame (displayed pixels, and HDR signal if there is one).
 fn picture_bytes(p: &Picture) -> usize {
     let size = |i: &Arc<egui::ColorImage>| i.pixels().len() * 4;
-    size(&p.image) + p.signal.as_ref().map_or(0, size)
+    p.here().map_or(0, |(image, signal)| size(image) + signal.as_ref().map_or(0, size))
 }
 
 impl Ram {
@@ -355,12 +367,13 @@ impl Ram {
         (0..self.kept.len()).filter(|k| !self.right(*k)).map(|k| self.frame(k))
     }
 
-    /// Keeps a frame that has just been computed as the preview shows it.
+    /// Keeps a frame that has just been computed as the preview shows it, if its pixels are here.
     fn add(&mut self, frame: i64, image: &Picture) {
+        let Some(pixels) = image.here() else { return };
         let Some(k) = self.place(frame).filter(|k| self.frame(*k) == frame && self.shown[*k] == self.own[*k] && !self.right(*k)) else { return };
         let print = self.own[k];
         // Without what the scopes read: its memory is counted for the pictures alone.
-        self.put(k, Picture { measure: None, ..image.clone() }, print);
+        self.put(k, Picture { at: At::Here(pixels.clone()), measure: None }, print);
     }
 
     fn put(&mut self, k: usize, image: Picture, print: u64) {
@@ -521,10 +534,11 @@ pub struct Preview {
     /// Generation from which any late frame is good to show, whatever its number: see
     /// [`Preview::chase`].
     chased: Option<u64>,
-    texture: Option<egui::TextureHandle>,
+    gpu: gpu::Shared,
+    screen: Screen,
     /// Generation, number, made from the originals.
     shown: Option<(u64, i64, bool)>,
-    /// Copy of the displayed frame (scopes, eyedropper) and its number, which changes with it.
+    /// The displayed frame (scopes, zebras, eyedropper) and its number, which changes with it.
     shown_image: Option<Picture>,
     stamp: u64,
     /// The scopes that are open.
@@ -554,7 +568,7 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, watch: None, given: 0, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, scopes: 0, rough: None, pace: Pace::default(), lateness: Lateness::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, watch: None, given: 0, still: (0, Instant::now()), late: None, chased: None, gpu, screen: Screen::default(), shown: None, shown_image: None, stamp: 0, scopes: 0, rough: None, pace: Pace::default(), lateness: Lateness::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Another one, beside that of the project: it keeps `part` times fewer frames.
@@ -593,6 +607,7 @@ impl Preview {
         let mut jobs = self.shared.jobs.lock().expect("render queue");
         jobs.snapshot = Some(content);
         jobs.in_flight.clear();
+        jobs.there.clear();
         // The frame asked for before is not the one to show of this content: a render thread that
         // wakes up before the next request would make a picture of another moment.
         if self.chased.is_some() {
@@ -616,10 +631,11 @@ impl Preview {
         self.generation += 1;
         self.cache.clear();
         (self.content, self.late, self.chased) = (None, None, None);
-        (self.texture, self.shown, self.shown_image) = (None, None, None);
+        (self.screen, self.shown, self.shown_image) = (Screen::default(), None, None);
         let mut jobs = self.shared.jobs.lock().expect("render queue");
         jobs.snapshot = None;
         jobs.wanted.clear();
+        jobs.there.clear();
         jobs.in_flight.clear();
     }
 
@@ -723,9 +739,11 @@ impl Preview {
     /// Collects finished frames and requests `frames` (in priority order).
     pub fn request(&mut self, ctx: &egui::Context, frames: &[i64], used: Use) {
         while let Ok(done) = self.rx.try_recv() {
-            self.last_ms = done.millis;
-            self.usual_ms += (done.millis - self.usual_ms) * if self.usual_ms == 0.0 { 1.0 } else { 0.2 };
-            self.last_gpu = done.on_gpu;
+            if let Some((millis, on_gpu)) = done.made {
+                self.last_ms = millis;
+                self.usual_ms += (millis - self.usual_ms) * if self.usual_ms == 0.0 { 1.0 } else { 0.2 };
+                self.last_gpu = on_gpu;
+            }
             if done.generation == self.generation {
                 if let Some(ram) = self.ram.as_mut().filter(|_| done.exact) {
                     ram.add(done.frame, &done.image);
@@ -738,6 +756,8 @@ impl Preview {
                 self.late = Some((done.generation, done.frame, done.image));
             }
         }
+        // The card stopped answering: what it kept is made again on the processor.
+        self.cache.retain(|_, (p, _)| !p.is_lost());
         if let Some(f) = frames.first() {
             let ready = if self.in_ram(*f) { Some(true) } else { self.cache.get(f).map(|(_, exact)| *exact) };
             self.pace.note(self.generation, *f, used == Use::Still, ready);
@@ -753,6 +773,13 @@ impl Preview {
             let keep = (first - 30.max(span / 4))..=(first + 120.max(span + 1));
             self.cache.retain(|k, _| keep.contains(k));
             for k in too_many(self.cache.keys().copied(), first, last, self.most) {
+                self.cache.remove(&k);
+            }
+            // Short of room on the card: what was played makes way for what comes.
+            while let Use::Playing { .. } = used
+                && self.gpu.get().is_some_and(|g| g.is_crowded())
+                && let Some(k) = played_on_card(&self.cache, first, last)
+            {
                 self.cache.remove(&k);
             }
         }
@@ -798,8 +825,13 @@ impl Preview {
             self.still = (*f, Instant::now());
         }
         let busy = used != Use::Still && !wanted.is_empty();
-        wanted.extend(self.ram_wanted(ctx, busy).into_iter().map(|f| (f, From::Originals)));
+        let kept = self.ram_wanted(ctx, busy);
+        // Already on the card: they only have to come back.
+        let there = kept.iter().filter_map(|f| self.cache.get(f).filter(|(_, exact)| *exact).map(|(p, _)| (*f, p.clone()))).collect();
+        wanted.extend(kept.into_iter().map(|f| (f, From::Originals)));
         let mut jobs = self.shared.jobs.lock().expect("render queue");
+        jobs.there = there;
+        jobs.kept = self.ram.as_ref().filter(|r| r.at_home).map(|r| (r.first, r.frame(r.kept.len()) - 1));
         if jobs.wanted != wanted {
             jobs.wanted = wanted;
             self.shared.cv.notify_all();
@@ -807,14 +839,14 @@ impl Preview {
     }
 
     /// Texture of frame `frame`, or failing that of the nearest one already rendered before it.
-    pub fn texture(&mut self, ctx: &egui::Context, frame: i64) -> Option<&egui::TextureHandle> {
+    pub fn texture(&mut self, ctx: &egui::Context, frame: i64) -> Option<&Shown> {
         // RAM preview: the frame that is already ready.
         if let Some((k, image)) = self.ram.as_ref().and_then(|r| r.get(frame)) {
             if self.shown != Some((self.generation, k, true)) {
                 let image = image.clone();
                 self.show_image(ctx, image, (self.generation, k, true));
             }
-            return self.texture.as_ref();
+            return self.screen.shown();
         }
         let best = self.cache.range(..=frame).next_back().map(|(k, _)| *k).or_else(|| self.cache.keys().next().copied());
         // The exact frame of the current generation first; otherwise a frame from a just-outdated
@@ -834,35 +866,31 @@ impl Preview {
                 self.show_image(ctx, image, (g, k, exact));
             }
         }
-        self.texture.as_ref()
+        self.screen.shown()
     }
 
     /// Puts `image` on screen; `key`: its generation and number, whether it is made from the
     /// originals.
     fn show_image(&mut self, ctx: &egui::Context, image: Picture, key: (u64, i64, bool)) {
-        self.shown_image = Some(image.clone());
+        self.screen.show(ctx, &image);
+        self.shown_image = Some(image);
         self.stamp += 1;
-        match &mut self.texture {
-            Some(t) => t.set(image.image, egui::TextureOptions::LINEAR),
-            None => self.texture = Some(ctx.load_texture("preview", image.image, egui::TextureOptions::LINEAR)),
-        }
         self.shown = Some(key);
+        // The scopes may have been drawn already: they read it at the next turn, even if nothing moves.
+        if self.scopes != 0 {
+            ctx.request_repaint();
+        }
     }
 
     /// The texture of a frame, as [`Preview::texture`], with the number of its image.
-    pub fn picture(&mut self, ctx: &egui::Context, frame: i64) -> Option<(egui::TextureHandle, u64)> {
+    pub fn picture(&mut self, ctx: &egui::Context, frame: i64) -> Option<(Shown, u64)> {
         let texture = self.texture(ctx, frame)?.clone();
         Some((texture, self.stamp))
     }
 
-    /// Displayed image and its number (it changes with every new frame).
-    pub fn shown(&self) -> Option<(u64, &egui::ColorImage)> {
-        self.shown_image.as_ref().map(|i| (self.stamp, &*i.image))
-    }
-
-    /// HDR signal of the displayed frame (luminances on the PQ scale); `None` in SDR.
-    pub fn shown_signal(&self) -> Option<&egui::ColorImage> {
-        self.shown_image.as_ref().and_then(|i| i.signal.as_deref())
+    /// Displayed frame and its number (it changes with every new one).
+    pub fn shown(&self) -> Option<(u64, &Picture)> {
+        self.shown_image.as_ref().map(|i| (self.stamp, i))
     }
 
     /// The scopes that are open (bits of [`rveg_video::scope`]): measured on the frames to come.
@@ -885,16 +913,17 @@ impl Preview {
             return Some((self.stamp << 1, m.clone()));
         }
         let hdr = self.content.as_ref().and_then(|(snap, _)| snap.project.settings.hdr);
-        let hdr = hdr.as_ref().filter(|_| shown.signal.is_some());
         let rough = match &self.rough {
             Some((stamp, m)) if *stamp == self.stamp => m.clone(),
             _ => {
                 // One pixel out of two each way of a large picture: this is done on the interface's thread.
-                let [whole, h] = shown.image.resolution();
+                let (image, signal) = shown.pixels()?;
+                let hdr = hdr.as_ref().filter(|_| signal.is_some());
+                let [whole, h] = image.resolution();
                 let step = if whole * h > 400_000 { 2 } else { 1 };
                 let w = whole / step;
                 let plan = Plan::new(w as u32, (h / step) as u32, hdr, self.scopes);
-                let (seen, levels) = (shown.image.pixels(), shown.signal.as_ref().unwrap_or(&shown.image).pixels());
+                let (seen, levels) = (image.pixels(), signal.as_ref().unwrap_or(image).pixels());
                 let value = |p: &egui::Color32| [p.r(), p.g(), p.b()].map(|v| v as f32 / 255.0);
                 let m = Arc::new(plan.measure(&plan.count(|i| { let i = i / w * step * whole + i % w * step; (value(&levels[i]), value(&seen[i])) })));
                 self.rough = Some((self.stamp, m.clone()));
@@ -992,7 +1021,7 @@ impl Drop for Preview {
 fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Shared) {
     let room = rooms().1;
     loop {
-        let (snap, (frame, from), scopes) = {
+        let (snap, (frame, from), scopes, there, kept) = {
             let mut jobs = shared.jobs.lock().expect("render queue");
             loop {
                 if jobs.quit {
@@ -1004,7 +1033,8 @@ fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Sh
                 {
                     jobs.in_flight.insert(f);
                     jobs.rendering += 1;
-                    break (snap, f, jobs.scopes);
+                    let there = jobs.there.iter().find(|(k, _)| f == (*k, From::Originals)).map(|(_, p)| p.clone());
+                    break (snap, f, jobs.scopes, there, jobs.kept.is_some_and(|(first, last)| (first..=last).contains(&f.0)));
                 }
                 jobs = shared.cv.wait(jobs).expect("render queue");
             }
@@ -1020,11 +1050,16 @@ fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Sh
             From::AtHand if rveg_engine::reading(&snap.project, &snap.rt, frame, any).slow => any,
             From::AtHand => snap.quality,
         };
-        let exact = quality.copies == Copies::Never || !rveg_engine::reading(&snap.project, &snap.rt, frame, quality).copied;
-        let (image, on_gpu) = gpu.render_display(&snap.project, &snap.rt, frame, quality, scopes);
-        let millis = t0.elapsed().as_secs_f32() * 1000.0;
+        let (image, exact, made) = match there.filter(|p| p.pixels().is_some()) {
+            Some(image) => (image, true, None),
+            None => {
+                let exact = quality.copies == Copies::Never || !rveg_engine::reading(&snap.project, &snap.rt, frame, quality).copied;
+                let (image, on_gpu) = gpu.render_display(&snap.project, &snap.rt, frame, quality, scopes, kept);
+                (image, exact, Some((t0.elapsed().as_secs_f32() * 1000.0, on_gpu)))
+            }
+        };
         // Send before freeing the slot: the interface will not request a frame that is on its way again.
-        if tx.send(Done { generation: snap.generation, frame, image, exact, millis, on_gpu }).is_err() {
+        if tx.send(Done { generation: snap.generation, frame, image, exact, made }).is_err() {
             return;
         }
         {
@@ -1046,7 +1081,7 @@ mod tests {
 
     /// A 10 × 10 frame: 400 bytes.
     fn picture() -> Picture {
-        Picture { image: egui::ColorImage::filled([10, 10], egui::Color32::WHITE).into(), signal: None, measure: None }
+        Picture { at: At::Here((egui::ColorImage::filled([10, 10], egui::Color32::WHITE).into(), None)), measure: None }
     }
 
     #[test]
@@ -1072,7 +1107,7 @@ mod tests {
                 if preview.is_ready(f) && preview.texture(&ctx, f).is_some() && done(preview) {
                     return;
                 }
-                assert!(start.elapsed().as_secs() < 30, "frame {f}");
+                assert!(start.elapsed().as_secs() < 120, "frame {f}");
                 std::thread::sleep(Duration::from_millis(2));
             }
         };

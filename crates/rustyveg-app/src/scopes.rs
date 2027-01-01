@@ -14,6 +14,8 @@ use rveg_video::color::{Hdr, REFERENCE_WHITE};
 use rveg_video::scope::{self, Histogram, Measure, Trace};
 
 use crate::app::State;
+use crate::direct::{Screen, Shown};
+use crate::gpu::Picture;
 use crate::{icons, theme};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -56,7 +58,8 @@ pub struct Scopes {
     pub mode: ScopeMode,
     /// The waveform, the parade and the vectorscope, and the measure each was drawn from.
     textures: [Option<(u64, TextureHandle)>; 3],
-    zebra: Option<(u64, TextureHandle)>,
+    /// The hatching, and the number of the frame it is on.
+    zebra: (u64, Screen),
 }
 
 /// Average color `[r, g, b]` (0..1) around a point of the image (coordinates 0..1).
@@ -126,7 +129,7 @@ pub fn zebra_threshold(hdr: Option<&Hdr>) -> u8 {
 }
 
 /// Hatching on clipped highlights (a component ≥ `threshold`).
-fn zebra_image(img: &ColorImage, threshold: u8) -> ColorImage {
+pub(crate) fn zebra_image(img: &ColorImage, threshold: u8) -> ColorImage {
     let (w, h) = (img.resolution()[0], img.resolution()[1]);
     let pixels = (0..w * h)
         .map(|i| {
@@ -144,22 +147,17 @@ fn zebra_image(img: &ColorImage, threshold: u8) -> ColorImage {
 
 impl Scopes {
     pub fn new() -> Scopes {
-        Scopes { mode: ScopeMode::Waveform, textures: [None, None, None], zebra: None }
+        Scopes { mode: ScopeMode::Waveform, textures: [None, None, None], zebra: (0, Screen::default()) }
     }
 
     /// Zebra overlay of the displayed frame (`stamp`: number of this frame).
-    pub fn zebra(&mut self, ctx: &egui::Context, stamp: u64, img: &ColorImage, threshold: u8) -> &TextureHandle {
-        if self.zebra.as_ref().is_none_or(|(s, _)| *s != stamp) {
-            let image = zebra_image(img, threshold);
-            match &mut self.zebra {
-                Some((s, t)) => {
-                    t.set(image, TextureOptions::LINEAR);
-                    *s = stamp;
-                }
-                None => self.zebra = Some((stamp, ctx.load_texture("zebras", image, TextureOptions::LINEAR))),
-            }
+    pub fn zebra(&mut self, ctx: &egui::Context, stamp: u64, picture: &Picture, threshold: u8) -> Option<&Shown> {
+        let (last, screen) = &mut self.zebra;
+        if *last != stamp {
+            screen.zebra(ctx, picture, threshold, zebra_image);
+            *last = stamp;
         }
-        &self.zebra.as_ref().expect("zebras").1
+        screen.shown()
     }
 
     /// `measured`: what the scopes read on the displayed frame, and its number.

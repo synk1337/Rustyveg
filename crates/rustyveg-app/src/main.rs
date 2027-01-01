@@ -29,6 +29,7 @@ mod curves;
 mod curves_ui;
 mod cutout_work;
 mod cutouts;
+mod direct;
 mod dock;
 mod duck_ui;
 mod edge_view;

@@ -26,6 +26,8 @@ pub const LAYERS: &str = include_str!("wgsl/layers.wgsl");
 /// Conversion to 8-bit pixels for the screen (and HDR signal), and the scopes
 /// ([`crate::scope::Plan`]).
 pub const DISPLAY: &str = include_str!("wgsl/display.wgsl");
+/// A picture left on the card, to a texture of the window; and the hatching over its highlights.
+pub const SCREEN: &str = include_str!("wgsl/screen.wgsl");
 /// Samples of a decoded frame to RGBA pixels ([`crate::yuv::Planes`]).
 pub const YUV_IN: &str = include_str!("wgsl/yuv_in.wgsl");
 /// Rendered frame to the samples an encoder takes ([`crate::yuv::Coding`]).

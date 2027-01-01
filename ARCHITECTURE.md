@@ -2116,13 +2116,34 @@ that needs one that is not there yet goes through the CPU, and that pass is comp
 **Memory and uploads.** Images = `array<vec4<f32>>` buffers (premultiplied RGBA, like `Frame`),
 sampled by hand to reproduce `Frame::sample`. Several render threads share the
 GPU: each one reads and prepares its sources in parallel, then computes as long as the estimated
-memory of the frames in flight fits within 768 MB. An identical source (motion blur of a still
+memory of the frames in flight fits within 1 GB. An identical source (motion blur of a still
 image, the same frame of a video) is uploaded only once. Uploads go through reused 16 MB buffers:
 fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s.
-The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
-reads back the samples the encoder takes (§ 5.3), 5 to 10 times less than the floating-point image.
+The preview gets 8-bit pixels (and the HDR signal for the zebras) that stay on the card, see below; the
+export reads back the samples the encoder takes (§ 5.3), 5 to 10 times less than the floating-point image.
 The frames of the videos are sent as FFmpeg decodes them, in Y'CbCr, and turned into colors on the
 card (`yuv_in.wgsl`): in 4K, 12 MB instead of 133.
+
+**Straight to the screen** (`direct` module). A frame of the preview does not come back to the memory of
+the computer: the window takes it on the card. The window and the engine each have a wgpu device and a
+queue of their own, so the interface never waits behind the frames being computed, and a shader refused on
+one side does not stop the other. But Direct3D 12 has a single device per card in a program: both are the
+same one underneath (`same_card` checks it), and can read each other's memory. The `display` pass writes
+the pixels in a buffer (`OnCard`); the render thread waits for the end of the computation; on the
+interface's thread, `Window::show` sees that buffer as one of its own (`create_buffer_from_hal`), and a
+small pass (`screen.wgsl`) copies it into a texture of egui. Only buffers go from one to the other: at the
+end of each submission, Direct3D 12 considers them in no particular state, whereas a texture would have to
+be handed over in the state the other one expects. The window holds the picture until its pass is over;
+then its buffer goes back to the reserve of the engine.
+
+The pictures left on the card take at most 1.5 GB, and half of what Windows leaves the program on it
+(`Gpu::is_crowded`, looked at four times a second): a game that fills the card is not slowed down. During
+playback, those that were played go first. Without room, without DirectX 12, with the window on another
+card, or if the card refuses, pictures go through the memory as before; `RUSTYVEG_DIRECT=0` forces that.
+The pixels are read back only when something asks for them (`Picture::pixels`): the eyedropper, the scopes
+opened on a frame made without them. The zebras are drawn by the card from the same buffer. The RAM preview
+keeps its pictures in the memory of the computer: those it computes never stay on the card, and those the
+preview already has there are read back by the render threads.
 
 **GPU = CPU tests** (20 tests, each case compared with the CPU engine): rotated and flipped Pan/Crop, its
 motion blur, blurred and colored bars and a frame carried by its subject (also at ½ preview), fades,
@@ -2161,7 +2182,9 @@ and at ½ preview, color grading from the 19 camera spaces (hue curves included)
 output, input and output LUTs, correction layers and looks (groups, qualifiers, windows, every mask
 view, at ½ preview), SDR and HDR display pixels, the scopes in SDR and HDR,
 every layout of video samples read and written (8 and 10 bits, odd sizes, PQ and HLG),
-shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and
+shared sources and sources larger than 16 MB. And straight to the screen: what the window gets is the
+picture to the pixel (odd sizes, HDR, zebras), also while four threads render others in the memory it
+gives back, with a full card and with one that refuses. They pass on Vulkan and DX12 (RTX 5070) and
 on Windows software rendering (WARP, with `RUSTYVEG_GPU_LOGICIEL=1`); without a GPU, they are
 skipped. GitHub's CI machines, which have no GPU, run them on WARP in a separate, blocking
 step; only one GPU test runs at a time (lock), because several software renderers opened
@@ -2175,8 +2198,11 @@ limited by its generators. Color alone, one frame for the screen: a look took 48
 4K while the layers went through the CPU, and takes 5.4 and 22 ms; a color isolated by a qualifier
 and a window, 6.2 and 27 ms. The four scopes add 3.5 ms in 1080p and 5 ms in 4K, off the interface's
 thread. `cargo test --release -p rustyveg-app what_the_color_costs -- --ignored --nocapture`.
+Left on the card, one frame takes 3.1 ms instead of 5.8 in 1080p, 12 instead of 21 in 4K, and 12 instead of
+30 in 4K HDR (`what_showing_costs`); playing a 4K H.264 video at full quality, 8.3 ms instead of 18, and
+8.3 instead of 30 in HDR. On the interface's thread, 0.12 ms instead of 1.3 in 4K.
 
-**To do.** Display the GPU texture without reading it back; the command line still renders on the CPU (but encodes on the card with `--fast`).
+**To do.** The command line still renders on the CPU (but encodes on the card with `--fast`).
 
 ### 5.2 Reading the videos and the sounds
 
@@ -2375,9 +2401,9 @@ blur and each frame made at once, 14 GB for one edit with titles sent to another
 
 The preview does the same (`preview.rs`). The frames it keeps ready around the cursor hold in a
 sixteenth of the computer's memory (512 MB to 2 GB), and those it renders at the same time in an
-eighth (1 to 4 GB), counted from the size of the project and the quality chosen: 150 frames and 8 at
-once in HD, some 60 frames in 4K with 32 GB, 15 in 8K. An 8K project at full quality takes 4.3 GB instead of
-10 and more.
+eighth (1 to 4 GB), wherever they are (§ 5.1), counted from the size of the project and the quality
+chosen: 150 frames and 8 at once in HD, some 60 frames in 4K with 32 GB, 15 in 8K. An 8K project at full
+quality takes 4.3 GB instead of 10 and more.
 
 **What the encoder takes** (`yuv::Coding`). The engine that rendered a frame also turns it into the
 samples of its encoder: Y'CbCr with the colors halved, in 8 or 10 bits (`nv12`, `p010`, `p210`). On

@@ -197,7 +197,7 @@ pub fn places(area: Rect, n: usize, (w, h): (f32, f32)) -> Vec<Rect> {
 }
 
 /// One picture of the preview.
-pub fn paint(painter: &egui::Painter, texture: Option<&egui::TextureHandle>, img: Rect) {
+pub fn paint(painter: &egui::Painter, texture: Option<&crate::direct::Shown>, img: Rect) {
     if let Some(t) = texture {
         painter.image(t.id(), img, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
     }

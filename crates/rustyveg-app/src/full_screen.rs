@@ -15,10 +15,11 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use eframe::egui::{self, Align, Align2, Color32, CursorIcon, Key, Layout, Modifiers, Pos2, Rect, Sense, TextureHandle, UiBuilder, Vec2, ViewportBuilder, ViewportClass, ViewportId, pos2, vec2};
+use eframe::egui::{self, Align, Align2, Color32, CursorIcon, Key, Layout, Modifiers, Pos2, Rect, Sense, UiBuilder, Vec2, ViewportBuilder, ViewportClass, ViewportId, pos2, vec2};
 use rveg_core::{FrameRate, Time, tr};
 
 use crate::close_view::{CloseView, Stage};
+use crate::direct::Shown;
 use crate::keys::{self, Cmd, Section};
 use crate::windows::{self, Beside, Handle, Relay, Screen};
 use crate::{icons, theme};
@@ -88,7 +89,7 @@ pub fn needs_the_editor(cmd: Cmd) -> bool {
 #[derive(Clone)]
 pub struct Seen {
     /// One picture, or both sides of a cut being trimmed; with a number that changes with its pixels.
-    pub pictures: Vec<Option<(TextureHandle, u64)>>,
+    pub pictures: Vec<Option<(Shown, u64)>>,
     /// Their size, in pixels of the project (or of the media looked at).
     pub size: Vec2,
     pub at: Time,
