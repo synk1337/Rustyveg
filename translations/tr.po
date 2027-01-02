@@ -333,6 +333,10 @@ msgstr "Senin filmin"
 msgid "A folder opens, closes, mutes and moves its tracks together. Ctrl or Shift + click on the headers chooses several tracks"
 msgstr "Bir klasör parçalarını birlikte açar, kapatır, sessize alır ve taşır. Başlıklara Ctrl veya Shift + tık birden çok parça seçer"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "A hand, someone, a post between the camera and the surface stays in front of it. The AI engine looks for them once, in all the pictures"
+msgstr "Kamera ile yüzey arasındaki bir el, biri ya da bir direk önde kalır. Yapay zekâ motoru bunları tüm görüntülerde bir kez arar"
+
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
 msgstr "El yazısı bir not"
@@ -432,6 +436,10 @@ msgstr "Başka bir klipteki bir ekran, bir tabela, bir kapı, bir arabanın yan�
 #: crates/rustyveg-app/src/crosses.rs
 msgid "A screen, a sign, a door, the side of a car: what is laid on it goes with it in perspective"
 msgstr "Bir ekran, bir tabela, bir kapı, bir arabanın yanı: üzerine yerleştirilen, perspektifle onunla birlikte hareket eder"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "A screen, a sign, a door: the mask goes with it in perspective, as if it were drawn on it. Point at the surface in the preview, it is followed by itself"
+msgstr "Bir ekran, bir tabela, bir kapı: maske, üzerine çizilmiş gibi perspektifle onunla birlikte gider. Önizlemede yüzeyi göstermek yeter, kendiliğinden izlenir"
 
 #: crates/rustyveg-app/src/curves_ui.rs
 msgid "A setting of the colors or of an effect that does not move yet: double-click its line to give it keyframes"
@@ -1245,6 +1253,10 @@ msgstr "Sanatsal"
 msgid "As far from the start of the clip as in the one they come from"
 msgstr "Geldikleri klipte olduğu gibi, klibin başından aynı uzaklıkta"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "As if it were drawn on the surface, in perspective"
+msgstr "Yüzeye çizilmiş gibi, perspektifle"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "As in the project"
 msgstr "Projedeki gibi"
@@ -1668,6 +1680,10 @@ msgstr "Bir şablonla başla…"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Behind"
 msgstr "Arkada"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Behind what passes in front"
+msgstr "Önden geçenlerin arkasında"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Bell"
@@ -3479,6 +3495,14 @@ msgstr "GitHub'da bir çeviriyi düzeltin veya tamamlayın"
 msgid "Correct the word"
 msgstr "Kelimeyi düzelt"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Correction of the surface"
+msgstr "Yüzeyin düzeltilmesi"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Corrections"
+msgstr "Düzeltmeler"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Could not check for updates: {error}"
 msgstr "Güncellemeler denetlenemedi: {error}"
@@ -3618,6 +3642,10 @@ msgstr "Ctrl + Shift: imleç (veya klavyeyle kırpmada kenar), Alt ile birlikte:
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ctrl+drag the right edge of the event to change the playback rate too"
 msgstr "Oynatma hızını da değiştirmek için klibin sağ kenarını Ctrl ile sürükleyin"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Ctrl: the other one of the two. Shift: slowly. Alt: what is under it. Right-click: more"
+msgstr "Ctrl: ikisinden diğeri. Shift: yavaşça. Alt: altındaki. Sağ tık: diğer seçenekler"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Cube"
@@ -4486,8 +4514,12 @@ msgid "Drag them together, split them ({split}), group them ({group}) or delete 
 msgstr "Birlikte sürükleyin, bölün ({split}), gruplayın ({group}) veya silin ({delete})."
 
 #: crates/rustyveg-app/src/surfaces.rs
-msgid "Drag this corner where it should be: it is then right in all the pictures. Shift: slowly. Alt: what is under it. Right-click: more"
-msgstr "Bu köşeyi olması gereken yere sürükleyin: böylece tüm resimlerde doğru olur. Shift: yavaşça. Alt: altındaki. Sağ tık: daha fazlası"
+msgid "Drag this corner where it should be at this moment: before and after, it goes back to where it was."
+msgstr "Bu köşeyi şu anda olması gereken yere sürükleyin: öncesinde ve sonrasında eski yerine döner."
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Drag this corner where it should be: it is then right in all the pictures."
+msgstr "Bu köşeyi olması gereken yere sürükleyin: böylece tüm görüntülerde doğru olur."
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag to move elsewhere, even onto another screen · right-click: options"
@@ -5987,6 +6019,10 @@ msgstr ""
 msgid "Follow a subject"
 msgstr "Bir konuyu izle"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Follow a surface"
+msgstr "Bir yüzeyi izle"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Follow again"
 msgstr "Yeniden izle"
@@ -7221,6 +7257,10 @@ msgstr "Her ikinci kolun uzunluğu: %0'da kol sayısı yarıya iner"
 msgid "How long someone speaks on it"
 msgstr "Orada ne kadar süre konuşulduğu"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "How long the corners take to come to this correction, and to go back after it"
+msgstr "Köşelerin bu düzeltmeye gelmesi ve sonrasında geri dönmesi ne kadar sürer"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "Çerçeve hareket ederken deklanşörün açık kalma süresi: %0 net, %50 sinema kamerası gibi"
@@ -7516,6 +7556,10 @@ msgstr "Bu projede, kendi zaman çizelgesinde: içine bakmak ve yalnızca eksik 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In a window of its own"
 msgstr "Kendi penceresinde"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "In all the pictures: the surface was not where it should be from the start"
+msgstr "Tüm görüntülerde: yüzey baştan beri olması gereken yerde değildi"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "In all: {size}"
@@ -7912,6 +7956,10 @@ msgstr "Köşeleri elle konur: bir duvar parçası ya da bulunamayan bir yüzey 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Its cuts, speed, effects and transitions stay"
 msgstr "Kesimleri, hızı, efektleri ve geçişleri kalır"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Its edges fade into the surface, over this part of its shortest side"
+msgstr "Kenarları, en kısa kenarının bu kadarı boyunca yüzeye yumuşakça karışır"
 
 #: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
@@ -8912,6 +8960,10 @@ msgstr "Öldürmeler aranıyor… %{percent}"
 #: crates/rustyveg-app/src/plugins_ui.rs
 msgid "Looking for them… {done}/{all}"
 msgstr "Aranıyor… {done}/{all}"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Looking for what passes in front of the surface… (Esc stops)"
+msgstr "Yüzeyin önünden geçenler aranıyor… (Esc durdurur)"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Looking for who is filmed… {percent}%"
@@ -10011,6 +10063,10 @@ msgstr "Gazete"
 msgid "New…"
 msgstr "Yeni…"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Next correction"
+msgstr "Sonraki düzeltme"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next edit point (edges, fades)"
 msgstr "Sonraki düzenleme noktası (kenarlar, solmalar)"
@@ -10848,6 +10904,10 @@ msgstr "Kart yapamadığında işlemcide"
 #: crates/rustyveg-app/src/curves_ui.rs
 msgid "On the same setting, of this clip or of another one"
 msgstr "Aynı ayarda, bu klipte veya başka bir klipte"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "On the surface: it goes with it in perspective, as if it were drawn on it"
+msgstr "Yüzeyin üzerinde: üzerine çizilmiş gibi perspektifle onunla birlikte gider"
 
 #: crates/rveg-engine/src/media_folders.rs
 msgid "On the timeline"
@@ -12212,6 +12272,10 @@ msgstr "“{name}” önizlemesi · uygulamak için kutucuğa çift tıklayın"
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preview on"
 msgstr "Önizleme"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Previous correction"
+msgstr "Önceki düzeltme"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Previous edit point (edges, fades)"
@@ -13645,6 +13709,10 @@ msgstr "Pembe ışık sızıntısı"
 msgid "Rotation"
 msgstr "Döndürme"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Round corners"
+msgstr "Yuvarlak köşeler"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Round sticker"
 msgstr "Yuvarlak çıkartma"
@@ -14394,6 +14462,10 @@ msgstr "Şekilli iris"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shape it by hand…"
 msgstr "Elle biçimlendir…"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Shape of the surface"
+msgstr "Yüzeyin şekli"
 
 #: crates/rustyveg-app/src/shapes.rs
 msgid "Shape {n}"
@@ -15925,6 +15997,10 @@ msgstr "Al ya da alma (X)"
 msgid "Take it out of the folder it is in"
 msgstr "Bulunduğu klasörden çıkar"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Take its shape"
+msgstr "Onun şeklini al"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Take off the list"
 msgstr "Listeden çıkar"
@@ -15948,6 +16024,10 @@ msgstr "Seçimi grubundan çıkar"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Take the whole media again"
 msgstr "Yeniden medyanın tümünü al"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Take this correction away"
+msgstr "Bu düzeltmeyi kaldır"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Take this key away from it"
@@ -16245,6 +16325,10 @@ msgstr "Renk ortadaki ilk renkten buna doğru geçer"
 msgid "The copy goes on; the bar at the bottom says how far it is"
 msgstr "Kopyalama sürer; alttaki çubuk ne kadar ilerlediğini gösterir"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "The corners go back to where they were at this moment"
+msgstr "Köşeler bu anda eski yerlerine döner"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The corrected image"
 msgstr "Düzeltilmiş görüntü"
@@ -16489,6 +16573,10 @@ msgstr "Seviye ritimle yükselip alçalır."
 msgid "The level the whole comes out at. Click for its settings"
 msgstr "Bütünün çıktığı düzey. Ayarları için tıklayın"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "The light and the shadows that fall on the surface also fall on it, with the grain of the film"
+msgstr "Yüzeye düşen ışık ve gölgeler, filmin greniyle birlikte onun üzerine de düşer"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The light follows an object: click it in the preview, a cross follows it by itself"
 msgstr "Işık bir nesneyi izler: önizlemede üzerine tıklayın, bir artı onu kendiliğinden izler"
@@ -16536,6 +16624,10 @@ msgstr "Gürlük bu dosyada yok: sesi öteki programda kendi düzeyine getirin."
 #: crates/rustyveg-app/src/export_words.rs
 msgid "The markers that have a name: players go from one to the other, and YouTube shows them once they are pasted in the description"
 msgstr "Adı olan işaretçiler: oynatıcılar birinden diğerine geçer, YouTube da açıklamaya yapıştırıldıklarında onları gösterir"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The mask becomes the outline of the surface, its round corners too: its points can then be moved"
+msgstr "Maske, yuvarlak köşeleriyle birlikte yüzeyin dış hatlarını alır: sonra noktaları taşınabilir"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
@@ -17518,6 +17610,10 @@ msgstr "Bu videonun bağlı sesi yok: pan bir ses parçasında ayarlanır"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press {key})"
 msgstr "Bu videonun bağlı sesi yok: pan bir ses parçasında ayarlanır (parçayı seçip {key}'ye basın)"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Those of the surface, as on a phone: what is laid on it is cut along them"
+msgstr "Yüzeyin köşeleri, telefondaki gibi: üzerine yerleştirilen bunlar boyunca kesilir"
 
 #: crates/rveg-engine/src/chapters.rs
 msgid "Those shorter than 10 seconds are left out: YouTube takes none of them otherwise"
@@ -18821,6 +18917,10 @@ msgstr "Kalınlık"
 msgid "Wet level"
 msgstr "Islak seviye"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "What a corner dragged in the preview puts right. With Ctrl, it is the other one of the two"
+msgstr "Önizlemede sürüklenen bir köşenin düzelttiği şey. Ctrl ile ikisinden diğeri olur"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "What can be done with it"
 msgstr "Onunla yapılabilecekler"
@@ -18880,6 +18980,20 @@ msgstr "Nesnenin hareketinden ne aldığı"
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "What no timeline uses is left out of the copy: to keep a project that is finished"
 msgstr "Hiçbir zaman çizelgesinin kullanmadıkları kopyalanmaz: bitmiş bir projeyi saklamak için"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "What passes in front of the surface is found in {n} frame ({secs} s)."
+msgid_plural "What passes in front of the surface is found in {n} frames ({secs} s)."
+msgstr[0] "Yüzeyin önünden geçenler {n} karede bulundu ({secs} sn)."
+msgstr[1] "Yüzeyin önünden geçenler {n} karede bulundu ({secs} sn)."
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "What passes in front: {share}% · Esc: stop"
+msgstr "Önden geçenler: %{share} · Esc: durdur"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "What shines on the surface is added over it: for a screen that is off, a window, a shop front"
+msgstr "Yüzeyde parlayan, onun üzerine eklenir: kapalı bir ekran, bir pencere, bir vitrin için"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"
@@ -19015,6 +19129,10 @@ msgstr "Eksendeki yeri: %0 ışıkta, %100 mercek merkezinde, %200 öteki yanda 
 msgid "Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)"
 msgstr "En yavaş olduğu yerde bu klibin kendi kareleri projeye yetmez: eksik kareler oluşturulur (optik akış)"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Where its corners were put right for a moment"
+msgstr "Köşelerinin bir an için düzeltildiği yerler"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Where its sound goes: {name}. Click to send it to a bus"
 msgstr "Sesin gittiği yer: {name}. Bir gruba göndermek için tıklayın"
@@ -19034,6 +19152,10 @@ msgstr "Zaman çizelgesinde hiçbir şey olmayan yerde, filmin altında ne varsa
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
 msgstr "Parlamanın yeri"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Where the surface drifted for a moment: it is put right at the cursor, and comes back to where it was before and after"
+msgstr "Yüzeyin bir an için kaydığı yerde: imleçte düzeltilir, öncesinde ve sonrasında eski yerine döner"
 
 #: crates/rustyveg-app/src/send_ui.rs
 msgid "Where to put the folder of clips"
@@ -20674,8 +20796,12 @@ msgid "{name}: drag it back onto the object where it drifted, and only that stre
 msgstr "{name}: kaydığı yerde nesnenin üzerine geri sürükleyin, yalnızca o bölüm yeniden izlenir. Alt: altındaki. Sağ tık: daha fazlası"
 
 #: crates/rustyveg-app/src/surfaces.rs
-msgid "{name}: drag it to move the whole surface, in all the pictures. Alt: what is under it. Right-click: more"
-msgstr "{name}: tüm resimlerde yüzeyin tamamını taşımak için sürükleyin. Alt: altındaki. Sağ tık: daha fazlası"
+msgid "{name}: drag it to move the whole surface at this moment only."
+msgstr "{name}: yalnızca bu anda tüm yüzeyi taşımak için sürükleyin."
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "{name}: drag it to move the whole surface, in all the pictures."
+msgstr "{name}: tüm görüntülerde tüm yüzeyi taşımak için sürükleyin."
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{name}: drag it where it should be on the object, for all the pictures at once. Alt: what is under it. Right-click: more"
@@ -22775,13 +22901,38 @@ msgstr "Görüntüde"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"
+msgid "At this moment"
+msgstr "Bu anda"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
 msgid "Beside it"
 msgstr "Yanında"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"
+msgid "Comes and goes in"
+msgstr "Geliş ve gidiş süresi"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Corners"
+msgstr "Köşeler"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
 msgid "Covers it"
 msgstr "Kaplar"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Everywhere"
+msgstr "Her yerde"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Light"
+msgstr "Işık"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"
@@ -22792,6 +22943,16 @@ msgstr "Üzerinde"
 msgctxt "surface"
 msgid "Picture"
 msgstr "Resim"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Reflections"
+msgstr "Yansımalar"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Soft edges"
+msgstr "Yumuşak kenarlar"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"

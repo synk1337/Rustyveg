@@ -5,13 +5,17 @@
 //! its middle, its size and its rotation. Two things are kept apart: **what is followed**, a region of the
 //! picture whose corners are known in each picture ([`Surface::region`]), and **the corners of what is laid
 //! there** ([`Surface::corners`]), put by hand on that region. Moving a corner in any picture puts it right in
-//! all of them, and nothing is followed again.
+//! all of them, and nothing is followed again. Where the surface was badly seen for a moment, it is put right
+//! around one picture only ([`Moment`]).
+//!
+//! What passes in front of it is known from what is seen of it, an object cut out of the pictures like the others
+//! ([`crate::cutout::Cutout::surface`]).
 
 use std::sync::Arc;
 
 use rveg_core::Id;
 use rveg_core::plane::{self, Quad, SQUARE, Solid, Warp};
-use rveg_video::VideoSource;
+use rveg_video::{Frame, VideoSource};
 use rveg_video::plane::PlaneTracker;
 use rveg_video::tracking::{Gray, Motion};
 use serde::{Deserialize, Serialize};
@@ -43,6 +47,69 @@ pub struct Surface {
     /// The same, said by hand.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<f32>,
+    /// How round its corners are: 0 for a sign, 1 when its shortest side is half a circle.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub round: f32,
+    /// Where it was put right for a moment only, in the order of the pictures.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moments: Vec<Moment>,
+    /// Its colors where it is lit, and where it is not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tones: Option<Tones>,
+}
+
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
+}
+
+/// A surface put right around one picture: its corners there, and less and less so as it goes away.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Moment {
+    pub picture: i64,
+    /// By how much its corners moved on the region followed.
+    pub by: Corners,
+    /// Over how many pictures on each side.
+    pub reach: i64,
+}
+
+/// The colors of a surface (red, green, blue), as its file has them.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Tones {
+    pub bright: [f32; 3],
+    pub dark: [f32; 3],
+}
+
+impl Default for Tones {
+    /// Those of a wall.
+    fn default() -> Tones {
+        Tones { bright: [0.8; 3], dark: [0.1; 3] }
+    }
+}
+
+impl Tones {
+    /// Those of the surface with its corners at `corners` in `picture` (heights of it, from its center).
+    pub fn of(picture: &Frame, corners: &Corners) -> Option<Tones> {
+        /// Places looked at on each side, its edges left aside.
+        const SIDE: usize = 48;
+        let (on, (w, h)) = (Warp::onto(&fine(corners))?, picture.size());
+        let (w, h) = (f64::from(w), f64::from(h));
+        let at = |k: usize| 0.04 + 0.92 * (k as f64 + 0.5) / SIDE as f64;
+        let seen: Vec<[f32; 3]> = (0..SIDE * SIDE).filter_map(|i| {
+            let [x, y] = on.apply([at(i % SIDE), at(i / SIDE)])?;
+            let (x, y) = (x * h + w / 2.0, y * h + h / 2.0);
+            let c = ((0.0..w).contains(&x) && (0.0..h).contains(&y)).then(|| picture.sample(x as f32, y as f32))?;
+            Some([c.r, c.g, c.b])
+        }).collect();
+        if seen.len() < SIDE {
+            return None;
+        }
+        let share = |part: f64| std::array::from_fn(|i| {
+            let mut all: Vec<f32> = seen.iter().map(|c| c[i]).collect();
+            let k = ((all.len() - 1) as f64 * part).round() as usize;
+            (*all.select_nth_unstable_by(k, f32::total_cmp).1 * 1e4).round() / 1e4
+        });
+        Some(Tones { bright: share(0.85), dark: share(0.15) })
+    }
 }
 
 fn whole() -> Corners {
@@ -62,9 +129,28 @@ impl Surface {
         f64::from(self.shape.unwrap_or(self.wide)).clamp(1.0 / f64::from(MOST_WIDE), f64::from(MOST_WIDE))
     }
 
-    /// Its corners when those of its region are at `region`.
-    fn on(&self, region: &Quad) -> Option<Quad> {
-        if is_whole(&self.corners) { Some(*region) } else { Warp::onto(region)?.quad(&fine(&self.corners)) }
+    /// Its corners on its region, at the fractional picture `pos`.
+    fn corners_at(&self, pos: f64) -> Corners {
+        let next = self.moments.partition_point(|m| m.picture as f64 <= pos);
+        let (before, after) = (next.checked_sub(1).map(|k| &self.moments[k]), self.moments.get(next));
+        let ease = |v: f64| { let v = v.clamp(0.0, 1.0); v * v * (3.0 - 2.0 * v) };
+        let gone = |m: &Moment| ease(1.0 - (pos - m.picture as f64).abs() / m.reach.max(1) as f64);
+        // Near each other, it goes straight from one to the next.
+        let (a, b) = match (before, after) {
+            (Some(a), Some(b)) if b.picture - a.picture <= a.reach + b.reach => {
+                let part = ease((pos - a.picture as f64) / (b.picture - a.picture) as f64);
+                (1.0 - part, part)
+            }
+            _ => (before.map_or(0.0, gone), after.map_or(0.0, gone)),
+        };
+        let by = |m: Option<&Moment>, k: usize, i: usize| m.map_or(0.0, |m| f64::from(m.by[k][i]));
+        std::array::from_fn(|k| [0, 1].map(|i| (f64::from(self.corners[k][i]) + a * by(before, k, i) + b * by(after, k, i)) as f32))
+    }
+
+    /// Its corners at the fractional picture `pos`, when those of its region are at `region`.
+    fn on(&self, region: &Quad, pos: f64) -> Option<Quad> {
+        let corners = if self.moments.is_empty() { self.corners } else { self.corners_at(pos) };
+        if is_whole(&corners) { Some(*region) } else { Warp::onto(region)?.quad(&fine(&corners)) }
     }
 
     /// Where its region is at the fractional place `k` of the path.
@@ -79,18 +165,35 @@ impl Surface {
         Some(between(&a, &fine(&self.region[i + 1]), part))
     }
 
+    /// The radius of its corners, for a height of 1.
+    pub fn radius(&self) -> f64 {
+        0.5 * f64::from(self.round.clamp(0.0, 1.0)) * self.proportions().min(1.0)
+    }
+
     /// Its longest sides, across and down, in all of the pictures (heights of the picture).
     pub fn largest(&self) -> [f64; 2] {
         let step = (self.region.len() / 64).max(1);
         let long = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
-        self.region.iter().step_by(step).filter_map(|r| self.on(&fine(r))).fold([0.0; 2], |[x, y], [a, b, c, d]| [x.max(long(a, b)).max(long(d, c)), y.max(long(a, d)).max(long(b, c))])
+        self.region.iter().step_by(step).filter_map(|r| self.on(&fine(r), f64::NEG_INFINITY)).fold([0.0; 2], |[x, y], [a, b, c, d]| [x.max(long(a, b)).max(long(d, c)), y.max(long(a, d)).max(long(b, c))])
+    }
+
+    /// The corners of a picture at `corners`, on its region at the place `k` of the path. `None`: they are not those of a
+    /// flat surface.
+    fn on_region(&self, k: i64, corners: &Quad) -> Option<[[f64; 2]; 4]> {
+        Warp::onto(&self.region_at(k as f64)?)?.inverse()?.quad(corners).filter(|_| plane::is_flat(corners))
     }
 
     /// Whether it can be used with a path of `pictures` pictures.
     pub fn is_sound(&self, pictures: usize) -> bool {
-        let sane = self.corners.iter().flatten().all(|v| v.abs() < 100.0);
-        self.region.len() == pictures && sane && plane::is_flat(&fine(&self.corners)) && self.wide.is_finite()
+        let sane = |c: &Corners| c.iter().flatten().all(|v| v.abs() < 100.0);
+        let moments = self.moments.iter().all(|m| sane(&m.by)) && self.moments.is_sorted_by(|a, b| a.picture < b.picture);
+        self.region.len() == pictures && sane(&self.corners) && moments && plane::is_flat(&fine(&self.corners)) && self.wide.is_finite() && self.round.is_finite()
     }
+}
+
+/// A hundred-thousandth of a surface is enough, and is written short.
+fn short(c: Quad) -> Corners {
+    plain(&c).map(|p| p.map(|v| (v * 1e5).round() / 1e5))
 }
 
 fn between(a: &Quad, b: &Quad, part: f64) -> Quad {
@@ -110,9 +213,19 @@ impl Cross {
             return None;
         }
         let mut c = Cross::new(id, [0.0; 2], picture);
-        c.surface = Some(Surface { region: Arc::new(vec![corners]), corners: whole(), wide: 1.0, shape: None });
+        c.surface = Some(Surface { region: Arc::new(vec![corners]), corners: whole(), wide: 1.0, shape: None, round: 0.0, moments: Vec::new(), tones: None });
         c.resurfaced();
         Some(c)
+    }
+
+    /// Takes in what `picture` says of its surface, whose corners are at `corners` there: its colors, and, for one that was
+    /// just put, how round its corners are.
+    pub fn look_at_surface(&mut self, picture: &Frame, corners: &Corners, new: bool) {
+        let Some(s) = &mut self.surface else { return };
+        s.tones = Tones::of(picture, corners).or(s.tones);
+        if new {
+            s.round = rounded(&Gray::from_frame(picture), corners, s.proportions());
+        }
     }
 
     /// Takes in what was seen of its surface from picture `at`, going back from there and going on (both start
@@ -159,7 +272,7 @@ impl Cross {
         // Nearer to an end, over less: it would lag there.
         let around = around.min(pos - self.first as f64).min(self.last() as f64 - pos);
         if around < 0.5 {
-            return s.on(&at(pos)?);
+            return s.on(&at(pos)?, pos);
         }
         let n = around.ceil() as i64;
         let (mut sum, mut total) = ([[0.0; 2]; 4], 0.0);
@@ -170,7 +283,7 @@ impl Cross {
             (0..4).for_each(|k| (0..2).for_each(|i| sum[k][i] += w * q[k][i]));
             total += w;
         }
-        s.on(&sum.map(|p| p.map(|v| v / total)))
+        s.on(&sum.map(|p| p.map(|v| v / total)), pos)
     }
 
     /// Puts the corners of its surface at `corners` in picture `i`: they are right in all the others. Whether they
@@ -178,10 +291,10 @@ impl Cross {
     pub fn put_corners(&mut self, i: i64, corners: &Quad) -> bool {
         let first = self.first;
         let Some(s) = &mut self.surface else { return false };
-        let Some(back) = s.region_at((i - first) as f64).and_then(|r| Warp::onto(&r)?.inverse()) else { return false };
-        let Some(on) = back.quad(corners).filter(|_| plane::is_flat(corners)) else { return false };
-        // A hundred-thousandth of it is enough, and is written short.
-        let short = plain(&on).map(|p| p.map(|v| (v * 1e5).round() / 1e5));
+        let Some(on) = s.on_region(i - first, corners) else { return false };
+        // What was put right around there stays so.
+        let (now, was) = (s.corners_at(i as f64), s.corners);
+        let short = short(std::array::from_fn(|k| [0, 1].map(|j| on[k][j] - f64::from(now[k][j] - was[k][j]))));
         if !plane::is_flat(&fine(&short)) {
             return false;
         }
@@ -190,13 +303,54 @@ impl Cross {
         true
     }
 
+    /// Puts the corners of its surface at `corners` around picture `i` only: over `reach` pictures on each side, they
+    /// go back to where they were. Whether they are those of a flat surface.
+    pub fn put_moment(&mut self, i: i64, corners: &Quad, reach: i64) -> bool {
+        let first = self.first;
+        let Some(s) = &mut self.surface else { return false };
+        let Some(on) = s.on_region(i - first, corners) else { return false };
+        let by = short(std::array::from_fn(|k| [0, 1].map(|j| on[k][j] - f64::from(s.corners[k][j]))));
+        let k = s.moments.partition_point(|m| m.picture < i);
+        let moment = Moment { picture: i, by, reach: reach.max(1) };
+        match s.moments.get_mut(k).filter(|m| m.picture == i) {
+            Some(m) => *m = Moment { reach: m.reach, ..moment },
+            None => s.moments.insert(k, moment),
+        }
+        self.resurfaced();
+        true
+    }
+
+    /// The moments its surface was put right at are as they say after `f`.
+    pub fn edit_moments(&mut self, f: impl FnOnce(&mut Vec<Moment>)) {
+        let Some(s) = &mut self.surface else { return };
+        f(&mut s.moments);
+        s.moments.sort_by_key(|m| m.picture);
+        s.moments.dedup_by_key(|m| m.picture);
+        self.resurfaced();
+    }
+
+    /// The picture its surface was put on first.
+    pub fn home(&self) -> i64 {
+        self.fixes.first().copied().unwrap_or(self.first).clamp(self.first, self.last().max(self.first))
+    }
+
+    /// Whether its surface still has its corners at `on` in the picture it was put on first, or about.
+    pub fn is_still_on(&self, on: &Corners) -> bool {
+        /// In heights of the picture: what is seen of it is known to a little more than that.
+        const FAR: f64 = 0.012;
+        let now = self.surface_at(self.home() as f64, 0.0);
+        now.is_some_and(|now| now.iter().zip(&fine(on)).all(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]) <= FAR))
+    }
+
     /// What is followed is now the surface itself, as it is in each picture: it can be followed again from any of
     /// them.
     pub fn anchor_surface(&mut self) {
         let Some(s) = &mut self.surface else { return };
-        let region: Option<Vec<Corners>> = s.region.iter().map(|r| Some(region_text::as_read(plain(&s.on(&fine(r))?)))).collect();
+        let first = self.first;
+        let region: Option<Vec<Corners>> = s.region.iter().zip(first..).map(|(r, i)| Some(region_text::as_read(plain(&s.on(&fine(r), i as f64)?)))).collect();
         if let Some(region) = region {
             (s.region, s.corners) = (Arc::new(region), whole());
+            s.moments.clear();
             self.resurfaced();
         }
     }
@@ -209,7 +363,9 @@ impl Cross {
     /// Its top is now the side on its right (`right`), or the one on its left.
     pub fn turn_surface(&mut self, right: bool) {
         let Some(s) = &mut self.surface else { return };
-        if right { s.corners.rotate_left(1) } else { s.corners.rotate_right(1) }
+        for c in std::iter::once(&mut s.corners).chain(s.moments.iter_mut().map(|m| &mut m.by)) {
+            if right { c.rotate_left(1) } else { c.rotate_right(1) }
+        }
         s.shape = s.shape.map(|v| 1.0 / v);
         self.resurfaced();
     }
@@ -217,9 +373,9 @@ impl Cross {
     /// Its path and its proportions, after its surface: the middle of it, and how large and how far turned it is
     /// compared with where it was put first.
     fn resurfaced(&mut self) {
-        let put = self.fixes.first().copied().unwrap_or(self.first).clamp(self.first, self.last().max(self.first));
+        let put = self.home();
         let Some(s) = &self.surface else { return };
-        let seen: Vec<Option<Quad>> = s.region.iter().map(|r| s.on(&fine(r))).collect();
+        let seen: Vec<Option<Quad>> = s.region.iter().zip(self.first..).map(|(r, i)| s.on(&fine(r), i as f64)).collect();
         let Some(first) = seen.get((put - self.first) as usize).copied().flatten() else { return };
         let mut angle = 0.0;
         let path: Vec<Motion> = seen
@@ -396,26 +552,61 @@ pub fn framed(picture: &Gray, corners: &Corners) -> Option<Corners> {
     rveg_video::plane::framed(picture, &to_pixels(corners, w, h)).map(|q| from_pixels(&q, w, h))
 }
 
+/// How round the corners of the surface at `corners` in `picture` are, `wide` times wider than high ([`Surface::round`]).
+pub fn rounded(picture: &Gray, corners: &Corners, wide: f64) -> f32 {
+    ((rveg_video::plane::rounded(picture, &to_pixels(corners, picture.width, picture.height), wide) * 100.0).round() / 100.0) as f32
+}
+
+/// Over a square grid laid on a whole picture, above 0 where a surface is seen. `None`: that is not known.
+type Mask = Option<Vec<f32>>;
+type Seeing<'a> = dyn FnMut(Option<&Corners>) -> Mask + Send + 'a;
+
+/// Says what is seen of a surface while it is followed, and not what passes in front of it.
+pub struct Sight<'a> {
+    /// Receives each picture, in order, some time before it is looked at.
+    pub read: Box<dyn FnMut(Frame) + Send + 'a>,
+    /// What is seen in the next picture. It is told where the surface was in the picture before, if it was seen; for the
+    /// first one, where it is there.
+    pub seen: Box<Seeing<'a>>,
+}
+
+/// Whether `mask` ([`Sight::seen`]) is above 0 at a place of a picture (pixels).
+fn shows(mask: &[f32], size: [usize; 2]) -> impl Fn([f64; 2]) -> bool {
+    let side = mask.len().isqrt();
+    move |p| {
+        let [x, y] = [0, 1].map(|k| (((p[k] + 0.5) / size[k] as f64 * side as f64).max(0.0) as usize).min(side - 1));
+        mask[y * side + x] > 0.0
+    }
+}
+
 /// Follows the surface whose corners are at `corners` in picture `at`, one picture after the other up to `to`
-/// (before or after `at`). `each` receives each picture, `at` first; returning `false` stops it.
-pub fn follow(src: &dyn VideoSource, corners: &Corners, at: i64, to: i64, mut each: impl FnMut(i64, Option<Corners>) -> bool) -> bool {
+/// (before or after `at`). `sight`: says what is seen of it, when someone can. `each` receives each picture, `at` first;
+/// returning `false` stops it. Some are given again: what is known of them changed.
+pub fn follow(src: &dyn VideoSource, corners: &Corners, (at, to): (i64, i64), sight: Option<Sight>, mut each: impl FnMut(i64, Option<Corners>) -> bool) -> bool {
     let (forward, count) = (to >= at, at.abs_diff(to) as usize + 1);
     let nth = |k: usize| if forward { at + k as i64 } else { at - k as i64 };
     let fps = src.frame_rate().fps();
     std::thread::scope(|scope| {
         // Read ahead, while the pictures before are looked at.
         let (tx, rx) = std::sync::mpsc::sync_channel::<Gray>(6);
+        let (mut shown, mut sight) = sight.map(|s| (s.read, s.seen)).unzip();
         scope.spawn(move || {
             let mut done = 0;
             while done < count {
                 let n = if forward || done == 0 { 1 } else { cross::BACKWARD_CHUNK }.min(count - done);
                 // Read in the order of the file, given in ours.
-                let mut batch: Vec<Gray> = (done..done + n).map(|k| if forward { k } else { 2 * done + n - 1 - k }).map(|k| cross::gray(src, nth(k))).collect();
+                let mut batch: Vec<Frame> = (done..done + n).map(|k| if forward { k } else { 2 * done + n - 1 - k }).map(|k| cross::read(src, nth(k))).collect();
                 if !forward {
                     batch.reverse();
                 }
-                if batch.into_iter().any(|picture| tx.send(picture).is_err()) {
-                    return;
+                for picture in batch {
+                    let gray = Gray::from_frame(&picture);
+                    if let Some(shown) = &mut shown {
+                        shown(picture);
+                    }
+                    if tx.send(gray).is_err() {
+                        return;
+                    }
                 }
                 done += n;
             }
@@ -425,16 +616,28 @@ pub fn follow(src: &dyn VideoSource, corners: &Corners, at: i64, to: i64, mut ea
         let mut given = 0;
         for picture in rx {
             let (w, h) = (picture.width, picture.height);
+            let was = steady.seen.last().map_or(Some(corners), Option::as_ref);
+            // Nothing of it: it is looked for as if nobody could say.
+            let mask = sight.as_mut().and_then(|seen| seen(was)).filter(|m| m.iter().any(|v| *v > 0.0));
+            let clear = mask.as_ref().map(|m| shows(m, [w, h]));
+            let clear = clear.as_ref().map(|c| c as &dyn Fn([f64; 2]) -> bool);
             let seen = match &mut on {
-                Some(tracker) => tracker.push(picture).and_then(|_| tracker.corners()),
+                Some(tracker) => tracker.push(picture, clear).and_then(|_| tracker.corners()),
                 None => {
                     let first = to_pixels(corners, w, h);
-                    let Some(tracker) = PlaneTracker::new(picture, first) else { return false };
+                    let Some(tracker) = PlaneTracker::new(picture, first, clear) else { return false };
                     on = Some(tracker);
                     Some(first)
                 }
             };
             steady.seen.push(seen.map(|q| from_pixels(&q, w, h)));
+            let again = on.as_ref().map(PlaneTracker::amended).unwrap_or_default();
+            if !again.is_empty() {
+                let from = steady.seen.len().saturating_sub(again.len()).max(1);
+                let skipped = again.len() - (steady.seen.len() - from);
+                steady.seen.splice(from.., again.into_iter().skip(skipped).map(|q| q.map(|q| from_pixels(&q, w, h))));
+                given = given.min(from.saturating_sub(steady.around));
+            }
             while given < steady.seen.len() && (given + steady.around < steady.seen.len() || steady.seen.len() == count) {
                 if !each(nth(given), steady.at(given)) {
                     return false;
@@ -500,7 +703,10 @@ pub(crate) mod tests {
     use rveg_core::{Attach, Envelope, Fill, FrameRate, Lay, Params, PluginInfo, PluginRef, Time};
     use rveg_video::{CropRect, Frame, PanCrop, Rgba};
 
+    use rveg_core::outline::{Outline, SIDE};
+
     use super::*;
+    use crate::cutout::{Cutout, Seen, Shown};
     use crate::attached::Scene;
     use crate::attaching::Thing;
     use crate::model::{MediaSource, MotionBlur, Project, ProjectSettings, VideoEvent, VideoTrack};
@@ -512,9 +718,17 @@ pub(crate) mod tests {
 
     /// A sign on a wall, filmed by someone who walks: 480 × 270, 25 frames per second, 2 seconds.
     #[derive(Debug)]
-    pub struct Sign;
+    pub struct Sign {
+        /// Someone goes past it.
+        pub passed: bool,
+    }
 
     impl Sign {
+        /// Where the one who goes past is in picture `i`: a disk, its middle and its radius.
+        pub fn passer(i: f64) -> ([f32; 2], f32) {
+            ([-0.6 + 0.05 * i as f32, 0.05], 0.16)
+        }
+
         /// Where its corners are in picture `i`: a board 1.5 times wider than high, turned in space.
         pub fn corners(i: f64) -> Corners {
             let t = i / 25.0;
@@ -554,7 +768,10 @@ pub(crate) mod tests {
                     sum += on.map_or(0.15, |[u, v]| 0.55 + 0.2 * wave(u, v));
                 }
                 let l = (sum / 4.0) as f32;
-                Rgba::rgb(l, l, l)
+                let (at, radius) = Sign::passer(i as f64);
+                let p = [(f64::from(x) + 0.5 - w / 2.0) / h, (f64::from(y) + 0.5 - h / 2.0) / h].map(|v| v as f32);
+                let here = if self.passed { ((radius - (p[0] - at[0]).hypot(p[1] - at[1])) * H as f32 + 0.5).clamp(0.0, 1.0) } else { 0.0 };
+                Rgba::rgb(l + (0.05 - l) * here, l + (0.25 - l) * here, l + (0.9 - l) * here)
             })
         }
     }
@@ -565,7 +782,7 @@ pub(crate) mod tests {
 
     fn sightings(at: i64, to: i64) -> Sightings {
         let mut all = Vec::new();
-        assert!(follow(&Sign, &Sign::corners(at as f64), at, to, |_, c| {
+        assert!(follow(&Sign { passed: false }, &Sign::corners(at as f64), (at, to), None, |_, c| {
             all.push(c);
             true
         }));
@@ -658,14 +875,14 @@ pub(crate) mod tests {
     #[derive(Debug)]
     struct SignGenerator;
 
-    static SIGN: PluginInfo = PluginInfo { id: "test.sign", name: "Sign", category: "Test", params: &[] };
+    static SIGN: PluginInfo = PluginInfo { id: "test.sign", name: "Sign", category: "Test", params: &[rveg_core::ParamSpec::toggle("passed", "Passed", false)] };
 
     impl rveg_video::VideoGenerator for SignGenerator {
         fn info(&self) -> &'static PluginInfo {
             &SIGN
         }
-        fn create(&self, _: &Params, _: u32, _: u32, _: FrameRate) -> Arc<dyn VideoSource> {
-            Arc::new(Sign)
+        fn create(&self, p: &Params, _: u32, _: u32, _: FrameRate) -> Arc<dyn VideoSource> {
+            Arc::new(Sign { passed: p.toggle("passed") })
         }
     }
 
@@ -714,6 +931,10 @@ pub(crate) mod tests {
             crate::edit::video_event_mut(&mut self.p, id).unwrap()
         }
 
+        fn surface_gone(&mut self) {
+            crate::attaching::remove(&mut self.p, &self.rt, self.media, self.cross, s(1.4));
+        }
+
         /// How much of the picture is red at time `t` (pixels), and how much of it is where it should not be, or
         /// misses where it should be: the corners of the sign in the frame, in heights of it.
         pub fn amiss(&self, t: f64, corners: &Corners) -> (f32, f32) {
@@ -732,9 +953,14 @@ pub(crate) mod tests {
 
         /// It is on the sign, but for the pixels its edges go through.
         fn is_on(&self, t: f64, corners: &Corners, what: &str) {
+            self.is_near(t, corners, 0.45, what);
+        }
+
+        /// The same, `most` of the pixels its edges go through left out.
+        fn is_near(&self, t: f64, corners: &Corners, most: f32, what: &str) {
             let (red, wrong) = self.amiss(t, corners);
             let around: f32 = (0..4).map(|k| (corners[k][0] - corners[(k + 1) % 4][0]).hypot(corners[k][1] - corners[(k + 1) % 4][1])).sum::<f32>() * H as f32;
-            assert!(red > 1000.0 && wrong < 0.45 * around, "{what}, {t} s: {wrong} of {red} wrong, {around} around");
+            assert!(red > 1000.0 && wrong < most * around, "{what}, {t} s: {wrong} of {red} wrong, {around} around");
         }
     }
 
@@ -746,7 +972,7 @@ pub(crate) mod tests {
         }
         // Stretched, whole or covering, it has the proportions of the sign: the same.
         for fill in [Fill::Whole, Fill::Stretch] {
-            c.event(c.red).attach.as_mut().unwrap().lay = Some(Lay { fill, cut: false });
+            c.event(c.red).attach.as_mut().unwrap().lay = Some(Lay { fill, cut: false, ..Lay::default() });
             c.is_on(1.4, &Sign::corners(10.0), "another way");
         }
         // With an effect of its own frame, made there first.
@@ -788,6 +1014,84 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_mask_drawn_on_a_sign_goes_with_it_in_perspective() {
+        use rveg_core::window::{Window, WindowKind};
+        // The picture of the red clip has fewer pixels than the frame, and so has its mask.
+        const SOFT: f32 = 0.7;
+        let mut c = Case::new();
+        let (media, cross, red, film) = (c.media, c.cross, c.red, c.film);
+        Thing::Clip(red).leave(&mut c.p, &c.rt, s(1.0));
+        let drawn = |c: &Case, i: f64| {
+            let scene = Scene::new(&c.p, &c.rt);
+            let e = crate::edit::video_event(&c.p, red).unwrap();
+            Window::drawn(&rveg_core::path::Path::corners(Sign::corners(i).map(|p| scene.to_own(e, s(1.0 + i / 25.0), p))), 0.0).unwrap()
+        };
+        let mask = Thing::Mask { host: crate::attaching::Host::Clip(red), fx: 0, window: 0 };
+        let times = [1.0, 1.4, 1.8, 2.4, 2.92];
+        let along = |c: &Case, what: &str| times.iter().for_each(|t| c.is_near(*t, &Sign::corners(((t - 1.0) * 25.0).round()), SOFT, what));
+        // In a clip that covers the film, whatever its own frame.
+        for turned in [false, true] {
+            c.event(red).pan_crop = turned.then(|| PanCrop::new(Envelope::constant(CropRect { center_x: 160.0, center_y: 90.0, width: 260.0, height: 150.0, rotation: 9.0 })));
+            let w = drawn(&c, 20.0);
+            c.event(red).fx = vec![PluginRef { mask: vec![w.clone()], ..PluginRef::new("rveg.mask", Default::default()) }];
+            assert!(mask.lay_on(&mut c.p, &c.rt, media, cross, s(1.8)) && mask.attach(&c.p).unwrap().is_on());
+            along(&c, "on it");
+            // Nothing jumps, and nothing is lost: put there again at the same time, it is the same window.
+            assert!(mask.lay_on(&mut c.p, &c.rt, media, cross, s(1.8)));
+            let (now, was) = (mask.window(&c.p).unwrap(), w.shape_at(Time::ZERO));
+            let s = now.shape_at(Time::ZERO);
+            assert!(now.path == w.path && [s.x - was.x, s.y - was.y, s.width - was.width, s.height - was.height, s.angle].iter().all(|v| v.abs() < 1e-5), "{s:?} {was:?}");
+            // The same way, in keyframes.
+            let was = c.p.clone();
+            mask.to_keys(&mut c.p, &c.rt);
+            let keyed = mask.window(&c.p).unwrap();
+            assert!(keyed.attach.is_none() && (3..30).contains(&keyed.path.keys().len()), "{}", keyed.path.keys().len());
+            along(&c, "in keyframes");
+            c.p = was;
+        }
+        // Left at an instant, it stays where it was then.
+        mask.leave(&mut c.p, &c.rt, s(2.4));
+        times.iter().for_each(|t| c.is_near(*t, &Sign::corners(35.0), SOFT, "left"));
+        // A rectangle of any size takes the shape of the sign, and its round corners.
+        let mut plain = Window::new(WindowKind::Rectangle);
+        plain.shape.each_value(|s| s.soft = 0.0);
+        c.event(red).fx[0].mask = vec![plain];
+        assert!(!mask.take_surface(&mut c.p));
+        assert!(mask.lay_on(&mut c.p, &c.rt, media, cross, s(1.2)) && mask.take_surface(&mut c.p));
+        along(&c, "with its shape");
+        let surface = |c: &mut Case, f: &dyn Fn(&mut Cross)| f(&mut c.p.media.iter_mut().find(|m| m.id == media).unwrap().crosses[0]);
+        let (whole, _) = c.amiss(1.4, &Sign::corners(10.0));
+        surface(&mut c, &|x| x.surface.as_mut().unwrap().round = 1.0);
+        assert!(mask.take_surface(&mut c.p));
+        // A rectangle 1.5 wide for 1 high less what is around the half circles of its ends.
+        let (round, _) = c.amiss(1.4, &Sign::corners(10.0));
+        assert!((round / whole - (1.0 - (1.0 - std::f32::consts::FRAC_PI_4) / 1.5)).abs() < 0.02, "{round} {whole}");
+        surface(&mut c, &|x| x.surface.as_mut().unwrap().round = 0.0);
+        assert!(mask.take_surface(&mut c.p));
+        // The surface put right, the mask is too.
+        let right = Sign::corners(10.0).map(|p| [p[0] + 0.05, p[1] - 0.02]);
+        surface(&mut c, &|x| assert!(x.put_corners(10, &fine(&right))));
+        c.is_near(1.4, &right, SOFT, "put right");
+        // In an effect of the film itself, and of its track: where the sign is.
+        for (k, host) in [crate::attaching::Host::Clip(film), crate::attaching::Host::Output].into_iter().enumerate() {
+            let fx = PluginRef { mask: vec![Window::new(WindowKind::Ellipse)], ..PluginRef::new("rveg.gaussian_blur", Default::default()) };
+            if k == 0 { c.event(film).fx.push(fx) } else { c.p.video_output_fx.push(fx) }
+            let own = Thing::Mask { host, fx: 0, window: 0 };
+            assert!(own.lay_on(&mut c.p, &c.rt, media, cross, s(1.4)));
+            let a = own.attach(&c.p).unwrap();
+            let at = |t: f64| Scene::new(&c.p, &c.rt).corners_for(a, own.space(&c.p, &c.rt).unwrap(), s(t)).unwrap().map(|p| p.map(|v| v as f32));
+            assert!(apart(&at(1.4), &right) < 1e-3, "{:?}", at(1.4));
+            let warp = Scene::new(&c.p, &c.rt).warp(a, own.space(&c.p, &c.rt).unwrap(), s(2.0)).unwrap();
+            assert!(apart(&warp.quad(&a.corners.unwrap()).unwrap().map(|p| p.map(|v| v as f32)), &at(2.0)) < 1e-5);
+        }
+        // The surface taken away, everything stays in its place.
+        c.surface_gone();
+        assert!(crate::attaching::all(&c.p).is_empty());
+        c.p.video_output_fx.clear();
+        times.iter().for_each(|t| c.is_near(*t, &right, SOFT, "without it"));
+    }
+
+    #[test]
     fn its_own_frame_is_on_the_sign_too() {
         let mut c = Case::new();
         // Twice closer: it still covers the sign, cut at its edges; further, it is smaller on it.
@@ -822,6 +1126,158 @@ pub(crate) mod tests {
         c.p.media.iter_mut().find(|m| m.id == media).unwrap().crosses[0].learn_surface(0, &all[..1], &all);
         let red = |t: f64| c.amiss(t, &Sign::corners(0.0)).0;
         assert!(red(2.1) < 1.0 && red(1.4) > 1000.0 && red(2.8) > 1000.0);
+    }
+
+    /// What is seen of the sign in each of its pictures while someone goes past it.
+    fn seen_past(i: i64) -> Outline {
+        let on = Warp::onto(&fine(&Sign::corners(i as f64))).unwrap().inverse().unwrap();
+        let ((at, radius), aspect) = (Sign::passer(i as f64), W as f32 / H as f32);
+        let place = |k: usize| (k as f32 + 0.5) / SIDE as f32 - 0.5;
+        Outline::of(&(0..SIDE * SIDE).map(|k| [place(k % SIDE) * aspect, place(k / SIDE)]).map(|p| {
+            let board = on.apply(p.map(f64::from)).is_some_and(|q| q.iter().all(|v| (0.0..=1.0).contains(v)));
+            if board && (p[0] - at[0]).hypot(p[1] - at[1]) > radius { 1.0 } else { -1.0 }
+        }).collect::<Vec<_>>())
+    }
+
+    impl Case {
+        /// Someone goes past the sign, and what is seen of it is known.
+        fn passed() -> Case {
+            let mut c = Case::new();
+            let (id, cross) = (c.p.new_id(), c.cross);
+            let MediaSource::VideoGenerator { generator, .. } = &mut c.p.media[0].source else { unreachable!() };
+            generator.params = values([("passed", rveg_core::ParamValue::Toggle(true))]);
+            let mut seen = Cutout::new(id, Shown::default(), 1, seen_past(0));
+            seen.extend(true, (1..50).map(seen_past));
+            seen.surface = Some(Seen { cross, on: Sign::corners(0.0) });
+            c.p.media[0].cutouts.push(seen);
+            c.rt.sync(&c.p);
+            c
+        }
+
+        fn lay(&mut self, f: impl FnOnce(&mut Lay)) {
+            let red = self.red;
+            f(self.event(red).attach.as_mut().unwrap().lay.as_mut().unwrap());
+        }
+
+        /// Of the one who goes past at time `t`, in front of the sign: how much is hidden by what is laid on it, and how far
+        /// the colors of the rest of the sign are from red, on average.
+        fn past(&self, t: f64, i: f64) -> (f32, f32) {
+            let f = render_at(&self.p, &self.rt, s(t), Quality::FULL);
+            let back = Warp::onto(&fine(&Sign::corners(i))).unwrap().inverse().unwrap();
+            let (at, radius) = Sign::passer(i);
+            let (mut hidden, mut off) = ((0.0, 0.0), (0.0, 0.0));
+            for (i, px) in f.pixels().iter().enumerate() {
+                let p = [(i as u32 % W) as f32 + 0.5 - W as f32 / 2.0, (i as u32 / W) as f32 + 0.5 - H as f32 / 2.0].map(|v| v / H as f32);
+                if !back.apply(p.map(f64::from)).is_some_and(|q| q.iter().all(|v| (0.01..=0.99).contains(v))) {
+                    continue;
+                }
+                let far = ((p[0] - at[0]).hypot(p[1] - at[1]) - radius) * H as f32;
+                let gap = |c: [f32; 3]| ((px.r - c[0]).abs() + (px.g - c[1]).abs() + (px.b - c[2]).abs()) / 3.0;
+                if far < -1.0 { hidden = (hidden.0 + gap([0.05, 0.25, 0.9]), hidden.1 + 1.0) } else if far > 1.0 { off = (off.0 + gap([1.0, 0.0, 0.0]), off.1 + 1.0) }
+            }
+            (hidden.0 / f32::max(hidden.1, 1.0), off.0 / f32::max(off.1, 1.0))
+        }
+    }
+
+    #[test]
+    fn who_goes_past_a_sign_stays_in_front_of_what_is_laid_on_it() {
+        let mut c = Case::passed();
+        // Hidden, as long as it is not asked for.
+        assert!(c.past(1.4, 10.0).0 > 0.3, "{:?}", c.past(1.4, 10.0));
+        c.lay(|l| l.front = true);
+        let good = |c: &Case, t: f64, i: f64, what: &str| {
+            let (hidden, off) = c.past(t, i);
+            assert!(hidden < 0.02 && off < 0.02, "{what}, {t} s: {hidden} hidden, {off} off");
+        };
+        for (t, i) in [(1.2, 5.0), (1.4, 10.0), (1.6, 15.0)] {
+            good(&c, t, i, "beneath it");
+        }
+        // Something else between them, in a corner, or the film hidden: the clip that shows the sign says what is in front.
+        let (track, event, red) = (c.p.new_id(), c.p.new_id(), c.p.media[1].id);
+        let mut between = VideoTrack::new(track, "V");
+        between.add(VideoEvent::new(event, red, s(1.0), s(2.0)).with_pan_crop(PanCrop::new(Envelope::constant(CropRect::full(300, 200).zoom(0.1).centered_at(-1200.0, 900.0)))));
+        c.p.video_tracks.insert(1, between);
+        good(&c, 1.4, 10.0, "something between");
+        c.p.video_tracks.remove(1);
+        c.p.video_tracks[1].muted = true;
+        let clear = Quality { clear: true, ..Quality::FULL };
+        let f = render_at(&c.p, &c.rt, s(1.4), clear);
+        let at = |p: [f32; 2]| f.get((p[0] * H as f32 + W as f32 / 2.0) as u32, (p[1] * H as f32 + H as f32 / 2.0) as u32);
+        assert!(at(Sign::passer(10.0).0).a < 0.01 && at([0.25, 0.0]).a > 0.99, "{:?}", at([0.25, 0.0]));
+        // By itself, it is the same.
+        let e = crate::edit::video_event(&c.p, c.red).unwrap();
+        let alone = crate::render_video::render_event(&c.p, &c.rt, e, s(1.4), Quality::FULL);
+        assert!(alone.pixels().iter().zip(f.pixels()).all(|(a, b)| (a.a - b.a).abs() < 1e-4));
+    }
+
+    #[test]
+    fn what_was_laid_is_in_the_light_of_the_sign() {
+        let mut c = Case::new();
+        let tones = Tones::of(&Sign { passed: false }.frame(0), &Sign::corners(0.0)).unwrap();
+        assert!((0.6..0.9).contains(&tones.bright[0]) && (0.25..0.5).contains(&tones.dark[0]), "{tones:?}");
+        let media = c.media;
+        c.p.media.iter_mut().find(|m| m.id == media).unwrap().crosses[0].surface.as_mut().unwrap().tones = Some(tones);
+        let spread = |c: &Case| {
+            let f = render_at(&c.p, &c.rt, s(1.4), Quality::FULL);
+            let seen: Vec<f32> = f.pixels().iter().filter(|p| p.r > 1.5 * p.g + 0.1).map(|p| p.r).collect();
+            seen.iter().fold(f32::MIN, |a, b| a.max(*b)) - seen.iter().fold(f32::MAX, |a, b| a.min(*b))
+        };
+        assert!(spread(&c) < 0.9, "only its edges: {}", spread(&c));
+        let plain = render_at(&c.p, &c.rt, s(1.4), Quality::FULL);
+        c.lay(|l| l.light = 1.0);
+        let lit = render_at(&c.p, &c.rt, s(1.4), Quality::FULL);
+        // As dark and as bright as the sign is there.
+        let sign = Sign { passed: false }.frame(10);
+        let (mut off, mut n) = (0.0, 0.0);
+        for ((a, b), l) in plain.pixels().iter().zip(lit.pixels()).zip(sign.pixels()).filter(|((a, _), _)| a.r > 0.999 && a.g < 1e-4) {
+            (off, n) = (off + (b.r - a.r * l.r / tones.bright[0]).abs(), n + 1.0);
+        }
+        assert!(n > 5000.0 && off / n < 0.005, "{off} {n}");
+        // A darker film, and the same picture on it: its tones go with it.
+        c.event(c.film).grade = Some(rveg_video::color::Grade { exposure: Envelope::constant(-1.0), ..Default::default() });
+        let dark = render_at(&c.p, &c.rt, s(1.4), Quality::FULL);
+        let off: f32 = dark.pixels().iter().zip(lit.pixels()).zip(plain.pixels()).filter(|(_, p)| p.r > 0.999 && p.g < 1e-4).map(|((a, b), _)| (a.r - b.r).abs()).sum::<f32>() / n;
+        assert!(off < 0.03, "{off}");
+    }
+
+    #[test]
+    fn a_surface_is_put_right_at_a_moment_only() {
+        let mut c = Cross::on_surface(Id(1), &Sign::corners(0.0), 0).unwrap();
+        let all: Sightings = (0..50).map(|i| Some(Sign::corners(f64::from(i)))).collect();
+        c.learn_surface(0, &all[..1], &all);
+        let was = c.clone();
+        let moved = |i: f64, by: f32| fine(&Sign::corners(i).map(|p| [p[0] + by, p[1]]));
+        assert!(c.put_moment(20, &moved(20.0, 0.02), 8));
+        let off = |c: &Cross, i: f64| apart(&plain(&c.surface_at(i, 0.0).unwrap()), &Sign::corners(i));
+        assert!((off(&c, 20.0) - 0.02).abs() < 3e-4 && off(&c, 12.0) < 3e-4 && off(&c, 28.0) < 3e-4 && (0.005..0.015).contains(&off(&c, 16.0)));
+        // Another one not far: it goes from one to the other without going back.
+        assert!(c.put_moment(30, &moved(30.0, 0.02), 8));
+        assert!((20..=30).all(|i| (0.017..0.023).contains(&off(&c, f64::from(i)))), "{:?}", (20..=30).map(|i| off(&c, f64::from(i))).collect::<Vec<_>>());
+        // Put right again there, it is the same one; everywhere, they stay where they were put.
+        assert!(c.put_moment(20, &moved(20.0, 0.03), 8) && c.surface.as_ref().unwrap().moments.len() == 2);
+        assert!(c.put_corners(20, &moved(20.0, 0.04)));
+        assert!((off(&c, 20.0) - 0.04).abs() < 5e-4 && (off(&c, 5.0) - 0.01).abs() < 2e-3, "{} {}", off(&c, 20.0), off(&c, 5.0));
+        assert!(c.surface.as_ref().unwrap().is_sound(50));
+        // Turned, or followed again from there, the same; taken away, it is as it was.
+        let text = serde_json::to_string(&c).unwrap();
+        assert!(text.contains("moments") && serde_json::from_str::<Cross>(&text).unwrap() == c);
+        c.put_corners(20, &moved(20.0, 0.03));
+        c.edit_moments(Vec::clear);
+        assert!([0.0, 20.0, 30.0, 49.0].iter().all(|i| off(&c, *i) < 5e-4) && !serde_json::to_string(&was).unwrap().contains("moments"));
+    }
+
+    #[test]
+    fn what_was_seen_of_a_surface_goes_with_it() {
+        let c = Case::passed();
+        let text = crate::document::to_json(&c.p);
+        let back = crate::document::from_json(&text).unwrap();
+        assert!(back.media == c.p.media && back.media[0].cutouts[0].surface.is_some());
+        let mut doc = crate::document::Document::new(c.p);
+        let (media, cross) = (c.media, c.cross);
+        doc.edit("x", |p| p.markers.clear());
+        assert_eq!(doc.project.media[0].cutouts.len(), 1);
+        doc.edit("x", |p| crate::attaching::remove(p, &c.rt, media, cross, s(1.5)));
+        assert_eq!(doc.project.media[0].cutouts.len(), 0);
     }
 
     #[test]

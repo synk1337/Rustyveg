@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Lerp;
 use crate::i18n::n_;
+use crate::plane::Warp;
 
 type P = [f32; 2];
 
@@ -138,6 +139,85 @@ impl Path {
     /// The place at `s` (0 to 1) of the curve that leaves point `k`.
     pub fn on_curve(&self, k: usize, s: f32) -> P {
         bezier(&self.curve(k), s)
+    }
+
+    /// The unit square as the face of a surface `wide` times wider than high, its corners round over `r` (of its height).
+    pub fn rounded(r: f32, wide: f32) -> Path {
+        const SQUARE: [P; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        if r < 1e-3 {
+            return Path::corners(SQUARE);
+        }
+        // A quarter of a circle, within 1/4,000 of it.
+        const HANDLE: f32 = 0.5523;
+        let (x, y) = (r / wide.max(1e-3), r);
+        let points = (0..4).flat_map(|k| {
+            let (at, next, before) = (SQUARE[k], SQUARE[(k + 1) % 4], SQUARE[(k + 3) % 4]);
+            let along = |to: P| [(to[0] - at[0]) * x, (to[1] - at[1]) * y];
+            let (from, to) = (along(before), along(next));
+            // From the side before this corner, around it, to the side after.
+            [
+                PathPoint { at: add(at, from), before: [0.0, 0.0], after: mul(from, -HANDLE) },
+                PathPoint { at: add(at, to), before: mul(to, -HANDLE), after: [0.0, 0.0] },
+            ]
+        });
+        Path { points: points.collect() }
+    }
+
+    /// The same path, each of its curves in two.
+    pub fn halved(&self) -> Path {
+        let mut out = self.clone();
+        for k in (0..self.len()).rev() {
+            let c = self.curve(k);
+            if c[1] != c[0] || c[2] != c[3] {
+                out.insert_on(k, 0.5);
+            }
+        }
+        out
+    }
+
+    /// The path as it is seen through `warp`: each curve leaves and arrives the same way, and goes through the same
+    /// middle.
+    pub fn warped(&self, warp: &Warp) -> Path {
+        let n = self.points.len();
+        let seen = |p: P| warp.apply(p.map(f64::from)).map(|q| q.map(|v| v as f32));
+        let depth = |p: P| (warp.0[6] * f64::from(p[0]) + warp.0[7] * f64::from(p[1]) + warp.0[8]) as f32;
+        let mut out = self.clone();
+        for (p, own) in out.points.iter_mut().zip(&self.points) {
+            p.at = seen(own.at).unwrap_or(own.at);
+        }
+        for k in 0..n {
+            let c = self.curve(k);
+            if c[1] == c[0] && c[2] == c[3] {
+                continue;
+            }
+            let [Some(a), Some(b), Some(d), Some(e)] = c.map(seen) else { continue };
+            // Seen in perspective, a curve goes at another pace: as fast at both its ends, here.
+            let w = c.map(depth);
+            let pace = (w[3] / w[0]).cbrt();
+            let (x, y) = (mul(sub(b, a), w[1] / (w[0] * pace)), mul(sub(d, e), w[2] * pace / w[3]));
+            let (mut more, mut less) = (1.0, 1.0);
+            if let Some(middle) = seen(bezier(&c, 1.0 / (1.0 + pace))) {
+                // a + 3 (a + more x) + 3 (e + less y) + e = 8 middle.
+                let to = mul(sub(mul(middle, 2.0), add(a, e)), 4.0 / 3.0);
+                let cross = |p: P, q: P| p[0] * q[1] - p[1] * q[0];
+                let det = cross(x, y);
+                let (i, j) = if x == [0.0, 0.0] {
+                    (1.0, dot(to, y) / dot(y, y))
+                } else if y == [0.0, 0.0] {
+                    (dot(to, x) / dot(x, x), 1.0)
+                } else if det.abs() > 0.05 * len(x) * len(y) {
+                    (cross(to, y) / det, cross(x, to) / det)
+                } else {
+                    (1.0, 1.0)
+                };
+                if (0.4..2.5).contains(&i) && (0.4..2.5).contains(&j) {
+                    (more, less) = (i, j);
+                }
+            }
+            out.points[k].after = mul(x, more);
+            out.points[(k + 1) % n].before = mul(y, less);
+        }
+        out
     }
 
     /// The path as a polygon, within `tolerance` of its curves.

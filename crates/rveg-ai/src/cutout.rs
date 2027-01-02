@@ -109,7 +109,7 @@ impl Found {
 
 /// Takes away the specks and pinholes of a mask: patches of very few places, turned into what surrounds
 /// them.
-fn tidy(mask: &mut [f32]) {
+pub(crate) fn tidy(mask: &mut [f32]) {
     let inside = mask.iter().filter(|v| **v > 0.0).count();
     let few = (inside / 100).clamp(3, 24);
     let mut seen = vec![false; mask.len()];
@@ -393,6 +393,13 @@ impl<'a, 'b> Eye<'a, 'b> {
         Ok(())
     }
 
+    /// Remembers another outline than the one that was just found in a picture.
+    pub fn amend(&mut self, memory: &mut Memory, seen: &Seen, mask: &[f32]) -> Result<(), Trouble> {
+        memory.recent.pop_front();
+        memory.looks.pop_front();
+        self.recollect(memory, seen, mask)
+    }
+
     fn known(&mut self, seen: &Seen, mask: &[f32], clicked: bool) -> Result<(Print, Vec<f32>), Trouble> {
         let found = Found { mask: mask.to_vec(), score: 1.0, there: 10.0, look: Vec::new() };
         // What it looks like: found again in the same picture.
@@ -503,7 +510,7 @@ fn alike(a: &[f32], b: &[f32]) -> f32 {
 }
 
 /// How much two masks have in common, from 0 to 1.
-fn share(a: &[f32], b: &[f32]) -> f32 {
+pub(crate) fn share(a: &[f32], b: &[f32]) -> f32 {
     let count = |f: &dyn Fn(bool, bool) -> bool| a.iter().zip(b).filter(|(a, b)| f(**a > 0.0, **b > 0.0)).count();
     count(&|a, b| a && b) as f32 / count(&|a, b| a || b).max(1) as f32
 }

@@ -635,7 +635,7 @@ fn window_keys(ui: &mut egui::Ui, w: &mut Window, t: Time, rate: FrameRate) -> b
 fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, rate: FrameRate) -> Option<&'static str> {
     let thing = crate::crosses::window(cx.goal, i).filter(|_| w.object.is_none())?;
     if let Some(a) = &mut w.attach {
-        return crate::crosses::settings(ui, cx.crosses, &thing, a, crate::crosses::Takes::WINDOW).then_some(n_("Follow an object"));
+        return crate::crosses::settings(ui, (&mut *cx.crosses, None), &thing, a, crate::crosses::Takes::WINDOW).then_some(n_("Follow an object"));
     }
     crate::crosses::window_buttons(ui, cx.crosses, &thing, w.kind != WindowKind::Gradient);
     // A motion of its own: turned into keyframes, or from an older project.

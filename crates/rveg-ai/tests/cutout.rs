@@ -4,11 +4,12 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
+use rveg_ai::bare::Look;
 use rveg_ai::cutout::{Eye, Memory, PICTURE_SIDE, Told};
 use rveg_ai::{Device, Engine};
 
 #[test]
-#[ignore = "a measure, on pictures given by CUTOUT_PICTURES (rgb24, 1024 x 1024) and CUTOUT_CLICKS (x,y;x,y from 0 to 1)"]
+#[ignore = "a measure, on pictures given by CUTOUT_PICTURES (rgb24, 1024 x 1024) and CUTOUT_CLICKS (x,y;x,y from 0 to 1), or CUTOUT_CORNERS for a flat surface"]
 fn measure() {
     let var = |n: &str| std::env::var(n).unwrap_or_else(|_| panic!("{n} is not set"));
     let pictures = std::fs::read(var("CUTOUT_PICTURES")).unwrap();
@@ -28,7 +29,16 @@ fn measure() {
         let seen = eye.look(pictures[0]).inspect_err(|e| println!("{e}"))?;
         println!("first look after {:.0} ms", ms(start));
         let t = Instant::now();
-        let guesses = eye.guess(&seen, &Told { clicks: std::clone::Clone::clone(&clicks), frame: None }).inspect_err(|e| println!("{e}"))?;
+        let mut guesses = eye.guess(&seen, &Told { clicks: std::clone::Clone::clone(&clicks), frame: None }).inspect_err(|e| println!("{e}"))?;
+        // What is seen of a flat surface, rather than what is clicked: its four corners in each picture.
+        let corners: Vec<[[f32; 2]; 4]> = std::env::var("CUTOUT_CORNERS").map_or_else(|_| Vec::new(), |all| {
+            let all: Vec<f32> = all.split([',', ';']).map(|v| v.parse().unwrap()).collect();
+            all.chunks_exact(8).map(|c| std::array::from_fn(|k| [c[2 * k], c[2 * k + 1]])).collect()
+        });
+        let mut surface = Look::default();
+        if let Some(corners) = corners.first() {
+            guesses[0].mask = eye.bare(&seen, pictures[0], corners, &mut surface)?;
+        }
         println!("guessed in {:.0} ms: {:?}, there {:.2}", ms(t), guesses.iter().map(|g| g.score).collect::<Vec<_>>(), guesses[0].there);
         eye.know(&mut memory, 0, &seen, &guesses[0].mask)?;
         out.push(guesses[0].clone());
@@ -48,13 +58,22 @@ fn measure() {
             println!("a guess: {:.1} ms", ms(t) / 10.0);
         }
         let mut seen = eye.look(pictures[1])?;
+        let mut mended = 0;
         for i in 1..pictures.len() {
             let t = Instant::now();
-            let (found, next) = eye.follow(&mut memory, i as i64, 1, &seen, pictures.get(i + 1).copied()).inspect_err(|e| println!("{e}"))?;
+            let (mut found, next) = eye.follow(&mut memory, i as i64, 1, &seen, pictures.get(i + 1).copied()).inspect_err(|e| println!("{e}"))?;
+            if let Some(corners) = corners.get(i).filter(|_| found.there > 0.0) {
+                let changed = eye.mend(&seen, pictures[i], corners, &mut found.mask, &mut surface)?;
+                mended += usize::from(changed);
+                if changed {
+                    eye.amend(&mut memory, &seen, &found.mask)?;
+                }
+            }
             out.push(found);
             times.push(ms(t));
             next.into_iter().for_each(|next| seen = next);
         }
+        println!("pieces found in {mended} pictures");
         let mut sorted: Vec<f64> = times[times.len() / 2..].to_vec();
         sorted.sort_by(f64::total_cmp);
         println!("a picture: {:.1} ms; the first ones {:?}", sorted[sorted.len() / 2], times.iter().take(9).map(|t| t.round()).collect::<Vec<_>>());

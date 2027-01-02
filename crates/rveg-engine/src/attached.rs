@@ -9,6 +9,7 @@
 use std::borrow::Cow;
 
 use rveg_core::plane::{Quad, Warp, is_flat};
+use rveg_core::outline::Figure;
 use rveg_core::window::{Object, Window, WindowShape};
 use rveg_core::{Attach, Curve, Envelope, Keyframe, ParamValue, ParamValues, Params, PluginInfo, PluginRef, Time};
 use rveg_video::color::Grade;
@@ -20,6 +21,7 @@ use crate::cross::Cross;
 use crate::model::{Id, Project, VideoEvent};
 use crate::render_video::{Cadence, Shutter, clamp_index, source_run, stabilization};
 use crate::runtime::Runtime;
+use crate::surface::Tones;
 
 /// The frame of reference something attached is in.
 #[derive(Clone, Copy, Debug)]
@@ -77,6 +79,25 @@ pub struct Laying {
     /// From the surface (0 to 1 across it and down it) to the frame of the clip, the one it would be in alone.
     pub own: Warp,
     pub cut: bool,
+    /// How many times wider than high the surface is; the radius of its corners and how wide its edges fade, for a
+    /// height of 1.
+    pub wide: f64,
+    pub round: f64,
+    pub soft: f64,
+}
+
+/// The picture a surface is in, at an instant.
+#[derive(Clone, Debug)]
+pub struct Filmed<'a> {
+    /// The clip that shows it.
+    pub shown: &'a VideoEvent,
+    /// The corners of the surface in its picture, as its file has it, in heights of it from its center.
+    pub corners: Quad,
+    /// What is seen of the surface there: the rest is behind something. `None`: that is not known, or not asked for.
+    pub figure: Option<std::sync::Arc<Figure>>,
+    pub tones: Option<Tones>,
+    /// Pixels in the height of its picture.
+    pub high: u32,
 }
 
 impl Laying {
@@ -212,14 +233,32 @@ impl<'a> Scene<'a> {
     fn laying(&self, e: &VideoEvent, t: Time, depth: u32) -> Option<Laying> {
         let (a, lay) = e.attach.as_ref().and_then(|a| Some((a, a.lay?))).filter(|_| depth < DEPTH && !self.project.is_adjustment(e.media))?;
         let cross = self.project.media_item(a.media)?.crosses.iter().find(|c| c.id == a.cross)?;
-        let wide = cross.surface.as_ref()?.proportions();
+        let surface = cross.surface.as_ref()?;
+        let wide = surface.proportions();
         let corners = self.corners_in(a, cross, Space::Whole(e), t, depth + 1)?;
         // Its picture as it is in its own frame, before its Pan/Crop.
         let ((sw, sh), s) = (self.size(e), &self.project.settings);
         let (picture, frame) = (f64::from(sw) / f64::from(sh.max(1)), f64::from(s.width) / f64::from(s.height.max(1)));
         let size = if picture >= frame { (frame, frame / picture) } else { (picture, 1.0) };
         let [kx, ky] = lay.fill.scales(size, wide);
-        Some(Laying { corners, own: Warp::placed([wide / kx, 1.0 / ky], [-0.5 * wide / kx, -0.5 / ky]), cut: lay.cut })
+        Some(Laying { corners, own: Warp::placed([wide / kx, 1.0 / ky], [-0.5 * wide / kx, -0.5 / ky]), cut: lay.cut, wide, round: surface.radius(), soft: f64::from(lay.soft.clamp(0.0, rveg_core::attach::MAX_SOFT)) })
+    }
+
+    /// The picture the surface clip `e` is laid on is in at time `t`, when what is laid depends on it. `None`: it does
+    /// not, or no clip shows the surface then.
+    pub fn filmed(&self, e: &VideoEvent, t: Time) -> Option<Filmed<'a>> {
+        let (a, lay) = e.attach.as_ref().and_then(|a| Some((a, a.lay?))).filter(|(_, lay)| lay.looks_at_it() && !self.project.is_adjustment(e.media))?;
+        let item = self.project.media_item(a.media)?;
+        let cross = item.crosses.iter().find(|c| c.id == a.cross)?;
+        let Sight { shown, src, pos, around, .. } = self.sight(a, Space::Whole(e), t)?;
+        if shown.off || t < shown.start || t >= shown.end() {
+            return None;
+        }
+        let corners = cross.surface_at(pos, around)?;
+        let (w, h) = src.size();
+        let figure = lay.front.then(|| crate::cutout::seen_of(&item.cutouts, cross.id)?.at(pos, w as f32 / h.max(1) as f32)).flatten();
+        let lit = lay.light > 0.0 || lay.shine > 0.0;
+        (figure.is_some() || lit || lay.cut).then(|| Filmed { shown, corners, figure, tones: cross.surface.as_ref().and_then(|s| s.tones), high: h.max(1) })
     }
 
     /// Where the corners of the surface of `cross` are in the frame at time `t`, for what is in `space`, in
@@ -399,10 +438,45 @@ impl<'a> Scene<'a> {
     /// none is.
     pub fn windows(&self, windows: &[Window], space: Space, t: Time) -> Option<Vec<Window>> {
         let place = |w: &Window| match &w.attach {
+            Some(a) if let Some(warp) = self.warp(a, space, t) => Window { warp: Some(warp), track: None, attach: None, ..w.clone() },
             Some(a) => Window { track: Some(Envelope::constant(self.motion(a, space, t))), attach: None, ..w.clone() },
             None => w.object.as_ref().and_then(|o| self.outlined(w, o, space, t)).unwrap_or_else(|| w.clone()),
         };
         windows.iter().any(carried_away).then(|| windows.iter().map(place).collect())
+    }
+
+    /// What brings a window drawn on a surface, as `a` has it, from its own place to where the surface is at time `t`, in
+    /// perspective. `None`: it is not on one, or nothing shows it.
+    pub fn warp(&self, a: &Attach, space: Space, t: Time) -> Option<Warp> {
+        let (from, now) = (a.corners?, self.corners_for(a, space, t)?);
+        let warp = Warp::between(&from, &now)?;
+        // Its middle is seen: what is behind the eye is on the other side.
+        let m = [0, 1].map(|i| from.iter().map(|p| p[i]).sum::<f64>() / 4.0);
+        let depth = warp.0[6] * m[0] + warp.0[7] * m[1] + warp.0[8];
+        (depth.is_finite() && depth != 0.0).then(|| Warp(warp.0.map(|v| v / depth)))
+    }
+
+    /// Where the corners of the surface of `a` are at time `t`, in the frame of reference of what is in `space`.
+    pub fn corners_for(&self, a: &Attach, space: Space, t: Time) -> Option<Quad> {
+        let cross = self.project.media_item(a.media)?.crosses.iter().find(|c| c.id == a.cross)?;
+        let Sight { shown, src, local, pos, around } = self.sight(a, space, t)?;
+        let q = if matches!(space, Space::Picture(e) if e.id == shown.id) {
+            let q = cross.surface_at(pos, around)?;
+            let steadied = stabilization(src.as_ref(), shown, local, self.cadence.whole(src.as_ref(), shown, local)).map(|reads| reads.inverse());
+            q.map(|p| steadied.map_or(p, |m| m.apply(p.map(|v| v as f32)).map(f64::from)))
+        } else {
+            let q = self.corners_in(a, cross, space, t, 0)?;
+            match space {
+                Space::Picture(e) => q.map(|p| self.to_picture(e, t, p, 0)),
+                // Laid on a surface, a clip has its own frame.
+                Space::Clip(e) => match self.laying(e, t, 0).and_then(|l| l.out()?.inverse()) {
+                    Some(back) => back.quad(&q)?,
+                    None => q,
+                },
+                _ => q,
+            }
+        };
+        (q.iter().flatten().all(|v| v.is_finite()) && is_flat(&q)).then_some(q)
     }
 
     /// Window `w` along the outline of object `o`, where a clip shows it at time `t`. `None`: the object

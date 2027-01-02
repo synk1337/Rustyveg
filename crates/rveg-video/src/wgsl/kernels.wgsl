@@ -2130,8 +2130,15 @@ fn fx_homography(@builtin(global_invocation_id) id: vec3<u32>) {
 /// How far `d` is, for what grows by `g` from a pixel of the result to the next, in those pixels.
 fn laid_far(d: f32, g: vec2<f32>) -> f32 { return d / max(sqrt(g.x * g.x + g.y * g.y), 1e-12); }
 
-/// The pixel centered at (x, y) of the picture laid at the place T[o..o + 15] (`laid::pixel`).
-fn laid_pixel(o: u32, x: f32, y: f32, most: f32, cut: bool) -> vec4<f32> {
+/// How much is seen of a pixel `inside` pixels from an edge that fades over `soft` of them (`laid::fade`).
+fn laid_fade(inside: f32, soft: f32) -> f32 {
+    let t = clamp((inside + 0.5) / (1.0 + soft), 0.0, 1.0);
+    return t + (t * t * (3.0 - 2.0 * t) - t) * (soft / (1.0 + soft));
+}
+
+/// The pixel centered at (x, y) of the picture laid at the place T[o..o + 15] (`laid::pixel`). K + 2: cut at the
+/// edges of the surface, its width, the radius of its corners and how wide its edges fade, for a height of 1.
+fn laid_pixel(o: u32, x: f32, y: f32, most: f32) -> vec4<f32> {
     let w = T[o + 6u] * x + T[o + 7u] * y + T[o + 8u];
     if (w <= 1e-8) { return vec4<f32>(0.0); }
     let u = (T[o] * x + T[o + 1u] * y + T[o + 2u]) / w;
@@ -2144,11 +2151,23 @@ fn laid_pixel(o: u32, x: f32, y: f32, most: f32, cut: bool) -> vec4<f32> {
     let gy = T[o + 12u] * gu + T[o + 13u] * gv;
     let sw = f32(a_w());
     let sh = f32(a_h());
-    var inside = min(laid_far(min(sx, sw - sx), gx), laid_far(min(sy, sh - sy), gy));
-    if (cut) {
-        inside = min(inside, min(laid_far(min(u, 1.0 - u), gu), laid_far(min(v, 1.0 - v), gv)));
+    let wide = pf(K + 3u);
+    let round = pf(K + 4u);
+    let soft = pf(K + 5u);
+    let soft_u = laid_far(soft / wide, gu);
+    let soft_v = laid_far(soft, gv);
+    var cover = min(laid_fade(laid_far(min(sx, sw - sx), gx), soft_u), laid_fade(laid_far(min(sy, sh - sy), gy), soft_v));
+    if (pf(K + 2u) >= 0.5) {
+        let cu = abs(u - 0.5) * wide - 0.5 * wide + round;
+        let cv = abs(v - 0.5) - 0.5 + round;
+        if (cu > 0.0 && cv > 0.0) {
+            let long = sqrt(cu * cu + cv * cv);
+            let g = gu * (cu / long * wide * select(-1.0, 1.0, u >= 0.5)) + gv * (cv / long * select(-1.0, 1.0, v >= 0.5));
+            cover = min(cover, laid_fade(laid_far(round - long, g), laid_far(soft, g)));
+        } else {
+            cover = min(cover, min(laid_fade(laid_far(min(u, 1.0 - u), gu), soft_u), laid_fade(laid_far(min(v, 1.0 - v), gv), soft_v)));
+        }
     }
-    let cover = clamp(0.5 + inside, 0.0, 1.0);
     if (cover <= 0.0) { return vec4<f32>(0.0); }
     let rows = max(gx.x * gx.x + gx.y * gx.y, gy.x * gy.x + gy.y * gy.y);
     let columns = max(gx.x * gx.x + gy.x * gy.x, gx.y * gx.y + gy.y * gy.y);
@@ -2167,17 +2186,239 @@ fn laid_pixel(o: u32, x: f32, y: f32, most: f32, cut: bool) -> vec4<f32> {
 }
 
 /// A picture laid flat on a surface, at each place it goes through while the shutter is open
-/// (`laid::Laid::apply`). K: places, most samples across a pixel, cut at the edges of the surface; table:
-/// 15 numbers for each place.
+/// (`laid::Laid::apply`). K: places, most samples across a pixel, then the edges (`laid_pixel`); table: 15 numbers
+/// for each place.
 @compute @workgroup_size(16, 16)
 fn lay(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
     let count = pu(K);
     var sum = vec4<f32>(0.0);
     for (var k = 0u; k < count; k++) {
-        sum = sum + laid_pixel(k * 15u, f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 1u), pf(K + 2u) >= 0.5);
+        sum = sum + laid_pixel(k * 15u, f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 1u));
     }
     img_out[id.y * out_w() + id.x] = sum / f32(max(count, 1u));
+}
+
+/// Two pictures as wide, one beneath the other.
+@compute @workgroup_size(16, 16)
+fn film_stack(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let n = a_w() * a_h();
+    if (i < n) { img_out[i] = img_a[i]; } else { img_out[i] = img_b[i - n]; }
+}
+
+/// Added to the distance of what is not on the surface (`film::OFF`).
+const FILM_OFF: f32 = 4096.0;
+
+/// How far inside what is seen of a surface the pixel centered at (x, y) is (`Film::far`). Table: from the result to the
+/// surface (9), from the surface to its picture (9), the proportions of that picture, the distances at the points of a
+/// grid. K: the radius of its corners across and down, how far from its edges it is read, pixels for a height.
+fn film_far(x: f32, y: f32) -> f32 {
+    let w = T[6] * x + T[7] * y + T[8];
+    if (w <= 1e-8) { return FILM_OFF + 1000.0; }
+    let from_ = vec2<f32>((T[0] * x + T[1] * y + T[2]) / w - 0.5, (T[3] * x + T[4] * y + T[5]) / w - 0.5);
+    let round = vec2<f32>(pf(K), pf(K + 1u));
+    let inside = vec2<f32>(pf(K + 2u), pf(K + 3u));
+    let past = max((abs(from_) - 0.5 + round) / max(round, vec2<f32>(1e-6)), vec2<f32>(0.0));
+    let on = abs(from_.x) < 0.5 && abs(from_.y) < 0.5 && !(past.x > 0.0 && past.y > 0.0 && dot(past, past) >= 1.0);
+    let core = 0.5 - max(round, inside);
+    let near = clamp(from_, -core, core);
+    let wide = max(round - inside, vec2<f32>(0.0));
+    var by = vec2<f32>(0.0);
+    if (wide.x > 0.0 && wide.y > 0.0) { by = (from_ - near) / max(wide, vec2<f32>(1e-6)); }
+    let long = sqrt(dot(by, by));
+    if (long > 1.0) { by = by / long; }
+    let p = near + by * wide + 0.5;
+    let z = max(T[15] * p.x + T[16] * p.y + T[17], 1e-8);
+    let at = vec2<f32>((T[9] * p.x + T[10] * p.y + T[11]) / z / T[18], (T[12] * p.x + T[13] * p.y + T[14]) / z);
+    let d = clamp(-cut_figure(19u, at + 0.5) * pf(K + 4u), -1000.0, 1000.0);
+    return select(d + FILM_OFF, d, on);
+}
+
+/// The picture a surface is in, and how far inside what is seen of it each pixel is (`Film::sides`).
+@compute @workgroup_size(16, 16)
+fn film_start(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    img_out[i] = vec4<f32>(img_a[i].rgb, film_far(f32(id.x) + 0.5, f32(id.y) + 0.5));
+}
+
+/// The weight of a pixel for one side of the edge (`Film::weight`). K: how far from it that is, in pixels.
+fn film_weight(far: f32, side: f32) -> f32 {
+    if (far > 0.5 * FILM_OFF) { return 0.0; }
+    let d = far * side;
+    return smoothstep(0.0, pf(K), d) + select(0.0, 1e-3, d > 0.0);
+}
+
+/// One side of the edge: the surface (K + 1: 1) or what is in front (-1).
+@compute @workgroup_size(16, 16)
+fn film_side(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    let m = film_weight(p.a, pf(K + 1u));
+    img_out[i] = vec4<f32>(p.rgb * m, m);
+}
+
+/// The color of a side around a pixel, and how much of it there is: part `n` of `img_b`, `h` rows each.
+fn film_color(n: u32, h: u32, at: vec2<f32>) -> vec4<f32> {
+    let c = cut_part(n * h, h, at.x, at.y);
+    return vec4<f32>(c.rgb / max(c.a, 1e-9), c.a);
+}
+
+/// How far from the colors around them the pixels of both sides are.
+@compute @workgroup_size(16, 16)
+fn film_spread(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    let h = b_h() / 2u;
+    let at = vec2<f32>((f32(id.x) + 0.5) * (f32(b_w()) / f32(out_w())), (f32(id.y) + 0.5) * (f32(h) / f32(out_h())));
+    var out = vec4<f32>(0.0);
+    let s = film_weight(p.a, 1.0);
+    let f = film_weight(p.a, -1.0);
+    if (s > 0.0) { let d = p.rgb - film_color(0u, h, at).rgb; out.x = dot(d, d) * s; out.y = s; }
+    if (f > 0.0) { let d = p.rgb - film_color(1u, h, at).rgb; out.z = dot(d, d) * f; out.w = f; }
+    img_out[i] = out;
+}
+
+/// How much of a plain surface of a strong color the pixel `c` is by its color alone (`film::keyed`).
+fn film_keyed(c0: vec3<f32>, s0: vec3<f32>, f0: vec3<f32>, spread: f32) -> f32 {
+    let c = c0 - luma709(c0);
+    let s = s0 - luma709(s0);
+    let f = f0 - luma709(f0);
+    let strong = dot(s, s);
+    let along = dot(c, s) / max(strong, 1e-6);
+    let front = dot(f, s) / max(strong, 1e-6);
+    let rest = c - s * along;
+    let across = sqrt(dot(rest, rest) / max(strong, 1e-6));
+    let sure = smoothstep(0.15, 0.25, sqrt(strong)) * (1.0 - smoothstep(0.002, 0.008, spread)) * (1.0 - smoothstep(0.2, 0.4, across)) * (1.0 - smoothstep(0.3, 0.6, front));
+    return sure * clamp(((along - front) / max(1.0 - front, 0.1) - 0.15) / 0.7, 0.0, 1.0);
+}
+
+/// The color of the surface around each pixel, and how much of it the pixel is. K: as `film_weight`, its color on the
+/// whole, and how far from it it goes.
+@compute @workgroup_size(16, 16)
+fn film_matte(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    let h = b_h() / 3u;
+    let at = vec2<f32>((f32(id.x) + 0.5) * (f32(b_w()) / f32(out_w())), (f32(id.y) + 0.5) * (f32(h) / f32(out_h())));
+    let off = p.a > 0.5 * FILM_OFF;
+    let far = select(p.a, p.a - FILM_OFF, off);
+    let s = film_color(0u, h, at);
+    let f = film_color(1u, h, at);
+    let there = s.a > 1e-7;
+    var share = clamp(0.5 + far / 1.5, 0.0, 1.0);
+    var color = select(vec3<f32>(pf(K + 1u), pf(K + 2u), pf(K + 3u)), s.rgb, there);
+    var spread = pf(K + 4u);
+    if (there && f.a > 1e-7 && !off) {
+        let v = cut_part(2u * h, h, at.x, at.y);
+        let noise = (v.x / max(v.y, 1e-9) + v.z / max(v.w, 1e-9)) / 3.0;
+        let d = s.rgb - f.rgb;
+        let d2 = dot(d, d);
+        let sure = smoothstep(1.0, 2.5, sqrt(d2 / max(noise, 2e-5))) * smoothstep(0.02, 0.06, sqrt(d2));
+        let reach = pf(K);
+        var by = clamp((dot(p.rgb - f.rgb, d) / max(d2, 1e-9) - 0.06) / 0.88, 0.0, 1.0);
+        by = clamp(by + smoothstep(0.5 * reach, reach, far) - smoothstep(0.5 * reach, reach, -far), 0.0, 1.0);
+        share = share + (by - share) * sure;
+        spread = v.x / max(v.y, 1e-9);
+    }
+    var key = 0.0;
+    if (f.a > 1e-7 && !off) { key = film_keyed(p.rgb, color, f.rgb, spread); }
+    if (!there && key <= 0.0) { color = p.rgb; }
+    img_out[i] = vec4<f32>(color, max(share, key));
+}
+
+/// How far inside a surface the pixel centered at (x, y) is, in pixels, and the way to its closest edge, inwards
+/// (`Film::beside`).
+fn film_beside(x: f32, y: f32) -> vec3<f32> {
+    let w = T[6] * x + T[7] * y + T[8];
+    if (w <= 1e-8) { return vec3<f32>(-1e6, 0.0, 0.0); }
+    let wide = pf(K + 11u);
+    let round = pf(K + 12u);
+    let u = (T[0] * x + T[1] * y + T[2]) / w;
+    let v = (T[3] * x + T[4] * y + T[5]) / w;
+    let gu = vec2<f32>(T[0] - T[6] * u, T[1] - T[7] * u) / w * select(1.0, -1.0, u >= 0.5);
+    let gv = vec2<f32>(T[3] - T[6] * v, T[4] - T[7] * v) / w * select(1.0, -1.0, v >= 0.5);
+    let cu = abs(u - 0.5) * wide - 0.5 * wide + round;
+    let cv = abs(v - 0.5) - 0.5 + round;
+    if (cu > 0.0 && cv > 0.0 && round > 0.0) {
+        let long = sqrt(cu * cu + cv * cv);
+        let g = gu * (cu / long * wide) + gv * (cv / long);
+        let l = max(sqrt(dot(g, g)), 1e-12);
+        return vec3<f32>((round - long) / l, g / l);
+    }
+    let lu = max(sqrt(dot(gu, gu)), 1e-12);
+    let lv = max(sqrt(dot(gv, gv)), 1e-12);
+    let across = min(u, 1.0 - u) / lu;
+    let down = min(v, 1.0 - v) / lv;
+    if (across < down) { return vec3<f32>(across, gu / lu); }
+    return vec3<f32>(down, gv / lv);
+}
+
+/// The picture a surface is in, `by` pixels further from (x, y) along `n`, and a little along the edge there.
+fn film_read(x: f32, y: f32, n: vec2<f32>, by: f32, unit: f32) -> vec3<f32> {
+    var sum = vec3<f32>(0.0);
+    for (var i = 0u; i < 3u; i++) {
+        let k = (f32(i) * 2.0 - 2.0) * unit;
+        sum = sum + cut_part(0u, out_h(), x + n.x * by - n.y * k, y + n.y * by + n.x * k).rgb;
+    }
+    return sum / 3.0;
+}
+
+/// The pixel `p` centered at (x, y), past the edges of what is laid, without what the surface left there of its color, and
+/// how much that one is to be seen in its place (`Film::hemmed`).
+fn film_hem(x: f32, y: f32, p: vec3<f32>) -> vec4<f32> {
+    let unit = pf(K + 10u);
+    let b = film_beside(x, y);
+    let n = b.yz;
+    let far = abs(b.x) / unit;
+    if (far >= 3.0) { return vec4<f32>(0.0); }
+    let by = 2.0 * unit - b.x;
+    let covered = sample_a_mirror(x + n.x * by, y + n.y * by).a;
+    let s = film_read(x, y, n, 4.0 * unit - b.x, unit);
+    let o = film_read(x, y, n, -4.0 * unit - b.x, unit);
+    let d = s - o;
+    let c = p - o;
+    let light = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let dl = dot(d, light);
+    let cl = dot(c, light);
+    let dc = d - dl;
+    let left = vec3<f32>(dl * clamp(cl * dl / max(dl * dl, 1e-7), 0.0, 1.0)) + dc * clamp(dot(c - cl, dc) / max(dot(dc, dc), 1e-7), 0.0, 1.0);
+    let long = sqrt(max(dot(d, d), 1e-9));
+    let rest = c - left;
+    let sure = smoothstep(0.04, 0.12, long) * (1.0 - smoothstep(0.15, 0.4, sqrt(dot(rest, rest)) / long)) * (1.0 - smoothstep(1.8, 3.0, far));
+    return vec4<f32>(p - left, sure * covered);
+}
+
+/// A picture laid on a surface (`img_a`), in the picture that surface is in (`img_b`; beneath it, `film_matte` if K is
+/// 1) (`Film::dressed`). K + 1: its light, what shines on it, its colors where it is lit, and where it is not; 1: what it
+/// left where something is in front goes away; a pixel of its picture if what it left past its edges does, its
+/// proportions, the radius of its corners. Table: from the result to the surface (9).
+@compute @workgroup_size(16, 16)
+fn film_dress(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let l = img_a[i];
+    let p = img_b[i].rgb;
+    var side = vec4<f32>(p, 1.0);
+    if (pf(K) > 0.5) { side = img_b[out_w() * out_h() + i]; }
+    let m = side.a;
+    let left = l.a * m * clamp(4.0 * (1.0 - m), 0.0, 1.0) * pf(K + 9u);
+    let seen = side.rgb + (p - side.rgb) * clamp((m - 0.9) * 10.0, 0.0, 1.0);
+    let bright = max(vec3<f32>(pf(K + 3u), pf(K + 4u), pf(K + 5u)), vec3<f32>(0.06));
+    let dark = vec3<f32>(pf(K + 6u), pf(K + 7u), pf(K + 8u));
+    let c = l.rgb * (1.0 + (clamp(seen / bright, vec3<f32>(0.0), vec3<f32>(3.0)) - 1.0) * pf(K + 1u));
+    let shine = clamp(seen - dark, vec3<f32>(0.0), vec3<f32>(1.0)) * pf(K + 2u);
+    var out = vec4<f32>((c + shine * max(l.a - c, vec3<f32>(0.0))) * m + left * (p - side.rgb), l.a * m);
+    if (pf(K + 10u) > 0.0 && out.a < 1.0) {
+        let hem = film_hem(f32(id.x) + 0.5, f32(id.y) + 0.5, p);
+        out = out + vec4<f32>(hem.rgb, 1.0) * (hem.a * m * (1.0 - out.a));
+    }
+    img_out[i] = out;
 }
 
 /// Signed distance to a rectangle of half sizes `hw` × `hh` with corners of radius `r`
@@ -3342,9 +3583,11 @@ fn cut_line(@builtin(global_invocation_id) id: vec3<u32>) {
 
 /// `img_b` between its pixels, mirrored outside, in its half that starts at row `start` (the
 /// halves of `cut_line`; `Frame::sample_mirror`).
-fn cut_sample(start: u32, x: f32, y: f32) -> vec4<f32> {
+fn cut_sample(start: u32, x: f32, y: f32) -> vec4<f32> { return cut_part(start, b_h() / 2u, x, y); }
+
+/// The same in its `h` rows from `start`.
+fn cut_part(start: u32, h: u32, x: f32, y: f32) -> vec4<f32> {
     let w = b_w();
-    let h = b_h() / 2u;
     let fx = x - 0.5;
     let fy = y - 0.5;
     let x0 = floor(fx);

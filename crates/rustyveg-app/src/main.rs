@@ -103,6 +103,7 @@ mod sound_library;
 mod spots_ui;
 mod source_viewer;
 mod stabilize_ui;
+mod surface_watch;
 mod surfaces;
 mod search_ui;
 mod shapes;

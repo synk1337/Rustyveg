@@ -9,9 +9,11 @@
 //!   it changes nothing, and the squares that something hides are left out;
 //! - what the surface does not tell (a plain one, half out of the picture) is what it has to be: it is a
 //!   rectangle, whose proportions and whose lens were learned while all of it was seen ([`Solid`]);
+//! - what is around it, which most often goes with it, is followed too ([`Company`]): it says where the surface is
+//!   while someone passes in front of it;
 //! - when it is no longer there, nothing is made up: it is looked for wider and wider, with its references.
 
-use rveg_core::plane::{Quad, Solid, Warp, is_flat};
+use rveg_core::plane::{Quad, SQUARE, Solid, Warp, is_flat};
 
 use crate::pinpoint::{Halvings, solved};
 use crate::tracking::{Gray, Motion, Pyramid, between};
@@ -39,6 +41,8 @@ const LIKELY: [f64; 2] = [8.0, 1.5];
 const LIKELY_OUT: f64 = 5.0;
 /// How far from what was expected it is turned in the next picture, usually (radians).
 const TURNS: f64 = 0.003;
+/// The samples of a surface say less than if each was alone: those beside each other say about the same.
+const ALIKE: f64 = 4.0;
 
 /// What a surface may do when it is set somewhere: move, grow and turn as it is; lean, too; or go into
 /// perspective.
@@ -66,8 +70,13 @@ struct Held {
     /// The part of it that is in the picture, and the part of that which looks like it.
     there: f32,
     same: f32,
-    /// The same for its edges alone.
+    /// The same for its edges alone, and for what is across them.
     edges: f32,
+    outer: f32,
+    /// The same for what is on it.
+    on: f32,
+    /// How much these look like it, all together.
+    edge: f32,
     /// How much those squares look like it (0..1).
     like: f32,
     /// How many of them.
@@ -82,24 +91,46 @@ impl Held {
     fn worth(&self) -> f32 {
         self.same * self.like * self.there.sqrt()
     }
+
+    /// Most of it is seen: where it was found is where it is.
+    fn is_sure(&self) -> bool {
+        self.there > 0.5 && self.same > 0.75 && self.edges > 0.8
+    }
 }
 
 /// How much what is on each part of the surface goes with it: a film on a screen does not, nor does a reflection.
-struct Trust(Vec<f32>);
+struct Trust {
+    parts: Vec<f32>,
+    /// What is right inside of its edges: a film is seen there too.
+    frame: f32,
+    /// What is right beside it, when it has little to show by itself: the frame of a screen.
+    beside: f32,
+}
 
 impl Trust {
     const SIDE: usize = 16;
     /// How fast a part is believed, or no more.
     const PACE: f32 = 0.14;
+    /// How much what is beside it counts: less than itself.
+    const BESIDE: f32 = 0.3;
 
     fn place([u, v]: [f64; 2]) -> usize {
         let at = |v: f64| ((v * Trust::SIDE as f64).max(0.0) as usize).min(Trust::SIDE - 1);
         at(v) * Trust::SIDE + at(u)
     }
 
+    /// Its edges alone: what is out of them too, unless what is behind the surface goes its own way.
+    fn edges(&self, held: &Held) -> Trust {
+        let parts = self.parts.iter().enumerate().map(|(k, t)| if k < Trust::SIDE * Trust::SIDE { 0.0 } else { *t }).collect();
+        Trust { parts, frame: if held.outer > 0.5 { 0.0 } else { 1.0 }, beside: Trust::BESIDE }
+    }
+
     /// Its edges always do.
     fn of(&self, s: &Square) -> f32 {
-        if s.edge.is_some() { 1.0 } else { ((self.0[s.place] - 0.25) / 0.35).clamp(0.0, 1.0) }
+        if s.edge.is_some() {
+            return if s.inner { self.frame } else { 1.0 };
+        }
+        ((self.parts[s.place] - 0.25) / 0.35).clamp(0.0, 1.0) * if s.is_beside() { self.beside } else { 1.0 }
     }
 }
 
@@ -109,9 +140,19 @@ struct Eye<'a> {
     trust: &'a Trust,
     /// What the surface is in reality, and which way it should look.
     solid: Option<(&'a Solid, [f64; 3])>,
+    /// Whether a place of this picture shows the surface, when that is known.
+    seen: Option<Seen<'a>>,
 }
 
+/// Tells whether the surface is seen at a place of a picture (pixels): what passes in front of it hides it.
+pub type Seen<'a> = &'a dyn Fn([f64; 2]) -> bool;
+
 impl Eye<'_> {
+    /// Whether something else is in front of a square of the surface, which is at `to`.
+    fn is_hidden(&self, s: &Square, to: &Warp) -> bool {
+        self.seen.is_some_and(|seen| s.inside.iter().filter(|p| to.apply(**p).is_some_and(|p| self.is_out(p) || seen(p))).count() + 1 < s.inside.len())
+    }
+
     fn is_out(&self, [x, y]: [f64; 2]) -> bool {
         let (w, h) = self.picture.size();
         x < 0.0 || y < 0.0 || x > w as f64 - 1.0 || y > h as f64 - 1.0
@@ -120,6 +161,105 @@ impl Eye<'_> {
 
 fn in_heights([x, y]: [f64; 2], (w, h): (usize, usize)) -> [f64; 2] {
     [(x + 0.5 - 0.5 * w as f64) / h as f64, (y + 0.5 - 0.5 * h as f64) / h as f64]
+}
+
+/// A number for each pair of the eight numbers of four corners.
+type Table = [[f64; 8]; 8];
+
+/// `a` times `b`.
+fn times(a: &Table, b: &Table) -> Table {
+    std::array::from_fn(|i| std::array::from_fn(|j| (0..8).map(|k| a[i][k] * b[k][j]).sum()))
+}
+
+/// What undoes `a`. `None`: nothing does.
+fn undone(mut a: Table) -> Option<Table> {
+    let mut out: Table = std::array::from_fn(|i| std::array::from_fn(|j| if i == j { 1.0 } else { 0.0 }));
+    for i in 0..8 {
+        let best = (i..8).max_by(|x, y| a[*x][i].abs().total_cmp(&a[*y][i].abs()))?;
+        a.swap(i, best);
+        out.swap(i, best);
+        let p = a[i][i];
+        if p.abs() < 1e-14 || !p.is_finite() {
+            return None;
+        }
+        for k in 0..8 {
+            a[i][k] /= p;
+            out[i][k] /= p;
+        }
+        for j in (0..8).filter(|j| *j != i) {
+            let f = a[j][i];
+            for k in 0..8 {
+                a[j][k] -= f * a[i][k];
+                out[j][k] -= f * out[i][k];
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Where the corners of a surface are in a picture (pixels), and how well that is known: the inverse of how far off they
+/// are together, squared. What is seen of it may say much of a side and nothing of the other.
+#[derive(Clone, Copy, Debug)]
+struct Told {
+    corners: Quad,
+    sure: Table,
+}
+
+impl Told {
+    /// As well known as that, and that much less (pixels, squared).
+    fn loosened(&self, more: &[f64; 8]) -> Option<Told> {
+        let less: Table = std::array::from_fn(|i| std::array::from_fn(|j| self.sure[i][j] * more[j] + if i == j { 1.0 } else { 0.0 }));
+        Some(Told { sure: times(&undone(less)?, &self.sure), ..*self })
+    }
+
+    /// The same, no corner of it better known than to `least` pixels, and the others in proportion.
+    fn at_best(self, least: f64) -> Told {
+        let Some(all) = self.variances() else { return self };
+        let best = (0..8).map(|k| all[k]).fold(f64::MAX, f64::min);
+        let k = (best / (least * least)).min(1.0);
+        Told { sure: self.sure.map(|r| r.map(|v| v * k)), ..self }
+    }
+
+    /// How far from that `corners` are (1: as far as it may be, usually).
+    fn apart(&self, corners: &Quad) -> f64 {
+        let d: [f64; 8] = std::array::from_fn(|n| corners[n / 2][n % 2] - self.corners[n / 2][n % 2]);
+        let all: f64 = (0..8).map(|i| (0..8).map(|j| d[i] * self.sure[i][j] * d[j]).sum::<f64>()).sum();
+        (all / 8.0).max(0.0).sqrt()
+    }
+
+    /// How far off each of its numbers may be (pixels, squared).
+    fn variances(&self) -> Option<[f64; 8]> {
+        let mut all = self.sure;
+        // Nothing is known to be farther than that.
+        (0..8).for_each(|k| all[k][k] += 1e-6);
+        let all = undone(all)?;
+        Some(std::array::from_fn(|k| all[k][k].max(0.0)))
+    }
+
+    /// How far off it is on the whole, in the picture (pixels).
+    fn off(&self, (w, h): (usize, usize)) -> f64 {
+        let Some(all) = self.variances() else { return f64::MAX };
+        let inside = |k: usize| self.corners[k][0] > 0.0 && self.corners[k][1] > 0.0 && self.corners[k][0] < w as f64 && self.corners[k][1] < h as f64;
+        let of = |k: usize| all[2 * k] + all[2 * k + 1];
+        let seen = (0..4).filter(|k| inside(*k)).map(of).fold(0.0, f64::max);
+        if seen > 0.0 { seen.sqrt() } else { (0..4).map(of).fold(f64::MAX, f64::min).sqrt() }
+    }
+}
+
+/// A surface set somewhere, and what says so: how fast its likeness is lost for each of the small warps.
+#[derive(Clone, Copy)]
+struct Set {
+    at: Warp,
+    held: Held,
+    data: Table,
+    usual: f64,
+}
+
+/// Where a surface was found, from the first picture.
+struct Found {
+    pose: Warp,
+    held: Held,
+    told: Told,
 }
 
 /// A square of the surface: its samples, and how much its light changes.
@@ -136,6 +276,15 @@ struct Square {
     middle: [f64; 2],
     /// Where it is on the surface ([`Trust::place`]).
     place: usize,
+    /// Some places of it which are on the surface.
+    inside: Vec<[f64; 2]>,
+}
+
+impl Square {
+    /// It is not on the surface but right beside it.
+    fn is_beside(&self) -> bool {
+        self.place >= Trust::SIDE * Trust::SIDE
+    }
 }
 
 /// The surface as it was in a picture, looked at every `step` pixels.
@@ -161,10 +310,15 @@ struct Reference {
     size: f64,
     /// From the closest to the farthest.
     looks: Vec<Look>,
+    /// The part of the surface that is seen in it ([`shared`]).
+    share: f64,
 }
 
 impl Look {
-    fn new(picture: &Halvings, corners: &Quad, (middle, size): ([f64; 2], f64), step: f64, trusted: &dyn Fn([f64; 2]) -> bool) -> Option<Look> {
+    /// Without `edges`, only what is on it is looked at.
+    fn new(picture: &Halvings, corners: &Quad, (middle, size): ([f64; 2], f64), (step, edges): (f64, bool), trusted: &dyn Fn([f64; 2]) -> bool) -> Option<Look> {
+        /// How far beside it is looked at, in what is looked at across its edges.
+        const BESIDE: f64 = 3.5;
         let back = Warp::onto(corners)?.inverse()?;
         let (w, h) = picture.size();
         // A little around it: its edges are the best it has, when it is plain.
@@ -189,22 +343,31 @@ impl Look {
         let mut look = Look { step, squares: Vec::new(), at: Vec::new(), light: Vec::new(), slopes: Vec::new(), edges: 1.0 };
         let onto = Warp::onto(corners)?;
         // Across its edges, by pieces: these are told apart from what is on it, which may move by itself.
-        let mut places: Vec<(Option<usize>, bool, Vec<[f64; 2]>)> = Vec::new();
-        for (edge, far_side) in [false, true, true, false].into_iter().enumerate() {
+        struct Places {
+            edge: Option<usize>,
+            inner: bool,
+            /// What is right beside that edge, out of the surface: where it is kept.
+            beside: Option<usize>,
+            all: Vec<[f64; 2]>,
+        }
+        let mut places: Vec<Places> = Vec::new();
+        for (edge, far_side) in [false, true, true, false].into_iter().enumerate().filter(|_| edges) {
             let down = edge % 2 == 1;
             let (along, across) = if down { (high, mu) } else { (wide, mv) };
             let n = pieces(along);
             let (kx, ky) = ((along / n as f64 / step).round().max(1.0) as usize, (2.0 * around / step).round().max(3.0) as usize);
-            for (i, inner) in (0..n).flat_map(|i| [(i, false), (i, true)]) {
+            for (i, from, to) in (0..n).flat_map(|i| [(i, -1.0, 1.0), (i, 0.2, 2.2), (i, -BESIDE, -0.8)]) {
+                let ky = if from < -1.0 { (ky as f64 * 0.5 * (to - from)).round() as usize } else { ky };
                 let all = (0..kx * ky).filter_map(|k| {
                     let t = (i as f64 + ((k % kx) as f64 + 0.5) / kx as f64) / n as f64;
                     // Inwards from the edge.
-                    let s = across * (2.0 * ((k / kx) as f64 + 0.5) / ky as f64 - if inner { -0.2 } else { 1.0 });
+                    let s = across * (from + (to - from) * ((k / kx) as f64 + 0.5) / ky as f64);
                     let s = if far_side { 1.0 - s } else { s };
                     let p = onto.apply(if down { [s, t] } else { [t, s] })?;
                     (p[0] >= 1.0 && p[1] >= 1.0 && p[0] <= w as f64 - 2.0 && p[1] <= h as f64 - 2.0).then_some(p)
                 });
-                places.push((Some(edge), inner, all.collect()));
+                let beside = (from < -1.0).then(|| Trust::SIDE * (Trust::SIDE + edge) + (i * 2 + 1) * Trust::SIDE / (2 * n));
+                places.push(Places { edge: beside.is_none().then_some(edge), inner: from > 0.0, beside, all: all.collect() });
             }
         }
         for cell in 0..nx * ny {
@@ -213,9 +376,9 @@ impl Look {
             let (ay, by) = (y0 + (y1 - y0) * j / ny as f64, y0 + (y1 - y0) * (j + 1.0) / ny as f64);
             let (kx, ky) = (((bx - ax) / step).round().max(1.0) as usize, ((by - ay) / step).round().max(1.0) as usize);
             let all = (0..kx * ky).map(|k| [ax + (bx - ax) * ((k % kx) as f64 + 0.5) / kx as f64, ay + (by - ay) * ((k / kx) as f64 + 0.5) / ky as f64]);
-            places.push((None, false, all.filter(|p| within(*p)).collect()));
+            places.push(Places { edge: None, inner: false, beside: None, all: all.filter(|p| within(*p)).collect() });
         }
-        for (edge, inner, all) in places {
+        for Places { edge, inner, beside, all } in places {
             let from = look.at.len();
             // An edge says how far it is, not what goes along it: what is behind is seen there too, and goes its own way.
             let out = edge.filter(|_| !inner).map(|k| { let (a, b) = (corners[k], corners[(k + 1) % 4]); let long = far(a, b).max(1e-9); [(b[1] - a[1]) / long, (a[0] - b[0]) / long] });
@@ -249,15 +412,34 @@ impl Look {
                 look.slopes[from..].iter_mut().zip(&look.light[from..]).for_each(|(s, v)| s[m] -= mean + with * v);
             }
             let middle = [0, 1].map(|k| look.at[from..].iter().map(|p| f64::from(p[k])).sum::<f64>() / n as f64);
-            let trusted = trusted(middle);
+            // Something else over a part of it: it goes its own way.
+            let trusted = look.at[from..].iter().filter(|p| trusted(p.map(f64::from))).count() * 20 >= n * 17;
+            // Beside the surface, only what goes along its edge is its frame: a hand is not, nor what is far behind.
+            let trusted = trusted && beside.is_none_or(|b| {
+                let side = b / Trust::SIDE - Trust::SIDE;
+                let mut lines: Vec<(i64, f32)> = look.at[from..].iter().zip(&look.light[from..]).filter_map(|(p, v)| Some(((back.apply(p.map(f64::from))?[1 - side % 2] * 1e5).round() as i64, *v))).collect();
+                lines.sort_by_key(|l| l.0);
+                let along: f32 = lines.chunk_by(|a, b| a.0 == b.0).map(|l| l.iter().map(|v| v.1).sum::<f32>().powi(2) / l.len() as f32).sum();
+                along > 0.8 * power
+            });
             let contrast = (power / n as f32).sqrt();
             // A plain one hardly counts to tell whether it is the surface.
             let counts = if trusted { (contrast - 0.004).clamp(0.0, 0.1) * n as f32 } else { 0.0 };
-            look.squares.push(Square { from, to, contrast: if trusted { contrast } else { 0.0 }, edge, inner, counts, middle, place: Trust::place(back.apply(middle).unwrap_or([0.5; 2])) });
+            // Some of its places that are on the surface, not right at its edge.
+            let on = |p: &[f64; 2]| back.apply(*p).is_some_and(|[u, v]| (u.min(1.0 - u) * wide).min(v.min(1.0 - v) * high) > 0.5 * around);
+            let mut inside: Vec<[f64; 2]> = if beside.is_none() { look.at[from..].iter().map(|p| p.map(f64::from)).filter(on).collect() } else {
+                // What hides the surface there hides what is beside it.
+                let near = |p: &[f32; 2]| { let [u, v] = back.apply(p.map(f64::from))?; onto.apply([u.clamp(mu, 1.0 - mu), v.clamp(mv, 1.0 - mv)]) };
+                look.at[from..].iter().filter_map(near).collect()
+            };
+            if inside.len() > 5 {
+                inside = (0..5).map(|k| inside[k * (inside.len() - 1) / 4]).collect();
+            }
+            look.squares.push(Square { from, to, contrast: if trusted { contrast } else { 0.0 }, edge, inner, counts, middle, place: beside.unwrap_or_else(|| Trust::place(back.apply(middle).unwrap_or([0.5; 2]))), inside });
         }
         // Its edges count more, all together, than what is on it: when they do not go together, it is a film on a
         // screen, or a reflection.
-        let sum = |edge: bool| look.squares.iter().filter(|s| s.edge.is_some() == edge).map(|s| s.counts).sum::<f32>();
+        let sum = |edge: bool| look.squares.iter().filter(|s| s.edge.is_some() == edge && !s.is_beside()).map(|s| s.counts).sum::<f32>();
         let k = (1.5 * sum(false) / sum(true).max(1e-6)).clamp(1.0, 12.0);
         look.squares.iter_mut().filter(|s| s.edge.is_some()).for_each(|s| s.counts *= k);
         look.edges = k;
@@ -266,26 +448,33 @@ impl Look {
 
     /// The light of the samples once the surface is at `to` in `picture`: NaN out of it.
     fn read(&self, picture: &Halvings, to: &Warp, out: &mut Vec<f32>) {
+        out.clear();
+        self.squares.iter().for_each(|s| self.read_square(s, picture, to, out));
+    }
+
+    /// The same for a square alone, added to `out`.
+    fn read_square(&self, s: &Square, picture: &Halvings, to: &Warp, out: &mut Vec<f32>) {
         let (w, h) = picture.size();
         let m = to.0.map(|v| v as f32);
         let (right, low) = (w as f32 - 1.5, h as f32 - 1.5);
-        out.clear();
-        for s in &self.squares {
-            // As fine there as it was in its own picture: an edge that gets sharper would seem to move.
-            let depth = picture.depth((self.step * to.growth(s.middle).unwrap_or(1.0)) as f32);
-            out.extend(self.at[s.from..s.to].iter().map(|[x, y]| {
-                let d = m[6] * x + m[7] * y + m[8];
-                let (u, v) = ((m[0] * x + m[1] * y + m[2]) / d, (m[3] * x + m[4] * y + m[5]) / d);
-                if d > 1e-6 && u > 0.5 && v > 0.5 && u < right && v < low { picture.read_between(depth, u, v) } else { f32::NAN }
-            }));
-        }
+        // As fine there as it was in its own picture: an edge that gets sharper would seem to move.
+        let depth = picture.depth((self.step * to.growth(s.middle).unwrap_or(1.0)) as f32);
+        out.extend(self.at[s.from..s.to].iter().map(|[x, y]| {
+            let d = m[6] * x + m[7] * y + m[8];
+            let (u, v) = ((m[0] * x + m[1] * y + m[2]) / d, (m[3] * x + m[4] * y + m[5]) / d);
+            if d > 1e-6 && u > 0.5 && v > 0.5 && u < right && v < low { picture.read_between(depth, u, v) } else { f32::NAN }
+        }));
     }
 
     /// What is seen at `to`, compared with the surface: for each square, its light, its contrast compared
     /// with what it was, and its likeness. `None`: out of the picture.
     fn compared(&self, s: &Square, seen: &[f32]) -> Option<(f32, f32, f32, f32)> {
+        self.compared_with(s, &seen[s.from..s.to])
+    }
+
+    fn compared_with(&self, s: &Square, seen: &[f32]) -> Option<(f32, f32, f32, f32)> {
         let (mut n, mut a, mut b, mut aa, mut bb, mut ab) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
-        for (v, r) in seen[s.from..s.to].iter().zip(&self.light[s.from..s.to]) {
+        for (v, r) in seen.iter().zip(&self.light[s.from..s.to]) {
             if v.is_nan() {
                 continue;
             }
@@ -300,11 +489,11 @@ impl Look {
         Some((ma, mb, (c / vb.max(1e-9)).clamp(0.2, 5.0), like.clamp(-1.0, 1.0)))
     }
 
-    fn held(&self, seen: &[f32], trust: &Trust) -> Held {
-        let (mut all, mut there, mut same, mut like, mut squares, mut edges) = (1e-9, 0.0, 0.0, 0.0, 0, [[1e-9, 0.0]; 2]);
-        for (s, counts) in self.squares.iter().map(|s| (s, s.counts * trust.of(s))).filter(|s| s.1 > 0.0) {
+    fn held(&self, eye: &Eye, to: &Warp, seen: &[f32]) -> Held {
+        let (mut all, mut there, mut same, mut like, mut squares, mut edges, mut edge, mut on) = (1e-9, 0.0, 0.0, 0.0, 0, [[1e-9, 0.0]; 2], [1e-9, 0.0], [1e-9, 0.0]);
+        for (s, counts) in self.squares.iter().filter(|s| !s.is_beside()).map(|s| (s, s.counts * eye.trust.of(s))).filter(|s| s.1 > 0.0) {
             all += counts;
-            if let Some((.., likeness)) = self.compared(s, seen) {
+            if !eye.is_hidden(s, to) && let Some((.., likeness)) = self.compared(s, seen) {
                 let same_here = if likeness >= SAME { counts } else { 0.0 };
                 there += counts;
                 same += same_here;
@@ -313,10 +502,15 @@ impl Look {
                 if s.edge.is_some() {
                     let e = &mut edges[usize::from(s.inner)];
                     *e = [e[0] + counts, e[1] + same_here];
+                    if !s.inner {
+                        edge = [edge[0] + counts, edge[1] + counts * likeness.max(0.0)];
+                    }
+                } else {
+                    on = [on[0] + counts, on[1] + same_here];
                 }
             }
         }
-        Held { there: there / all, same: same / f32::max(there, 1e-9), edges: edges.iter().map(|e| e[1] / e[0]).fold(0.0, f32::max), like: like / f32::max(same, 1e-9), squares }
+        Held { there: there / all, same: same / f32::max(there, 1e-9), edges: edges.iter().map(|e| e[1] / e[0]).fold(0.0, f32::max), outer: edges[0][1] / edges[0][0], on: on[1] / on[0], edge: edge[1] / edge[0], like: like / f32::max(same, 1e-9), squares }
     }
 }
 
@@ -325,20 +519,20 @@ fn far(a: [f64; 2], b: [f64; 2]) -> f64 {
 }
 
 impl Reference {
-    fn new(picture: &Halvings, corners: Quad, from_first: Warp, trusted: &dyn Fn([f64; 2]) -> bool) -> Option<Reference> {
+    fn new(picture: &Halvings, (corners, edges): (Quad, bool), from_first: Warp, trusted: &dyn Fn([f64; 2]) -> bool) -> Option<Reference> {
         // What of it is in the picture.
         let middle = [0, 1].map(|k| corners.iter().map(|c| c[k]).sum::<f64>() / 4.0);
         let size = corners.iter().map(|c| far(*c, middle)).fold(1.0, f64::max);
         let closest = (rveg_core::plane::area(&corners).abs() * 0.5 / SAMPLES).sqrt().max(1.0);
         let mut looks: Vec<Look> = Vec::new();
         for k in 0..6 {
-            let Some(look) = Look::new(picture, &corners, (middle, size), closest * f64::from(1 << k), trusted) else { break };
+            let Some(look) = Look::new(picture, &corners, (middle, size), (closest * f64::from(1 << k), edges), trusted) else { break };
             if k > 0 && (look.at.len() < FEWEST || look.step > 24.0) {
                 break;
             }
             looks.push(look);
         }
-        (!looks.is_empty()).then_some(Reference { from_first, corners, middle, size, looks })
+        (!looks.is_empty()).then_some(Reference { from_first, corners, middle, size, looks, share: 1.0 })
     }
 
     /// The looks worth taking when the surface is `grown` times larger, the farthest first.
@@ -349,14 +543,16 @@ impl Reference {
 
     /// Sets the surface near `from` (from this reference's picture to the one looked at); `expected`: where
     /// it should be, for what it does not tell.
-    fn settle(&self, eye: &Eye, look: &Look, from: Warp, (free, expected): (Free, &Warp), seen: &mut Vec<f32>) -> Option<(Warp, Held)> {
+    /// `told`: where its corners are, as something else says.
+    fn settle(&self, eye: &Eye, look: &Look, from: Warp, (free, expected, told): (Free, &Warp, Option<&Told>), seen: &mut Vec<f32>) -> Option<Set> {
         // From far, its edges say which way to go; from close, everything that goes along counts the same.
         let edges = if std::ptr::eq(look, &self.looks[0]) { 1.0 } else { look.edges };
         let mut at = from;
         let should = self.corners.map(|c| expected.apply(c));
+        let (mut data, mut noise) = ([[0.0; 8]; 8], 1.0);
         for _ in 0..12 {
             look.read(eye.picture, &at, seen);
-            let compared: Vec<_> = look.squares.iter().map(|s| look.compared(s, seen)).collect();
+            let compared: Vec<_> = look.squares.iter().map(|s| if eye.is_hidden(s, &at) { None } else { look.compared(s, seen) }).collect();
             // By how much they differ, usually, where it is the surface.
             let mut off: Vec<f32> = Vec::with_capacity(look.at.len() / 2);
             let apart = |k: usize, (ma, mb, gain, _): (f32, f32, f32, f32)| (seen[k] - ma) / gain - (look.light[k] - mb);
@@ -374,7 +570,7 @@ impl Reference {
             let mut pull = [0.0f64; 8];
             for (s, c) in look.squares.iter().zip(&compared) {
                 let Some(c) = *c else { continue };
-                let sure = ((c.3 - 0.5) / 0.35).clamp(0.0, 1.0) * if s.edge.is_some() { edges } else { eye.trust.of(s) };
+                let sure = ((c.3 - 0.5) / 0.35).clamp(0.0, 1.0) * eye.trust.of(s) * if s.edge.is_some() { edges } else { 1.0 };
                 if sure == 0.0 || s.counts == 0.0 {
                     continue;
                 }
@@ -401,16 +597,26 @@ impl Reference {
                     (0..8).for_each(|b| h[a][b] += f64::from(hs[a][b]));
                 }
             }
+            (data, noise) = (h, f64::from(usual));
             // Where it should be.
             let solid = eye.solid.filter(|_| free != Free::Whole);
-            for (c, should) in self.corners.iter().zip(&should) {
+            if let Some((told, rows)) = told.and_then(|t| Some((t, self.corner_rows(&at, &self.corners)?))) {
+                let now = at.quad(&self.corners)?;
+                let d: [f64; 8] = std::array::from_fn(|n| now[n / 2][n % 2] - told.corners[n / 2][n % 2]);
+                let costs = times(&told.sure, &rows);
+                let weight = (ALIKE * noise).powi(2);
+                for a in 0..8 {
+                    for n in 0..8 {
+                        pull[a] += weight * costs[n][a] * d[n];
+                        (0..8).for_each(|b| h[a][b] += weight * rows[n][a] * costs[n][b]);
+                    }
+                }
+            }
+            for (c, should) in self.corners.iter().zip(&should).filter(|_| told.is_none()) {
                 let (Some(now), Some(should), Some(slopes)) = (at.apply(*c), should, at.slopes(*c)) else { continue };
                 let likely = if free == Free::Whole { LIKELY[0] } else if solid.is_some() && eye.is_out(now) { LIKELY_OUT } else { LIKELY[1] };
                 let weight = f64::from(usual * usual) / (likely * likely);
-                let (u, v) = ((c[0] - self.middle[0]) / self.size, (c[1] - self.middle[1]) / self.size);
-                let moves = [[u, v, 1.0, 0.0, 0.0, 0.0, -u * u, -u * v], [0.0, 0.0, 0.0, u, v, 1.0, -u * v, -v * v]];
-                for k in 0..2 {
-                    let row: [f64; 8] = std::array::from_fn(|m| self.size * (slopes[k][0] * moves[0][m] + slopes[k][1] * moves[1][m]));
+                for (k, row) in self.rows(slopes, *c).into_iter().enumerate() {
                     let d = now[k] - should[k];
                     for a in 0..8 {
                         pull[a] += weight * row[a] * d;
@@ -441,9 +647,7 @@ impl Reference {
             let much = solved(few, toward).map(f64::from);
             let mut p = [0.0f64; 8];
             ways.iter().zip(much).for_each(|(one, m)| one.iter().for_each(|(k, v)| p[*k] += v * m));
-            let small = Warp([1.0 + p[0], p[1], p[2], p[3], 1.0 + p[4], p[5], p[6], p[7], 1.0]);
-            let (to_own, from_own) = (Warp::placed([1.0 / self.size; 2], self.middle.map(|m| -m / self.size)), Warp::placed([self.size; 2], self.middle));
-            let next = to_own.then(&small.inverse()?).then(&from_own).then(&at);
+            let next = self.moved(&at, p)?;
             let (a, b) = (at.quad(&self.corners), next.quad(&self.corners));
             at = next;
             let (Some(a), Some(b)) = (a, b) else { return None };
@@ -456,7 +660,33 @@ impl Reference {
             }
         }
         look.read(eye.picture, &at, seen);
-        Some((at, look.held(seen, eye.trust)))
+        Some(Set { at, held: look.held(eye, &at, seen), data, usual: noise })
+    }
+
+    /// How the place of `c`, where it is brought with these `slopes`, changes with each of the small warps.
+    fn rows(&self, slopes: [[f64; 2]; 2], c: [f64; 2]) -> [[f64; 8]; 2] {
+        let (u, v) = ((c[0] - self.middle[0]) / self.size, (c[1] - self.middle[1]) / self.size);
+        let moves = [[u, v, 1.0, 0.0, 0.0, 0.0, -u * u, -u * v], [0.0, 0.0, 0.0, u, v, 1.0, -u * v, -v * v]];
+        slopes.map(|s| std::array::from_fn(|m| self.size * (s[0] * moves[0][m] + s[1] * moves[1][m])))
+    }
+
+    /// The same for four corners brought by `at`.
+    fn corner_rows(&self, at: &Warp, corners: &Quad) -> Option<Table> {
+        let mut out = [[0.0; 8]; 8];
+        for (k, c) in corners.iter().enumerate() {
+            [out[2 * k], out[2 * k + 1]] = self.rows(at.slopes(*c)?, *c);
+        }
+        Some(out)
+    }
+
+    /// What `set` says of these corners, which are in the first picture.
+    fn told(&self, set: &Set, corners: &Quad) -> Option<Told> {
+        let own = self.from_first.quad(corners)?;
+        let back = undone(self.corner_rows(&set.at, &own)?)?;
+        let across: Table = std::array::from_fn(|i| std::array::from_fn(|j| back[j][i]));
+        let noise = (ALIKE * set.usual).powi(2);
+        let sure = times(&times(&across, &set.data), &back).map(|r| r.map(|v| v / noise));
+        Some(Told { corners: set.at.quad(&own)?, sure })
     }
 
     /// By how much the surface at `at` is not what it is in reality, nor looks the way it should (1: what is usual), and
@@ -513,7 +743,7 @@ impl Reference {
                 let (i, j) = ((k % side) as i32 - n, (k / side) as i32 - n);
                 let to = near.then(&Warp::placed([1.0; 2], [f64::from(i) * step, f64::from(j) * step]));
                 look.read(eye.picture, &to, seen);
-                let held = look.held(seen, eye.trust);
+                let held = look.held(eye, &to, seen);
                 // Not far for nothing.
                 held.same * held.like * held.there.min(0.5) - 0.02 * f64::from(i).hypot(f64::from(j)) as f32 / n.max(1) as f32
             })
@@ -571,8 +801,79 @@ impl Reference {
         if is_flat(&to) { Warp::between(&self.corners, &to) } else { None }
     }
 
+    /// The surface found at `at`, some pieces of its edges not where they should be: each piece is looked for across
+    /// its edge, and the surface is brought where most of them say. A film on it, or someone in front, pulls less than that.
+    fn lined(&self, eye: &Eye, look: &Look, at: &Warp, told: Option<&Told>, seen: &mut Vec<f32>) -> Option<Warp> {
+        /// How far to look, of its size, and how well a piece is found (pixels).
+        const REACH: f64 = 0.06;
+        const FOUND: f64 = 0.7;
+        let (grown, now) = (at.growth(self.middle)?, at.quad(&self.corners)?);
+        let step = (0.7 * look.step * grown).max(1.0);
+        let n = (REACH * self.size * grown / step).ceil().min(24.0) as i32;
+        // What each piece says: how the small warps move it across its edge, and by how much it should (pixels).
+        let mut all: Vec<([f64; 8], f64, f64)> = Vec::new();
+        for s in look.squares.iter().filter(|s| !s.inner && s.counts > 0.0 && !eye.is_hidden(s, at)) {
+            let Some(edge) = s.edge else { continue };
+            let (a, b) = (now[edge], now[(edge + 1) % 4]);
+            let long = far(a, b).max(1e-6);
+            let out = [(b[1] - a[1]) / long, (a[0] - b[0]) / long];
+            let like: Vec<f32> = (-n..=n).map(|k| {
+                seen.clear();
+                look.read_square(s, eye.picture, &at.then(&Warp::placed([1.0; 2], out.map(|v| v * f64::from(k) * step))), seen);
+                look.compared_with(s, seen).map_or(-1.0, |c| c.3) - 0.1 * k.abs() as f32 / n as f32
+            }).collect();
+            let Some(best) = (0..like.len()).max_by(|a, b| like[*a].total_cmp(&like[*b])).filter(|k| like[*k] > SAME) else { continue };
+            let (before, after) = (like[best.max(1) - 1], like[(best + 1).min(like.len() - 1)]);
+            let between = f64::from(0.5 * (before - after) / (before + after - 2.0 * like[best]).min(-1e-6)).clamp(-0.5, 0.5);
+            let Some(slopes) = at.slopes(s.middle) else { continue };
+            let [x, y] = self.rows(slopes, s.middle);
+            all.push((std::array::from_fn(|m| out[0] * x[m] + out[1] * y[m]), (best as f64 - f64::from(n) + between) * step, f64::from(s.counts)));
+        }
+        if all.len() < 6 {
+            return None;
+        }
+        let usual = all.iter().map(|a| a.2).sum::<f64>() / all.len() as f64;
+        let rows = self.corner_rows(at, &self.corners)?;
+        let should = told.map(|t| t.corners).unwrap_or(now);
+        let mut p = [0.0f64; 8];
+        for pass in 0..12 {
+            // Those that say something else count less and less.
+            let wide = (0.25 * REACH * self.size * grown * 0.7f64.powi(pass)).max(2.0 * FOUND);
+            let (mut h, mut y) = ([[0.0f64; 8]; 8], [0.0f64; 8]);
+            for (row, by, counts) in &all {
+                // The small warps are counted the other way round ([`settle`](Self::settle)).
+                let off = -by - (0..8).map(|m| row[m] * p[m]).sum::<f64>();
+                let w = (counts / usual).min(2.0) / (FOUND * FOUND) / (1.0 + (off / wide).powi(2)).powi(2);
+                for a in 0..8 {
+                    y[a] += w * row[a] * -by;
+                    (0..8).for_each(|b| h[a][b] += w * row[a] * row[b]);
+                }
+            }
+            for i in 0..8 {
+                for j in 0..8 {
+                    let sure = told.map_or(if i == j { 0.04 } else { 0.0 }, |t| t.sure[i][j]);
+                    let d = now[j / 2][j % 2] - should[j / 2][j % 2];
+                    for a in 0..8 {
+                        y[a] += rows[i][a] * sure * d;
+                        (0..8).for_each(|b| h[a][b] += rows[i][a] * sure * rows[j][b]);
+                    }
+                }
+            }
+            (0..8).for_each(|a| h[a][a] *= 1.0 + 1e-9);
+            p = solved(h, y).map(f64::from);
+        }
+        self.moved(at, p)
+    }
+
+    /// `at` once the surface is moved by the small warp `p`.
+    fn moved(&self, at: &Warp, p: [f64; 8]) -> Option<Warp> {
+        let small = Warp([1.0 + p[0], p[1], p[2], p[3], 1.0 + p[4], p[5], p[6], p[7], 1.0]);
+        let (to_own, from_own) = (Warp::placed([1.0 / self.size; 2], self.middle.map(|m| -m / self.size)), Warp::placed([self.size; 2], self.middle));
+        Some(to_own.then(&small.inverse()?).then(&from_own).then(at))
+    }
+
     /// From the farthest look to the closest: as a whole first, so that what is sure brings the rest along.
-    fn find(&self, eye: &Eye, near: Warp, seen: &mut Vec<f32>) -> Option<(Warp, Held)> {
+    fn find(&self, eye: &Eye, near: Warp, told: Option<&Told>, seen: &mut Vec<f32>) -> Option<Set> {
         let looks: Vec<&Look> = self.worth(near.growth(self.middle)?).collect();
         let last = looks.len() - 1;
         let steps = looks.iter().enumerate().flat_map(|(k, look)| {
@@ -581,12 +882,12 @@ impl Reference {
         });
         let (mut at, mut expected, mut found) = (near, near, None);
         for (look, free) in steps {
-            match self.settle(eye, look, at, (free, &expected), seen) {
-                Some((to, held)) => {
-                    at = to;
-                    found = Some((to, held));
+            match self.settle(eye, look, at, (free, &expected, told), seen) {
+                Some(set) => {
+                    at = set.at;
+                    found = Some(set);
                     if free == Free::Whole {
-                        expected = to;
+                        expected = at;
                     }
                 }
                 // Too little to see from there: closer.
@@ -595,6 +896,82 @@ impl Reference {
             }
         }
         found
+    }
+}
+
+/// What is around a surface, followed as a surface is: a television goes with its wall, a sign with its house. A phone in
+/// a hand does not go with the table: that is soon told, and little is then expected of it.
+struct Company {
+    around: PlaneTracker,
+    /// Where the corners of the surface are on it, in the first picture: as they were found, little by little. One that
+    /// is nearer than what is around it slides on it as the camera moves.
+    on: Quad,
+    slides: Quad,
+    /// How far from there they may be (pixels, squared), and how much more from a picture to the next.
+    off: [f64; 8],
+    jumps: f64,
+    /// Where that puts them in the last picture, what is around it alone, and pictures since the surface was seen.
+    last: Option<Told>,
+    since: i32,
+}
+
+impl Company {
+    /// How far around the surface is looked at, in parts of its size.
+    const FAR: f64 = 0.8;
+    /// It is not as flat as a wall: how far off it is where it is the best known, in heights of the picture.
+    const FLAT: f64 = 0.001;
+
+    fn new(picture: &Halvings, corners: &Quad) -> Option<Company> {
+        let size = (0.5 * rveg_core::plane::area(corners).abs()).sqrt();
+        let side = |k: usize, most: bool| corners.iter().map(|c| c[k]).fold(if most { f64::MIN } else { f64::MAX }, if most { f64::max } else { f64::min }) + if most { 1.0 } else { -1.0 } * Company::FAR * size;
+        let (x0, x1, y0, y1) = (side(0, false), side(0, true), side(1, false), side(1, true));
+        let around = PlaneTracker::around(picture, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], *corners)?;
+        Some(Company { around, on: *corners, slides: [[0.0; 2]; 4], off: [0.0; 8], jumps: 9.0, last: None, since: 0 })
+    }
+
+    fn grown(&self) -> f64 {
+        self.around.pose.growth(self.on[0]).unwrap_or(1.0)
+    }
+
+    /// Where the surface should be in the next picture.
+    fn expected(&mut self, picture: &Halvings) -> Option<Told> {
+        // Not seen for long, it slides less and less.
+        let keep = 0.97f64.powi(self.since);
+        self.since += 1;
+        self.on = std::array::from_fn(|k| [0, 1].map(|i| self.on[k][i] + keep * self.slides[k][i]));
+        // What goes by itself may turn at any time: what hangs on the wall does not.
+        (0..8).for_each(|n| self.off[n] += self.jumps + self.slides[n / 2].iter().map(|v| v * v).sum::<f64>());
+        self.around.hole = Some(self.on);
+        let found = self.around.look(picture, None, None);
+        self.around.take(picture, found.as_ref(), None);
+        self.last = found.map(|f| f.told.at_best(Company::FLAT * picture.size().1 as f64));
+        let more = self.off.map(|v| v * self.grown().powi(2));
+        self.last.and_then(|t| t.loosened(&more))
+    }
+
+    /// The surface was seen there, `sure` or not.
+    fn check(&mut self, seen: &Told, sure: bool) {
+        let Some(back) = self.around.pose.inverse() else { return };
+        let (Some(around), Some(on)) = (self.last.and_then(|t| t.variances()), back.quad(&seen.corners)) else { return };
+        let Some(own) = seen.variances() else { return };
+        let grown = self.grown().powi(2).max(1e-6);
+        let apart: [f64; 8] = std::array::from_fn(|n| on[n / 2][n % 2] - self.on[n / 2][n % 2]);
+        let unsure: [f64; 8] = std::array::from_fn(|n| (own[n] + around[n]) / grown);
+        // Half hidden, it only tells when it is where it should be.
+        if !sure && (0..8).any(|n| apart[n].abs() > 3.0 * (self.off[n] + unsure[n]).sqrt() + 0.5) {
+            return;
+        }
+        let (sum, all) = (0..8).map(|n| { let w = 1.0 / (1.0 + unsure[n]); (w * (apart[n] * apart[n] - unsure[n]).clamp(0.0, 400.0), w) }).fold((0.0, 1e-9), |(a, b), (c, d)| (a + c, b + d));
+        // Soon worse, slowly better.
+        let jumped = sum / all;
+        self.jumps += (jumped - self.jumps) * if jumped > self.jumps { 0.4 } else { 0.2 };
+        for n in 0..8 {
+            let gain = self.off[n] / (self.off[n] + unsure[n] + 1e-9);
+            self.on[n / 2][n % 2] += gain * apart[n];
+            self.slides[n / 2][n % 2] += 0.5 * gain * gain / (2.0 - gain) * apart[n];
+            self.off[n] = (1.0 - gain) * self.off[n] + 0.02;
+        }
+        self.since = 0;
     }
 }
 
@@ -621,42 +998,95 @@ pub struct PlaneTracker {
     /// Which way it looks, and how that changes from a picture to the next.
     looks: Option<[f64; 3]>,
     turning: [f64; 3],
+    /// Where its edges alone say it is, followed by themselves: in the last pictures.
+    edges: Vec<Warp>,
+    /// What is on it goes its own way: a film. Only its edges tell where it is.
+    plays: bool,
+    /// What is around it.
+    company: Option<Box<Company>>,
+    /// It is what is around that surface: where that one was in the first picture.
+    hole: Option<Quad>,
+}
+
+/// The part of the surface at `corners` that is in a picture, and that nothing hides there.
+fn shared(corners: &Quad, seen: Option<Seen>, (w, h): (usize, usize)) -> f64 {
+    const SIDE: usize = 16;
+    let Some(on) = Warp::onto(corners) else { return 0.0 };
+    let place = |k: usize| on.apply([k % SIDE, k / SIDE].map(|v| (v as f64 + 0.5) / SIDE as f64));
+    let shows = |p: [f64; 2]| p[0] > 0.0 && p[1] > 0.0 && p[0] < w as f64 && p[1] < h as f64 && seen.is_none_or(|seen| seen(p));
+    (0..SIDE * SIDE).filter_map(place).filter(|p| shows(*p)).count() as f64 / (SIDE * SIDE) as f64
+}
+
+/// What `seen` says of the surface at `corners`: on its edges, what is right inside of them tells.
+fn inside_of<'a>(corners: &Quad, seen: Seen<'a>) -> Option<impl Fn([f64; 2]) -> bool + use<'a>> {
+    let on = Warp::onto(corners)?;
+    let back = on.inverse()?;
+    Some(move |p: [f64; 2]| back.apply(p).and_then(|q| on.apply(q.map(|v| v.clamp(0.02, 0.98)))).is_some_and(seen))
+}
+
+/// Tells what is out of `q`, and not right beside it.
+fn out_of(q: &Quad) -> impl Fn([f64; 2]) -> bool + use<> {
+    const BESIDE: f64 = 0.04;
+    let back = Warp::onto(q).and_then(|on| on.inverse());
+    move |p| !back.and_then(|b| b.apply(p)).is_some_and(|p| p.iter().all(|v| (-BESIDE..=1.0 + BESIDE).contains(v)))
 }
 
 impl PlaneTracker {
     /// The surface whose corners are at `corners` in `picture` (pixels, the middle of the first one at 0).
-    /// `None`: there is nothing to follow there.
-    pub fn new(picture: Gray, corners: Quad) -> Option<PlaneTracker> {
+    /// `None`: there is nothing to follow there. `seen`: whether the surface is seen at a place inside of it, and not
+    /// something in front.
+    pub fn new(picture: Gray, corners: Quad, seen: Option<Seen>) -> Option<PlaneTracker> {
         if !is_flat(&corners) {
             return None;
         }
         let halvings = Halvings::smooth(picture);
         let halvings_size = halvings.size();
         let whole = vec![corners.map(|c| in_heights(c, halvings_size))];
-        let first = Reference::new(&halvings, corners, Warp::IDENTITY, &|_| true)?;
-        let counts: f32 = first.looks[0].squares.iter().map(|s| s.counts).sum();
-        if counts <= 0.0 {
-            return None;
-        }
-        let mut t = PlaneTracker { corners, references: vec![first], with: 0, pose: Warp::IDENTITY, going: Warp::IDENTITY, lost: 0, last: Some(halvings.into_base()), held: Held::default(), trust: Trust(vec![1.0; Trust::SIDE * Trust::SIDE]), solid: Solid::of(whole.iter().copied()), whole, every: 1, since: 0, looks: None, turning: [0.0; 3] };
+        let shown = seen.and_then(|seen| inside_of(&corners, seen));
+        let first = Reference::new(&halvings, (corners, true), Warp::IDENTITY, &|p| shown.as_ref().is_none_or(|shown| shown(p)))?;
+        let first = Reference { share: shared(&corners, seen, halvings_size), ..first };
+        let company = Company::new(&halvings, &corners).map(Box::new);
+        let mut t = PlaneTracker::on(first)?;
+        (t.company, t.solid, t.whole, t.last) = (company, Solid::of(whole.iter().copied()), whole, Some(halvings.into_base()));
         t.looks = t.facing(halvings_size);
         Some(t)
     }
 
+    fn on(first: Reference) -> Option<PlaneTracker> {
+        let counts: f32 = first.looks[0].squares.iter().map(|s| s.counts).sum();
+        (counts > 0.0).then(|| PlaneTracker { corners: first.corners, with: 0, pose: Warp::IDENTITY, going: Warp::IDENTITY, lost: 0, last: None, held: Held::default(), trust: Trust { parts: vec![1.0; Trust::SIDE * (Trust::SIDE + 4)], frame: 1.0, beside: if first.looks[0].edges > 1.0 { 0.0 } else { Trust::BESIDE } }, solid: None, whole: Vec::new(), every: 1, since: 0, looks: None, turning: [0.0; 3], edges: Vec::new(), plays: false, company: None, hole: None, references: vec![first] })
+    }
+
+    /// What is around the surface at `hole`, as far as `corners`.
+    fn around(picture: &Halvings, corners: Quad, hole: Quad) -> Option<PlaneTracker> {
+        let first = Reference::new(picture, (corners, false), Warp::IDENTITY, &out_of(&hole))?;
+        PlaneTracker::on(first).map(|t| PlaneTracker { hole: Some(hole), ..t })
+    }
+
     /// The surface in the next picture: how it was brought there from the first one (pixels). `None`: it is
-    /// not seen.
-    pub fn push(&mut self, picture: Gray) -> Option<Warp> {
+    /// not seen. `seen`: where something in front does not hide it, when that is known.
+    pub fn push(&mut self, picture: Gray, seen: Option<Seen>) -> Option<Warp> {
+        /// How well what is around it has to tell its place, in heights of the picture.
+        const KNOWN: f64 = 0.02;
+        /// How far from what it says ([`Told::apart`]) the surface may be found, half hidden.
+        const FAR: f64 = 3.0;
+        if self.plays {
+            self.edges.clear();
+        }
         let halvings = Halvings::smooth(picture);
         let (w, h) = halvings.size();
-        let found = self.look(&halvings);
-        self.held = found.map(|f| f.1).unwrap_or_default();
-        if let Some((pose, held)) = found {
-            self.going = if self.lost == 0 { self.went(&pose, (w, h)) } else { Warp::IDENTITY };
-            (self.pose, self.lost) = (pose, 0);
-            self.age(&halvings, held);
-            self.learn(held, (w, h));
-            self.turn(halvings.size());
-        } else {
+        let about = self.company.as_mut().and_then(|c| c.expected(&halvings));
+        let expected = about.filter(|t| t.off((w, h)) < KNOWN * h as f64);
+        // Far from there, what little of it is seen may be anything that looks like it.
+        let corners = self.corners;
+        let far = |f: &Found| about.zip(f.pose.quad(&corners)).is_some_and(|(t, q)| t.apart(&q) > FAR);
+        let found = self.look(&halvings, expected.as_ref(), seen);
+        let found = found.filter(|f| f.held.is_sure() || !far(f));
+        if let (Some(company), Some(found)) = (self.company.as_mut(), found.as_ref().filter(|f| f.held.squares > 0)) {
+            company.check(&found.told, found.held.is_sure());
+        }
+        self.take(&halvings, found.as_ref(), seen);
+        if found.is_none() {
             // It goes with what the camera does.
             let was = self.last.take().map(Pyramid::new);
             let moved = was.and_then(|was| between(&was, &Pyramid::new(halvings.base().clone()), Motion::IDENTITY));
@@ -668,12 +1098,28 @@ impl PlaneTracker {
                     self.pose = carried;
                 }
             }
+        }
+        self.last = Some(halvings.into_base());
+        found.map(|_| self.pose)
+    }
+
+    /// Takes in where it was `found` in `picture`.
+    fn take(&mut self, picture: &Halvings, found: Option<&Found>, seen: Option<Seen>) {
+        self.held = found.map(|f| f.held).unwrap_or_default();
+        let Some(&Found { pose, held, .. }) = found else {
             self.going = Warp::IDENTITY;
             (self.looks, self.turning) = (None, [0.0; 3]);
             self.lost += 1;
+            return;
+        };
+        self.going = if self.lost == 0 { self.went(&pose, picture.size()) } else { Warp::IDENTITY };
+        (self.pose, self.lost) = (pose, 0);
+        // Only what is around it says where it is: there is nothing to learn from it.
+        if held.squares > 0 {
+            self.age(picture, (held, found.map_or(f64::MAX, |f| f.told.off(picture.size()))), seen);
+            self.learn(held, picture.size());
         }
-        self.last = Some(halvings.into_base());
-        found.map(|f| f.0)
+        self.turn(picture.size());
     }
 
     /// What it is in reality, once more of it was seen.
@@ -735,28 +1181,46 @@ impl PlaneTracker {
         of().unwrap_or(Warp::IDENTITY)
     }
 
-    fn look(&mut self, picture: &Halvings) -> Option<(Warp, Held)> {
+    /// Where it is in `picture`; `around`: where what is around it says it is.
+    fn look(&mut self, picture: &Halvings, around: Option<&Told>, shown: Option<Seen>) -> Option<Found> {
         /// How far it may go from a picture to the next, in heights of the picture, and when it is lost.
         const NEAR: f64 = 0.07;
         const WIDE: f64 = 0.25;
+        /// How far from what is around it says ([`Told::apart`]) it may be found, half hidden.
+        const FAR: f64 = 3.0;
         let mut seen = Vec::new();
-        let eye = Eye { picture, trust: &self.trust, solid: self.solid.as_ref().zip(self.toward()) };
+        let eye = Eye { picture, trust: &self.trust, solid: self.solid.as_ref().zip(self.toward()), seen: shown };
         let h = picture.size().1 as f64;
         let expected = self.pose.then(&self.going);
         let enough = if self.lost == 0 { ENOUGH } else { AGAIN };
         let order = std::iter::once(self.with).chain((0..self.references.len()).rev().filter(|k| *k != self.with));
-        let mut best: Option<(Warp, Held, usize)> = None;
-        for k in order.take(if self.lost == 0 { 2 } else { 3 }) {
+        let pose_of = |k: usize, set: &Set| self.references[k].from_first.then(&set.at);
+        let mut best: Option<(Set, usize)> = None;
+        // Where it should be first; elsewhere only when it looks clearly more like it there.
+        let around = around.and_then(|told| Some((told, Warp::between(&self.corners, &told.corners)?)));
+        let mut there: Option<(Set, usize)> = None;
+        if let Some((told, to)) = &around {
+            for k in order.clone().take(2) {
+                let r = &self.references[k];
+                let Some(set) = r.from_first.inverse().and_then(|back| r.find(&eye, back.then(to), Some(told), &mut seen)) else { continue };
+                if there.as_ref().is_none_or(|b| set.held.worth() > 1.05 * b.0.held.worth()) {
+                    there = Some((set, k));
+                }
+            }
+            there = there.filter(|(set, k)| set.held.is_it(ENOUGH) && self.goes(&pose_of(*k, set)));
+        }
+        let sure = there.as_ref().is_some_and(|t| t.0.held.is_sure());
+        for k in order.take(if sure { 0 } else if self.lost == 0 { 2 } else { 3 }) {
             let r = &self.references[k];
             let Some(back) = r.from_first.inverse() else { continue };
             let should = back.then(&expected);
             let reach = if self.lost == 0 { NEAR } else { (NEAR * f64::from(self.lost + 1)).min(WIDE) };
             for (near, _) in r.search(&eye, &should, reach * h, &mut seen) {
-                let Some((to, held)) = r.find(&eye, near, &mut seen) else { continue };
-                if held.is_it(enough) && self.goes(&r.from_first.then(&to)) && best.as_ref().is_none_or(|b| held.worth() > b.1.worth()) {
-                    best = Some((r.from_first.then(&to), held, k));
+                let Some(set) = r.find(&eye, near, None, &mut seen) else { continue };
+                if set.held.is_it(enough) && self.goes(&pose_of(k, &set)) && best.as_ref().is_none_or(|b| set.held.worth() > b.0.held.worth()) {
+                    best = Some((set, k));
                 }
-                if held.is_it(0.8) {
+                if set.held.is_it(0.8) {
                     break;
                 }
             }
@@ -764,32 +1228,100 @@ impl PlaneTracker {
                 break;
             }
         }
-        let (mut pose, mut held, k) = best?;
+        if let Some((told, to)) = around {
+            let least = there.as_ref().map_or(0.0, |t| t.0.held.worth());
+            // Far from there, what little of it is seen may be anything that looks like it.
+            let far = |set: &Set, k: usize| pose_of(k, set).quad(&self.corners).is_none_or(|q| told.apart(&q) > FAR);
+            best = best.filter(|(set, k)| set.held.worth() > 1.25 * least + 0.1 && (set.held.is_sure() || !far(set, *k))).or(there);
+            if best.is_none() {
+                // Nothing of it is seen: where it has to be.
+                return Some(Found { pose: to, held: Held::default(), told: *told });
+            }
+        }
+        let (mut set, k) = best?;
         let r = &self.references[k];
+        if let Some(hole) = &self.hole {
+            self.with = k;
+            return Some(Found { pose: r.from_first.then(&set.at), held: set.held, told: r.told(&set, hole)? });
+        }
+        let back = r.from_first.inverse()?;
+        let alone = Trust { beside: self.trust.beside, ..self.trust.edges(&set.held) };
+        let edges_only = Eye { trust: &alone, ..eye };
         // Where its edges are not: what is on it went its own way, a film on a screen. Its edges alone, then.
-        if self.lost == 0 && held.edges < 0.85
-            && let Some(back) = r.from_first.inverse()
-        {
-            let alone = Trust(vec![0.0; self.trust.0.len()]);
-            let eye = Eye { trust: &alone, ..eye };
-            for (near, _) in r.search(&eye, &back.then(&expected), NEAR * h, &mut seen) {
-                if let Some((to, again)) = r.find(&eye, near, &mut seen)
-                    && again.edges > (held.edges + 0.2).max(0.8) && self.goes(&r.from_first.then(&to))
+        if self.lost == 0 && set.held.edges < 0.85 && around.is_none() {
+            for (near, _) in r.search(&edges_only, &back.then(&expected), NEAR * h, &mut seen) {
+                if let Some(again) = r.find(&edges_only, near, None, &mut seen)
+                    && again.held.edges > (set.held.edges + 0.2).max(0.8) && self.goes(&r.from_first.then(&again.at))
                 {
-                    (pose, held) = (r.from_first.then(&to), again);
+                    set = again;
                 }
             }
         }
-        if held.edges < 0.95
-            && let Some((back, look)) = r.from_first.inverse().zip(r.worth(1.0).last())
-            && let Some(near) = r.edged(&eye, look, &back.then(&pose), &mut seen)
-            && let Some((to, again)) = r.settle(&eye, look, near, (Free::All, &near), &mut seen)
-            && again.same > held.same + 0.03 && again.edges > held.edges + 0.08 && self.goes(&r.from_first.then(&to))
+        if set.held.edges < 0.95 && around.is_none()
+            && let Some(look) = r.worth(1.0).last()
+            && let Some(near) = r.edged(&eye, look, &set.at, &mut seen)
+            && let Some(again) = r.settle(&eye, look, near, (Free::All, &near, None), &mut seen)
+            && again.held.same > set.held.same + 0.03 && again.held.edges > set.held.edges + 0.08 && self.goes(&r.from_first.then(&again.at))
         {
-            (pose, held) = (r.from_first.then(&to), again);
+            set = again;
         }
+        if set.held.outer < 0.95
+            && let Some(look) = set.at.growth(r.middle).and_then(|g| r.worth(g).last())
+            && let Some(near) = r.lined(&eye, look, &set.at, around.map(|a| a.0), &mut seen)
+            && let Some(again) = r.settle(&eye, look, near, (Free::All, &near, around.map(|a| a.0)), &mut seen)
+            && again.held.outer > set.held.outer + 0.03 && again.held.same > set.held.same - 0.05 && self.goes(&r.from_first.then(&again.at))
+        {
+            set = again;
+        }
+        let told = r.told(&set, &self.corners)?;
+        let pose = r.from_first.then(&set.at);
         self.with = k;
-        Some((pose, held))
+        let alone = self.alone(picture, shown, &set, around.map(|a| a.0));
+        if let Some((pose, held, told)) = alone {
+            self.plays = true;
+            return Some(Found { pose, held: Held { there: set.held.there, ..held }, told });
+        }
+        Some(Found { pose, held: set.held, told })
+    }
+
+    /// What is on it may slide little by little: a film that pans. Its edges, followed by themselves, then go away from
+    /// what is found with all of it (`set`), and what is on it is no longer there. Where they are, once that is sure.
+    fn alone(&mut self, picture: &Halvings, shown: Option<Seen>, set: &Set, around: Option<&Told>) -> Option<(Warp, Held, Told)> {
+        /// Pictures kept.
+        const KEPT: usize = 24;
+        let was = self.edges.last().copied();
+        if self.plays || set.held.edges < 0.4 || self.lost > 0 {
+            self.edges.clear();
+            return None;
+        }
+        if self.edges.len() >= KEPT {
+            self.edges.remove(0);
+        }
+        let r = &self.references[self.with];
+        let back = r.from_first.inverse()?;
+        let pose = r.from_first.then(&set.at);
+        // They go as the whole of it did.
+        let near = was.and_then(|e| Some(e.then(&self.pose.inverse()?).then(&pose))).unwrap_or(pose);
+        let near = back.then(&near);
+        let trust = Trust { beside: self.trust.beside, ..self.trust.edges(&set.held) };
+        let eye = Eye { picture, trust: &trust, solid: None, seen: shown };
+        let mut seen = Vec::new();
+        let look = near.growth(r.middle).and_then(|g| r.worth(g).last())?;
+        let found = r.settle(&eye, look, near, (Free::All, &near, around), &mut seen)?;
+        let edges = r.from_first.then(&found.at);
+        let all = Trust { parts: vec![1.0; self.trust.parts.len()], frame: 1.0, beside: 0.0 };
+        let whole = Eye { trust: &all, ..eye };
+        look.read(picture, &found.at, &mut seen);
+        let there = look.held(&whole, &found.at, &seen);
+        look.read(picture, &set.at, &mut seen);
+        let here = look.held(&whole, &set.at, &seen);
+        let (a, b) = (edges.quad(&self.corners)?, pose.quad(&self.corners)?);
+        let told = r.told(&found, &self.corners)?;
+        let apart = (0..4).map(|k| far(a[k], b[k])).fold(0.0, f64::max);
+        self.edges.push(edges);
+        // They are elsewhere for sure, and what is on it went with the rest.
+        let goes = apart > 1.5 && told.apart(&b) > 1.5 && there.outer > 0.6 && there.outer > here.outer - 0.1 && here.on > there.on + 0.2;
+        goes.then_some((edges, found.held, told))
     }
 
     /// Whether the surface may have come to `pose` since it was last seen.
@@ -803,17 +1335,28 @@ impl PlaneTracker {
     }
 
     /// Goes back to an earlier reference when it will do, or takes a new one.
-    fn age(&mut self, picture: &Halvings, held: Held) {
-        self.believe(picture);
+    fn age(&mut self, picture: &Halvings, (held, off): (Held, f64), shown: Option<Seen>) {
+        /// How much more of it has to be seen to take another reference, and how well it has to be known where it is, in
+        /// heights of the picture.
+        const LESS: f64 = 0.12;
+        const KNOWN: f64 = 0.001;
+        self.believe(picture, held, shown);
         let mut seen = Vec::new();
-        let eye = Eye { picture, trust: &self.trust, solid: self.solid.as_ref().zip(self.facing(picture.size())) };
-        // The first one that it still looks like.
+        let eye = Eye { picture, trust: &self.trust, solid: self.solid.as_ref().zip(self.facing(picture.size())), seen: shown };
+        // What is seen of it now, and what was in the picture it is compared with.
+        let share = if self.hole.is_some() { 1.0 } else { self.pose.quad(&self.corners).map_or(0.0, |q| shared(&q, shown, picture.size())) };
+        let known = self.references[self.with].share;
+        // The first one that it still looks like, unless too much of it was hidden there.
         for k in 0..self.with {
             let r = &self.references[k];
+            if r.share + LESS < known.min(share) {
+                continue;
+            }
             let Some(near) = r.from_first.inverse().map(|back| back.then(&self.pose)) else { continue };
             let Some(look) = near.growth(r.middle).and_then(|g| r.worth(g).last()) else { continue };
-            if let Some((to, _)) = r.settle(&eye, look, near, (Free::All, &near), &mut seen).filter(|(_, h)| h.like >= AGED + 0.03 && h.is_it(0.6)) {
-                let pose = r.from_first.then(&to);
+            let set = r.settle(&eye, look, near, (Free::All, &near, None), &mut seen);
+            if let Some(set) = set.filter(|s| s.held.like >= AGED + 0.03 && s.held.is_it(0.6) && (self.hole.is_none() || s.held.there > 0.6)) {
+                let pose = r.from_first.then(&set.at);
                 if self.goes(&pose) {
                     (self.pose, self.with) = (pose, k);
                     return;
@@ -821,36 +1364,45 @@ impl PlaneTracker {
             }
         }
         let Some(now) = self.pose.quad(&self.corners) else { return };
-        // It has changed as a whole: what hides a part of it leaves the rest as it was.
-        if held.like >= AGED || held.same < 0.5 {
+        // It has changed as a whole: what hides a part of it leaves the rest as it was. What is around is seen little by little.
+        // So is the surface, when something was in front of it: once where it is is well known.
+        let more = if self.hole.is_some() { held.there < 0.5 } else { share > known + LESS && off < KNOWN * picture.size().1 as f64 };
+        if (held.like >= AGED && !more) || held.same < 0.5 {
             return;
         }
         let shows = self.shows(picture);
-        if let Some(r) = Reference::new(picture, now, self.pose, &|p| shows.iter().min_by(|a, b| far(a.0, p).total_cmp(&far(b.0, p))).is_none_or(|s| s.1)) {
+        let out = self.hole.and_then(|hole| self.pose.quad(&hole)).map(|q| out_of(&q));
+        let clear = shown.and_then(|seen| inside_of(&now, seen));
+        let shown = |p: [f64; 2]| clear.as_ref().is_none_or(|clear| clear(p)) && shows.iter().min_by(|a, b| far(a.0, p).total_cmp(&far(b.0, p))).is_none_or(|s| s.1);
+        if let Some(r) = Reference::new(picture, (now, self.hole.is_none()), self.pose, &|p| out.as_ref().is_none_or(|out| out(p)) && shown(p)) {
             if self.references.len() >= REFERENCES {
                 self.references.remove(1);
             }
-            self.references.push(r);
+            self.references.push(Reference { share, ..r });
             self.with = self.references.len() - 1;
         }
     }
 
     /// Which of its parts go with it in this picture.
-    fn believe(&mut self, picture: &Halvings) {
-        let mut all = vec![(0.0f32, 0.0f32); self.trust.0.len()];
-        self.squares(picture, |s, like| {
+    fn believe(&mut self, picture: &Halvings, held: Held, shown: Option<Seen>) {
+        if self.plays {
+            self.trust = self.trust.edges(&held);
+        }
+        let mut all = vec![(0.0f32, 0.0f32); self.trust.parts.len()];
+        self.squares(picture, shown, |s, like| {
             if s.edge.is_none() && s.counts > 0.0 {
                 let (sum, n) = &mut all[s.place];
                 (*sum, *n) = (*sum + if like >= SAME { 1.0 } else { 0.0 }, *n + 1.0);
             }
         });
-        for (t, (sum, n)) in self.trust.0.iter_mut().zip(all).filter(|(_, a)| a.1 > 0.0) {
+        let from = if self.plays { Trust::SIDE * Trust::SIDE } else { 0 };
+        for (t, (sum, n)) in self.trust.parts.iter_mut().zip(all).skip(from).filter(|(_, a)| a.1 > 0.0) {
             *t += Trust::PACE * (sum / n - *t);
         }
     }
 
     /// Tells `each` how much each square of the surface looks like itself in this picture, where it was just found.
-    fn squares(&self, picture: &Halvings, mut each: impl FnMut(&Square, f32)) {
+    fn squares(&self, picture: &Halvings, shown: Option<Seen>, mut each: impl FnMut(&Square, f32)) {
         let r = &self.references[self.with];
         let found = r.from_first.inverse().and_then(|back| {
             let to = back.then(&self.pose);
@@ -860,7 +1412,8 @@ impl PlaneTracker {
         if let Some((to, look)) = found {
             let mut seen = Vec::new();
             look.read(picture, &to, &mut seen);
-            look.squares.iter().filter_map(|s| Some((s, look.compared(s, &seen)?.3))).for_each(|(s, like)| each(s, like));
+            let eye = Eye { picture, trust: &self.trust, solid: None, seen: shown };
+            look.squares.iter().filter(|s| !eye.is_hidden(s, &to)).filter_map(|s| Some((s, look.compared(s, &seen)?.3))).for_each(|(s, like)| each(s, like));
         }
     }
 
@@ -868,12 +1421,18 @@ impl PlaneTracker {
     fn shows(&self, picture: &Halvings) -> Vec<([f64; 2], bool)> {
         let Some(to) = self.references[self.with].from_first.inverse().map(|back| back.then(&self.pose)) else { return Vec::new() };
         let mut all = Vec::new();
-        self.squares(picture, |s, like| {
+        self.squares(picture, None, |s, like| {
             if s.contrast > 0.008 && let Some(at) = to.apply(s.middle) {
                 all.push((at, like > 0.5));
             }
         });
         all
+    }
+
+    /// Where its corners were in the last pictures, this one included, when it was just found that they were not where they
+    /// were said to be: a film on it brought them along.
+    pub fn amended(&self) -> Vec<Option<Quad>> {
+        if self.plays { self.edges.iter().map(|e| e.quad(&self.corners)).collect() } else { Vec::new() }
     }
 
     /// Where its corners are, or should be when it is not seen.
@@ -1032,6 +1591,65 @@ pub fn framed(picture: &Gray, q: &Quad) -> Option<Quad> {
     Some(sharpened(picture, &inside))
 }
 
+/// How round the corners of the surface at `q` (pixels of `picture`) are, `wide` times wider than high: 0 for a sign, 1 when
+/// its shortest side is half a circle. Only what is clear, and the same for three of them, counts.
+pub fn rounded(picture: &Gray, q: &Quad, wide: f64) -> f64 {
+    let Some(onto) = Warp::onto(q) else { return 0.0 };
+    let (w, h) = (picture.width as f64, picture.height as f64);
+    // Places are counted in halves of its shortest side, from each corner inwards.
+    let half = 0.5 * wide.min(1.0);
+    let light = |k: usize, s: f64, t: f64| {
+        let ([u, v], [s, t]) = (SQUARE[k], [s * half / wide, t * half]);
+        let p = onto.apply([if u > 0.5 { u - s } else { u + s }, if v > 0.5 { v - t } else { v + t }])?;
+        let there = p[0] >= 0.0 && p[1] >= 0.0 && p[0] <= w - 1.0 && p[1] <= h - 1.0;
+        there.then(|| f64::from(crate::tracking::sample(&picture.data, picture.width, picture.height, p[0] as f32, p[1] as f32)))
+    };
+    let long = half * (0..4).map(|k| far(q[k], q[(k + 1) % 4]) / if k % 2 == 0 { wide } else { 1.0 }).fold(f64::MAX, f64::min);
+    if long < 12.0 {
+        return 0.0;
+    }
+    // `None`: it does not tell.
+    let corner = |k: usize| -> Option<f64> {
+        const SIDE: usize = 40;
+        // The light on both sides of its two edges, away from the corner.
+        let beside = |off: f64| {
+            let along = (0..24).map(|i| 0.55 + 0.4 * f64::from(i) / 24.0);
+            let mut all: Vec<f64> = along.flat_map(|t| [light(k, off, t), light(k, t, off)]).flatten().collect();
+            if all.len() < 24 {
+                return None;
+            }
+            all.sort_by(f64::total_cmp);
+            Some((all[all.len() / 2], all[all.len() * 9 / 10] - all[all.len() / 10]))
+        };
+        let near = (2.0 / long).max(0.03);
+        let ((out, out_varies), (inside, in_varies)) = (beside(-near)?, beside(near)?);
+        let apart = inside - out;
+        if apart.abs() < (1.5 * (out_varies + in_varies)).max(0.06) {
+            return None;
+        }
+        // How much each place there is what is around the surface: 1, or the surface: 0.
+        let at = |k: usize| (k as f64 + 0.5) / SIDE as f64;
+        let seen: Vec<(f64, f64, f64)> = (0..SIDE * SIDE).filter_map(|n| {
+            let (s, t) = (at(n % SIDE), at(n / SIDE));
+            if s + t > 1.0 { None } else { Some((s, t, ((inside - light(k, s, t)?) / apart).clamp(0.0, 1.0))) }
+        }).collect();
+        let off = |round: f64| seen.iter().map(|(s, t, v)| {
+            // How far in from the circle it is, in pixels.
+            let d = if *s < round && *t < round { round - (round - s).hypot(round - t) } else { s.min(*t) };
+            (v - (0.5 - d * long).clamp(0.0, 1.0)).powi(2)
+        }).sum::<f64>();
+        let plain = off(0.0);
+        let (round, left) = (1..=50).map(|i| f64::from(i) / 50.0).map(|r| (r, off(r))).min_by(|a, b| a.1.total_cmp(&b.1))?;
+        // A circle takes little away from the corner: as much as it should has to be there.
+        let corner = 0.2146 * (round * SIDE as f64).powi(2);
+        if left < 0.35 * plain && plain > 0.6 * corner { Some(round) } else if plain < 8.0 { Some(0.0) } else { None }
+    };
+    let mut all: Vec<f64> = (0..4).filter_map(corner).collect();
+    all.sort_by(f64::total_cmp);
+    let alike = all.windows(3).find(|a| a[2] - a[0] <= 0.04 + 0.25 * a[1]);
+    alike.map_or(0.0, |a| a[1])
+}
+
 /// The points around all the others, clockwise (y down).
 fn hull(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let mut all = points.to_vec();
@@ -1112,8 +1730,6 @@ pub fn in_order(mut q: Quad) -> Option<Quad> {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use rveg_core::plane::SQUARE;
-
     use super::*;
 
     /// A pattern that is nowhere the same (0..1).
@@ -1276,12 +1892,12 @@ pub(crate) mod tests {
     /// How far from the truth the corners are found, in pixels: usually, at most, how much they tremble; how
     /// many pictures it was lost in; milliseconds for a picture.
     fn measured(scene: &Scene, pictures: i64, out: &dyn Fn(i64) -> bool) -> (f64, f64, f64, usize, usize, f64) {
-        let mut tracker = PlaneTracker::new(scene.picture(0), scene.truth(0.0)).expect("a surface to follow");
+        let mut tracker = PlaneTracker::new(scene.picture(0), scene.truth(0.0), None).expect("a surface to follow");
         let (mut errors, mut lost, mut wrong, mut took) = (Vec::new(), 0, 0, 0.0);
         for i in 1..=pictures {
             let picture = scene.picture(i);
             let start = std::time::Instant::now();
-            let found = tracker.push(picture).and_then(|w| w.quad(&scene.truth(0.0)));
+            let found = tracker.push(picture, None).and_then(|w| w.quad(&scene.truth(0.0)));
             took += start.elapsed().as_secs_f64() * 1000.0;
             match found {
                 Some(_) if out(i) => wrong += 1,
@@ -1364,7 +1980,7 @@ pub(crate) mod tests {
     }
 
     /// The outline of a surface whose corners are round, with a thumb over one of its edges.
-    fn rounded(q: &Quad, round: f64, thumb: bool) -> Vec<[f64; 2]> {
+    fn round_phone(q: &Quad, round: f64, thumb: bool) -> Vec<[f64; 2]> {
         let onto = Warp::onto(q).unwrap();
         let mut out = Vec::new();
         for k in 0..4 {
@@ -1388,7 +2004,7 @@ pub(crate) mod tests {
     fn the_corners_of_a_phone_are_found_past_its_round_ones_and_a_thumb() {
         let q: Quad = [[300.0, 120.0], [610.0, 160.0], [580.0, 560.0], [260.0, 470.0]];
         for (round, thumb) in [(0.0, false), (0.1, false), (0.14, true)] {
-            let (found, share) = corners_of(&rounded(&q, round, thumb)).unwrap();
+            let (found, share) = corners_of(&round_phone(&q, round, thumb)).unwrap();
             let off = (0..4).map(|k| far(found[k], q[k])).fold(0.0, f64::max);
             assert!(off < 2.0 && share > 0.9, "round {round}: {off} {share} {found:?}");
         }
@@ -1405,6 +2021,49 @@ pub(crate) mod tests {
         for (scene, [usual, most]) in [(Scene { name: "nearer", place: &nearer, ..base }, [0.4, 1.0]), (Scene { name: "half out", place: &going_out, drawn: &screen, ..base }, [1.2, 4.0]), (Scene { name: "a film on it", place: &by_hand, drawn: &playing, ..base }, [0.8, 3.5])] {
             let (found_usual, found_most, _, lost, ..) = measured(&scene, 45, &|_| false);
             assert!(found_usual < usual && found_most < most && lost == 0, "{}: {found_usual} {found_most} lost {lost}", scene.name);
+        }
+    }
+
+    #[test]
+    fn a_plain_surface_is_held_while_someone_passes_in_front_of_it() {
+        // Wider than a third of it, as high as the picture: nothing on a screen that is off says where the rest of it is.
+        let someone = |i: f64, p: [f64; 2]| { let x = p[0] - (i * 0.03 - 0.9); (x.abs() < 0.2).then(|| 0.2 + 0.4 * noise(x * 20.0, p[1] * 12.0)) };
+        let scene = Scene { name: "", size: (640, 360), wide: 1.6, place: &by_hand, drawn: &screen, part: [[0.02, 0.03], [0.98, 0.03], [0.98, 0.97], [0.02, 0.97]], beyond: true, over: &someone, light: &EVEN, open: 0.0, grain: 0.01 };
+        let clear = |i: i64| move |p: [f64; 2]| someone(i as f64, [(p[0] + 0.5 - 320.0) / 360.0, (p[1] + 0.5 - 180.0) / 360.0]).is_none();
+        let mut tracker = PlaneTracker::new(scene.picture(0), scene.truth(0.0), Some(&clear(0))).unwrap();
+        for i in 1..=54 {
+            tracker.push(scene.picture(i), Some(&clear(i))).expect("most of it is seen");
+            let (truth, q) = (scene.truth(i as f64), tracker.corners().unwrap());
+            let off = (0..4).map(|k| far(truth[k], q[k])).fold(0.0, f64::max);
+            assert!(off < 3.0, "picture {i}: {off}");
+        }
+    }
+
+    #[test]
+    fn a_film_that_slides_on_a_screen_does_not_bring_it_along() {
+        // A town at night, half a pixel from a picture to the next: never enough to tell by itself. The edges of the screen
+        // are nearly as dark as its frame.
+        let sliding = |u: f64, v: f64, i: f64| {
+            let (x, y) = (u * 24.0 + i * 0.04, v * 14.0);
+            let window = y > 5.0 && noise(x.floor() * 3.3, y.floor() * 5.1) > 0.62 && (0.2..0.8).contains(&x.fract()) && (0.2..0.7).contains(&y.fract());
+            if !((0.02..0.98).contains(&u) && (0.03..0.97).contains(&v)) { 0.05 } else if window { 0.8 } else { 0.12 - 0.04 * v }
+        };
+        let scene = Scene { name: "", size: (640, 360), wide: 1.6, place: &calm, drawn: &sliding, part: SQUARE, beyond: false, over: &NOTHING, light: &EVEN, open: 0.0, grain: 0.01 };
+        let mut tracker = PlaneTracker::new(scene.picture(0), scene.truth(0.0), None).unwrap();
+        let (mut all, mut amended) = (vec![tracker.corners()], 0);
+        for i in 1..=60 {
+            tracker.push(scene.picture(i), None);
+            all.push(tracker.corners());
+            let again = tracker.amended();
+            let from = all.len() - again.len();
+            amended += usize::from(!again.is_empty());
+            all.splice(from.., again);
+        }
+        assert!(tracker.plays && amended == 1, "{amended}");
+        for (i, q) in all.iter().enumerate() {
+            let (truth, q) = (scene.truth(i as f64), q.unwrap());
+            let off = (0..4).map(|k| far(truth[k], q[k])).fold(0.0, f64::max);
+            assert!(off < 2.0, "picture {i}: {off}");
         }
     }
 
@@ -1427,6 +2086,30 @@ pub(crate) mod tests {
         for drawn in [&wall as &(dyn Fn(f64, f64, f64) -> f64 + Sync), &painted] {
             let scene = Scene { name: "", size: (1280, 720), wide: 1.5, place: &calm, drawn, part: SQUARE, beyond: false, over: &NOTHING, light: &EVEN, open: 0.0, grain: 0.01 };
             assert!(framed(&scene.picture(0), &scene.truth(0.0)).is_none());
+        }
+    }
+
+    #[test]
+    fn the_round_corners_of_a_phone_are_told_from_those_of_a_sign() {
+        // A screen in the frame of a phone, something on it, and a thumb over one of its corners.
+        let phone = |round: f64| move |u: f64, v: f64, _: f64| {
+            let (x, y) = (((u - 0.5) * 0.5).abs(), (v - 0.5).abs());
+            let (half, radius) = ([0.5 * 0.9 * 0.5, 0.5 * 0.94], round * 0.5 * 0.9 * 0.5);
+            let past = [(x - half[0] + radius).max(0.0), (y - half[1] + radius).max(0.0)];
+            if x < half[0] && y < half[1] && (radius == 0.0 || past[0].hypot(past[1]) < radius) { 0.55 + 0.1 * noise(u * 5.0, v * 9.0) } else { 0.06 }
+        };
+        let thumb = |_: f64, p: [f64; 2]| (p[0].hypot(p[1] - 0.05) < 0.03).then_some(0.7);
+        for round in [0.0, 0.16, 0.3, 0.6] {
+            for over in [&NOTHING as &(dyn Fn(f64, [f64; 2]) -> Option<f64> + Sync), &thumb] {
+                let scene = Scene { name: "", size: (1280, 720), wide: 0.5, place: &calm, drawn: &phone(round), part: [[0.05, 0.03], [0.95, 0.03], [0.95, 0.97], [0.05, 0.97]], beyond: false, over, light: &EVEN, open: 0.0, grain: 0.01 };
+                let found = rounded(&scene.picture(0), &scene.truth(0.0), 0.5 * 0.9 / 0.94);
+                assert!((found - round).abs() < 0.05, "{round}: {found}");
+            }
+        }
+        // A sign on a busy street, letters up to its corners; a bare wall.
+        for drawn in [&sign as &(dyn Fn(f64, f64, f64) -> f64 + Sync), &wall, &screen] {
+            let scene = Scene { name: "", size: (1280, 720), wide: 1.5, place: &calm, drawn, part: SQUARE, beyond: false, over: &NOTHING, light: &EVEN, open: 0.0, grain: 0.01 };
+            assert_eq!(rounded(&scene.picture(0), &scene.truth(0.0), 1.5), 0.0);
         }
     }
 

@@ -21,6 +21,7 @@ use rveg_core::plane::{Quad, Warp};
 use rveg_core::window::{MaskOp, Motion};
 use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
+use rveg_video::film::Film;
 use rveg_video::laid::{self, Laid};
 use rveg_video::pancrop::{Bars, Fit, Placing, over_bars, render_trail};
 use rveg_video::secondary::MaskView;
@@ -122,8 +123,9 @@ pub enum Node {
     /// ([`rveg_video::PanCrop::trail`]); `bars`: what fills the part of the output the source does not reach,
     /// and the frame that covers it all.
     Place { input: Box<Node>, rect: CropRect, trail: Option<(CropRect, u32)>, bars: Option<(Bars, CropRect)>, fit: Fit, width: u32, height: u32 },
-    /// A picture laid flat on a surface, in perspective ([`rveg_video::laid`]).
-    Lay { input: Box<Node>, laid: Laid, width: u32, height: u32 },
+    /// A picture laid flat on a surface, in perspective ([`rveg_video::laid`]). `film`: with the picture that surface
+    /// is in, when it is behind what passes in front there, or in its light ([`rveg_video::film`]).
+    Lay { input: Box<Node>, laid: Laid, film: Option<(Box<Film>, Box<Node>)>, width: u32, height: u32 },
         /// Transition from `a` to `b` (crossfade without a plug-in).
     Transition { a: Box<Node>, b: Box<Node>, fx: Option<Arc<dyn TransitionFx>>, params: ParamValues, progress: f32, ctx: FxContext },
         /// The frame `progress` of the way from `a` to `b`, two neighboring frames of a clip
@@ -228,9 +230,9 @@ impl Node {
             | Node::Fx { input, .. }
             | Node::Stabilize { input, .. }
             | Node::Place { input, .. }
-            | Node::Lay { input, .. }
             | Node::Gain { input, .. }
             | Node::Blend { input, .. } => input.each(f),
+            Node::Lay { input, film, .. } => [input].into_iter().chain(film.iter().map(|f| &f.1)).for_each(|n| n.each(f)),
             Node::Transition { a, b, .. } | Node::Between { a, b, .. } | Node::Expose { a, b, .. } => [a, b].into_iter().for_each(|n| n.each(f)),
             Node::Matte { input: a, matte: b, .. } | Node::Mixed { before: a, after: b, .. } | Node::Split { before: a, after: b, .. } => [a, b].into_iter().for_each(|n| n.each(f)),
             Node::Echo { layers, .. } => layers.iter().for_each(|l| l.0.each(f)),
@@ -415,6 +417,8 @@ struct Ctx<'a> {
     /// Only one of the cameras of this timeline is seen: which one, among those.
     camera: Option<(Id, &'a [Camera])>,
     cadence: Cadence,
+    /// A clip by itself: what is beneath it in the project is not there.
+    apart: bool,
 }
 
 /// Pixels to decode for each second of playback beyond which the originals do not follow: a 4K clip at
@@ -433,7 +437,7 @@ fn pixels_per_second(e: &VideoEvent, src: &dyn VideoSource) -> f64 {
 impl<'a> Ctx<'a> {
     fn new(project: &'a Project, rt: &'a Runtime, q: Quality) -> Ctx<'a> {
         let (width, height) = output_size(&project.settings, q);
-        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None, hdr: project.settings.hdr.as_ref(), clear: q.clear, thumbnail: false, camera: None, cadence: Cadence::of(project) }
+        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None, hdr: project.settings.hdr.as_ref(), clear: q.clear, thumbnail: false, camera: None, cadence: Cadence::of(project), apart: false }
     }
 
     /// The size an event is read at from the copy of its media, if one can stand for it: `exact` is
@@ -715,7 +719,7 @@ pub fn render_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Frame 
 /// effects and Pan/Crop, in the project frame (the transitions library plays every transition on
 /// the two clips of a cut). An adjustment clip changes the tracks beneath its own.
 pub fn render_event(project: &Project, rt: &Runtime, e: &VideoEvent, t: Time, q: Quality) -> Frame {
-    let c = Ctx::new(project, rt, q);
+    let c = Ctx { apart: true, ..Ctx::new(project, rt, q) };
     let below = project.is_adjustment(e.media).then(|| run(plan_stack(&c, tracks_beneath(project, e.id), t)));
     run_in(plan_event(&c, e, t), below.as_ref())
 }
@@ -768,7 +772,7 @@ fn plan_whole(c: &Ctx, t: Time) -> Node {
 fn plan_nested(c: &Ctx, nested: &Nested, camera: Option<Id>, t: Time, size: (u32, u32), shutter: Option<Shutter>, cadence: Cadence) -> Node {
     let project = nested.project();
     let scale = size.0 as f32 / project.settings.width.max(1) as f32;
-    let inside = Ctx { project, rt: nested.rt(), width: size.0, height: size.1, scale, mask_view: None, shutter, sizes: RefCell::default(), clear: true, camera: nested.camera(camera).map(|id| (id, nested.cameras())), cadence, ..*c };
+    let inside = Ctx { project, rt: nested.rt(), width: size.0, height: size.1, scale, mask_view: None, shutter, sizes: RefCell::default(), clear: true, camera: nested.camera(camera).map(|id| (id, nested.cameras())), cadence, apart: false, ..*c };
     plan_whole(&inside, t)
 }
 
@@ -1149,7 +1153,7 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
                 b.map_or(a, |b| Warp(std::array::from_fn(|i| a.0[i] + u * (b.0[i] - a.0[i]))))
             };
             if let Some(laid) = laid_on(c, e, t, &reads, trail.map_or(1, |t| t.1)) {
-                return Node::Lay { input: node.boxed(), laid, width: c.width, height: c.height };
+                return Node::Lay { input: node.boxed(), laid, film: film_of(c, e, t), width: c.width, height: c.height };
             }
         }
         // Bars that do not show are not computed.
@@ -1241,7 +1245,7 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
         // Its own frame, as it is made, on the surface.
         let (w, h) = (f64::from(c.width), f64::from(c.height));
         if let Some(laid) = laid_on(c, e, t, &|_| Warp::placed([h, h], [w / 2.0, h / 2.0]), 1) {
-            node = Node::Lay { input: node.boxed(), laid, width: c.width, height: c.height };
+            node = Node::Lay { input: node.boxed(), laid, film: film_of(c, e, t), width: c.width, height: c.height };
         }
     }
     node
@@ -1273,7 +1277,67 @@ fn laid_on(c: &Ctx, e: &VideoEvent, t: Time, reads: &dyn Fn(f64) -> Warp, positi
         let corners: Quad = way.map_or(now.corners, |way| std::array::from_fn(|k| [0, 1].map(|i| now.corners[k][i] + u * way[k][i])));
         laid::Place::new(&Warp::onto(&corners)?.then(&out), &now.own.then(&reads(u)))
     };
-    Some(Laid { places: (0..count).filter_map(place).collect(), cut: now.cut })
+    Some(Laid { places: (0..count).filter_map(place).collect(), cut: now.cut, wide: now.wide as f32, round: now.round as f32, soft: now.soft as f32 })
+}
+
+/// The picture the surface clip `e` is laid on is in at time `t`, when what is laid depends on it: what is beneath the clip
+/// if it is that picture, otherwise the clip that shows the surface, made again.
+fn film_of(c: &Ctx, e: &VideoEvent, t: Time) -> Option<(Box<Film>, Box<Node>)> {
+    let scene = c.scene();
+    let (lay, now, filmed) = (e.attach.as_ref()?.lay?, scene.laid(e, t)?, scene.filmed(e, t)?);
+    let (w, h) = (f64::from(c.width), f64::from(c.height));
+    let corners = now.corners.map(|[x, y]| [x * h + w / 2.0, y * h + h / 2.0]);
+    let mut film = Film::new(&corners, &filmed.corners, (now.wide, now.round), filmed.figure)?;
+    (film.light, film.shine) = (lay.light.clamp(0.0, 1.0), lay.shine.clamp(0.0, 1.0));
+    if film.light > 0.0 || film.shine > 0.0 || film.is_cut() {
+        let tones = filmed.tones.unwrap_or_default();
+        film.tones = graded_tones(c, filmed.shown, t, [tones.bright, tones.dark]);
+    }
+    let tracks = &c.project.video_tracks;
+    let place = |id: Id| tracks.iter().position(|tr| tr.events.iter().any(|x| x.id == id));
+    let (own, under) = (place(e.id)?, place(filmed.shown.id)?);
+    let solo = tracks.iter().any(|t| t.solo);
+    let seen = |tr: &VideoTrack| c.camera.map_or_else(|| tr.plays(solo), |(chosen, cameras)| cameras::shows(cameras, chosen, tr)) && !is_matte(c.project, tr.id);
+    let there = |tr: &VideoTrack| seen(tr) && tr.on().any(|x| x.start <= t && t < x.end());
+    let beneath = !c.apart && under > own && seen(&tracks[own]) && seen(&tracks[under]) && !tracks[own + 1..under].iter().any(there);
+    // Only the pixels that are laid as they are, right over the surface, can take away what is beneath them.
+    film.mends = beneath && e.blend == BlendMode::SourceAlpha && tracks[own].grade.is_none() && !tracks[own].fx.iter().any(|x| x.enabled);
+    if film.mends && lay.cut {
+        film.hem = (film.scale() / filmed.high as f32).max(1.0);
+    }
+    if film.hem <= 0.0 && !film.is_cut() && film.light <= 0.0 && film.shine <= 0.0 {
+        return None;
+    }
+    let node = if beneath {
+        Node::Backdrop { width: c.width, height: c.height }
+    } else if filmed.shown.attach.as_ref().is_some_and(|a| a.lay.is_some()) {
+        // Itself on a surface: it would be made again, and the one it is on, and so on.
+        return None;
+    } else {
+        plan_upto(c, filmed.shown, t, filmed.shown.fx.len(), 1)
+    };
+    Some((film.into(), node.boxed()))
+}
+
+/// Colors of the file of clip `e` as it shows them at time `t`, but for the parts of its grade that are somewhere in its picture.
+fn graded_tones(c: &Ctx, e: &VideoEvent, t: Time, tones: [[f32; 3]; 2]) -> [[f32; 3]; 2] {
+    let grade = e.grade.as_ref().map(|g| Grade { layers: g.layers.iter().filter(|l| l.windows.is_empty()).cloned().collect(), ..g.clone() });
+    let Some(op) = source_grade(c, e, grade.as_ref(), t - e.start, c.rt.shown(e).color_space()) else { return tones };
+    let mut frame = Frame::from_fn(2, 1, |x, _| { let [r, g, b] = tones[x as usize]; Rgba::rgb(r, g, b) });
+    op.apply_with(&mut frame, None);
+    [0, 1].map(|x| { let p = frame.get(x, 0); [p.r, p.g, p.b] })
+}
+
+/// What brings the colors of the file of clip `e`, in the space `detected`, to those of the project at local time
+/// `local`, `grade` included. Without grading (or in "before" comparison), an HDR source is still brought down to the
+/// display: that is its interpretation, not a correction.
+fn source_grade(c: &Ctx, e: &VideoEvent, grade: Option<&Grade>, local: Time, detected: ColorSpace) -> Option<GradeOp> {
+    match grade.filter(|g| g.enabled) {
+        Some(g) if c.grades => Some(c.grade(g, Space::Picture(e), e.start + local, local, detected)),
+        Some(g) => Some(grade_op(c.rt, &g.input_only(), local, detected, c.hdr)),
+        None if detected != ColorSpace::Rec709 => Some(grade_op(c.rt, &Grade::default(), local, detected, c.hdr)),
+        None => None,
+    }
 }
 
 /// The picture an event starts from at local time `local`: its source (velocity, resampling,
@@ -1282,7 +1346,6 @@ fn laid_on(c: &Ctx, e: &VideoEvent, t: Time, reads: &dyn Fn(f64) -> Warp, positi
 /// of the picture.
 fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64, (u32, u32)) {
     let s = &c.project.settings;
-    let hdr = c.hdr;
     if c.project.is_adjustment(e.media) {
         // What lies beneath, already at the output's size; graded like a source.
         let mut node = Node::Backdrop { width: c.width, height: c.height };
@@ -1364,16 +1427,7 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64, 
     if let Some(inverse) = stabilization(src.as_ref(), e, local, whole).filter(|_| unblurred) {
         node = Node::Stabilize { input: node.boxed(), inverse };
     }
-    // Color grade. Without grading (or in "before" comparison), an HDR source is still
-    // brought down to the display: that is its interpretation, not a correction.
-    let detected = src.color_space();
-    let op = match e.grade.as_ref().filter(|g| g.enabled) {
-        Some(g) if c.grades => Some(c.grade(g, Space::Picture(e), e.start + local, local, detected)),
-        Some(g) => Some(grade_op(c.rt, &g.input_only(), local, detected, hdr)),
-        None if detected != ColorSpace::Rec709 => Some(grade_op(c.rt, &Grade::default(), local, detected, hdr)),
-        None => None,
-    };
-    if let Some(op) = op {
+    if let Some(op) = source_grade(c, e, e.grade.as_ref(), local, src.color_space()) {
         let view = c.view(GradeSlot::Event(e.id));
         match &mut node {
             Node::Expose { grade, .. } => *grade = op.changes(view).then(|| (Box::new(op), view)),
@@ -1482,7 +1536,13 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
             frame
         }
         Node::Stabilize { input, inverse } => rveg_video::stabilize::warp(&run(*input), &inverse),
-        Node::Lay { input, laid, width, height } => laid.apply(&run(*input), width, height),
+        Node::Lay { input, laid, film, width, height } => {
+            let out = laid.apply(&run(*input), width, height);
+            match film.map(|(film, under)| (film, run(*under))) {
+                Some((film, under)) if under.size() == out.size() => film.apply(&out, &under),
+                _ => out,
+            }
+        }
         Node::Place { input, rect, trail, bars, fit, width, height } => {
             let src = run(*input);
             let front = render_trail(&src, &rect, trail, fit, width, height);

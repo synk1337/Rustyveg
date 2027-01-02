@@ -1647,12 +1647,17 @@ fn patch_sources(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect,
         .collect();
     let painter = ui.painter_at(img);
     for (i, name, window, s, off) in sources {
-        let moved = rveg_core::window::WindowShape { x: s.x + off[0], y: s.y + off[1], ..s };
-        let mut outline: Vec<egui::Pos2> = crate::window_overlay::outline(&window, &moved, local, 0.0).into_iter().map(|p| map.screen(p)).collect();
+        // As far from it in the picture, in perspective or not.
+        let own = window.warp.as_ref().and_then(|warp| warp.apply([s.x, s.y].map(f64::from))).map_or([s.x, s.y], |p| p.map(|v| v as f32));
+        let seen = |p: [f32; 2]| {
+            let p = window.warp.as_ref().and_then(|warp| warp.apply(p.map(f64::from))).map_or(p, |p| p.map(|v| v as f32));
+            map.screen([p[0] + off[0], p[1] + off[1]])
+        };
+        let mut outline: Vec<egui::Pos2> = crate::window_overlay::outline(&window, &s, local, 0.0).into_iter().map(seen).collect();
         if let Some(first) = outline.first().copied() {
             outline.push(first);
         }
-        let (from, at) = (map.screen([s.x, s.y]), map.screen([moved.x, moved.y]));
+        let (from, at) = (map.screen(own), map.screen([own[0] + off[0], own[1] + off[1]]));
         for (stroke, color) in [(3.0, Color32::from_black_alpha(110)), (1.2, Color32::from_white_alpha(200))] {
             painter.extend(egui::Shape::dashed_line(&[from, at], Stroke::new(stroke, color), 6.0, 4.0));
             painter.extend(egui::Shape::dashed_line(&outline, Stroke::new(stroke, color), 6.0, 4.0));
@@ -1669,7 +1674,7 @@ fn patch_sources(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect,
         } else {
             held.map(|pos| {
                 let [u, v] = map.window(pos);
-                [((u - s.x) * 100.0).clamp(-100.0, 100.0), ((v - s.y) * 100.0).clamp(-100.0, 100.0)]
+                [((u - own[0]) * 100.0).clamp(-100.0, 100.0), ((v - own[1]) * 100.0).clamp(-100.0, 100.0)]
             })
         };
         if let Some([x, y]) = moved {

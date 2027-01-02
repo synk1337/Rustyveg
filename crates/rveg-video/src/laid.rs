@@ -47,19 +47,37 @@ pub struct Laid {
     pub places: Vec<Place>,
     /// What goes beyond the edges of the surface is cut.
     pub cut: bool,
+    /// How many times wider than high the surface is.
+    pub wide: f32,
+    /// The radius of its corners, for a height of 1.
+    pub round: f32,
+    /// How wide its edges fade, and those of the picture, for a height of 1.
+    pub soft: f32,
 }
 
 impl Laid {
     /// Numbers in [`table`](Self::table) for each place.
     pub const NUMBERS: usize = 15;
 
+    /// On a surface as high as wide, its edges sharp.
+    pub fn plain(places: Vec<Place>, cut: bool) -> Laid {
+        Laid { places, cut, wide: 1.0, round: 0.0, soft: 0.0 }
+    }
+
+    fn edges(&self) -> Edges {
+        // Edges that fade are round all along the way.
+        let most = 0.5 * self.wide.min(1.0);
+        Edges { cut: self.cut, wide: self.wide, round: self.round.max(self.soft).clamp(0.0, most), soft: self.soft.max(0.0) }
+    }
+
     fn most(&self) -> f32 {
         if self.places.len() > 1 { MOST_ALONG } else { MOST }
     }
 
     /// The settings of the pass `lay`, and its table.
-    pub fn params(&self) -> [f32; 3] {
-        [self.places.len() as f32, self.most(), if self.cut { 1.0 } else { 0.0 }]
+    pub fn params(&self) -> [f32; 6] {
+        let e = self.edges();
+        [self.places.len() as f32, self.most(), if e.cut { 1.0 } else { 0.0 }, e.wide, e.round, e.soft]
     }
 
     pub fn table(&self) -> Vec<f32> {
@@ -77,10 +95,10 @@ impl Laid {
         });
         let src = light.as_ref().unwrap_or(src);
         let share = 1.0 / self.places.len().max(1) as f32;
-        let most = self.most();
+        let (most, edges) = (self.most(), self.edges());
         let mut out = par_frame(width, height, |x, y| {
             let (x, y) = (x as f32 + 0.5, y as f32 + 0.5);
-            self.places.iter().fold(Rgba::TRANSPARENT, |sum, p| sum + pixel(src, p, [x, y], most, self.cut)).scale(share)
+            self.places.iter().fold(Rgba::TRANSPARENT, |sum, p| sum + pixel(src, p, [x, y], most, &edges)).scale(share)
         });
         if along {
             to_display(&mut out);
@@ -89,8 +107,22 @@ impl Laid {
     }
 }
 
+/// The edges of a surface ([`Laid`]).
+struct Edges {
+    cut: bool,
+    wide: f32,
+    round: f32,
+    soft: f32,
+}
+
+/// How much is seen of a pixel `inside` pixels from an edge that fades over `soft` of them (`laid_fade` in WGSL).
+fn fade(inside: f32, soft: f32) -> f32 {
+    let t = ((inside + 0.5) / (1.0 + soft)).clamp(0.0, 1.0);
+    t + (t * t * (3.0 - 2.0 * t) - t) * (soft / (1.0 + soft))
+}
+
 /// The pixel centered at (`x`, `y`) (`laid_pixel` in WGSL).
-fn pixel(src: &Frame, p: &Place, [x, y]: [f32; 2], most: f32, cut: bool) -> Rgba {
+fn pixel(src: &Frame, p: &Place, [x, y]: [f32; 2], most: f32, e: &Edges) -> Rgba {
     let (h, a) = (&p.surface, &p.picture);
     let w = h[6] * x + h[7] * y + h[8];
     if w <= 1e-8 {
@@ -106,11 +138,20 @@ fn pixel(src: &Frame, p: &Place, [x, y]: [f32; 2], most: f32, cut: bool) -> Rgba
     let (sw, sh) = (src.width() as f32, src.height() as f32);
     // How far the edges are, in pixels of the result.
     let far = |d: f32, gx: f32, gy: f32| d / (gx * gx + gy * gy).sqrt().max(1e-12);
-    let mut inside = far(sx.min(sw - sx), xx, xy).min(far(sy.min(sh - sy), yx, yy));
-    if cut {
-        inside = inside.min(far(u.min(1.0 - u), ux, uy)).min(far(v.min(1.0 - v), vx, vy));
+    let (soft_u, soft_v) = (far(e.soft / e.wide, ux, uy), far(e.soft, vx, vy));
+    let mut cover = fade(far(sx.min(sw - sx), xx, xy), soft_u).min(fade(far(sy.min(sh - sy), yx, yy), soft_v));
+    if e.cut {
+        // How far into the square around the circle of a corner.
+        let (cu, cv) = ((u - 0.5).abs() * e.wide - 0.5 * e.wide + e.round, (v - 0.5).abs() - 0.5 + e.round);
+        if cu > 0.0 && cv > 0.0 {
+            let long = (cu * cu + cv * cv).sqrt();
+            let (nu, nv) = (cu / long * e.wide * (u - 0.5).signum(), cv / long * (v - 0.5).signum());
+            let (gx, gy) = (nu * ux + nv * vx, nu * uy + nv * vy);
+            cover = cover.min(fade(far(e.round - long, gx, gy), far(e.soft, gx, gy)));
+        } else {
+            cover = cover.min(fade(far(u.min(1.0 - u), ux, uy), soft_u)).min(fade(far(v.min(1.0 - v), vx, vy), soft_v));
+        }
     }
-    let cover = (0.5 + inside).clamp(0.0, 1.0);
     if cover <= 0.0 {
         return Rgba::TRANSPARENT;
     }
@@ -153,7 +194,7 @@ mod tests {
 
     #[test]
     fn each_corner_of_the_picture_is_on_its_corner_and_nothing_goes_past_the_edges() {
-        let laid = Laid { places: vec![place(&SEEN, 64, 36)], cut: true };
+        let laid = Laid::plain(vec![place(&SEEN, 64, 36)], true);
         let out = laid.apply(&quarters(64, 36), 192, 108);
         let inwards = |k: usize| [0, 1].map(|i| (SEEN[k][i] + 0.12 * (SEEN[(k + 2) % 4][i] - SEEN[k][i])) as u32);
         for (k, color) in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 1.0], [0.0, 0.0, 1.0]].into_iter().enumerate() {
@@ -174,7 +215,7 @@ mod tests {
         let wide = Warp::placed([32.0, 36.0], [16.0, 0.0]);
         let surface = Warp::onto(&SEEN).unwrap();
         let covered = |cut: bool| {
-            let out = Laid { places: vec![Place::new(&surface, &wide).unwrap()], cut }.apply(&Frame::filled(64, 36, Rgba::WHITE), 192, 108);
+            let out = Laid::plain(vec![Place::new(&surface, &wide).unwrap()], cut).apply(&Frame::filled(64, 36, Rgba::WHITE), 192, 108);
             out.pixels().iter().map(|p| p.a).sum::<f32>()
         };
         let (cut, whole) = (covered(true), covered(false));
@@ -185,7 +226,7 @@ mod tests {
     fn a_picture_shrunk_a_lot_does_not_sparkle() {
         // Lines of a pixel, ten times smaller: gray everywhere.
         let lines = Frame::from_fn(900, 600, |x, _| if x % 2 == 0 { Rgba::WHITE } else { Rgba::rgb(0.0, 0.0, 0.0) });
-        let out = Laid { places: vec![place(&SEEN, 900, 600)], cut: true }.apply(&lines, 192, 108);
+        let out = Laid::plain(vec![place(&SEEN, 900, 600)], true).apply(&lines, 192, 108);
         for p in out.pixels().iter().filter(|p| p.a > 0.999) {
             assert!((p.r - 0.5).abs() < 0.13, "{p:?}");
         }
@@ -195,7 +236,7 @@ mod tests {
     fn it_leaves_a_trail_while_the_shutter_is_open() {
         let to = SEEN.map(|[x, y]| [x + 20.0, y]);
         let places = (0..20).map(|k| f64::from(k) / 19.0).map(|t| place(&std::array::from_fn(|k| [SEEN[k][0] + t * (to[k][0] - SEEN[k][0]), SEEN[k][1]]), 64, 36)).collect();
-        let out = Laid { places, cut: true }.apply(&Frame::filled(64, 36, Rgba::WHITE), 192, 108);
+        let out = Laid::plain(places, true).apply(&Frame::filled(64, 36, Rgba::WHITE), 192, 108);
         // Half way through the trail, on its left edge.
         let left = out.get(56, 55).a;
         assert!((0.3..0.7).contains(&left), "{left}");
@@ -207,7 +248,24 @@ mod tests {
         assert_eq!(Warp::onto(&[[0.0, 0.0], [10.0, 0.0], [20.0, 0.0], [30.0, 0.0]]), None);
         // The eye goes past a part of it: only what is in front shows.
         let near: Quad = [[20.0, 40.0], [120.0, 50.0], [121.0, 52.0], [20.0, 90.0]];
-        let out = Laid { places: vec![place(&near, 64, 36)], cut: false }.apply(&Frame::filled(64, 36, Rgba::WHITE), 192, 108);
+        let out = Laid::plain(vec![place(&near, 64, 36)], false).apply(&Frame::filled(64, 36, Rgba::WHITE), 192, 108);
         assert!(out.pixels().iter().all(|p| p.a.is_finite()) && out.get(185, 20).a == 0.0);
+    }
+
+    #[test]
+    fn its_corners_are_round_and_its_edges_fade() {
+        let (corners, wide): (Quad, f32) = ([[20.0, 10.0], [180.0, 10.0], [180.0, 90.0], [20.0, 90.0]], 2.0);
+        let on = |round: f32, soft: f32| Laid { wide, round, soft, ..Laid::plain(vec![place(&corners, 64, 32)], true) }.apply(&Frame::filled(64, 32, Rgba::WHITE), 200, 100);
+        let covered = |f: &Frame| f.pixels().iter().map(|p| p.a).sum::<f32>();
+        // A quarter of a circle in each corner, whatever its proportions: 20 pixels of radius.
+        let round = on(0.25, 0.0);
+        let missing = 160.0 * 80.0 - covered(&round);
+        assert!((missing / ((4.0 - std::f32::consts::PI) * 400.0) - 1.0).abs() < 0.02, "{missing}");
+        assert!(round.get(21, 11).a == 0.0 && round.get(40, 11).a > 0.999 && round.get(21, 30).a > 0.999 && round.get(26, 16).a > 0.999);
+        // They fade inwards over 16 pixels.
+        let soft = on(0.0, 0.2);
+        let across: Vec<f32> = (18..40).map(|x| soft.get(x, 50).a).collect();
+        assert!(across.is_sorted() && across[0] == 0.0 && across[20] > 0.999 && (0.35..0.65).contains(&across[10]), "{across:?}");
+        assert!(soft.get(22, 12).a < 0.02 && soft.get(100, 50).a > 0.999);
     }
 }

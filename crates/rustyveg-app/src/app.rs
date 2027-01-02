@@ -3792,6 +3792,8 @@ impl eframe::App for App {
                         let base = &self.st.doc.project;
                         self.preview.set_content(revision ^ (object.cutout.0 << 8 | 1 << 62), quality, false, || {
                             let mut p = base.clone();
+                            let laid = crate::cutouts::laid_there(&p, object);
+                            p.video_tracks.iter_mut().flat_map(|t| &mut t.events).filter(|e| laid.contains(&e.id)).for_each(|e| e.off = true);
                             p.media.iter_mut().filter(|m| m.id == object.media).for_each(|m| m.cutouts.retain(|c| c.id != object.cutout));
                             (Arc::new(p), rt)
                         });

@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use rveg_core::window::{Motion, Window, WindowShape};
+use rveg_core::window::{Motion, Window, WindowKind, WindowShape};
 use rveg_core::{Attach, Curve, Envelope, Keyframe, Lay, ParamKind, ParamValue, Params, PluginRef, Time};
 use rveg_video::color::Grade;
 use rveg_video::pancrop::{CropRect, PanCrop};
@@ -186,6 +186,7 @@ impl Thing {
                 let at = |axis: &str| params.float(&format!("{point}_{axis}"), t - self.extent(p).0) / 100.0;
                 Some([at("x") * aspect, at("y")])
             }
+            // (On a surface, where it is on it: seen from where it was when the window was put there.)
             _ => {
                 let s = self.window(p)?.shape.value_at(t - self.extent(p).0);
                 Some([s.x, s.y])
@@ -273,20 +274,16 @@ impl Thing {
         if on {
             self.put(p, rt, [from.x, from.y], t);
         }
-        if let Some(w) = self.window_mut(p)
-            && let Some(track) = w.track.take()
-        {
-            let (start, _) = self.extent(p);
-            self.carry(p, rt, &track.value_at(t - start));
-        }
+        self.drop_track(p, rt, t);
         self.set(p, Some(a))
     }
 
-    /// Clip laid flat on the surface of a cross, in perspective, instead of going beside it. Its frame is then on the
-    /// surface: what it had of a smaller picture in the frame of the project goes back to the whole of it. Whether
-    /// it is: there must be a surface, and a clip that shows it at `t`.
+    /// On the surface of a cross, in perspective, instead of going beside it. A clip is laid flat: its frame is then
+    /// on the surface, and what it had of a smaller picture in the frame of the project goes back to the whole of it. A
+    /// window stays where it is at `t`, as if it were drawn on the surface. Whether it is: there must be a surface, and
+    /// a clip that shows it at `t`.
     pub fn lay_on(&self, p: &mut Project, rt: &Runtime, media: Id, cross: Id, t: Time) -> bool {
-        let Thing::Clip(id) = self else { return false };
+        let Thing::Clip(id) = self else { return self.draw_on(p, rt, media, cross, t) };
         let t = self.within(p, t);
         let Some(e) = edit::video_event(p, *id) else { return false };
         // The letters of a title may go past the edges.
@@ -313,6 +310,47 @@ impl Thing {
         true
     }
 
+    /// The same for a window.
+    fn draw_on(&self, p: &mut Project, rt: &Runtime, media: Id, cross: Id, t: Time) -> bool {
+        if !matches!(self, Thing::Mask { .. } | Thing::Window { .. }) || self.window(p).is_none_or(|w| w.object.is_some()) {
+            return false;
+        }
+        let t = self.within(p, t);
+        let a = Attach { size: true, rotation: true, ..Attach::new(media, cross, Motion::IDENTITY) };
+        let now = |p: &Project| {
+            let (scene, space) = (Scene::new(p, rt), self.space(p, rt)?);
+            Some((scene.corners_for(&a, space, t)?, scene.pose(&a, space, t)?.0))
+        };
+        if now(p).is_none() {
+            return false;
+        }
+        self.leave(p, rt, t);
+        // What it was attached to may have carried the clip that shows the surface.
+        let Some((corners, from)) = now(p) else { return false };
+        self.drop_track(p, rt, t);
+        self.set(p, Some(Attach { from, corners: Some(corners), ..a }))
+    }
+
+    /// Its own tracking is now in its place, as at `t`.
+    fn drop_track(&self, p: &mut Project, rt: &Runtime, t: Time) {
+        if let Some(track) = self.window_mut(p).and_then(|w| w.track.take()) {
+            let (start, _) = self.extent(p);
+            self.carry(p, rt, &track.value_at(t - start));
+        }
+    }
+
+    /// A window drawn on a surface takes its shape: its edges, and its corners when they are round. Whether it does.
+    pub fn take_surface(&self, p: &mut Project) -> bool {
+        let Some((corners, a)) = self.attach(p).and_then(|a| Some((a.corners?, a.clone()))) else { return false };
+        let surface = p.media_item(a.media).and_then(|m| m.crosses.iter().find(|c| c.id == a.cross)).and_then(|c| c.surface.as_ref());
+        let (Some(s), Some(onto)) = (surface, rveg_core::plane::Warp::onto(&corners)) else { return false };
+        let way = rveg_core::path::Path::rounded(s.radius() as f32, s.proportions() as f32).warped(&onto);
+        let Some(w) = self.window_mut(p) else { return false };
+        let soft = w.shape.value_at(Time::ZERO).soft;
+        w.take_ways(&Envelope::constant(way), |_| WindowShape { soft, ..WindowShape::default() });
+        true
+    }
+
     /// How it is laid on a surface, if it is.
     pub fn lay<'a>(&self, p: &'a Project) -> Option<&'a Lay> {
         self.attach(p)?.lay.as_ref()
@@ -334,7 +372,8 @@ impl Thing {
             }
             return;
         }
-        if let Some(from) = self.attach(p).filter(|a| a.lay.is_none()).map(|a| a.from) {
+        // (On a surface, its middle is not that of what is drawn on it in perspective.)
+        if let Some(from) = self.attach(p).filter(|a| !a.is_on()).map(|a| a.from) {
             self.put(p, rt, [from.x, from.y], self.within(p, t));
         }
     }
@@ -349,9 +388,14 @@ impl Thing {
         } else if self.lay(p).is_some() {
             self.set(p, None);
         } else if self.attach(p).is_some() {
-            let m = self.motion(p, rt, self.within(p, t));
+            let t = self.within(p, t);
+            let warp = self.attach(p).and_then(|a| Scene::new(p, rt).warp(a, self.space(p, rt)?, t));
+            let m = self.motion(p, rt, t);
             self.set(p, None);
-            self.carry(p, rt, &m);
+            match (warp, self.window_mut(p)) {
+                (Some(warp), Some(w)) => *w = w.warped(&warp),
+                _ => self.carry(p, rt, &m),
+            }
         }
     }
 
@@ -360,7 +404,7 @@ impl Thing {
     pub fn with_second(&self, p: &mut Project, rt: &Runtime, second: Option<Id>, t: Time) {
         let t = self.within(p, t);
         // A line goes from one cross to another one.
-        let Some(mut a) = self.attach(p).cloned().filter(|a| a.second != second && second != Some(a.cross) && a.lay.is_none()) else { return };
+        let Some(mut a) = self.attach(p).cloned().filter(|a| a.second != second && second != Some(a.cross) && !a.is_on()) else { return };
         if a.second.is_none() {
             // What a second one is for.
             (a.size, a.rotation) = (true, true);
@@ -448,6 +492,31 @@ impl Thing {
                 let Some(r) = chain_mut(p, *host).and_then(|c| c.get_mut(*fx)) else { return };
                 r.params.extend(new.into_iter().chain(mix.map(|m| (rveg_video::fx::MIX.id.to_owned(), m))).map(|(id, env)| (id, ParamValue::Float(env))));
                 r.attach.remove(point);
+            }
+            _ if a.corners.is_some() => {
+                let Some(w) = self.window(p).cloned() else { return };
+                let Some(space) = self.space(p, rt) else { return };
+                let scene = Scene::new(p, rt);
+                let warps: Vec<_> = times.iter().map(|t| scene.warp(&a, space, start + *t)).collect();
+                let free = Window { attach: None, track: None, ..w.clone() };
+                let new = if w.kind == WindowKind::Gradient {
+                    // It has no points: turned and moved as its middle is.
+                    let shapes: Vec<WindowShape> = times.iter().zip(&warps).map(|(t, warp)| warp.map_or(w.shape.value_at(*t), |warp| w.shape_through(*t, &warp))).collect();
+                    let apart = |a: &WindowShape, b: &WindowShape| f64::from((a.x - b.x).hypot(a.y - b.y).max((a.angle - b.angle).to_radians().abs() * 0.5)) / 0.0015;
+                    Window { shape: keyed(&times, &shapes, apart), ..free }
+                } else {
+                    let ways: Vec<_> = times.iter().zip(&warps).map(|(t, warp)| w.way_at(*t, &warp.unwrap_or(rveg_core::plane::Warp::IDENTITY))).collect();
+                    let far = |a: &rveg_core::path::Path, b: &rveg_core::path::Path| a.points.iter().zip(&b.points).map(|(p, q)| f64::from((p.at[0] - q.at[0]).hypot(p.at[1] - q.at[1])) / 0.0015).fold(0.0, f64::max);
+                    let mut out = free;
+                    out.take_ways(&keyed(&times, &ways, far), |t| {
+                        let i = times.partition_point(|x| *x < t).min(times.len() - 1);
+                        warps[i].map_or(w.shape.value_at(t), |warp| w.shape_through(t, &warp))
+                    });
+                    out
+                };
+                if let Some(w) = self.window_mut(p) {
+                    *w = new;
+                }
             }
             _ => {
                 let motions: Vec<Motion> = times.iter().map(|t| self.motion(p, rt, start + *t)).collect();
@@ -551,6 +620,21 @@ fn middle(p: &Project, rt: &Runtime, e: &VideoEvent, t: Time) -> [f32; 2] {
     [half(l, r, w), half(t, b, h)]
 }
 
+/// Every window of the masks and of the color grades of the project.
+pub fn masks(p: &Project) -> Vec<Thing> {
+    let mut out = Vec::new();
+    let mut look = |host: Host, fx: &[PluginRef], grade: Option<&Grade>| {
+        out.extend(fx.iter().enumerate().flat_map(|(fx, r)| (0..r.mask.len()).map(move |window| Thing::Mask { host, fx, window })));
+        out.extend(grade.iter().flat_map(|g| g.layers.iter().enumerate()).flat_map(|(layer, l)| (0..l.windows.len()).map(move |window| Thing::Window { host, layer, window })));
+    };
+    for t in &p.video_tracks {
+        look(Host::Track(t.id), &t.fx, t.grade.as_ref());
+        t.events.iter().for_each(|e| look(Host::Clip(e.id), &e.fx, e.grade.as_ref()));
+    }
+    look(Host::Output, &p.video_output_fx, p.video_output_grade.as_ref());
+    out
+}
+
 /// Everything attached in the project.
 pub fn all(p: &Project) -> Vec<Thing> {
     let mut out = Vec::new();
@@ -625,7 +709,8 @@ pub fn resettle(before: &Project, p: &mut Project, rt: &Runtime) {
         }
         let (from, to) = thing.extent(p);
         let t = from + (to - from).scale(0.5);
-        let Some(a) = thing.attach(p).cloned().filter(|a| a.lay.is_none()) else { continue };
+        // What is on a surface stays there.
+        let Some(a) = thing.attach(p).cloned().filter(|a| !a.is_on()) else { continue };
         let now = |p: &Project, rt: &Runtime| Some(Scene::new(p, rt).pose(&a, thing.space(p, rt)?, t)?.0);
         let was = thing.place(before, rt, t).map(|at| thing.motion(before, rt, t).apply(at));
         let (Some(old), Some(new), Some(was)) = (now(before, rt), now(p, &after), was) else { continue };

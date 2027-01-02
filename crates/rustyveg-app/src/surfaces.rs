@@ -4,14 +4,16 @@
 //! "Lay on a surface" waits for one in the preview. The AI engine finds it under the mouse, and its four corners
 //! from its outline ([`flats`]); or they are put by hand, one after the other, or with a frame
 //! ([`pick_overlay`]). It is then followed like any cross ([`crate::crosses`]). Its corners show over the preview
-//! and are dragged where they should be, in any picture: they are then right in all of them ([`on_preview`]).
+//! and are dragged where they should be, in any picture: they are then right in all of them, or for a moment only
+//! where the surface drifted ([`on_preview`], [`Moments`]).
 
 use eframe::egui::{self, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use rveg_core::i18n::{n_, trc};
 use rveg_core::outline::{Figure, Outline};
+use rveg_core::attach::MAX_SOFT;
 use rveg_core::{Attach, Fill, Lay, tr, trn};
 use rveg_engine::attaching::Thing;
-use rveg_engine::cross::Cross;
+use rveg_engine::cross::{self, Cross};
 use rveg_engine::cutout::Shown;
 use rveg_engine::surface::{self, Corners, Surface};
 use rveg_engine::{Id, VideoEvent, edit};
@@ -19,6 +21,7 @@ use rveg_video::tracking::Gray;
 
 use crate::app::State;
 use crate::crosses::{self, Crosses, Request, Wish};
+use crate::cutouts::{self, Cutouts};
 use crate::cutout_work::Guess;
 use crate::window_overlay::Map;
 use crate::{icons, theme};
@@ -30,11 +33,13 @@ pub struct Sides {
     found: f32,
     /// As said by hand.
     said: Option<f32>,
+    /// How round its corners are.
+    round: f32,
 }
 
 impl Sides {
     pub fn of(s: &Surface) -> Sides {
-        Sides { found: s.wide, said: s.shape }
+        Sides { found: s.wide, said: s.shape, round: s.round }
     }
 }
 
@@ -42,15 +47,47 @@ impl Sides {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Change {
     Shape(Option<f32>),
+    /// How round its corners are, while the slider is held.
+    Round(f32),
     /// A quarter turn, to the right or to the left.
     Turn(bool),
+    /// Over how many pictures on each side the correction made at this picture comes and goes, while the slider is held.
+    Reach(i64, i64),
+    /// The correction made at this picture is taken away.
+    Forget(i64),
+}
+
+/// The corrections of a surface made for a moment only.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Moments {
+    /// The one at the cursor: its number, its picture, and over how long it comes and goes (seconds).
+    here: Option<(usize, i64, f32)>,
+    count: usize,
+    /// Pictures a second of the media.
+    fps: f32,
+}
+
+/// Over how long a correction made for a moment comes, and goes (seconds).
+const MOMENT: f64 = 0.5;
+const LONGEST_MOMENT: f32 = 5.0;
+
+impl Moments {
+    /// Those of `s`, at picture `i` of its media. `None`: it has none.
+    pub fn at(s: &Surface, i: i64, fps: f64) -> Option<Moments> {
+        let far = |k: &usize| (s.moments[*k].picture - i).abs();
+        let here = (0..s.moments.len()).filter(|k| far(k) <= s.moments[*k].reach).min_by_key(far);
+        let here = here.map(|k| (k, s.moments[k].picture, (s.moments[k].reach as f64 / fps) as f32));
+        (!s.moments.is_empty()).then_some(Moments { here, count: s.moments.len(), fps: fps as f32 })
+    }
 }
 
 impl Change {
     pub fn step(self) -> &'static str {
         match self {
             Change::Shape(_) => n_("Proportions of the surface"),
+            Change::Round(_) => n_("Round corners"),
             Change::Turn(_) => n_("Turn the surface"),
+            Change::Reach(..) | Change::Forget(_) => n_("Correction of the surface"),
         }
     }
 
@@ -61,8 +98,15 @@ impl Change {
                     s.shape = shape;
                 }
             }
+            Change::Round(round) => {
+                if let Some(s) = &mut c.surface {
+                    s.round = round;
+                }
+            }
             // What was on its left side is then on top.
             Change::Turn(right) => c.turn_surface(!right),
+            Change::Reach(picture, reach) => c.edit_moments(|all| all.iter_mut().filter(|m| m.picture == picture).for_each(|m| m.reach = reach.max(1))),
+            Change::Forget(picture) => c.edit_moments(|all| all.retain(|m| m.picture != picture)),
         }
     }
 }
@@ -82,6 +126,11 @@ pub fn asked(found: bool) -> &'static str {
 /// What to say once `done` clips are laid on a surface.
 pub fn laid_said(done: usize) -> String {
     if done == 0 { tr!("No clip shows this surface here: put the cursor where it is seen") } else { tr!("Laid on the surface: it goes with it. Drag its corners in the preview to put them right") }.to_owned()
+}
+
+/// The same for the windows of a mask or of a layer.
+pub fn drawn_said(done: usize) -> String {
+    if done == 0 { laid_said(0) } else { tr!("On the surface: it goes with it in perspective, as if it were drawn on it").to_owned() }
 }
 
 pub fn followed_said(done: usize, lost: usize, secs: &str) -> String {
@@ -259,6 +308,8 @@ pub struct Held {
     /// Which corner; all of them from its middle.
     corner: Option<usize>,
     now: Corners,
+    /// Put right at this moment only.
+    only: bool,
 }
 
 /// The surface `c` where clip `e` shows it now, through `map`, on the picture `img` (what `tex` shows): its corners
@@ -299,8 +350,10 @@ pub fn on_preview(ui: &mut egui::Ui, st: &mut State, (e, c, name): (&VideoEvent,
         }
         crosses::menu_of(&resp, st, (e.media, id), None);
         if corner.is_some() { crate::grip::point(&resp) } else { crate::grip::body(&resp) }
+        // With Ctrl, the other way.
+        let only = held.map_or_else(|| st.crosses.for_a_moment != ui.input(|i| i.modifiers.command), |h| h.only);
         if resp.drag_started_by(egui::PointerButton::Primary) {
-            st.crosses.corner = Some(Held { cross: id, corner, now: own });
+            st.crosses.corner = Some(Held { cross: id, corner, now: own, only });
         }
         if resp.dragged_by(egui::PointerButton::Primary)
             && let (Some(q), Some(h)) = (ui.input(|i| i.pointer.interact_pos()), &mut st.crosses.corner)
@@ -315,9 +368,10 @@ pub fn on_preview(ui: &mut egui::Ui, st: &mut State, (e, c, name): (&VideoEvent,
             let now = h.now;
             if now != own {
                 let mut put = false;
-                crosses::change(&mut st.doc.project, e.media, id, |c| put = c.put_corners(i, &now.map(|p| p.map(f64::from))));
+                let (to, reach) = (now.map(|p| p.map(f64::from)), (MOMENT * st.rt.shown(e).frame_rate().fps()).round() as i64);
+                crosses::change(&mut st.doc.project, e.media, id, |c| put = if only { c.put_moment(i, &to, reach) } else { c.put_corners(i, &to) });
                 if put {
-                    st.live(n_("Corners of the surface"));
+                    st.live(if only { n_("Correction of the surface") } else { n_("Corners of the surface") });
                 }
             }
             crosses::loupe(&painter, tex, img, area, map.screen(corner.map_or([0, 1].map(|k| now.iter().map(|p| p[k]).sum::<f32>() / 4.0), |k| now[k])));
@@ -328,15 +382,23 @@ pub fn on_preview(ui: &mut egui::Ui, st: &mut State, (e, c, name): (&VideoEvent,
         if resp.drag_stopped() {
             st.crosses.corner = None;
         }
+        // Its colors are those of its true place.
+        if resp.drag_stopped() && !only {
+            let seen = cross::read(st.rt.shown(e).as_ref(), i);
+            st.doc.note(|p| crosses::change(p, e.media, id, |c| c.look_at_surface(&seen, &now, false)));
+        }
         if resp.clicked() && corner.is_none() {
             st.crosses.choose(e.media, id);
         }
         if held.is_none() {
-            resp.on_hover_text(if corner.is_some() {
-                tr!("Drag this corner where it should be: it is then right in all the pictures. Shift: slowly. Alt: what is under it. Right-click: more").to_owned()
-            } else {
-                tr!("{name}: drag it to move the whole surface, in all the pictures. Alt: what is under it. Right-click: more", name = name)
-            });
+            let also = tr!("Ctrl: the other one of the two. Shift: slowly. Alt: what is under it. Right-click: more");
+            let what = match (corner.is_some(), only) {
+                (true, false) => tr!("Drag this corner where it should be: it is then right in all the pictures.").to_owned(),
+                (true, true) => tr!("Drag this corner where it should be at this moment: before and after, it goes back to where it was.").to_owned(),
+                (false, false) => tr!("{name}: drag it to move the whole surface, in all the pictures.", name = name),
+                (false, true) => tr!("{name}: drag it to move the whole surface at this moment only.", name = name),
+            };
+            resp.on_hover_text(format!("{what}\n{also}"));
         }
     }
     let seen = c.is_seen(i) || held.is_some();
@@ -367,6 +429,12 @@ pub fn on_preview(ui: &mut egui::Ui, st: &mut State, (e, c, name): (&VideoEvent,
 pub fn menu(ui: &mut egui::Ui, st: &State, (media, cross): (Id, Id)) -> Option<Change> {
     crosses::cross_of(&st.doc.project, media, cross)?.surface.as_ref()?;
     let mut wanted = None;
+    if let Some((_, picture, _)) = st.crosses.moments_of(cross).and_then(|m| m.here) {
+        if ui.button(icons::with(icons::CLOSE, tr!("Take this correction away"))).on_hover_text(away()).clicked() {
+            wanted = Some(Change::Forget(picture));
+        }
+        ui.separator();
+    }
     for (right, icon, text) in [(true, icons::REDO, tr!("Turn a quarter to the right")), (false, icons::UNDO, tr!("Turn a quarter to the left"))] {
         if ui.button(icons::with(icon, text)).on_hover_text(quarter()).clicked() {
             wanted = Some(Change::Turn(right));
@@ -376,15 +444,60 @@ pub fn menu(ui: &mut egui::Ui, st: &State, (media, cross): (Id, Id)) -> Option<C
     wanted
 }
 
+fn away() -> &'static str {
+    tr!("The corners go back to where they were at this moment")
+}
+
+/// What a corner dragged in the preview changes, and the corrections made for a moment only.
+fn corners_ui(ui: &mut egui::Ui, crosses: &mut Crosses, (media, cross): (Id, Id)) {
+    theme::row(ui, trc("surface", "Corners"), tr!("What a corner dragged in the preview puts right. With Ctrl, it is the other one of the two"), |ui| {
+        theme::flow(ui, |ui| {
+            for (only, text, tip) in [
+                (false, trc("surface", "Everywhere"), tr!("In all the pictures: the surface was not where it should be from the start")),
+                (true, trc("surface", "At this moment"), tr!("Where the surface drifted for a moment: it is put right at the cursor, and comes back to where it was before and after")),
+            ] {
+                if ui.selectable_label(crosses.for_a_moment == only, text).on_hover_text(tip).clicked() {
+                    crosses.for_a_moment = only;
+                }
+            }
+        });
+    });
+    let Some(Moments { here, count, fps }) = crosses.moments_of(cross) else { return };
+    theme::row(ui, tr!("Corrections"), tr!("Where its corners were put right for a moment"), |ui| {
+        if theme::tool(ui, icons::BACKWARD, tr!("Previous correction")).clicked() {
+            crosses.ask(Request::Moment(media, cross, false));
+        }
+        let text = here.map_or_else(|| count.to_string(), |(k, ..)| format!("{} / {count}", k + 1));
+        ui.label(text);
+        if theme::tool(ui, icons::FORWARD, tr!("Next correction")).clicked() {
+            crosses.ask(Request::Moment(media, cross, true));
+        }
+        let gone = theme::tool_if(ui, here.is_some(), icons::TRASH, false, format!("{}\n{}", tr!("Take this correction away"), away())).clicked();
+        if let (true, Some((_, picture, _))) = (gone, here) {
+            crosses.ask(Request::Surface(media, cross, Change::Forget(picture)));
+        }
+    });
+    if let Some((_, picture, mut secs)) = here {
+        theme::row(ui, trc("surface", "Comes and goes in"), tr!("How long the corners take to come to this correction, and to go back after it"), |ui| {
+            if crate::grip::slider(ui, &mut secs, 0.0..=LONGEST_MOMENT, |s| s.suffix(" s").max_decimals(2)).changed() {
+                crosses.ask(Request::Surface(media, cross, Change::Reach(picture, (secs * fps).round() as i64)));
+            }
+        });
+    }
+}
+
 fn quarter() -> &'static str {
     tr!("What is laid on the surface turns on it: for a phone held sideways, or when its top is not the right side")
 }
 
-/// The button, or the menu entry, that lays `things` on a surface: at once with a click in the preview, or a list
-/// when there are surfaces already. Whether something was chosen.
+/// The button, or the menu entry, that lays `things` on a surface (clips), or has them go with it (windows): at once
+/// with a click in the preview, or a list when there are surfaces already. Whether something was chosen.
 pub fn lay_button(ui: &mut egui::Ui, crosses: &mut Crosses, things: &[Thing], in_menu: bool) -> bool {
     let tip = tr!("A screen, a sign, a door, the side of a car of another clip: this one is laid on it in perspective, and goes with it. Point at the surface in the preview, it is followed by itself");
-    let text = if in_menu { tr!("Lay on a surface").to_owned() } else { icons::with(icons::SURFACE, tr!("Lay on a surface")) };
+    let clips = things.iter().any(|x| matches!(x, Thing::Clip(_)));
+    let tip = if clips { tip } else { tr!("A screen, a sign, a door: the mask goes with it in perspective, as if it were drawn on it. Point at the surface in the preview, it is followed by itself") };
+    let text = if clips { tr!("Lay on a surface") } else { tr!("Follow a surface") };
+    let text = if in_menu { text.to_owned() } else { icons::with(icons::SURFACE, text) };
     let ask = || Request::AskSurface(Wish::Things(things.to_vec()));
     if crosses.surfaces().next().is_none() {
         let clicked = ui.button(text).on_hover_text(tip).clicked();
@@ -420,10 +533,10 @@ pub fn placed_ui(ui: &mut egui::Ui, crosses: &mut Crosses, thing: &Thing, a: &At
     theme::row(ui, tr!("Placed"), "", |ui| {
         theme::flow(ui, |ui| {
             for (on, text, tip) in [
-                (true, trc("surface", "On it"), tr!("Laid flat on the surface, in perspective")),
+                (true, trc("surface", "On it"), if matches!(thing, Thing::Clip(_)) { tr!("Laid flat on the surface, in perspective") } else { tr!("As if it were drawn on the surface, in perspective") }),
                 (false, trc("surface", "Beside it"), tr!("In its own frame, it goes with the surface as with any object")),
             ] {
-                if ui.selectable_label(a.lay.is_some() == on, text).on_hover_text(tip).clicked() && a.lay.is_some() != on {
+                if ui.selectable_label(a.is_on() == on, text).on_hover_text(tip).clicked() && a.is_on() != on {
                     crosses.ask(Request::Lay(thing.clone(), on));
                 }
             }
@@ -431,8 +544,13 @@ pub fn placed_ui(ui: &mut egui::Ui, crosses: &mut Crosses, thing: &Thing, a: &At
     });
 }
 
+/// What is on a surface rather than beside it: a clip, or a window of a mask or of a layer.
+pub fn can_lie(thing: &Thing) -> bool {
+    matches!(thing, Thing::Clip(_) | Thing::Mask { .. } | Thing::Window { .. })
+}
+
 /// How a clip is laid on the surface `a` goes with.
-pub fn lay_ui(ui: &mut egui::Ui, crosses: &mut Crosses, a: &mut Attach, sides: &Sides) {
+pub fn lay_ui(ui: &mut egui::Ui, crosses: &mut Crosses, cutouts: &mut Cutouts, a: &mut Attach, sides: &Sides) {
     let (media, cross) = (a.media, a.cross);
     let Some(lay) = &mut a.lay else { return };
     theme::row(ui, trc("surface", "Picture"), tr!("When it is wider or higher than the surface. Its Pan/Crop chooses what is seen of it"), |ui| {
@@ -449,7 +567,32 @@ pub fn lay_ui(ui: &mut egui::Ui, crosses: &mut Crosses, a: &mut Attach, sides: &
         });
     });
     ui.checkbox(&mut lay.cut, tr!("Cut at the edges of the surface")).on_hover_text(tr!("What goes beyond them is not seen: a picture framed closer, a title that is too long"));
+    theme::row(ui, trc("surface", "Soft edges"), tr!("Its edges fade into the surface, over this part of its shortest side"), |ui| {
+        percent(ui, &mut lay.soft, MAX_SOFT);
+    });
+    ui.add_enabled_ui(cutouts.ready || lay.front, |ui| {
+        let box_ = ui.checkbox(&mut lay.front, tr!("Behind what passes in front"));
+        box_.on_hover_text(tr!("A hand, someone, a post between the camera and the surface stays in front of it. The AI engine looks for them once, in all the pictures")).on_disabled_hover_text(crate::cutouts::missing());
+    });
+    if lay.front {
+        cutouts::of_surface(ui, cutouts, (media, cross));
+    }
+    theme::row(ui, trc("surface", "Light"), tr!("The light and the shadows that fall on the surface also fall on it, with the grain of the film"), |ui| {
+        percent(ui, &mut lay.light, 1.0);
+    });
+    theme::row(ui, trc("surface", "Reflections"), tr!("What shines on the surface is added over it: for a screen that is off, a window, a shop front"), |ui| {
+        percent(ui, &mut lay.shine, 1.0);
+    });
     shape_ui(ui, crosses, (media, cross), sides);
+}
+
+fn percent(ui: &mut egui::Ui, v: &mut f32, most: f32) -> egui::Response {
+    let mut shown = 100.0 * *v;
+    let slider = crate::grip::slider(ui, &mut shown, 0.0..=100.0 * most, |s| s.suffix(" %").max_decimals(0));
+    if slider.changed() {
+        *v = shown / 100.0;
+    }
+    slider
 }
 
 /// The proportions a surface usually has.
@@ -481,6 +624,18 @@ pub fn shape_ui(ui: &mut egui::Ui, crosses: &mut Crosses, (media, cross): (Id, I
     if let Some(wanted) = wanted {
         crosses.ask(Request::Surface(media, cross, wanted));
     }
+    on_it_ui(ui, crosses, (media, cross), sides);
+}
+
+/// The corners of a surface.
+pub fn on_it_ui(ui: &mut egui::Ui, crosses: &mut Crosses, (media, cross): (Id, Id), sides: &Sides) {
+    theme::row(ui, tr!("Round corners"), tr!("Those of the surface, as on a phone: what is laid on it is cut along them"), |ui| {
+        let mut round = sides.round;
+        if percent(ui, &mut round, 1.0).changed() {
+            crosses.ask(Request::Surface(media, cross, Change::Round(round)));
+        }
+    });
+    corners_ui(ui, crosses, (media, cross));
 }
 
 #[cfg(test)]
@@ -707,6 +862,110 @@ mod tests {
         hand.drag(&mut st, q[0], [q[2][0] + 0.2, q[2][1] + 0.1]);
         let kept = surface_of(&st).surface_at(50.0, 0.0).unwrap();
         assert!(rveg_core::plane::is_flat(&kept));
+    }
+
+    #[test]
+    fn a_corner_is_put_right_at_a_moment_only() {
+        let (mut st, clip, title) = shot();
+        let mut hand = Hand::new();
+        st.crosses.ask(Request::AskSurface(Wish::Things(vec![Thing::Clip(title)])));
+        hand.frame(&mut st, Vec::new());
+        sign(25.0).iter().for_each(|p| hand.click(&mut st, *p, egui::PointerButton::Primary));
+        work(&mut st);
+        let (steps, was) = (st.doc.history.len(), surface_of(&st).clone());
+        let (media, cross) = (st.doc.project.media[0].id, was.id);
+        let at = |st: &State, i: f64| surface_of(st).surface_at(i, 0.0).unwrap().map(|p| p.map(|v| v as f32));
+        let plain = |i: f64| was.surface_at(i, 0.0).unwrap().map(|p| p.map(|v| v as f32));
+        // At 3 s, the surface is in its picture 50.
+        st.cursor = Time::from_seconds(3.0);
+        st.crosses.for_a_moment = true;
+        hand.frame(&mut st, Vec::new());
+        assert!(st.crosses.moments_of(cross).is_none());
+        let now = at(&st, 50.0);
+        hand.drag(&mut st, now[1], [now[1][0] + 0.06, now[1][1] - 0.03]);
+        assert_eq!(st.doc.history.len(), steps + 1);
+        let moved = |st: &State, i: f64| apart(&at(st, i), &plain(i));
+        assert!((moved(&st, 50.0) - 0.06f32.hypot(0.03)).abs() < 0.004 && moved(&st, 44.0) > 0.02, "{}", moved(&st, 50.0));
+        // Half a second away, as it was.
+        assert!(moved(&st, 36.0) < 1e-4 && moved(&st, 64.0) < 1e-4 && moved(&st, 80.0) < 1e-4);
+        // Another one, then from one to the other.
+        st.cursor = Time::from_seconds(4.0);
+        hand.frame(&mut st, Vec::new());
+        let now = at(&st, 75.0);
+        hand.drag(&mut st, now[3], [now[3][0] - 0.03, now[3][1]]);
+        assert_eq!(surface_of(&st).surface.as_ref().unwrap().moments.iter().map(|m| m.picture).collect::<Vec<_>>(), [50, 75]);
+        for (next, secs) in [(false, 3.0), (true, 4.0), (true, 3.0)] {
+            st.crosses.ask(Request::Moment(media, cross, next));
+            hand.frame(&mut st, Vec::new());
+            assert_eq!(st.cursor, Time::from_seconds(secs));
+        }
+        hand.frame(&mut st, Vec::new());
+        let here = st.crosses.moments_of(cross).unwrap();
+        assert!(here.count == 2 && here.here.is_some_and(|(k, i, secs)| (k, i) == (0, 50) && (secs - 0.52).abs() < 0.03), "{here:?}");
+        // It lasts longer, then goes away.
+        st.crosses.ask(Request::Surface(media, cross, Change::Reach(50, 30)));
+        hand.frame(&mut st, Vec::new());
+        assert!(moved(&st, 36.0) > 0.01);
+        st.crosses.ask(Request::Surface(media, cross, Change::Forget(50)));
+        hand.frame(&mut st, Vec::new());
+        assert!(moved(&st, 50.0) < 1e-4 && moved(&st, 75.0) > 0.02);
+        // Put right everywhere, what was done at that moment stays.
+        st.crosses.for_a_moment = false;
+        hand.frame(&mut st, Vec::new());
+        let now = at(&st, 50.0);
+        hand.drag(&mut st, now[1], [now[1][0] + 0.02, now[1][1]]);
+        assert!((12..62).step_by(10).all(|i| (0.01..0.04).contains(&moved(&st, f64::from(i)))) && moved(&st, 75.0) > 0.02 && clip != title);
+    }
+
+    #[test]
+    fn a_mask_goes_with_a_sign_as_if_it_were_drawn_on_it() {
+        use rveg_core::window::{Window, WindowKind};
+        let (mut st, clip, _) = shot();
+        let mut hand = Hand::new();
+        let fx = rveg_core::PluginRef { mask: vec![Window::new(WindowKind::Rectangle)], ..rveg_core::PluginRef::new("rveg.gaussian_blur", Default::default()) };
+        edit::video_event_mut(&mut st.doc.project, clip).unwrap().fx.push(fx);
+        let mask = Thing::Mask { host: rveg_engine::attaching::Host::Clip(clip), fx: 0, window: 0 };
+        st.crosses.ask(Request::AskSurface(Wish::Things(vec![mask.clone()])));
+        hand.frame(&mut st, Vec::new());
+        sign(25.0).iter().for_each(|p| hand.click(&mut st, *p, egui::PointerButton::Primary));
+        work(&mut st);
+        let (media, cross) = (st.doc.project.media[0].id, surface_of(&st).id);
+        assert!(mask.attach(&st.doc.project).is_some_and(|a| a.corners.is_some() && a.lay.is_none()));
+        // Its shape is that of the sign, all along.
+        let steps = st.doc.history.len();
+        st.crosses.ask(Request::Fit(mask.clone()));
+        hand.frame(&mut st, Vec::new());
+        assert_eq!(st.doc.history.len(), steps + 1);
+        let seen = |st: &State, secs: f64| {
+            let e = edit::video_event(&st.doc.project, clip).unwrap();
+            let windows = Scene::new(&st.doc.project, &st.rt).windows(&e.fx[0].mask, mask.space(&st.doc.project, &st.rt).unwrap(), Time::from_seconds(secs)).unwrap();
+            let way = windows[0].way_at(Time::ZERO, windows[0].warp.as_ref().unwrap());
+            [0, 1, 2, 3].map(|k| way.points[k].at)
+        };
+        for secs in [1.4, 2.0, 2.6, 4.0] {
+            assert!(apart(&seen(&st, secs), &sign((secs - 1.0) * 25.0)) < 0.01, "{secs}: {:?}", seen(&st, secs));
+        }
+        // Beside it, then on it again: it stays where it is at the cursor.
+        let was = seen(&st, st.cursor.seconds());
+        st.crosses.ask(Request::Lay(mask.clone(), false));
+        hand.frame(&mut st, Vec::new());
+        assert!(mask.attach(&st.doc.project).is_some_and(|a| !a.is_on()));
+        st.crosses.ask(Request::Lay(mask.clone(), true));
+        hand.frame(&mut st, Vec::new());
+        assert!(apart(&seen(&st, st.cursor.seconds()), &was) < 0.002);
+        // The rows of its panel.
+        let mut a = mask.attach(&st.doc.project).unwrap().clone();
+        let ctx = egui::Context::default();
+        let _ = ctx.run_ui(Default::default(), |ui| {
+            assert!(!crosses::settings(ui, (&mut st.crosses, None), &mask, &mut a, crosses::Takes::WINDOW));
+        });
+        // In keyframes, it goes the same way.
+        let there = seen(&st, 2.6);
+        st.crosses.ask(Request::Keys(vec![mask.clone()]));
+        hand.frame(&mut st, Vec::new());
+        let w = mask.window(&st.doc.project).unwrap();
+        let now = w.way_at(Time::from_seconds(1.6), &rveg_core::plane::Warp::IDENTITY);
+        assert!(w.attach.is_none() && apart(&[0, 1, 2, 3].map(|k| now.points[k].at), &there) < 0.003 && cross != media);
     }
 
     #[test]

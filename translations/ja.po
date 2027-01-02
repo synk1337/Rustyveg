@@ -325,6 +325,10 @@ msgstr "あなたの映画"
 msgid "A folder opens, closes, mutes and moves its tracks together. Ctrl or Shift + click on the headers chooses several tracks"
 msgstr "フォルダーは中のトラックをまとめて開閉、ミュート、移動します。ヘッダーを Ctrl または Shift + クリックすると複数のトラックを選べます"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "A hand, someone, a post between the camera and the surface stays in front of it. The AI engine looks for them once, in all the pictures"
+msgstr "カメラと面の間にある手や人、柱などが手前に残ります。AI エンジンが全フレームで一度だけ探します"
+
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
 msgstr "手書きのメモ"
@@ -424,6 +428,10 @@ msgstr "別のクリップの画面、看板、ドア、車の側面など。こ
 #: crates/rustyveg-app/src/crosses.rs
 msgid "A screen, a sign, a door, the side of a car: what is laid on it goes with it in perspective"
 msgstr "画面、看板、ドア、車の側面など。貼ったものは遠近に合わせて一緒に動きます"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "A screen, a sign, a door: the mask goes with it in perspective, as if it were drawn on it. Point at the surface in the preview, it is followed by itself"
+msgstr "画面、看板、ドアなど：マスクが面に描かれているかのように、遠近感をつけて一緒に動きます。プレビューで面を指すと、自動で追跡されます"
 
 #: crates/rustyveg-app/src/curves_ui.rs
 msgid "A setting of the colors or of an effect that does not move yet: double-click its line to give it keyframes"
@@ -1233,6 +1241,10 @@ msgstr "アート"
 msgid "As far from the start of the clip as in the one they come from"
 msgstr "コピー元と同じだけクリップの先頭から離します"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "As if it were drawn on the surface, in perspective"
+msgstr "面に描かれているかのように、遠近感をつけて"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "As in the project"
 msgstr "プロジェクトと同じ"
@@ -1656,6 +1668,10 @@ msgstr "テンプレートから始める…"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Behind"
 msgstr "後ろ"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Behind what passes in front"
+msgstr "手前を横切るものの後ろ"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Bell"
@@ -3463,6 +3479,14 @@ msgstr "GitHub で翻訳を修正・補完する"
 msgid "Correct the word"
 msgstr "単語を修正"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Correction of the surface"
+msgstr "面の修正"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Corrections"
+msgstr "修正"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Could not check for updates: {error}"
 msgstr "更新を確認できませんでした：{error}"
@@ -3602,6 +3626,10 @@ msgstr "Ctrl + Shift：カーソル（キーボードトリミング中は端）
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ctrl+drag the right edge of the event to change the playback rate too"
 msgstr "イベントの右端を Ctrl+ドラッグすると、再生レートも変更されます"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Ctrl: the other one of the two. Shift: slowly. Alt: what is under it. Right-click: more"
+msgstr "Ctrl：もう一方。Shift：ゆっくり。Alt：下にあるもの。右クリック：その他"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Cube"
@@ -4464,8 +4492,12 @@ msgid "Drag them together, split them ({split}), group them ({group}) or delete 
 msgstr "まとめてドラッグ、分割（{split}）、グループ化（{group}）、削除（{delete}）ができます。"
 
 #: crates/rustyveg-app/src/surfaces.rs
-msgid "Drag this corner where it should be: it is then right in all the pictures. Shift: slowly. Alt: what is under it. Right-click: more"
-msgstr "この隅を正しい位置へドラッグすると、すべての画像で正しくなります。Shift：ゆっくり。Alt：下にあるもの。右クリック：その他"
+msgid "Drag this corner where it should be at this moment: before and after, it goes back to where it was."
+msgstr "この隅を、この時点であるべき位置にドラッグします。前後では元の位置に戻ります。"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Drag this corner where it should be: it is then right in all the pictures."
+msgstr "この隅をあるべき位置にドラッグします。すべてのフレームで正しくなります。"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag to move elsewhere, even onto another screen · right-click: options"
@@ -5964,6 +5996,10 @@ msgstr ""
 msgid "Follow a subject"
 msgstr "被写体を追う"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Follow a surface"
+msgstr "面についていく"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Follow again"
 msgstr "もう一度追跡"
@@ -7192,6 +7228,10 @@ msgstr "1本おきの光条の長さ：0%で光条が半分になります"
 msgid "How long someone speaks on it"
 msgstr "そこで誰かが話している長さ"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "How long the corners take to come to this correction, and to go back after it"
+msgstr "四隅がこの修正に達するまでと、その後に戻るまでの時間"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "フレームが動く間にシャッターが開いている長さ：0% はくっきり、50% は映画カメラ相当"
@@ -7487,6 +7527,10 @@ msgstr "このプロジェクト内の専用タイムラインで開きます：
 #: crates/rustyveg-app/src/dock.rs
 msgid "In a window of its own"
 msgstr "単独のウィンドウにする"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "In all the pictures: the surface was not where it should be from the start"
+msgstr "すべてのフレームで：面が最初から正しい位置になかった場合"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "In all: {size}"
@@ -7883,6 +7927,10 @@ msgstr "四隅を手で置きます。壁の一部や、検出されない面に
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Its cuts, speed, effects and transitions stay"
 msgstr "カット、速度、エフェクト、トランジションは残ります"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Its edges fade into the surface, over this part of its shortest side"
+msgstr "最も短い辺のこの割合にわたって、縁が面になじみます"
 
 #: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
@@ -8881,6 +8929,10 @@ msgstr "キルを検索中… {percent}%"
 #: crates/rustyveg-app/src/plugins_ui.rs
 msgid "Looking for them… {done}/{all}"
 msgstr "検索中… {done}/{all}"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Looking for what passes in front of the surface… (Esc stops)"
+msgstr "面の手前を横切るものを検索中…（Esc で停止）"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Looking for who is filmed… {percent}%"
@@ -9975,6 +10027,10 @@ msgstr "新聞"
 msgid "New…"
 msgstr "新規…"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Next correction"
+msgstr "次の修正"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next edit point (edges, fades)"
 msgstr "次の編集点（端、フェード）"
@@ -10807,6 +10863,10 @@ msgstr "カードでできないときはプロセッサで"
 #: crates/rustyveg-app/src/curves_ui.rs
 msgid "On the same setting, of this clip or of another one"
 msgstr "このクリップまたは別のクリップの同じ設定に"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "On the surface: it goes with it in perspective, as if it were drawn on it"
+msgstr "面の上に置きました：描かれているかのように、遠近感をつけて一緒に動きます"
 
 #: crates/rveg-engine/src/media_folders.rs
 msgid "On the timeline"
@@ -12161,6 +12221,10 @@ msgstr "「{name}」のプレビュー · タイルをダブルクリックで�
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preview on"
 msgstr "プレビュー対象"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Previous correction"
+msgstr "前の修正"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Previous edit point (edges, fades)"
@@ -13588,6 +13652,10 @@ msgstr "ローズのライトリーク"
 msgid "Rotation"
 msgstr "回転"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Round corners"
+msgstr "角の丸み"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Round sticker"
 msgstr "丸いステッカー"
@@ -14333,6 +14401,10 @@ msgstr "シェイプアイリス"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shape it by hand…"
 msgstr "手で形を作る…"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Shape of the surface"
+msgstr "面の形"
 
 #: crates/rustyveg-app/src/shapes.rs
 msgid "Shape {n}"
@@ -15859,6 +15931,10 @@ msgstr "使う／使わない (X)"
 msgid "Take it out of the folder it is in"
 msgstr "入っているフォルダーから出す"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Take its shape"
+msgstr "面の形に合わせる"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Take off the list"
 msgstr "リストから外す"
@@ -15882,6 +15958,10 @@ msgstr "選択イベントをグループから外す"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Take the whole media again"
 msgstr "メディア全体に戻す"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Take this correction away"
+msgstr "この修正を取り除く"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Take this key away from it"
@@ -16179,6 +16259,10 @@ msgstr "中央の1つ目の色からこの色へ変化します"
 msgid "The copy goes on; the bar at the bottom says how far it is"
 msgstr "コピーは続きます。進み具合は下のバーに表示されます"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "The corners go back to where they were at this moment"
+msgstr "この時点で四隅が元の位置に戻ります"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The corrected image"
 msgstr "補正後の画像"
@@ -16423,6 +16507,10 @@ msgstr "レベルがリズミカルに上下します。"
 msgid "The level the whole comes out at. Click for its settings"
 msgstr "全体が出力されるレベルです。クリックで設定を表示"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "The light and the shadows that fall on the surface also fall on it, with the grain of the film"
+msgstr "面に当たる光と影が、映像の粒子感とともに、上に置いたものにも当たります"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The light follows an object: click it in the preview, a cross follows it by itself"
 msgstr "光が対象に追従：プレビューでクリックすると、クロスが自動で追いかけます"
@@ -16470,6 +16558,10 @@ msgstr "ラウドネスはこのファイルに含まれません：もう一方
 #: crates/rustyveg-app/src/export_words.rs
 msgid "The markers that have a name: players go from one to the other, and YouTube shows them once they are pasted in the description"
 msgstr "名前のあるマーカー。プレーヤーで次々に移動でき、説明欄に貼り付けると YouTube にも表示されます"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The mask becomes the outline of the surface, its round corners too: its points can then be moved"
+msgstr "マスクが角の丸みも含めて面の輪郭になります。その後、点を動かせます"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
@@ -17447,6 +17539,10 @@ msgstr "このビデオにはリンクされたオーディオがありません
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press {key})"
 msgstr "このビデオにはリンクされたオーディオがありません：パンはオーディオトラックで設定します（トラックを選択して {key} を押してください）"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Those of the surface, as on a phone: what is laid on it is cut along them"
+msgstr "スマートフォンのような、面の角の丸みです。貼ったものはそれに沿って切り取られます"
 
 #: crates/rveg-engine/src/chapters.rs
 msgid "Those shorter than 10 seconds are left out: YouTube takes none of them otherwise"
@@ -18749,6 +18845,10 @@ msgstr "太さ"
 msgid "Wet level"
 msgstr "ウェットレベル"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "What a corner dragged in the preview puts right. With Ctrl, it is the other one of the two"
+msgstr "プレビューで隅をドラッグしたときに修正される範囲。Ctrl を押すともう一方になります"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "What can be done with it"
 msgstr "この要素の操作"
@@ -18808,6 +18908,19 @@ msgstr "対象の動きのうち何を受け継ぐか"
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "What no timeline uses is left out of the copy: to keep a project that is finished"
 msgstr "どのタイムラインでも使っていないものはコピーしない: 完成したプロジェクトの保管用"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "What passes in front of the surface is found in {n} frame ({secs} s)."
+msgid_plural "What passes in front of the surface is found in {n} frames ({secs} s)."
+msgstr[0] "面の手前を横切るものを {n} フレームで見つけました（{secs} 秒）。"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "What passes in front: {share}% · Esc: stop"
+msgstr "手前を横切るもの：{share}% · Esc：停止"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "What shines on the surface is added over it: for a screen that is off, a window, a shop front"
+msgstr "面に映る輝きを上に重ねます。電源の切れた画面、窓、ショーウインドーに"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"
@@ -18942,6 +19055,10 @@ msgstr "軸上の位置：0%は光、100%はレンズの中心、200%は反対�
 msgid "Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)"
 msgstr "最も遅いところで、このクリップ自身のフレームがプロジェクトに対して足りません。足りないフレームを作ります (オプティカルフロー)"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Where its corners were put right for a moment"
+msgstr "四隅を一時的に修正した箇所"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Where its sound goes: {name}. Click to send it to a bus"
 msgstr "音の送り先：{name}。クリックするとバスに送れます"
@@ -18961,6 +19078,10 @@ msgstr "タイムラインに何もないところは、動画の下にあるも
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
 msgstr "フレアの場所"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Where the surface drifted for a moment: it is put right at the cursor, and comes back to where it was before and after"
+msgstr "面が一時的にずれたところで：カーソルの位置で修正され、その前後では元の位置に戻ります"
 
 #: crates/rustyveg-app/src/send_ui.rs
 msgid "Where to put the folder of clips"
@@ -20583,8 +20704,12 @@ msgid "{name}: drag it back onto the object where it drifted, and only that stre
 msgstr "{name}：ずれた所で対象の上へドラッグすると、その区間だけ追跡し直します。Alt：下にあるもの。右クリック：その他"
 
 #: crates/rustyveg-app/src/surfaces.rs
-msgid "{name}: drag it to move the whole surface, in all the pictures. Alt: what is under it. Right-click: more"
-msgstr "{name}：ドラッグすると、すべての画像で面全体が動きます。Alt：下にあるもの。右クリック：その他"
+msgid "{name}: drag it to move the whole surface at this moment only."
+msgstr "{name}：ドラッグすると、この時点だけ面全体が動きます。"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "{name}: drag it to move the whole surface, in all the pictures."
+msgstr "{name}：ドラッグすると、すべてのフレームで面全体が動きます。"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{name}: drag it where it should be on the object, for all the pictures at once. Alt: what is under it. Right-click: more"
@@ -22524,13 +22649,38 @@ msgstr "映像の中"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"
+msgid "At this moment"
+msgstr "この時点だけ"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
 msgid "Beside it"
 msgstr "横に"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"
+msgid "Comes and goes in"
+msgstr "入りと戻りの時間"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Corners"
+msgstr "四隅"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
 msgid "Covers it"
 msgstr "全面"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Everywhere"
+msgstr "全体"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Light"
+msgstr "光"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"
@@ -22541,6 +22691,16 @@ msgstr "上に"
 msgctxt "surface"
 msgid "Picture"
 msgstr "画像"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Reflections"
+msgstr "映り込み"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Soft edges"
+msgstr "縁のぼかし"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"

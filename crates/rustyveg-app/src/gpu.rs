@@ -102,7 +102,7 @@ const POOL_BYTES: u64 = 512 << 20;
 const MOST_ON_CARD: u64 = 1536 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 115] = [
+const KERNELS: [&str; 121] = [
     "fx_open_flare", "fx_flare_cells", "fx_flare_one", "fx_flare_peaks", "fx_flare_several", "fx_flare_bins",
     "fx_particles",
     "fx_light_leak",
@@ -146,6 +146,12 @@ const KERNELS: [&str; 115] = [
     "place",
     "place_trail",
     "lay",
+    "film_stack",
+    "film_start",
+    "film_side",
+    "film_spread",
+    "film_matte",
+    "film_dress",
     "gain",
     "add_light",
     "fill",
@@ -923,7 +929,7 @@ impl Sources {
                 Node::Image(f) => out.push(Source::Frame(f)),
                 Node::Planes(p) => out.push(Source::Planes(p)),
                 Node::Fill { width, height, .. } => *largest = (*largest).max(image_bytes(*width, *height)),
-                Node::Downscale { input, width, height } | Node::Place { input, width, height, .. } | Node::Lay { input, width, height, .. } => {
+                Node::Downscale { input, width, height } | Node::Place { input, width, height, .. } | Node::Lay { input, width, height, film: None, .. } => {
                     collect(input, out);
                     *largest = (*largest).max(image_bytes(*width, *height));
                 }
@@ -935,6 +941,12 @@ impl Sources {
                 Node::Matte { input, matte, .. } => {
                     collect(input, out);
                     collect(matte, out);
+                }
+                Node::Lay { input, film: Some((_, under)), width, height, .. } => {
+                    collect(input, out);
+                    collect(under, out);
+                    // Both of them, one beneath the other.
+                    *largest = (*largest).max(2 * image_bytes(*width, *height));
                 }
                 Node::Backdrop { width, height } => *largest = (*largest).max(image_bytes(*width, *height)),
                 Node::Echo { layers, .. } => layers.iter().for_each(|l| collect(&l.0, out)),
@@ -1389,7 +1401,7 @@ impl Exec<'_> {
                 let (sin, cos) = inverse.angle.to_radians().sin_cos();
                 self.map("stabilize", a, &[inverse.scale * cos, inverse.scale * sin, inverse.x, inverse.y], &[])
             }
-            Node::Lay { input, laid, width, height } => {
+            Node::Lay { input, laid, film, width, height } => {
                 let mut a = self.exec(*input)?;
                 let along = laid.places.len() > 1;
                 if along {
@@ -1399,7 +1411,14 @@ impl Exec<'_> {
                 let out = self.alloc(width, height)?;
                 self.pass("lay", &out, Some(&a), None, &laid.params(), &laid.table());
                 self.free(a);
-                if along { self.map("fx_linear", out, &[1.0], &[]) } else { Ok(out) }
+                let out = if along { self.map("fx_linear", out, &[1.0], &[])? } else { out };
+                let Some((film, under)) = film else { return Ok(out) };
+                let under = self.exec(*under)?;
+                if (under.w, under.h) != (width, height) {
+                    self.free(under);
+                    return Ok(out);
+                }
+                self.film(&film, out, under)
             }
             Node::Place { input, rect, trail, bars, fit, width, height } => {
                 let a = self.exec(*input)?;
@@ -2038,6 +2057,55 @@ impl Exec<'_> {
         }
     }
 
+    /// `laid`, a picture on a surface, as it is in the picture `under` that surface is in (`film::Film::apply`).
+    fn film(&mut self, film: &rveg_video::film::Film, laid: Img, under: Img) -> Result<Img, String> {
+        let (w, h) = (under.w, under.h);
+        let under = if film.is_cut() {
+            let (params, table) = film.start();
+            let start = self.alloc(w, h)?;
+            self.pass("film_start", &start, Some(&under), None, &params, &table);
+            let sigma = film.sigma();
+            let (lw, lh) = rveg_video::enhance::guided_size(w, h, sigma);
+            let ls = sigma * lw as f32 / w as f32;
+            let mut sides = Vec::new();
+            for sign in [1.0, -1.0] {
+                let side = self.alloc(w, h)?;
+                self.pass("film_side", &side, Some(&start), None, &film.side(sign), &[]);
+                let low = self.small(side, lw, lh)?;
+                sides.push(self.blur(&low, ls)?);
+                self.free(low);
+            }
+            let both = self.alloc(lw, lh * 2)?;
+            self.pass("film_stack", &both, Some(&sides[0]), Some(&sides[1]), &[], &[]);
+            sides.into_iter().for_each(|s| self.free(s));
+            let spread = self.alloc(w, h)?;
+            self.pass("film_spread", &spread, Some(&start), Some(&both), &film.side(1.0), &[]);
+            let low = self.small(spread, lw, lh)?;
+            let spread = self.blur(&low, ls)?;
+            self.free(low);
+            let all = self.alloc(lw, lh * 3)?;
+            self.pass("film_stack", &all, Some(&both), Some(&spread), &[], &[]);
+            self.free(both);
+            self.free(spread);
+            let matte = self.alloc(w, h)?;
+            self.pass("film_matte", &matte, Some(&start), Some(&all), &film.matte(), &[]);
+            self.free(start);
+            self.free(all);
+            let stacked = self.alloc(w, h * 2)?;
+            self.pass("film_stack", &stacked, Some(&under), Some(&matte), &[], &[]);
+            self.free(under);
+            self.free(matte);
+            stacked
+        } else {
+            under
+        };
+        let out = self.alloc(w, h)?;
+        self.pass("film_dress", &out, Some(&laid), Some(&under), &film.dress(), film.table());
+        self.free(laid);
+        self.free(under);
+        Ok(out)
+    }
+
     /// `a` reduced to `w` × `h` (itself if it is that size).
     fn small(&mut self, a: Img, w: u32, h: u32) -> Result<Img, String> {
         if (a.w, a.h) == (w, h) {
@@ -2285,6 +2353,7 @@ mod tests {
     use rveg_core::params::values;
     use rveg_core::{Curve, Envelope, FrameRate, ParamValue, PluginRef, Time};
     use rveg_core::path::READY_SHAPES;
+    use rveg_core::plane::Warp;
     use rveg_core::outline::{Outline, SIDE};
     use rveg_core::window::{Join, Motion, Object, Window, WindowKind, WindowShape};
     use rveg_video::stabilize::{Stabilize, StabilizeMode};
@@ -3280,7 +3349,7 @@ mod tests {
         let way: Vec<_> = (0..60).map(|k| Some(corners(k as f32))).collect();
         cross.learn_surface(0, &way[..1], &way);
         p.media.iter_mut().find(|m| m.id == film).expect("its media").crosses.push(cross);
-        let goes = |fill: Fill, cut: bool| Some(Attach { lay: Some(Lay { fill, cut }), ..Attach::new(film, ids[4], Motion::IDENTITY) });
+        let goes = |fill: Fill, cut: bool| Some(Attach { lay: Some(Lay { fill, cut, ..Lay::default() }), ..Attach::new(film, ids[4], Motion::IDENTITY) });
         let look = |p: &Project, name: &str| {
             for t in [0.0, 0.3, 0.6] {
                 compare(&g, p, s(t), Quality::FULL, TIGHT, &format!("{name}, at {t}"));
@@ -3300,13 +3369,85 @@ mod tests {
         p.video_tracks[0].events[0].fx = vec![PluginRef::new("rveg.stroke", Default::default())];
         look(&p, "its outline");
         p.video_tracks[0].events[0].fx.clear();
+        // Round corners, edges that fade, then what passes in front of it and its light.
+        p.video_tracks[0].events[0].pan_crop = None;
+        let lay = |p: &mut Project, lay: Lay, round: f32| {
+            p.video_tracks[0].events[0].attach = Some(Attach { lay: Some(lay), ..Attach::new(film, ids[4], Motion::IDENTITY) });
+            p.media.iter_mut().flat_map(|m| &mut m.crosses).filter_map(|c| c.surface.as_mut()).for_each(|s| s.round = round);
+        };
+        lay(&mut p, Lay::default(), 0.4);
+        look(&p, "its corners are round");
+        lay(&mut p, Lay { soft: 0.2, ..Lay::default() }, 0.0);
+        look(&p, "its edges fade");
+        use rveg_core::outline::{Outline, SIDE};
+        use rveg_engine::cutout::{Cutout, Seen, Shown};
+        let seen = |k: i64| Outline::of(&(0..SIDE * SIDE).map(|i| ((i % SIDE) as f32 - 90.0 - 2.0 * k as f32).hypot((i / SIDE) as f32 - 120.0) - 40.0).collect::<Vec<_>>());
+        let mut cutout = Cutout::new(p.new_id(), Shown::default(), 2, seen(0));
+        cutout.extend(true, (1..20).map(seen));
+        cutout.surface = Some(Seen { cross: ids[4], on: corners(0.0) });
+        p.media.iter_mut().find(|m| m.id == film).expect("its media").cutouts.push(cutout);
+        lay(&mut p, Lay { front: true, ..Lay::default() }, 0.0);
+        look(&p, "behind what passes");
+        lay(&mut p, Lay { light: 0.8, shine: 0.5, ..Lay::default() }, 0.0);
+        look(&p, "in the light");
+        lay(&mut p, Lay { front: true, light: 0.5, shine: 0.5, soft: 0.05, ..Lay::default() }, 0.5);
+        look(&p, "all of it");
+        p.video_tracks[1].muted = true;
+        look(&p, "all of it, the film hidden");
+        p.video_tracks[1].muted = false;
         p.settings.motion_blur = Some(rveg_engine::model::MotionBlur::new(1.0));
         let rt = Runtime::for_project(&p);
-        for i in [0, 9, 20] {
-            let cpu = run(plan_frame(&p, &rt, i, Quality::FULL));
-            let gpu = g.render(plan_frame(&p, &rt, i, Quality::FULL)).unwrap();
+        for front in [true, false] {
+            for i in [0, 9, 20] {
+                let cpu = run(plan_frame(&p, &rt, i, Quality::FULL));
+                let gpu = g.render(plan_frame(&p, &rt, i, Quality::FULL)).unwrap();
+                let (mean, max) = diff(&cpu, &gpu);
+                assert!(mean <= TIGHT.0 && max <= 2.0 * TIGHT.1, "its trail (behind what passes: {front}), picture {i}: {mean} {max}");
+            }
+            p.video_tracks[0].events[0].attach = goes(Fill::Cover, true);
+        }
+    }
+
+    /// A green screen in its frame, a hand with a narrow gap between two fingers in front: what the screen left past its
+    /// edges goes away, and the gap is seen by its color.
+    #[test]
+    fn what_is_laid_on_a_green_screen_matches_the_cpu() {
+        use rveg_core::outline::{Figure, Outline, SIDE};
+        use rveg_video::film::Film;
+        use rveg_video::laid::{Laid, Place};
+        let Some(g) = gpu() else { return };
+        let (w, h) = (240u32, 136u32);
+        let corners = [[50.0, 30.0], [190.0, 22.0], [200.0, 110.0], [44.0, 118.0]];
+        let (on, seen) = (Warp::onto(&corners).expect("a surface"), corners.map(|[x, y]| [(x - 120.0) / 136.0, (y - 68.0) / 136.0]));
+        let back = on.inverse().expect("a surface");
+        let screen = Frame::from_fn(w, h, |x, y| {
+            let p = [f64::from(x) + 0.5, f64::from(y) + 0.5];
+            let inside = back.apply(p).is_some_and(|q| q.iter().all(|v| (0.0..=1.0).contains(v)));
+            let hand = (100..150).contains(&x) && y > 60 && !(120..123).contains(&x);
+            if hand { Rgba::rgb(0.8, 0.6, 0.5) } else if inside { Rgba::rgb(0.28, 0.7, 0.48) } else { Rgba::rgb(0.07, 0.07, 0.09) }
+        });
+        let film = rveg_video::fx::gaussian_blur(&screen, 0.8);
+        let figure = Figure::of(&Outline::of(&(0..SIDE * SIDE).map(|i| {
+            let p = [((i % SIDE) as f64 + 0.5) / SIDE as f64 * f64::from(w), ((i / SIDE) as f64 + 0.5) / SIDE as f64 * f64::from(h)];
+            let inside = back.apply(p).is_some_and(|q| q.iter().all(|v| (0.0..=1.0).contains(v)));
+            if inside && !((100.0..150.0).contains(&p[0]) && p[1] > 60.0) { 1.0 } else { -1.0 }
+        }).collect::<Vec<_>>()), w as f32 / h as f32);
+        let place = Place::new(&on, &Warp::placed([64.0, 36.0], [0.0; 2])).expect("a surface");
+        for (round, front) in [(0.0, false), (0.0, true), (0.2, true)] {
+            let laid = Laid { wide: 1.6, round, ..Laid::plain(vec![place], true) };
+            let mut on = Film::new(&corners, &seen, (1.6, f64::from(round)), front.then(|| std::sync::Arc::new(figure.clone()))).expect("a surface");
+            (on.hem, on.tones) = (1.0, [[0.29, 0.71, 0.49], [0.27, 0.69, 0.47]]);
+            let node = || Node::Lay {
+                input: Box::new(Node::Image(Frame::filled(64, 36, Rgba::rgb(0.9, 0.2, 0.1)))),
+                laid: laid.clone(),
+                film: Some((Box::new(on.clone()), Box::new(Node::Image(film.clone())))),
+                width: w,
+                height: h,
+            };
+            let (cpu, gpu) = (run(node()), g.render(node()).expect("rendered"));
             let (mean, max) = diff(&cpu, &gpu);
-            assert!(mean <= TIGHT.0 && max <= 2.0 * TIGHT.1, "its trail, picture {i}: {mean} {max}");
+            assert!(mean <= TIGHT.0 && max <= TIGHT.1, "round {round}, behind what passes {front}: {mean} {max}");
+            assert!(!front || cpu.get(121, 80).a > 0.5 && cpu.get(110, 80).a < 0.05, "{:?} {:?}", cpu.get(121, 80), cpu.get(110, 80));
         }
     }
 
@@ -3682,6 +3823,20 @@ mod tests {
             compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &format!("mask: {name}"));
             compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("mask: {name}, at preview ½"));
         }
+        // Drawn on a surface, in perspective: seen from the side, and so close that some of it is behind the eye.
+        for (seen, warp) in [("from the side", [0.9, 0.1, 0.05, -0.1, 1.1, -0.02, 0.5, 0.15, 1.0]), ("close", [0.9, 0.0, 0.2, -0.1, 1.1, 0.0, 1.9, 0.3, 1.0])] {
+            let on = |w: &Window| Window { warp: Some(Warp(warp)), ..w.clone() };
+            for (id, mask) in [
+                ("rveg.mask", vec![on(&polygon), on(&Window { join: Join::Subtract, ..ellipse.clone() })]),
+                ("rveg.invert", vec![on(&ellipse), Window { join: Join::Add, ..polygon.clone() }]),
+                ("rveg.pixelate", vec![on(&inverted)]),
+                ("rveg.sepia", vec![on(&Window::new(WindowKind::Gradient))]),
+            ] {
+                p.video_tracks[0].events[0].fx = vec![PluginRef { mask, ..PluginRef::new(id, values([])) }];
+                compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &format!("{id} on a surface {seen}"));
+                compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("{id} on a surface {seen}, at preview ½"));
+            }
+        }
         // Around an object that was cut out, between two of its outlines: alone, larger and soft, with a
         // smart edge, outside of it, with a shape, as the area of an effect.
         let outline = |k: f32| {
@@ -3820,6 +3975,7 @@ mod tests {
             Window { shape: Envelope::constant(shape), invert, join, ..Window::new(kind) }
         };
         let masked = Layer { qualifier: Some(by_color.clone()), windows: vec![window(WindowKind::Ellipse, -0.2, false, Join::Add), window(WindowKind::Rectangle, 0.3, false, Join::Add), window(WindowKind::Gradient, 0.0, true, Join::Intersect)], correction: grey.clone(), opacity: c(0.9), ..Layer::default() };
+        let on_a_surface = Layer { qualifier: None, windows: masked.windows.iter().map(|w| Window { warp: Some(Warp([1.1, -0.1, 0.0, 0.05, 0.9, 0.1, -0.4, 0.2, 1.0])), ..w.clone() }).collect(), ..masked.clone() };
         let blurred = Layer { qualifier: Some(Qualifier { blur: 6.0, clean_black: 0.1, clean_white: 0.15, invert: true, ..by_color.clone() }), correction: warm.clone(), ..Layer::default() };
         let beside = |l: &Layer| Layer { parallel: true, ..l.clone() };
         let plain = Layer { correction: warm.clone(), opacity: c(0.6), ..Layer::default() };
@@ -3827,6 +3983,7 @@ mod tests {
         for (layers, what) in [
             (vec![plain.clone()], "a layer over the whole picture"),
             (vec![masked.clone()], "a color and three windows"),
+            (vec![on_a_surface], "three windows on a surface"),
             (vec![blurred.clone()], "a blurred and cleaned mask, everything but a color"),
             (vec![blurred.clone(), masked.clone(), plain.clone()], "three layers in series"),
             (vec![masked.clone(), beside(&blurred), beside(&plain), beside(&blurred)], "four layers on the same picture"),

@@ -35,18 +35,20 @@ pub(crate) struct Map {
     b: Vec2,
     /// How much smaller it gets along each side, in perspective.
     far: Vec2,
+    /// Where its center is: somewhere that is seen.
+    at: [f32; 2],
 }
 
 impl Map {
     /// An upright picture whose center is at `o` and which is `height` tall on screen.
     pub(crate) fn upright(o: Pos2, height: f32) -> Map {
-        Map { o, a: vec2(height, 0.0), b: vec2(0.0, height), far: Vec2::ZERO }
+        Map { o, a: vec2(height, 0.0), b: vec2(0.0, height), far: Vec2::ZERO, at: [0.0; 2] }
     }
 
     /// The map that does what `f` does, which keeps lines straight.
     pub(crate) fn through(f: impl Fn([f32; 2]) -> Pos2) -> Map {
         let o = f([0.0, 0.0]);
-        let flat = Map { o, a: f([1.0, 0.0]) - o, b: f([0.0, 1.0]) - o, far: Vec2::ZERO };
+        let flat = Map { o, a: f([1.0, 0.0]) - o, b: f([0.0, 1.0]) - o, far: Vec2::ZERO, at: [0.0; 2] };
         const SIDE: [[f32; 2]; 4] = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
         let seen = SIDE.map(&f);
         let size = (flat.a.length() + flat.b.length()).max(1e-3);
@@ -55,21 +57,45 @@ impl Map {
         }
         // In perspective, from its four corners.
         let corners = seen.map(|q| [f64::from(q.x), f64::from(q.y)]);
-        let Some(w) = Warp::onto(&corners).map(|w| Warp::placed([1.0; 2], [0.5; 2]).then(&w).0) else { return flat };
-        let [a, b, x, c, d, y, g, h, k] = w.map(|v| (v / w[8]) as f32);
-        let (o, far) = (pos2(x, y), vec2(g, h));
-        debug_assert!((k - 1.0).abs() < 1e-3);
-        Map { o, a: vec2(a, c) - o.to_vec2() * far.x, b: vec2(b, d) - o.to_vec2() * far.y, far }
+        Warp::onto(&corners).map_or(flat, |w| Map::in_perspective(&Warp::placed([1.0; 2], [0.5; 2]).then(&w), [0.0; 2]))
     }
 
-    /// How much smaller it is at `p` than at its center.
-    fn depth(&self, p: [f32; 2]) -> f32 {
+    /// `w`: from how far a place is from `at` to the screen, seen at `at`.
+    fn in_perspective(w: &Warp, at: [f32; 2]) -> Map {
+        let [a, b, x, c, d, y, g, h, _] = w.0.map(|v| (v / w.0[8]) as f32);
+        let (o, far) = (pos2(x, y), vec2(g, h));
+        Map { o, a: vec2(a, c) - o.to_vec2() * far.x, b: vec2(b, d) - o.to_vec2() * far.y, far, at }
+    }
+
+    /// The same as a warp.
+    fn warp(&self) -> Warp {
+        let (o, f) = ((f64::from(self.o.x), f64::from(self.o.y)), (f64::from(self.far.x), f64::from(self.far.y)));
+        let [a, b] = [self.a, self.b].map(|v| (f64::from(v.x), f64::from(v.y)));
+        let own = Warp([a.0 + o.0 * f.0, b.0 + o.0 * f.1, o.0, a.1 + o.1 * f.0, b.1 + o.1 * f.1, o.1, f.0, f.1, 1.0]);
+        Warp::placed([1.0; 2], self.at.map(|v| -f64::from(v))).then(&own)
+    }
+
+    /// From the own place of a window: on a surface, in perspective.
+    pub(crate) fn of(&self, w: &Window) -> Map {
+        let Some(warp) = &w.warp else { return *self };
+        // The place nearest to the middle of the picture that is as far from the eye as the middle of the surface.
+        let (g, h, i) = (warp.0[6], warp.0[7], warp.0[8]);
+        let k = (1.0 - i) / (g * g + h * h).max(1e-12);
+        let at = [g * k, h * k];
+        let seen = warp.apply(at).is_some_and(|q| 1.0 + f64::from(self.far.x) * (q[0] - f64::from(self.at[0])) + f64::from(self.far.y) * (q[1] - f64::from(self.at[1])) > 0.02);
+        let there = Warp::placed([1.0; 2], at).then(warp).then(&self.warp());
+        if seen && there.0.iter().all(|v| v.is_finite()) { Map::in_perspective(&there, at.map(|v| v as f32)) } else { *self }
+    }
+
+    /// How much smaller it is than at its center, this far from it.
+    fn depth(&self, d: [f32; 2]) -> f32 {
         // What is behind the eye stays far away.
-        (1.0 + self.far.x * p[0] + self.far.y * p[1]).max(0.02)
+        (1.0 + self.far.x * d[0] + self.far.y * d[1]).max(0.02)
     }
 
     pub(crate) fn screen(&self, p: [f32; 2]) -> Pos2 {
-        self.o + (self.a * p[0] + self.b * p[1]) / self.depth(p)
+        let d = [p[0] - self.at[0], p[1] - self.at[1]];
+        self.o + (self.a * d[0] + self.b * d[1]) / self.depth(d)
     }
 
     pub(crate) fn window(&self, p: Pos2) -> [f32; 2] {
@@ -77,9 +103,9 @@ impl Map {
         let (a, b) = (self.a - d * self.far.x, self.b - d * self.far.y);
         let det = a.x * b.y - b.x * a.y;
         if det.abs() < 1e-9 {
-            return [0.0, 0.0];
+            return self.at;
         }
-        [(d.x * b.y - b.x * d.y) / det, (a.x * d.y - d.x * a.y) / det]
+        [self.at[0] + (d.x * b.y - b.x * d.y) / det, self.at[1] + (a.x * d.y - d.x * a.y) / det]
     }
 }
 
@@ -125,7 +151,7 @@ pub(crate) fn frame_map_in(st: &State, target: FxTarget, img: Rect, source: bool
         pos2(img.left() + nx as f32 * img.width(), img.top() + ny as f32 * img.height())
     };
     let o = screen(0.0, 0.0);
-    Some(Map { o, a: screen(1.0, 0.0) - o, b: screen(0.0, 1.0) - o, far: Vec2::ZERO })
+    Some(Map { o, a: screen(1.0, 0.0) - o, b: screen(0.0, 1.0) - o, far: Vec2::ZERO, at: [0.0; 2] })
 }
 
 /// The clip `id` when it is laid on a surface at the cursor, with the time it is seen at, and what brings its own
@@ -470,6 +496,8 @@ pub fn mask_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
 pub(crate) enum Own {
     /// Its tracking.
     Track(Option<Envelope<Motion>>),
+    /// Nothing that changes: it is drawn on a surface.
+    Warp,
     /// Its place, of which only the edge counts.
     Shape(Envelope<WindowShape>),
 }
@@ -487,6 +515,9 @@ pub(crate) fn carry(st: &State, goal: Goal, windows: &mut [Window]) -> Vec<(usiz
                 own.push((i, Own::Shape(std::mem::replace(&mut w.shape, placed.shape))));
                 w.figure = placed.figure;
             }
+        } else if let Some(warp) = w.attach.as_ref().and_then(|a| Scene::new(p, rt).warp(a, thing.space(p, rt)?, st.cursor)) {
+            w.warp = Some(warp);
+            own.push((i, Own::Warp));
         } else {
             own.push((i, Own::Track(w.track.replace(Envelope::constant(thing.motion(p, rt, st.cursor))))));
         }
@@ -499,6 +530,7 @@ pub(crate) fn put_back(windows: &mut [Window], own: Vec<(usize, Own)>) {
         if let Some(w) = windows.get_mut(i) {
             match own {
                 Own::Track(track) => w.track = track,
+                Own::Warp => w.warp = None,
                 Own::Shape(shape) => (w.shape, w.figure) = (shape, None),
             }
         }
@@ -549,7 +581,7 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
 
     // Outlines.
     for (i, w) in windows.iter().enumerate() {
-        let s = w.shape_at(t);
+        let (s, map) = (w.shape_at(t), map.of(w));
         let color = theme::faded(if sel == Some(i) { WINDOW_SELECTED } else { WINDOW_LINE }, if w.enabled { 1.0 } else { 0.35 });
         // Shadow to stay legible on a light image.
         draw_outline(&painter, &map, w, &s, t, 0.0, Stroke::new(3.0, Color32::from_black_alpha(110)));
@@ -565,7 +597,7 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
         }
     }
     if let Some(w) = sel.and_then(|i| windows.get(i)) {
-        draw_handles(&painter, &map, w, t, area, &points.chosen);
+        draw_handles(&painter, &map.of(w), w, t, area, &points.chosen);
     }
 
     // Mouse.
@@ -576,23 +608,22 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
     let hit = |q: Pos2, windows: &[Window]| -> Option<(usize, Grab)> {
         if let Some(i) = sel {
             let w = &windows[i];
-            let near = handles(&map, w, &w.shape_at(t), t, area, &chosen).into_iter().map(|(g, p)| (g, p.distance(q))).filter(|(_, d)| *d < NEAR);
+            let near = handles(&map.of(w), w, &w.shape_at(t), t, area, &chosen).into_iter().map(|(g, p)| (g, p.distance(q))).filter(|(_, d)| *d < NEAR);
             // The closest one; of two as close, the first.
             if let Some((g, _)) = near.reduce(|a, b| if b.1 + 0.5 < a.1 { b } else { a }) {
                 return Some((i, g));
             }
         }
-        let p = map.window(q);
         // The chosen window first, then the others (the last one is on top).
         let order = sel.into_iter().chain((0..windows.len()).rev());
-        order.into_iter().find(|i| inside(&windows[*i], &windows[*i].shape_at(t), t, p)).map(|i| (i, Grab::Move))
+        order.into_iter().find(|i| inside(&windows[*i], &windows[*i].shape_at(t), t, map.window(q))).map(|i| (i, Grab::Move))
     };
     let (extend, alt, shift) = ui.input(|i| (i.modifiers.command || i.modifiers.shift, i.modifiers.alt, i.modifiers.shift));
     if let Some(q) = resp.hover_pos().filter(|_| grab.is_none()) {
         match hit(q, windows) {
             Some((_, Grab::Move)) | None => {
                 // Where a double-click adds a point.
-                let on_edge = free.and(sel).and_then(|i| nearest_on_edge(&map, &windows[i], &windows[i].shape_at(t), t, q));
+                let on_edge = free.and(sel).and_then(|i| nearest_on_edge(&map.of(&windows[i]), &windows[i], &windows[i].shape_at(t), t, q));
                 if let Some((_, _, p)) = on_edge {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
                     painter.circle(p, 4.0, theme::faded(WINDOW_SELECTED, 0.35), Stroke::new(1.0, WINDOW_SELECTED));
@@ -665,9 +696,9 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
             painter.rect(r, 0.0, theme::faded(WINDOW_SELECTED, 0.1), Stroke::new(1.0, WINDOW_SELECTED), egui::StrokeKind::Middle);
             let w = &windows[i];
             let s = w.shape_at(t);
-            let within = handles(&map, w, &s, t, area, &[]).into_iter().filter(|(_, p)| r.contains(*p)).filter_map(|(g, _)| if let Grab::Point(k) = g { Some(k) } else { None });
+            let within = handles(&map.of(w), w, &s, t, area, &[]).into_iter().filter(|(_, p)| r.contains(*p)).filter_map(|(g, _)| if let Grab::Point(k) = g { Some(k) } else { None });
             points.chosen = within.collect();
-        } else if drag(&map, &mut windows[i], g, &points.chosen, q, crate::grip::by(&resp), (alt, shift), t, tol) {
+        } else if drag(&map.of(&windows[i]), &mut windows[i], g, &points.chosen, q, crate::grip::by(&resp), (alt, shift), t, tol) {
             step = Some(if matches!(g, Grab::Point(_) | Grab::Before(_) | Grab::After(_) | Grab::Pull(_)) { n_("Move points") } else { n_("Place window") });
         }
     }
@@ -676,7 +707,7 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
     }
     ui.data_mut(|d| d.insert_temp(id, grab));
     if let Some(i) = free.and(sel) {
-        step = edit_points(&resp, &map, &mut windows[i], points, t).or(step);
+        step = edit_points(&resp, &map.of(&windows[i]), &mut windows[i], points, t).or(step);
     }
     step
 }
@@ -924,7 +955,7 @@ mod tests {
         w.shape = rveg_core::Envelope::constant(s);
     }
 
-    const MAP: Map = Map { o: pos2(500.0, 300.0), a: vec2(400.0, 0.0), b: vec2(0.0, 400.0), far: Vec2::ZERO };
+    const MAP: Map = Map { o: pos2(500.0, 300.0), a: vec2(400.0, 0.0), b: vec2(0.0, 400.0), far: Vec2::ZERO, at: [0.0; 2] };
 
     fn pull(w: &mut Window, grab: Grab, chosen: &[usize], to: Pos2, by: Vec2, keys: (bool, bool)) {
         assert!(drag(&MAP, w, grab, chosen, to, by, keys, Time::ZERO, Time(1)));
@@ -944,6 +975,33 @@ mod tests {
             let moved = if k == 1 || k == 2 { vec2(30.0, -12.0) } else { Vec2::ZERO };
             assert!((seen(&w, k) - *was - moved).length() < 0.01, "point {k}");
         }
+    }
+
+    #[test]
+    fn a_window_on_a_surface_is_held_where_it_is_seen() {
+        let mut w = square();
+        place(&mut w, WindowShape { x: 0.4, y: 0.1, width: 0.6, height: 0.5, angle: 10.0, ..WindowShape::default() });
+        // Far on one side: the middle of the picture is behind the eye.
+        for warp in [[0.8, 0.1, 0.1, -0.05, 1.2, -0.03, 0.6, -0.2, 1.0], [1.2, 0.0, -0.3, 0.1, 1.0, 0.0, 3.0, 0.0, -0.2]] {
+            w.warp = Some(Warp(warp));
+            let (base, map) = (MAP, MAP.of(&w));
+            for p in [[0.4, 0.1], [0.2, -0.1], [0.7, 0.3]] {
+                let q = Warp(warp).apply(p.map(f64::from)).unwrap();
+                let at = base.screen(q.map(|v| v as f32));
+                assert!(map.screen(p).distance(at) < 0.05 && (map.window(at)[0] - p[0]).hypot(map.window(at)[1] - p[1]) < 1e-3, "{:?} {at:?}", map.screen(p));
+            }
+            // A point goes with the mouse, as the whole window does.
+            let seen = |w: &Window, k: usize| {
+                let s = w.shape_at(Time::ZERO);
+                map.screen(to_world(&s, local_path(w, &s, Time::ZERO).points[k].at))
+            };
+            let (from, by) = (seen(&w, 2), vec2(-14.0, 9.0));
+            let mut moved = w.clone();
+            assert!(drag(&map, &mut moved, Grab::Point(2), &[2], from + by, by, (false, false), Time::ZERO, Time(1)));
+            assert!(seen(&moved, 2).distance(from + by) < 0.05 && seen(&moved, 0) == seen(&w, 0));
+        }
+        w.warp = None;
+        assert_eq!(MAP.of(&w).screen([0.3, 0.2]), MAP.screen([0.3, 0.2]));
     }
 
     #[test]
@@ -983,7 +1041,7 @@ mod tests {
         assert_eq!(Seen::through(&Map::upright(pos2(0.3, 0.3), 0.4), center), Seen::ALL);
         // Twice as big, turned and off center: the shape is upright, in the middle, half as tall.
         let (sin, cos) = 30f32.to_radians().sin_cos();
-        let map = Map { o: pos2(0.5, 0.9), a: vec2(cos, sin) * 2.0, b: vec2(-sin, cos) * 2.0, far: Vec2::ZERO };
+        let map = Map { o: pos2(0.5, 0.9), a: vec2(cos, sin) * 2.0, b: vec2(-sin, cos) * 2.0, far: Vec2::ZERO, at: [0.0; 2] };
         let w = Seen::through(&map, center).place(Window::new(WindowKind::Rectangle));
         let s = w.shape_at(Time::ZERO);
         let whole = Window::new(WindowKind::Rectangle).shape_at(Time::ZERO);

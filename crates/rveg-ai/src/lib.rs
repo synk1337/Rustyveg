@@ -21,6 +21,7 @@
 
 mod adapters;
 pub mod apart;
+pub mod bare;
 pub mod between;
 mod check;
 mod client;

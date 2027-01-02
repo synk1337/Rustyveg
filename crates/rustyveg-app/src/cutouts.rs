@@ -5,11 +5,14 @@
 //! whose corners are those of its outline ([`crate::surfaces`]).
 //! The tool then stays, to adjust it: a click on a part that is missing adds it, a click on one that is too
 //! much takes it away, in whichever picture it shows; the others are followed anew from there.
+//! What is seen of a surface is an object too ([`cutout::Seen`]): it is looked for when something laid there has
+//! to stay behind what passes in front of it, without a click.
 //!
 //! The pictures are looked at by the AI engine ([`crate::cutout_work`]); what it finds enters the project
 //! as it goes, and belongs to the step of the gesture that asked for it. A clip made longer has its object
 //! followed on by itself. The engine does one thing at a time: following waits while the mouse is asking.
 
+use std::cell::Cell;
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,11 +24,12 @@ use rveg_ai::cutout::MASK_SIDE;
 use rveg_core::i18n::{decimal, n_};
 use rveg_core::outline::{Figure, Outline};
 use rveg_core::window::{Object, Window};
-use rveg_core::{PluginRef, Time, tr, trn};
+use rveg_core::{Attach, PluginRef, Time, tr, trn};
 use rveg_engine::attaching::{self, Thing};
 use rveg_engine::cutout::{self, Change, Cutout, Shown};
 use rveg_engine::surface::Corners;
-use rveg_engine::{Id, Project, VideoEvent, edit};
+use rveg_engine::cross::Cross;
+use rveg_engine::{Id, MediaItem, Project, VideoEvent, edit};
 use rveg_video::color::Grade;
 
 use crate::app::{FxTarget, State};
@@ -48,6 +52,8 @@ pub enum Request {
     Adjust(Object),
     /// Followed on, after it was stopped.
     GoOn(Object),
+    /// What passes in front of this surface of a media is looked for again, after it was stopped.
+    LookAgain(Id, Id),
     Stop,
     /// Taken away, with the windows around it.
     Remove(Object),
@@ -126,10 +132,18 @@ struct Drawn {
 /// An object to follow: what was changed in it first, then over the pictures `wanted` of its media.
 struct Errand {
     object: Object,
+    /// What is seen of this surface, which was not looked for yet: the object is to come.
+    fresh: Option<Id>,
     wanted: Option<(i64, i64)>,
     done: Done,
     /// How much of it was done before the engine was wanted elsewhere.
     share: f32,
+}
+
+impl Errand {
+    fn new(object: Object, wanted: Option<(i64, i64)>) -> Errand {
+        Errand { object, fresh: None, wanted, done: Done::default(), share: 0.0 }
+    }
 }
 
 /// What was done of an errand.
@@ -145,6 +159,7 @@ struct Done {
 
 struct Job {
     object: Object,
+    fresh: Option<Id>,
     wanted: Option<(i64, i64)>,
     stop: Arc<AtomicBool>,
     rx: Receiver<News>,
@@ -170,12 +185,16 @@ pub struct Cutouts {
     job: Option<Job>,
     queue: VecDeque<Errand>,
     pub known: Vec<Known>,
+    /// What is seen of the surfaces: of which cross, and whether it was stopped.
+    surfaces: Vec<(Object, Id, bool)>,
     /// What was followed further by itself already: object, first and last pictures needed.
     tried: HashSet<(Id, i64, i64)>,
     /// Changed since they were stopped: what was changed is carried all the same.
     anyway: HashSet<Id>,
     /// The state of the project then.
     looked: u64,
+    /// A surface was being followed then: what passes in front of it comes after.
+    waits: bool,
     /// The engine and its models are there.
     pub ready: bool,
 }
@@ -184,6 +203,11 @@ impl Cutouts {
     /// A click on an object is waited for: the preview has the mouse for it.
     pub fn is_waiting(&self) -> bool {
         self.asking.is_some()
+    }
+
+    /// The engine is looking at what is under the mouse.
+    pub(crate) fn points(&self) -> bool {
+        self.asking.as_ref().is_some_and(|a| a.looker.is_some())
     }
 
     /// For the windows of `goal`.
@@ -207,13 +231,19 @@ impl Cutouts {
 
     /// `object` is to be followed over these pictures of its media.
     pub fn follow(&mut self, object: Object, wanted: (i64, i64)) {
-        self.queue.push_back(Errand { object, wanted: Some(wanted), done: Done::default(), share: 0.0 });
+        self.queue.push_back(Errand::new(object, Some(wanted)));
     }
 
     /// How much of `object` is followed, while it is.
     pub fn progress(&self, object: Object) -> Option<f32> {
         let now = self.job.as_ref().filter(|j| j.object == object).map(Job::share);
         now.or_else(|| self.queue.iter().find(|e| e.object == object).map(|e| e.share))
+    }
+
+    /// The same for what is seen of the surface of `cross`, before anything is known of it.
+    fn progress_of(&self, cross: Id) -> Option<f32> {
+        let now = self.job.as_ref().filter(|j| j.fresh == Some(cross)).map(Job::share);
+        now.or_else(|| self.queue.iter().find(|e| e.fresh == Some(cross)).map(|e| e.share))
     }
 
     /// The engine is wanted for the mouse: what it follows waits.
@@ -224,9 +254,10 @@ impl Cutouts {
     }
 }
 
-/// The name of cut-out `i` of a media: its own, or its number.
-pub(crate) fn name(c: &Cutout, i: usize) -> String {
-    if c.name.trim().is_empty() { tr!("Object {number}", number = i + 1) } else { c.name.clone() }
+/// The name of a cut-out of `m`: its own, or its number.
+pub(crate) fn name(m: &MediaItem, c: &Cutout) -> String {
+    let number = m.cutouts.iter().filter(|o| o.surface.is_none()).position(|o| o.id == c.id).unwrap_or_default() + 1;
+    if c.name.trim().is_empty() { tr!("Object {number}", number = number) } else { c.name.clone() }
 }
 
 pub(crate) fn cutout_of(p: &Project, o: Object) -> Option<&Cutout> {
@@ -239,9 +270,21 @@ fn change(p: &mut Project, o: Object, f: impl FnOnce(&mut Cutout)) {
     }
 }
 
+/// What is seen of a surface is not one to choose.
 fn known(p: &Project) -> Vec<Known> {
-    let of = |m: &rveg_engine::MediaItem| m.cutouts.iter().enumerate().map(|(i, c)| Known { object: Object { media: m.id, cutout: c.id }, name: name(c, i), stopped: c.stopped }).collect::<Vec<_>>();
+    let of = |m: &MediaItem| m.cutouts.iter().filter(|c| c.surface.is_none()).map(|c| Known { object: Object { media: m.id, cutout: c.id }, name: name(m, c), stopped: c.stopped }).collect::<Vec<_>>();
     p.media.iter().flat_map(of).collect()
+}
+
+fn seen_of_surfaces(p: &Project) -> Vec<(Object, Id, bool)> {
+    p.media.iter().flat_map(|m| m.cutouts.iter().filter_map(|c| Some((Object { media: m.id, cutout: c.id }, c.surface?.cross, c.stopped)))).collect()
+}
+
+/// What is laid on the surface whose parts are being clicked: it is not seen meanwhile, it would hide them.
+pub(crate) fn laid_there(p: &Project, object: Object) -> Vec<Id> {
+    let Some(cross) = cutout_of(p, object).and_then(|c| c.surface).map(|s| s.cross) else { return Vec::new() };
+    let laid = |e: &&VideoEvent| e.attach.as_ref().is_some_and(|a| a.lay.is_some() && a.holds(object.media, cross));
+    p.video_tracks.iter().flat_map(|t| &t.events).filter(laid).map(|e| e.id).collect()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -287,20 +330,22 @@ pub fn poll(st: &mut State, ctx: &egui::Context) {
     }
     receive(st, ctx);
     let now = st.doc.revision();
-    if st.cutouts.looked != now && !st.doc.is_live() {
+    if (st.cutouts.looked != now || (st.cutouts.waits && !st.crosses.follows())) && !st.doc.is_live() {
         st.cutouts.looked = now;
         st.cutouts.ready = work::is_ready(&st.ai.engine);
         let known = known(&st.doc.project);
         if known != st.cutouts.known {
             st.cutouts.known = known;
         }
+        st.cutouts.surfaces = seen_of_surfaces(&st.doc.project);
         if st.cutouts.ready {
             follow_missing(st);
         }
     }
     rest(st, ctx);
     while st.cutouts.job.is_none()
-        && st.cutouts.asking.as_ref().is_none_or(|a| a.looker.is_none())
+        && !st.cutouts.points()
+        && !st.crosses.watches()
         && let Some(e) = st.cutouts.queue.pop_front()
     {
         start(st, e, ctx);
@@ -310,7 +355,7 @@ pub fn poll(st: &mut State, ctx: &egui::Context) {
 /// The mouse rests: the engine goes back to the object to follow, if there is one.
 fn rest(st: &mut State, ctx: &egui::Context) {
     const REST: Duration = Duration::from_millis(600);
-    let waited_for = !st.cutouts.queue.is_empty();
+    let waited_for = !st.cutouts.queue.is_empty() || st.crosses.watches();
     let Some(a) = st.cutouts.asking.as_mut().filter(|a| waited_for && a.taking.is_none() && (a.answered || a.asked.is_none())) else { return };
     match REST.checked_sub(a.since.elapsed()) {
         Some(left) => ctx.request_repaint_after(left),
@@ -320,6 +365,11 @@ fn rest(st: &mut State, ctx: &egui::Context) {
             }
         }
     }
+}
+
+/// A surface is about to be followed, which the engine watches: what it follows waits.
+pub(crate) fn make_way(st: &mut State) {
+    st.cutouts.pause();
 }
 
 /// The step in progress is about to be undone: what is being followed is given up with it. What is still
@@ -345,6 +395,11 @@ fn act(st: &mut State, r: Request, ctx: &egui::Context) {
             st.doc.note(|p| change(p, object, |c| c.stopped = false));
             st.cutouts.tried.retain(|t| t.0 != object.cutout);
             alone(st, object);
+        }
+        Request::LookAgain(media, cross) => {
+            let seen = st.doc.project.media_item(media).and_then(|m| cutout::seen_of(&m.cutouts, cross)).map(|c| Object { media, cutout: c.id });
+            st.cutouts.tried.retain(|t| t.0 != cross && seen.is_none_or(|o| t.0 != o.cutout));
+            st.doc.note(|p| seen.iter().for_each(|o| change(p, *o, |c| c.stopped = false)));
         }
         Request::Stop => stop(st),
         Request::Remove(object) => {
@@ -445,6 +500,7 @@ pub(crate) fn has_objects(st: &State, media: Id) -> bool {
 }
 
 fn stop(st: &mut State) {
+    // What is not in the project yet is known to be tried already.
     let mut objects: Vec<Object> = st.cutouts.queue.drain(..).map(|e| e.object).collect();
     if let Some(j) = &mut st.cutouts.job {
         j.stop.store(true, Ordering::Relaxed);
@@ -456,6 +512,25 @@ fn stop(st: &mut State) {
     }
     st.cutouts.anyway.clear();
     st.doc.note(|p| objects.iter().for_each(|o| change(p, *o, |c| c.stopped = true)));
+}
+
+/// The clips of `p` that show what `thing` is attached to (`a`), while it does.
+fn shown_for<'p>(p: &'p Project, thing: &Thing, a: &Attach) -> Vec<(&'p VideoEvent, Time, Time)> {
+    let (own, media, (from, to)) = (if let Thing::Clip(id) = thing { Some(*id) } else { None }, a.media, thing.extent(p));
+    let all = p.video_tracks.iter().flat_map(|t| &t.events);
+    all.filter(|e| e.media == media && own != Some(e.id) && e.start < to && e.end() > from).map(|e| (e, from.max(e.start), to.min(e.end()))).collect()
+}
+
+/// The surfaces on which something stays behind what passes in front of them: of which media, and the clips that
+/// show them for it.
+fn behind(p: &Project) -> Vec<(Id, &Cross, &VideoEvent, Time, Time)> {
+    let mut out = Vec::new();
+    for thing in attaching::all(p) {
+        let Some(a) = thing.attach(p).filter(|a| a.lay.is_some_and(|l| l.front)) else { continue };
+        let cross = crosses::cross_of(p, a.media, a.cross).filter(|c| c.surface.is_some());
+        out.extend(cross.into_iter().flat_map(|c| shown_for(p, &thing, a).into_iter().map(move |(e, from, to)| (a.media, c, e, from, to))));
+    }
+    out
 }
 
 /// The objects that something shows, or goes with, with the clips that show them for it.
@@ -488,13 +563,15 @@ fn used(p: &Project) -> Vec<(Object, &VideoEvent, Time, Time)> {
     out.extend(clips);
     for thing in attaching::all(p) {
         let Some(a) = thing.attach(p) else { continue };
-        let (from, to) = thing.extent(p);
         let crosses = p.media_item(a.media).into_iter().flat_map(|m| &m.crosses).filter(|c| a.holds(a.media, c.id));
         for cutout in crosses.filter_map(|c| c.cutout) {
-            let shown = all().filter(|e| e.media == a.media && thing != Thing::Clip(e.id) && e.start < to && e.end() > from);
-            out.extend(shown.map(|e| (Object { media: a.media, cutout }, e, from.max(e.start), to.min(e.end()))));
+            out.extend(shown_for(p, &thing, a).into_iter().map(|(e, from, to)| (Object { media: a.media, cutout }, e, from, to)));
         }
     }
+    out.extend(behind(p).into_iter().filter_map(|(media, cross, e, from, to)| {
+        let seen = cutout::seen_of(&p.media_item(media)?.cutouts, cross.id)?;
+        Some((Object { media, cutout: seen.id }, e, from, to))
+    }));
     out
 }
 
@@ -502,12 +579,14 @@ fn used(p: &Project) -> Vec<(Object, &VideoEvent, Time, Time)> {
 /// yet.
 fn follow_missing(st: &mut State) {
     let mut errands = Vec::new();
+    st.cutouts.waits = false;
+    moved(st);
     for m in &st.doc.project.media {
         for c in m.cutouts.iter().filter(|c| c.pending().is_some() && (!c.stopped || st.cutouts.anyway.contains(&c.id))) {
             let object = Object { media: m.id, cutout: c.id };
             let known = st.cutouts.queue.iter().map(|e| e.object).chain(st.cutouts.job.as_ref().map(|j| j.object)).any(|o| o == object);
             if !known && has_objects(st, m.id) && !st.rt.video(m.id).is_still() {
-                errands.push(Errand { object, wanted: None, done: Done::default(), share: 0.0 });
+                errands.push(Errand::new(object, None));
             }
         }
     }
@@ -517,26 +596,119 @@ fn follow_missing(st: &mut State) {
             continue;
         }
         let Some((a, b)) = crosses::pictures(st, e, from, to) else { continue };
-        let (first, last) = crosses::within(st, e.media, a, b);
+        let (mut first, mut last) = crosses::within(st, e.media, a, b);
+        let surface = c.surface.and_then(|s| crosses::cross_of(&st.doc.project, object.media, s.cross));
+        if let Some(x) = surface {
+            // Where it is, once that is known.
+            if st.crosses.is_following(x.id) {
+                st.cutouts.waits = true;
+                continue;
+            }
+            (first, last) = (first.max(x.first), last.min(x.last()));
+            if first > last {
+                continue;
+            }
+        }
         // The first ones that can be known, from the picture where it was shown.
         let first = first.max(c.first.rem_euclid(c.step.max(1))).min(last);
         let far = (crosses::GAP * st.rt.video(e.media).frame_rate().fps()) as i64;
-        let known = c.covers(first, last) || first > c.last() + far || last < c.first - far;
+        let apart = surface.is_none() && (first > c.last() + far || last < c.first - far);
+        let known = c.covers(first, last) || apart;
         if known || !st.cutouts.tried.insert((object.cutout, first, last)) {
             continue;
         }
-        errands.push(Errand { object, wanted: Some((first, last)), done: Done::default(), share: 0.0 });
+        errands.push(Errand::new(object, Some((first, last))));
     }
+    errands.extend(unseen(st));
     st.cutouts.queue.extend(errands);
 }
 
+/// What was seen of a surface whose corners were put elsewhere since is looked for again, unless it was put right by
+/// hand.
+fn moved(st: &mut State) {
+    let all = |m: &MediaItem| m.cutouts.iter().filter(|c| is_off(m, c)).map(|c| Object { media: m.id, cutout: c.id }).collect::<Vec<_>>();
+    let off: Vec<Object> = st.doc.project.media.iter().flat_map(all).collect();
+    if off.is_empty() {
+        return;
+    }
+    if st.cutouts.job.as_ref().is_some_and(|j| off.contains(&j.object)) {
+        cancel(st);
+    }
+    let crosses: Vec<Id> = off.iter().filter_map(|o| cutout_of(&st.doc.project, *o)?.surface).map(|s| s.cross).collect();
+    st.cutouts.tried.retain(|t| !crosses.contains(&t.0));
+    st.cutouts.queue.retain(|e| !off.contains(&e.object));
+    st.doc.note(|p| p.media.iter_mut().for_each(|m| m.cutouts.retain(|c| !off.contains(&Object { media: m.id, cutout: c.id }))));
+}
+
+/// Whether `c` is what was seen of a surface that is elsewhere now.
+fn is_off(m: &MediaItem, c: &Cutout) -> bool {
+    c.surface.is_some_and(|s| c.was_seen_by_itself(s.cross) && m.crosses.iter().any(|x| x.id == s.cross && !x.is_still_on(&s.on)))
+}
+
+/// What is seen of the surface of `cross` may be looked for again from the start.
+pub(crate) fn forget_seen(st: &mut State, cross: Id) {
+    st.cutouts.tried.retain(|t| t.0 != cross);
+    st.cutouts.queue.retain(|e| e.fresh != Some(cross));
+    if st.cutouts.job.as_ref().is_some_and(|j| j.now.was_seen_by_itself(cross)) {
+        cancel(st);
+    }
+}
+
+/// The surfaces of which nothing is known of what is seen, to look for it.
+fn unseen(st: &mut State) -> Vec<Errand> {
+    let (mut out, mut waits, mut tried): (Vec<Errand>, bool, Vec<(Id, i64, i64)>) = (Vec::new(), false, Vec::new());
+    let p = &st.doc.project;
+    for (media, c, e, from, to) in behind(p) {
+        let found = p.media_item(media).is_some_and(|m| cutout::seen_of(&m.cutouts, c.id).is_some());
+        let asked = st.cutouts.progress_of(c.id).is_some() || out.iter().any(|e| e.fresh == Some(c.id));
+        if found || asked || !has_objects(st, media) {
+            continue;
+        }
+        if st.crosses.is_following(c.id) {
+            waits = true;
+            continue;
+        }
+        let Some((a, b)) = crosses::pictures(st, e, from, to) else { continue };
+        let (first, last) = crosses::within(st, media, a.max(c.first), b.min(c.last()));
+        let key = (c.id, first, last);
+        if first <= last && (first..=last).any(|i| c.is_seen(i)) && !st.cutouts.tried.contains(&key) {
+            tried.push(key);
+            out.push(Errand { fresh: Some(c.id), ..Errand::new(Object { media, cutout: Id(0) }, Some((first, last))) });
+        }
+    }
+    st.cutouts.waits |= waits;
+    st.cutouts.tried.extend(tried);
+    out
+}
+
+/// What is seen of the surface of `cross`, to look for from the picture where it was put on, or the nearest to it
+/// among those `wanted`. It enters the project once something is found.
+fn new_seen(st: &mut State, media: Id, cross: Id, wanted: (i64, i64)) -> Option<Cutout> {
+    let c = crosses::cross_of(&st.doc.project, media, cross)?;
+    let home = c.home();
+    let at = (wanted.0.max(c.first)..=wanted.1.min(c.last())).filter(|i| c.is_seen(*i)).min_by_key(|i| (i - home).abs())?;
+    let on = c.surface_at(home as f64, 0.0)?.map(|p| p.map(|v| v as f32));
+    let step = (st.rt.video(media).frame_rate().fps() / cutout::PACE_OF_SURFACES).round().max(1.0) as i64;
+    let id = Cell::new(Id(0));
+    st.doc.note(|p| id.set(p.new_id()));
+    Some(Cutout { surface: Some(cutout::Seen { cross, on }), ..Cutout::new(id.get(), Shown { picture: at, ..Shown::default() }, step, Outline::nothing()) })
+}
+
 fn start(st: &mut State, errand: Errand, ctx: &egui::Context) {
-    let Errand { object, wanted, done, .. } = errand;
-    let Some(c) = cutout_of(&st.doc.project, object).cloned() else { return };
+    let Errand { mut object, fresh, wanted, done, .. } = errand;
+    let known = match (fresh, wanted) {
+        (Some(cross), Some(wanted)) => new_seen(st, object.media, cross, wanted),
+        _ => cutout_of(&st.doc.project, object).cloned(),
+    };
+    let Some(c) = known else { return };
+    object.cutout = c.id;
+    let src = st.rt.video(object.media);
+    let aspect = work::aspect(src.as_ref());
+    let flat = c.surface.and_then(|s| crosses::cross_of(&st.doc.project, object.media, s.cross)).map(|x| work::Flat::of(x, aspect));
     let (_, end) = crosses::within(st, object.media, 0, i64::MAX);
     let reach = wanted.map(|w| work::reach(&c, w, end));
     let total = work::left(&c, reach);
-    if total == 0 {
+    if total == 0 && fresh.is_none() {
         // Known in one picture only: what was changed there is everywhere.
         if c.pending().is_some() {
             st.doc.note(|p| change(p, object, |c| c.shown.iter_mut().for_each(|s| s.carried = None)));
@@ -546,17 +718,17 @@ fn start(st: &mut State, errand: Errand, ctx: &egui::Context) {
     let was_seen = [c.is_seen(c.last()), c.is_seen(c.first)];
     let (tx, rx) = channel();
     let stop = Arc::new(AtomicBool::new(false));
-    work::follow(st.ai.engine.clone(), Task { source: st.rt.video(object.media), known: c.clone(), wanted: reach }, stop.clone(), tx, ctx.clone());
-    st.status = tr!("Following the object… (Esc stops)").to_owned();
+    work::follow(st.ai.engine.clone(), Task { source: src, known: c.clone(), flat, wanted: reach }, stop.clone(), tx, ctx.clone());
+    st.status = if c.surface.is_some() { tr!("Looking for what passes in front of the surface… (Esc stops)") } else { tr!("Following the object… (Esc stops)") }.to_owned();
     let started = Instant::now();
-    st.cutouts.job = Some(Job { object, wanted, stop, rx, now: c, news: false, reach, total, done, was_seen, started, noted: started, paused: false });
+    st.cutouts.job = Some(Job { object, fresh, wanted, stop, rx, now: c, news: false, reach, total, done, was_seen, started, noted: started, paused: false });
 }
 
 fn receive(st: &mut State, ctx: &egui::Context) {
     /// How often what is found enters the project, meanwhile: each time, the pictures are drawn again.
     const PACE: Duration = Duration::from_secs(2);
     let Some(mut job) = st.cutouts.job.take() else { return };
-    if cutout_of(&st.doc.project, job.object).is_none() {
+    if !job.is_wanted(&st.doc.project) {
         job.stop.store(true, Ordering::Relaxed);
         return;
     }
@@ -584,10 +756,10 @@ fn receive(st: &mut State, ctx: &egui::Context) {
     let mut done = job.done;
     done.secs += job.started.elapsed().as_secs_f64();
     match result {
-        Err(rveg_ai::Trouble::Stopped) if job.paused => st.cutouts.queue.push_front(Errand { object: job.object, wanted: job.wanted, done, share }),
+        Err(rveg_ai::Trouble::Stopped) if job.paused => st.cutouts.queue.push_front(Errand { object: job.object, fresh: job.fresh, wanted: job.wanted, done, share }),
         Ok(()) => {
             st.cutouts.anyway.remove(&job.object.cutout);
-            st.status = done.said();
+            st.status = if job.now.surface.is_some() { done.said_of_surface() } else { done.said() };
         }
         Err(rveg_ai::Trouble::Stopped) => st.status = tr!("The object is followed no further").to_owned(),
         Err(e) => {
@@ -601,6 +773,12 @@ fn receive(st: &mut State, ctx: &egui::Context) {
 }
 
 impl Job {
+    /// What it looks for is still in the project; or its surface is, and nobody found what is seen of it meanwhile.
+    fn is_wanted(&self, p: &Project) -> bool {
+        let to_come = |cross: Id| crosses::cross_of(p, self.object.media, cross).is_some_and(|c| c.surface.is_some()) && p.media_item(self.object.media).is_some_and(|m| cutout::seen_of(&m.cutouts, cross).is_none());
+        cutout_of(p, self.object).is_some() || self.fresh.is_some_and(to_come)
+    }
+
     /// How much of it is done.
     fn share(&self) -> f32 {
         1.0 - work::left(&self.now, self.reach) as f32 / self.total.max(1) as f32
@@ -610,7 +788,11 @@ impl Job {
     fn enter(&mut self, st: &mut State) {
         (self.noted, self.news) = (Instant::now(), false);
         let now = &self.now;
-        st.doc.note(|p| change(p, self.object, |c| (c.first, c.outlines, c.shown) = (now.first, now.outlines.clone(), now.shown.clone())));
+        if self.fresh.take().is_some() {
+            st.doc.note(|p| p.media.iter_mut().filter(|m| m.id == self.object.media).for_each(|m| m.cutouts.push(now.clone())));
+        } else {
+            st.doc.note(|p| change(p, self.object, |c| (c.first, c.outlines, c.shown) = (now.first, now.outlines.clone(), now.shown.clone())));
+        }
         st.crosses.objects.changed(self.object);
     }
 
@@ -630,6 +812,11 @@ impl Job {
 }
 
 impl Done {
+    fn said_of_surface(&self) -> String {
+        let n = self.followed.max(self.changed.len()).max(1);
+        trn!("What passes in front of the surface is found in {n} frame ({secs} s).", "What passes in front of the surface is found in {n} frames ({secs} s).", n, secs = decimal(self.secs, 1))
+    }
+
     fn said(&self) -> String {
         let secs = decimal(self.secs, 1);
         if self.followed == 0 {
@@ -655,7 +842,7 @@ fn settle(st: &mut State, object: Object, ctx: &egui::Context) {
             j.enter(st);
         }
         j.done.secs += j.started.elapsed().as_secs_f64();
-        st.cutouts.queue.push_front(Errand { object, wanted: j.wanted, share: j.share(), done: j.done });
+        st.cutouts.queue.push_front(Errand { object, fresh: j.fresh, wanted: j.wanted, share: j.share(), done: j.done });
     }
 }
 
@@ -1204,6 +1391,24 @@ pub fn following(ui: &mut egui::Ui, cutouts: &mut Cutouts, object: Object) {
     }
 }
 
+/// For what is laid on the surface `cross` of `media`, behind what passes in front of it: how far that is looked for,
+/// and what corrects it.
+pub fn of_surface(ui: &mut egui::Ui, cutouts: &mut Cutouts, (media, cross): (Id, Id)) {
+    let seen = cutouts.surfaces.iter().find(|s| (s.0.media, s.1) == (media, cross)).copied();
+    let progress = cutouts.progress_of(cross).or_else(|| cutouts.progress(seen?.0));
+    if let Some(share) = progress {
+        theme::progress_bar(ui, &tr!("What passes in front: {share}% · Esc: stop", share = format!("{:.0}", 100.0 * share)), share);
+    }
+    theme::row(ui, "", "", |ui| {
+        if let Some((object, ..)) = seen {
+            adjust_button(ui, cutouts, object);
+        }
+        if progress.is_none() && cutouts.ready && seen.map_or(cutouts.tried.iter().any(|t| t.0 == cross), |s| s.2) && ui.button(icons::with(icons::REFRESH, tr!("Follow on"))).on_hover_text(tr!("It was stopped before the end: it goes on from there")).clicked() {
+            cutouts.ask(Request::LookAgain(media, cross));
+        }
+    });
+}
+
 fn go_on_button(ui: &mut egui::Ui, cutouts: &mut Cutouts, object: Object) {
     if ui.button(icons::with(icons::REFRESH, tr!("Follow on"))).on_hover_text(tr!("It was stopped before the end: it goes on from there")).clicked() {
         cutouts.ask(Request::GoOn(object));
@@ -1308,7 +1513,7 @@ mod tests {
         let now = cutout_of(&st.doc.project, object).unwrap().clone();
         let reach = Some([now.first - n[1], now.last() + n[0]]);
         let started = Instant::now().checked_sub(Duration::from_secs(5)).unwrap();
-        st.cutouts.job = Some(Job { object, wanted: None, stop: Arc::default(), rx, total: work::left(&now, reach), reach, now, news: false, done: Done::default(), was_seen: [true; 2], started, noted: started, paused: false });
+        st.cutouts.job = Some(Job { object, wanted: None, stop: Arc::default(), rx, fresh: None, total: work::left(&now, reach), reach, now, news: false, done: Done::default(), was_seen: [true; 2], started, noted: started, paused: false });
         tx
     }
 
@@ -1361,6 +1566,69 @@ mod tests {
         st.doc.undo();
         st.doc.undo();
         assert_eq!(st.doc.project, before);
+    }
+
+    #[test]
+    fn what_passes_in_front_of_a_surface_is_looked_for_by_itself() {
+        use rveg_engine::surface::Surface;
+        let (mut st, _, title) = shot();
+        let ctx = egui::Context::default();
+        let (media, rt) = (st.doc.project.media[0].id, st.rt.clone());
+        // A screen that goes to the right, known in pictures 10 to 60 and put there in the 25th.
+        let region: Vec<Corners> = (0..51).map(|k| [[-0.3, -0.2], [0.3, -0.2], [0.3, 0.2], [-0.3, 0.2]].map(|[x, y]: [f32; 2]| [x + 0.002 * k as f32, y])).collect();
+        let path = region.iter().map(|q| rveg_core::window::Motion { x: q[0][0] + 0.3, y: 0.0, scale: 1.0, angle: 0.0 }).collect();
+        st.doc.edit("lay", |p| {
+            let id = p.new_id();
+            let surface = Surface { region: Arc::new(region), corners: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]], wide: 1.5, shape: None, round: 0.0, moments: Vec::new(), tones: None };
+            p.media[0].crosses.push(Cross { surface: Some(surface), path: Arc::new(path), fixes: vec![25], ..Cross::new(id, [0.0, 0.0], 10) });
+            assert!(Thing::Clip(title).lay_on(p, &rt, media, id, Time::from_seconds(2.0)));
+        });
+        let front = |st: &mut State, on: bool| st.doc.edit("front", |p| edit::video_event_mut(p, title).unwrap().attach.as_mut().unwrap().lay.as_mut().unwrap().front = on);
+        follow_missing(&mut st);
+        assert!(st.cutouts.queue.is_empty(), "nobody asked for it");
+        front(&mut st, true);
+        let cross = st.doc.project.media[0].crosses[0].id;
+        let steps = st.doc.history.len();
+        let fresh = |st: &mut State| {
+            follow_missing(st);
+            st.cutouts.queue.drain(..).map(|e| (e.fresh, e.wanted.unwrap())).collect::<Vec<_>>()
+        };
+        // Only where the surface is known, once.
+        assert_eq!((fresh(&mut st), fresh(&mut st)), (vec![(Some(cross), (10, 60))], Vec::new()));
+        // It enters the project with what is found first, without a step nor a name among the objects.
+        let look = |st: &mut State, pictures: &[i64], over: Result<(), rveg_ai::Trouble>| {
+            let now = new_seen(st, media, cross, (10, 60)).unwrap();
+            let (object, started, (tx, rx)) = (Object { media, cutout: now.id }, Instant::now(), channel());
+            assert_eq!((now.first, now.step), (25, 1));
+            st.cutouts.job = Some(Job { object, wanted: Some((10, 60)), stop: Arc::default(), rx, fresh: Some(cross), total: 51, reach: Some([10, 60]), now, news: false, done: Done::default(), was_seen: [true; 2], started, noted: started, paused: false });
+            for picture in pictures {
+                tx.send(News::Reached { of: None, picture: *picture, outline: Some(Outline::of(&disc(0.5, 0.5, 0.2))) }).unwrap();
+            }
+            tx.send(News::Over(over)).unwrap();
+            receive(st, &egui::Context::default());
+        };
+        let ways = |from: i64| (from..=60).chain((10..25).rev()).collect::<Vec<_>>();
+        look(&mut st, &ways(25), Ok(()));
+        let found = cutout::seen_of(&st.doc.project.media[0].cutouts, cross).unwrap().clone();
+        assert_eq!((found.first, found.last(), st.doc.history.len()), (10, 60, steps));
+        assert!(known(&st.doc.project).is_empty() && seen_of_surfaces(&st.doc.project).len() == 1 && st.status.contains("51"), "{}", st.status);
+        assert!(fresh(&mut st).is_empty());
+        // A corner put elsewhere: what was seen there is of no use any more. Put right for a moment only, it is.
+        let grown = |st: &mut State, by: f32| st.doc.edit("corner", |p| p.media[0].crosses[0].surface.as_mut().unwrap().corners[2] = [1.0 + by, 1.0]);
+        grown(&mut st, 0.001);
+        assert!(fresh(&mut st).is_empty() && !st.doc.project.media[0].cutouts.is_empty());
+        grown(&mut st, 0.3);
+        assert_eq!(fresh(&mut st), [(Some(cross), (10, 60))]);
+        assert!(st.doc.project.media[0].cutouts.is_empty());
+        // Stopped before anything was found: not again, unless it is asked.
+        look(&mut st, &[], Err(rveg_ai::Trouble::Stopped));
+        assert!(st.doc.project.media[0].cutouts.is_empty() && fresh(&mut st).is_empty());
+        act(&mut st, Request::LookAgain(media, cross), &ctx);
+        assert_eq!(fresh(&mut st).len(), 1);
+        // In front of what passes: nothing to look for.
+        st.cutouts.tried.clear();
+        front(&mut st, false);
+        assert!(fresh(&mut st).is_empty());
     }
 
     #[test]

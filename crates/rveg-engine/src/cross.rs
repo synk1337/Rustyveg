@@ -417,7 +417,8 @@ pub fn gray(src: &dyn VideoSource, i: i64) -> Gray {
     Gray::from_frame(&read(src, i))
 }
 
-fn read(src: &dyn VideoSource, i: i64) -> Frame {
+/// The same, in color.
+pub fn read(src: &dyn VideoSource, i: i64) -> Frame {
     reduce(&src.frame_for(i, size_within(src.size(), FOLLOWED_AT), false), FOLLOWED_AT)
 }
 

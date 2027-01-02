@@ -118,6 +118,22 @@ impl Printer<'_> {
         print
     }
 
+    /// Print of the picture the surface `a` lays something on is in, when that matters: what is seen of the surface, and
+    /// how the clips that show it look.
+    fn film(&mut self, a: &Attach) -> u64 {
+        let project = self.project;
+        if !a.lay.is_some_and(|l| l.looks_at_it()) {
+            return 0;
+        }
+        let seen = project.media_item(a.media).and_then(|m| crate::cutout::seen_of(&m.cutouts, a.cross));
+        let print = seen.map_or(1, |c| self.object(&Object { media: a.media, cutout: c.id }, Some(a.media)));
+        let clips = project.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == a.media);
+        clips.fold(print, |print, e| {
+            let print = mix(mix(print, self.chain(&e.fx, Some(e.media))), self.grade(e.grade.as_ref(), Some(e.media)));
+            mix(print, self.of(&(e.off, &e.opacity)))
+        })
+    }
+
     fn transition(&mut self, r: Option<&PluginRef>) -> u64 {
         r.filter(|r| r.enabled).map_or(0, |r| self.of(r))
     }
@@ -203,6 +219,7 @@ impl Printer<'_> {
         let picture = self.of(&(stabilize, opacity, blend));
         let picture = mix(picture, self.frame(pan_crop.as_ref()));
         let picture = attach.as_ref().map_or(picture, |a| mix(picture, self.attached(a, 0)));
+        let picture = attach.as_ref().map_or(picture, |a| mix(picture, self.film(a)));
         let fx = self.chain(fx, Some(*media));
         // The effects know where the clip ends.
         let length = if fx == 0 { 0 } else { length.0 as u64 };

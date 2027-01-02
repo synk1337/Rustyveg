@@ -8,6 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::plane::Quad;
 use crate::window::Motion;
 
 /// Stable identifier (media, track, event, cross). Never changes, even after a move or a
@@ -43,20 +44,47 @@ pub struct Attach {
     /// The cross is that of a flat surface: the clip is laid on it, in perspective, instead of going beside it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lay: Option<Lay>,
+    /// The cross is that of a flat surface, and the thing a window drawn on it: it goes with it in perspective. Where
+    /// the corners of the surface were when the window was put there, in the same frame of reference as `from`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub corners: Option<Quad>,
 }
 
 /// How a clip is laid on a surface.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Lay {
     pub fill: Fill,
     /// What goes beyond the edges of the surface is cut.
     pub cut: bool,
+    /// How wide its edges fade, for a surface of height 1.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub soft: f32,
+    /// What passes in front of the surface stays in front of it: a hand, someone.
+    #[serde(skip_serializing_if = "is_false")]
+    pub front: bool,
+    /// How much it is lit as the surface is (0 to 1): its shadows, its texture, its grain.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub light: f32,
+    /// How much of what shines on the surface is seen on it (0 to 1).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub shine: f32,
+}
+
+/// The softest edges of what is laid on a surface ([`Lay::soft`]).
+pub const MAX_SOFT: f32 = 0.5;
+
+impl Lay {
+    /// Whether it depends on the picture the surface is in: what it left past its own edges goes away, where what is
+    /// laid is cut at them.
+    pub fn looks_at_it(&self) -> bool {
+        self.cut || self.front || self.light > 0.0 || self.shine > 0.0
+    }
 }
 
 impl Default for Lay {
     fn default() -> Lay {
-        Lay { fill: Fill::Cover, cut: true }
+        Lay { fill: Fill::Cover, cut: true, soft: 0.0, front: false, light: 0.0, shine: 0.0 }
     }
 }
 
@@ -96,7 +124,7 @@ fn is_false(v: &bool) -> bool {
 
 impl Default for Attach {
     fn default() -> Attach {
-        Attach { media: Id(0), cross: Id(0), second: None, from: Motion::IDENTITY, position: true, size: false, rotation: false, smooth: 0.0, hides: false, lay: None }
+        Attach { media: Id(0), cross: Id(0), second: None, from: Motion::IDENTITY, position: true, size: false, rotation: false, smooth: 0.0, hides: false, lay: None, corners: None }
     }
 }
 
@@ -106,6 +134,11 @@ pub const MAX_SMOOTH: f32 = 2.0;
 impl Attach {
     pub fn new(media: Id, cross: Id, from: Motion) -> Attach {
         Attach { media, cross, from, ..Attach::default() }
+    }
+
+    /// Whether the thing is on a surface, in perspective, rather than beside it.
+    pub fn is_on(&self) -> bool {
+        self.lay.is_some() || self.corners.is_some()
     }
 
     /// Whether it holds this cross.

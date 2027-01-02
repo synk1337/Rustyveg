@@ -143,7 +143,8 @@ impl Project {
         self.next_id = self.next_id.max(largest(self) + 1);
         // Nothing was wrong with those that have none.
         crate::markers::adopt(self);
-        let (mut seen, mut next) = (HashSet::new(), self.next_id);
+        // 0 is nobody's: where it is asked for, it is the master.
+        let (mut seen, mut next) = (HashSet::from([Id(0)]), self.next_id);
         let mut own = |r: &mut Repair, id: &mut Id| {
             if !seen.insert(*id) {
                 *id = Id(next);
@@ -442,6 +443,7 @@ mod tests {
         (e.start, e.playback_rate, e.media) = (Time::ZERO - Time::from_seconds(3.0), 0.0, Id(777_777));
         e.velocity = Some(Envelope::constant(-70_000.0));
         p.video_tracks[1].id = p.video_tracks[0].id;
+        p.audio_tracks[0].id = Id(0);
         p.master_volume_db = Envelope::constant(9_000.0);
         assert!(p.validate().is_err());
         let back = from_json(&to_json(&p)).unwrap();
@@ -449,6 +451,7 @@ mod tests {
         assert_eq!((back.settings.width, back.settings.frame_rate), (1920, FrameRate::FPS_30));
         assert_eq!(back.settings.hdr.map(|h| h.peak), Some(rveg_video::color::REFERENCE_WHITE));
         assert_eq!(back.video_tracks.iter().map(|t| t.events.len()).sum::<usize>(), clips);
+        assert_ne!(back.audio_tracks[0].id, Id(0));
         assert_eq!(back.master_volume_db.value_at(Time::ZERO), LOUD);
         assert!(back.video_tracks[0].events.iter().any(|e| e.velocity == Some(Envelope::constant(-MAX_RATE))));
         assert!(back.media.iter().any(|m| m.id == Id(777_777)));

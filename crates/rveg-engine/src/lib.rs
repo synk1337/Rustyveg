@@ -91,10 +91,12 @@ pub use track::{analyze_camera, event_frames};
 
 /// What holds a project together after any change, and does nothing where nothing changed: the sounds
 /// go at the speed of their pictures, the folders hold tracks that follow one another, the takes have
-/// their media, what goes down while someone speaks knows the tracks that are there.
+/// their media, what goes down while someone speaks knows the tracks that are there, what is seen of a surface
+/// goes with it.
 pub(crate) fn settle(p: &mut Project) {
     edit::follow_pictures(p);
     folders::tidy(p);
     takes::tidy(p);
     duck::tidy(p);
+    cutout::sweep(p);
 }

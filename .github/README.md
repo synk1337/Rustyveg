@@ -238,8 +238,10 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   even behind something or out of the picture. The same AI finds it in each picture. For a logo or an eye, a tracking cross
   on the detail is quicker, and right to less than a pixel.
 - **Lay a picture on a screen, a sign or a door** *(next version)*: click the surface, and your video, picture or title is
-  on it, in perspective, and stays there when the camera moves, even if part of it leaves the picture. A corner
-  is not quite right? Drag it once: it is right in all the pictures.
+  on it, in perspective, and stays there when the camera moves, even if part of it leaves the picture. A hand or someone who
+  passes in front stays in front, the round corners of a phone are found, and the picture takes the light, the reflections and the
+  grain of the surface. A corner is not quite right? Drag it once: it is right in all the pictures, or at that moment only.
+  A mask can be drawn on a surface too, to blur a license plate or darken a poster as it turns.
 - Masks with a pen, a freehand tool and an edge that settles on the subject. Their points are animated, to cut a moving
   person out of a clip (rotoscoping) and show another one behind.
 - Chroma key, 26 blend modes, track mattes and adjustment clips.
@@ -354,7 +356,7 @@ The order can change with what you report. A crash always comes before a new fea
 #### 0.14 · Professional picture
 - [x] Motion tracking of a whole object, even hidden for a while
 - [x] Pictures, videos and titles laid on a surface in perspective: a screen, a sign, a door
-- [ ] What passes in front of such a surface, its round corners, its light and its grain
+- [x] What passes in front of such a surface, its round corners, its light and its grain, and masks drawn on it
 - [ ] Motion tracking of the camera in 3D
 - [ ] OFX plug-ins
 - [x] Looks, correction layers and scopes on the graphics card, and pictures straight from it to the screen

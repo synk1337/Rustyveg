@@ -1,6 +1,7 @@
 //! The part of the cut-outs that the AI engine does ([`rveg_ai::cutout`]), away from the interface: what is
 //! under the mouse in a picture ([`Looker`]), and an object followed over the pictures of its media
-//! ([`follow`]), or followed anew from a picture where it was changed.
+//! ([`follow`]), or followed anew from a picture where it was changed. So is what is seen of a flat surface
+//! ([`Flat`]), whose corners are known already.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -10,10 +11,12 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, s
 use std::time::Duration;
 
 use eframe::egui;
+use rveg_ai::bare::{self, Look};
 use rveg_ai::cutout::{CLICKED_MOST, Eye, MODELS, Memory, PICTURE_SIDE, Seen, Told};
 use rveg_ai::{Engine, Trouble};
 use rveg_core::outline::Outline;
 use rveg_engine::Id;
+use rveg_engine::cross::Cross;
 use rveg_engine::cutout::{Change, Click, Cutout, Shown};
 use rveg_engine::surface::Corners;
 use rveg_video::VideoSource;
@@ -46,7 +49,7 @@ fn gray(rgb: &[u8]) -> Gray {
 }
 
 /// From heights of a picture, from its center, to parts of it from its corner.
-fn part(at: [f32; 2], aspect: f32) -> [f32; 2] {
+pub(crate) fn part(at: [f32; 2], aspect: f32) -> [f32; 2] {
     [at[0] / aspect + 0.5, at[1] + 0.5]
 }
 
@@ -209,11 +212,32 @@ impl Drop for Looker {
     }
 }
 
+/// The corners of a flat surface in each picture from the first one (from 0 to 1 across it and down it), where it is
+/// seen.
+pub struct Flat {
+    first: i64,
+    corners: Vec<Option<bare::Corners>>,
+}
+
+impl Flat {
+    /// Those of `c`, in pictures `aspect` times wider than high.
+    pub fn of(c: &Cross, aspect: f32) -> Flat {
+        let at = |i: i64| c.surface_at(i as f64, 0.0).filter(|_| c.is_seen(i)).map(|q| q.map(|p| part(p.map(|v| v as f32), aspect)));
+        Flat { first: c.first, corners: (c.first..=c.last()).map(at).collect() }
+    }
+
+    fn at(&self, picture: i64) -> Option<bare::Corners> {
+        *self.corners.get(usize::try_from(picture - self.first).ok()?)?
+    }
+}
+
 /// An object to follow.
 pub struct Task {
     pub source: Source,
     /// The object as it is known. What was changed in a picture and is not everywhere yet goes first.
     pub known: Cutout,
+    /// It is what is seen of this surface. Nothing in its only outline: it is looked for there first.
+    pub flat: Option<Flat>,
     /// The first and last pictures where it is wanted, which have an outline of their own ([`reach`]).
     pub wanted: Option<[i64; 2]>,
 }
@@ -298,7 +322,7 @@ pub fn follow(engine: Arc<Engine>, task: Task, stop: Arc<AtomicBool>, tx: Sender
         let mut known = task.known;
         let done = engine.work(&stop, |job| {
             let eye = Eye::open(job, &engine.file(MODELS))?;
-            let mut walker = Walker { eye, source: &task.source, stop: &stop, known: &mut known, near: HashMap::new(), coming: None, tell: &mut |news| {
+            let mut walker = Walker { eye, source: &task.source, stop: &stop, known: &mut known, flat: task.flat.as_ref(), look: None, near: HashMap::new(), coming: None, tell: &mut |news| {
                 let _ = tx.send(news);
                 ctx.request_repaint();
             } };
@@ -315,6 +339,9 @@ struct Walker<'w, 'a, 'b> {
     stop: &'w Arc<AtomicBool>,
     known: &'w mut Cutout,
     tell: &'w mut dyn FnMut(News),
+    flat: Option<&'w Flat>,
+    /// What the surface is like in the picture it left from.
+    look: Option<(i64, Look)>,
     /// The pictures around the one it left from: it leaves the other way from there as well.
     near: HashMap<i64, Rc<Seen>>,
     /// The pictures of the next leg, being read already, with where it leaves from and goes to.
@@ -325,6 +352,7 @@ type Pictures = Receiver<(i64, Vec<u8>)>;
 
 impl Walker<'_, '_, '_> {
     fn go(&mut self, wanted: Option<[i64; 2]>) -> Result<(), Trouble> {
+        self.find()?;
         loop {
             let legs = legs(self.known, wanted);
             let next = legs.first().copied();
@@ -341,6 +369,29 @@ impl Walker<'_, '_, '_> {
     fn say(&mut self, news: News) {
         news.enter(self.known);
         (self.tell)(news);
+    }
+
+    /// What is seen of a surface that was not looked at yet.
+    fn find(&mut self) -> Result<(), Trouble> {
+        let picture = self.known.first;
+        let new = matches!(&self.known.outlines[..], [o] if o.is_nothing());
+        let Some(corners) = self.flat.and_then(|f| f.at(picture)).filter(|_| new) else { return Ok(()) };
+        let (rgb, mut look) = (read(self.source.as_ref(), picture), Look::default());
+        let seen = self.eye.look(&rgb)?;
+        let mask = self.eye.bare(&seen, &rgb, &corners, &mut look)?;
+        self.near.insert(picture, Rc::new(seen));
+        self.look = Some((picture, look));
+        self.say(News::Reached { of: None, picture, outline: Some(Outline::of(&mask)) });
+        Ok(())
+    }
+
+    /// What the surface is like in picture `i`, where what is seen of it is known.
+    fn look_of(&mut self, i: i64) -> Look {
+        if self.look.as_ref().is_none_or(|l| l.0 != i) {
+            let known = self.flat.and_then(|f| f.at(i)).zip(self.known.outline(i));
+            self.look = known.map(|(corners, outline)| (i, Look::of(&read(self.source.as_ref(), i), &corners, &outline.values())));
+        }
+        self.look.as_ref().map(|l| l.1.clone()).unwrap_or_default()
     }
 
     /// Looks at some pictures, those that were not just seen: they are read the way of the file.
@@ -413,6 +464,7 @@ impl Walker<'_, '_, '_> {
         // Another way than the one expected: something else was changed meanwhile.
         self.coming.take_if(|c| (c.0, c.1) != (leg.from, leg.to));
         self.recollect(&mut memory, leg, leg.from, &told)?;
+        let mut look = self.look_of(leg.from);
         let (mut at, mut pace, mut alike) = (leg.from, 0, 0);
         // What was outlined in the last picture was something else than the object.
         let mut wrong = false;
@@ -428,6 +480,14 @@ impl Walker<'_, '_, '_> {
                 (found, ahead) = self.eye.follow(&mut memory, picture.div_euclid(step), way, &seen, next.as_ref().map(|n| &n.1[..]))?;
                 next = next.or_else(|| rx.recv().ok());
                 let mut mask = if found.there > 0.0 { Some(found.mask) } else { None };
+                if let Some(corners) = self.flat.and_then(|f| f.at(picture)) {
+                    let lost = mask.is_none();
+                    let (now, changed) = self.eye.bared(&seen, &rgb, &corners, mask, &mut look)?;
+                    if changed && now.iter().any(|v| *v > 0.0) {
+                        if lost { self.eye.recollect(&mut memory, &seen, &now)? } else { self.eye.amend(&mut memory, &seen, &now)? }
+                    }
+                    mask = Some(now);
+                }
                 let before = self.known.outline(picture).cloned().filter(|_| leg.of.is_some());
                 if let Some(shown) = self.known.shown.iter().find(|s| s.picture == picture).cloned()
                     && let Some(before) = &before
@@ -592,7 +652,7 @@ mod tests {
             let wanted = Some(reach(&known, (0, end), end));
             let (all, start) = (left(&known, wanted), std::time::Instant::now());
             let (tx, rx) = channel();
-            follow(engine.clone(), Task { source: source.clone(), known: known.clone(), wanted }, Arc::default(), tx, egui::Context::default());
+            follow(engine.clone(), Task { source: source.clone(), known: known.clone(), flat: None, wanted }, Arc::default(), tx, egui::Context::default());
             for (n, news) in rx.iter().enumerate() {
                 if n % 50 == 0 || matches!(news, News::Over(_)) {
                     println!("  {n} of {all} after {:.2} s", start.elapsed().as_secs_f64());

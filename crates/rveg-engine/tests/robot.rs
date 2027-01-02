@@ -1323,11 +1323,21 @@ impl Robot<'_> {
             all
         };
         let (back, ahead) = (way(at.min(60) as usize), way(at as usize));
-        let (clip, how, yes) = (self.picture(), self.dice.below(14), [0; 2].map(|_| self.dice.once_in(2)));
-        let thing = Thing::Clip(clip);
+        let seen: Vec<Outline> = (0..6).map(|k| {
+            let (x, y, radius) = (self.dice.between(0.0, 1.0) as f32, self.dice.between(0.0, 1.0) as f32, self.dice.between(0.0, 0.6) as f32);
+            if k == 4 { Outline::nothing() } else { Outline::of(&(0..SIDE * SIDE).map(|i| ((i % SIDE) as f32 / SIDE as f32 - x).hypot((i / SIDE) as f32 / SIDE as f32 - y) - radius).collect::<Vec<_>>()) }
+        }).collect();
+        let (clip, how, yes) = (self.picture(), self.dice.below(22), [0; 2].map(|_| self.dice.once_in(2)));
+        // A clip is laid on it, or a mask drawn.
+        let masks: Vec<Thing> = attaching::masks(self.p());
+        let thing = if masks.is_empty() || self.dice.once_in(2) { Thing::Clip(clip) } else { self.dice.pick(&masks).clone() };
         let fill = *self.dice.pick(&[Fill::Cover, Fill::Whole, Fill::Stretch]);
         let shape = (!self.dice.once_in(3)).then(|| *self.dice.pick(&[1.0f32, 16.0 / 9.0, 0.5, 0.01, 90.0]));
-        self.journal.note(format!("laying how={how} media={media:?} on={on:?} {cross:?} at={at} {first:?} {thing:?} t={t:?} {fill:?} {shape:?} {yes:?}"));
+        let mut part = |most: f64| if self.dice.once_in(2) { 0.0 } else { self.dice.between(0.0, most) as f32 };
+        let (soft, light, shine, round) = (part(0.5), part(1.0), part(1.0), part(1.0));
+        let lay = Lay { fill, cut: yes[1], soft, front: self.dice.once_in(2), light, shine };
+        let (reach, moment) = (self.dice.below(40) as i64, at + self.dice.below(60) as i64 - 20);
+        self.journal.note(format!("laying how={how} media={media:?} on={on:?} {cross:?} at={at} {first:?} {thing:?} t={t:?} {lay:?} {shape:?} {yes:?} round={round} moment={moment} reach={reach}"));
         let rt = &self.rt;
         self.doc.edit("Laying", |p| {
             if how < 4 {
@@ -1345,17 +1355,35 @@ impl Robot<'_> {
                     5 => drop(c.put_corners(at, &first.map(|q| q.map(f64::from)))),
                     6 => c.turn_surface(yes[0]),
                     7 => c.anchor_surface(),
-                    8 => c.surface.iter_mut().for_each(|s| s.shape = shape),
+                    8 => c.surface.iter_mut().for_each(|s| (s.shape, s.round) = (shape, round)),
+                    14 | 15 => drop(c.put_moment(moment, &first.map(|q| q.map(f64::from)), reach)),
+                    16 => c.edit_moments(|all| if yes[0] { all.clear() } else { all.truncate(1) }),
                     _ => {}
                 }
             }
             match how {
-                9 | 10 => drop(thing.lay_on(p, rt, on, cross, t)),
+                9 | 10 | 19 => drop(thing.lay_on(p, rt, on, cross, t)),
+                20 => drop(attaching::all(p).into_iter().filter(|x| yes[0] || *x == thing).map(|x| x.take_surface(p)).count()),
+                21 => {
+                    let drawn: Vec<Thing> = attaching::all(p).into_iter().filter(|x| x.attach(p).is_some_and(|a| a.corners.is_some())).take(2).collect();
+                    drawn.iter().for_each(|x| if yes[1] { x.to_keys(p, rt) } else { x.leave(p, rt, t) });
+                }
                 11 => drop(thing.follow(p, rt, on, cross, t, yes[0])),
+                // What is seen of it, as if the engine had looked.
+                17 | 18 => {
+                    let id = p.new_id();
+                    let m = p.media.iter_mut().find(|m| m.id == on && cutout::seen_of(&m.cutouts, cross).is_none());
+                    if let Some(m) = m.filter(|m| m.crosses.iter().any(|c| c.id == cross)) {
+                        let mut c = Cutout::new(id, Shown { picture: at, ..Shown::default() }, 1, seen[0].clone());
+                        c.extend(true, seen[1..].iter().cloned());
+                        c.surface = Some(cutout::Seen { cross, on: first });
+                        m.cutouts.push(c);
+                    }
+                }
                 12 => {
                     let laid = attaching::all(p).into_iter().find(|x| x.lay(p).is_some());
                     if let Some(a) = laid.and_then(|x| x.attach_mut(p)) {
-                        a.lay = (!yes[0] || yes[1]).then_some(Lay { fill, cut: yes[1] });
+                        a.lay = (!yes[0] || yes[1]).then_some(lay);
                     }
                 }
                 _ => {}

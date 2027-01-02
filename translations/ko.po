@@ -324,6 +324,10 @@ msgstr "당신의 영화"
 msgid "A folder opens, closes, mutes and moves its tracks together. Ctrl or Shift + click on the headers chooses several tracks"
 msgstr "폴더는 트랙들을 함께 열고, 닫고, 음소거하고, 옮깁니다. 헤더를 Ctrl 또는 Shift + 클릭하면 여러 트랙을 선택합니다"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "A hand, someone, a post between the camera and the surface stays in front of it. The AI engine looks for them once, in all the pictures"
+msgstr "카메라와 면 사이에 있는 손, 사람, 기둥이 앞에 그대로 보입니다. AI 엔진이 모든 프레임에서 한 번만 찾습니다"
+
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
 msgstr "손글씨 메모"
@@ -423,6 +427,10 @@ msgstr "다른 클립 속의 화면, 간판, 문, 자동차 옆면: 이 클립�
 #: crates/rustyveg-app/src/crosses.rs
 msgid "A screen, a sign, a door, the side of a car: what is laid on it goes with it in perspective"
 msgstr "화면, 간판, 문, 자동차 옆면: 그 위에 붙인 것이 원근에 맞춰 함께 움직입니다"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "A screen, a sign, a door: the mask goes with it in perspective, as if it were drawn on it. Point at the surface in the preview, it is followed by itself"
+msgstr "화면, 간판, 문: 마스크가 그 위에 그려진 것처럼 원근감 있게 함께 움직입니다. 미리 보기에서 면을 가리키면 자동으로 추적합니다"
 
 #: crates/rustyveg-app/src/curves_ui.rs
 msgid "A setting of the colors or of an effect that does not move yet: double-click its line to give it keyframes"
@@ -1232,6 +1240,10 @@ msgstr "아트"
 msgid "As far from the start of the clip as in the one they come from"
 msgstr "원본 클립에서와 같이 클립 시작점에서 같은 거리에 둡니다"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "As if it were drawn on the surface, in perspective"
+msgstr "면 위에 그려진 것처럼, 원근감 있게"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "As in the project"
 msgstr "프로젝트와 같게"
@@ -1655,6 +1667,10 @@ msgstr "템플릿으로 시작…"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Behind"
 msgstr "뒤"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Behind what passes in front"
+msgstr "앞을 지나가는 것의 뒤에"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Bell"
@@ -3462,6 +3478,14 @@ msgstr "GitHub에서 번역 수정 또는 보완하기"
 msgid "Correct the word"
 msgstr "단어 고치기"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Correction of the surface"
+msgstr "면 보정"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Corrections"
+msgstr "보정"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Could not check for updates: {error}"
 msgstr "업데이트를 확인할 수 없습니다: {error}"
@@ -3601,6 +3625,10 @@ msgstr "Ctrl + Shift: 커서 (키보드 트리밍 중에는 가장자리), Alt�
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ctrl+drag the right edge of the event to change the playback rate too"
 msgstr "이벤트의 오른쪽 가장자리를 Ctrl+드래그하면 재생 속도도 바뀝니다"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Ctrl: the other one of the two. Shift: slowly. Alt: what is under it. Right-click: more"
+msgstr "Ctrl: 둘 중 다른 쪽. Shift: 천천히. Alt: 아래에 있는 것. 우클릭: 더 보기"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Cube"
@@ -4463,8 +4491,12 @@ msgid "Drag them together, split them ({split}), group them ({group}) or delete 
 msgstr "함께 드래그하거나, 분할({split}), 그룹화({group}), 삭제({delete})할 수 있습니다."
 
 #: crates/rustyveg-app/src/surfaces.rs
-msgid "Drag this corner where it should be: it is then right in all the pictures. Shift: slowly. Alt: what is under it. Right-click: more"
-msgstr "이 모서리를 제자리로 끌면 모든 그림에서 맞습니다. Shift: 천천히. Alt: 아래에 있는 것. 오른쪽 클릭: 더 보기"
+msgid "Drag this corner where it should be at this moment: before and after, it goes back to where it was."
+msgstr "이 모서리를 지금 있어야 할 위치로 드래그하세요. 그 앞뒤에서는 원래 위치로 돌아갑니다."
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Drag this corner where it should be: it is then right in all the pictures."
+msgstr "이 모서리를 있어야 할 위치로 드래그하세요. 모든 프레임에서 바르게 됩니다."
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag to move elsewhere, even onto another screen · right-click: options"
@@ -5963,6 +5995,10 @@ msgstr ""
 msgid "Follow a subject"
 msgstr "피사체 따라가기"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Follow a surface"
+msgstr "면 따라가기"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Follow again"
 msgstr "다시 추적"
@@ -7191,6 +7227,10 @@ msgstr "한 갈래 건너의 길이: 0%면 갈래 수가 절반"
 msgid "How long someone speaks on it"
 msgstr "그 트랙에서 누군가 말하는 시간"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "How long the corners take to come to this correction, and to go back after it"
+msgstr "모서리가 이 보정에 도달하고 그 뒤에 되돌아가는 데 걸리는 시간"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "프레임이 움직이는 동안 셔터가 열려 있는 정도: 0%는 선명, 50%는 영화 카메라처럼"
@@ -7486,6 +7526,10 @@ msgstr "이 프로젝트의 별도 타임라인에서: 살펴보고 필요한 �
 #: crates/rustyveg-app/src/dock.rs
 msgid "In a window of its own"
 msgstr "별도 창으로"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "In all the pictures: the surface was not where it should be from the start"
+msgstr "모든 프레임에서: 면이 처음부터 제자리에 있지 않았을 때"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "In all: {size}"
@@ -7882,6 +7926,10 @@ msgstr "모서리를 직접 놓습니다. 벽의 일부나 찾지 못한 면에 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Its cuts, speed, effects and transitions stay"
 msgstr "컷, 속도, 효과, 전환은 그대로입니다"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Its edges fade into the surface, over this part of its shortest side"
+msgstr "가장 짧은 변의 이 비율만큼 가장자리가 면에 부드럽게 섞입니다"
 
 #: crates/rustyveg-app/src/curves_ui.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
@@ -8880,6 +8928,10 @@ msgstr "킬을 찾는 중… {percent}%"
 #: crates/rustyveg-app/src/plugins_ui.rs
 msgid "Looking for them… {done}/{all}"
 msgstr "찾는 중… {done}/{all}"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Looking for what passes in front of the surface… (Esc stops)"
+msgstr "면 앞을 지나가는 것을 찾는 중… (Esc로 중지)"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Looking for who is filmed… {percent}%"
@@ -9974,6 +10026,10 @@ msgstr "신문"
 msgid "New…"
 msgstr "새로 만들기…"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Next correction"
+msgstr "다음 보정"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next edit point (edges, fades)"
 msgstr "다음 편집 지점 (가장자리, 페이드)"
@@ -10806,6 +10862,10 @@ msgstr "카드에서 할 수 없을 때는 프로세서에서"
 #: crates/rustyveg-app/src/curves_ui.rs
 msgid "On the same setting, of this clip or of another one"
 msgstr "이 클립이나 다른 클립의 같은 설정에"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "On the surface: it goes with it in perspective, as if it were drawn on it"
+msgstr "면 위에 놓였습니다: 그 위에 그려진 것처럼 원근감 있게 함께 움직입니다"
 
 #: crates/rveg-engine/src/media_folders.rs
 msgid "On the timeline"
@@ -12160,6 +12220,10 @@ msgstr "“{name}” 미리 보기 · 타일을 더블클릭하면 적용됩니�
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preview on"
 msgstr "미리 보기 대상"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Previous correction"
+msgstr "이전 보정"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Previous edit point (edges, fades)"
@@ -13587,6 +13651,10 @@ msgstr "장밋빛 번짐"
 msgid "Rotation"
 msgstr "회전"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Round corners"
+msgstr "둥근 모서리"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Round sticker"
 msgstr "둥근 스티커"
@@ -14332,6 +14400,10 @@ msgstr "모양 아이리스"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shape it by hand…"
 msgstr "직접 모양 만들기…"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Shape of the surface"
+msgstr "면의 모양"
 
 #: crates/rustyveg-app/src/shapes.rs
 msgid "Shape {n}"
@@ -15858,6 +15930,10 @@ msgstr "사용 여부 (X)"
 msgid "Take it out of the folder it is in"
 msgstr "들어 있는 폴더에서 꺼내기"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Take its shape"
+msgstr "면의 모양 따르기"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Take off the list"
 msgstr "목록에서 제거"
@@ -15881,6 +15957,10 @@ msgstr "선택 항목을 그룹에서 빼기"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Take the whole media again"
 msgstr "다시 미디어 전체 사용"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Take this correction away"
+msgstr "이 보정 제거"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Take this key away from it"
@@ -16178,6 +16258,10 @@ msgstr "가운데의 첫 번째 색에서 이 색으로 바뀝니다"
 msgid "The copy goes on; the bar at the bottom says how far it is"
 msgstr "복사는 계속됩니다. 아래쪽 막대에 진행 상황이 표시됩니다"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "The corners go back to where they were at this moment"
+msgstr "이 시점에서 모서리가 원래 위치로 돌아갑니다"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The corrected image"
 msgstr "보정된 이미지"
@@ -16422,6 +16506,10 @@ msgstr "레벨이 리듬에 맞춰 오르내립니다."
 msgid "The level the whole comes out at. Click for its settings"
 msgstr "전체가 출력되는 레벨입니다. 클릭하면 설정이 열립니다"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "The light and the shadows that fall on the surface also fall on it, with the grain of the film"
+msgstr "면에 드리우는 빛과 그림자가 영상의 그레인과 함께 그 위에도 드리웁니다"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The light follows an object: click it in the preview, a cross follows it by itself"
 msgstr "빛이 대상을 따라갑니다: 미리보기에서 클릭하면 십자가 저절로 따라갑니다"
@@ -16469,6 +16557,10 @@ msgstr "라우드니스는 이 파일에 들어 있지 않습니다: 다른 프�
 #: crates/rustyveg-app/src/export_words.rs
 msgid "The markers that have a name: players go from one to the other, and YouTube shows them once they are pasted in the description"
 msgstr "이름이 있는 마커. 플레이어에서 하나씩 이동할 수 있고, 설명에 붙여 넣으면 YouTube에도 표시됩니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The mask becomes the outline of the surface, its round corners too: its points can then be moved"
+msgstr "마스크가 둥근 모서리까지 포함해 면의 윤곽이 됩니다. 그런 다음 점을 옮길 수 있습니다"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
@@ -17446,6 +17538,10 @@ msgstr "이 비디오에는 연결된 오디오가 없습니다: 팬은 오디�
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press {key})"
 msgstr "이 비디오에는 연결된 오디오가 없습니다: 팬은 오디오 트랙에서 설정합니다 (트랙을 선택한 뒤 {key})"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Those of the surface, as on a phone: what is laid on it is cut along them"
+msgstr "휴대폰처럼 면 자체의 둥근 모서리입니다. 위에 놓인 것이 이에 맞춰 잘립니다"
 
 #: crates/rveg-engine/src/chapters.rs
 msgid "Those shorter than 10 seconds are left out: YouTube takes none of them otherwise"
@@ -18748,6 +18844,10 @@ msgstr "굵기"
 msgid "Wet level"
 msgstr "웻 레벨"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "What a corner dragged in the preview puts right. With Ctrl, it is the other one of the two"
+msgstr "미리 보기에서 모서리를 드래그했을 때 보정되는 범위입니다. Ctrl을 누르면 둘 중 다른 쪽이 됩니다"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "What can be done with it"
 msgstr "이 요소로 할 수 있는 일"
@@ -18807,6 +18907,19 @@ msgstr "대상의 움직임 중 무엇을 따를지"
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "What no timeline uses is left out of the copy: to keep a project that is finished"
 msgstr "어떤 타임라인에서도 쓰지 않는 것은 복사하지 않음: 끝난 프로젝트를 보관할 때"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "What passes in front of the surface is found in {n} frame ({secs} s)."
+msgid_plural "What passes in front of the surface is found in {n} frames ({secs} s)."
+msgstr[0] "면 앞을 지나가는 것을 {n}개 프레임에서 찾았습니다({secs}초)."
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "What passes in front: {share}% · Esc: stop"
+msgstr "앞을 지나가는 것: {share}% · Esc: 중지"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "What shines on the surface is added over it: for a screen that is off, a window, a shop front"
+msgstr "면에서 빛나는 것이 그 위에 더해집니다. 꺼진 화면, 창문, 진열창에 알맞습니다"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"
@@ -18941,6 +19054,10 @@ msgstr "축에서의 위치: 0%는 빛, 100%는 렌즈 중심, 200%는 반대쪽
 msgid "Where it is the slowest, this clip has too few frames of its own for the project: the missing ones are made (optical flow)"
 msgstr "가장 느린 곳에서 이 클립 자체의 프레임이 프로젝트에 비해 부족합니다. 부족한 프레임을 만듭니다(옵티컬 플로우)"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Where its corners were put right for a moment"
+msgstr "모서리를 잠시 보정한 곳"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Where its sound goes: {name}. Click to send it to a bus"
 msgstr "소리가 가는 곳: {name}. 클릭하면 버스로 보낼 수 있습니다"
@@ -18960,6 +19077,10 @@ msgstr "타임라인에 아무것도 없는 곳에서는 동영상 아래에 있
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
 msgstr "플레어 위치"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Where the surface drifted for a moment: it is put right at the cursor, and comes back to where it was before and after"
+msgstr "면이 잠시 벗어난 곳에서: 커서 위치에서 보정되고, 그 앞뒤에서는 원래 위치로 돌아갑니다"
 
 #: crates/rustyveg-app/src/send_ui.rs
 msgid "Where to put the folder of clips"
@@ -20582,8 +20703,12 @@ msgid "{name}: drag it back onto the object where it drifted, and only that stre
 msgstr "{name}: 어긋난 곳에서 대상 위로 다시 끌면 그 구간만 다시 추적합니다. Alt: 아래에 있는 것. 오른쪽 클릭: 더 보기"
 
 #: crates/rustyveg-app/src/surfaces.rs
-msgid "{name}: drag it to move the whole surface, in all the pictures. Alt: what is under it. Right-click: more"
-msgstr "{name}: 끌면 모든 그림에서 면 전체가 움직입니다. Alt: 아래에 있는 것. 오른쪽 클릭: 더 보기"
+msgid "{name}: drag it to move the whole surface at this moment only."
+msgstr "{name}: 드래그하면 이 시점에서만 면 전체가 움직입니다."
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "{name}: drag it to move the whole surface, in all the pictures."
+msgstr "{name}: 드래그하면 모든 프레임에서 면 전체가 움직입니다."
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{name}: drag it where it should be on the object, for all the pictures at once. Alt: what is under it. Right-click: more"
@@ -22523,13 +22648,38 @@ msgstr "화면 안"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"
+msgid "At this moment"
+msgstr "이 시점만"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
 msgid "Beside it"
 msgstr "옆에"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"
+msgid "Comes and goes in"
+msgstr "오고 가는 시간"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Corners"
+msgstr "모서리"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
 msgid "Covers it"
 msgstr "채우기"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Everywhere"
+msgstr "전체"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Light"
+msgstr "빛"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"
@@ -22540,6 +22690,16 @@ msgstr "위에"
 msgctxt "surface"
 msgid "Picture"
 msgstr "그림"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Reflections"
+msgstr "반사"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Soft edges"
+msgstr "부드러운 가장자리"
 
 #: crates/rustyveg-app/src/surfaces.rs
 msgctxt "surface"

@@ -95,7 +95,22 @@ pub struct Cutout {
     /// Stopped by hand: it is followed no further until it is asked for.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped: bool,
+    /// It is what is seen of this surface, and no object by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<Seen>,
 }
+
+/// The surface a cutout is what is seen of: the rest of it is behind someone, a hand, a post.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Seen {
+    /// The cross in the middle of it.
+    pub cross: Id,
+    /// Where its corners were in the picture it was put on first: moved since, it is looked for again.
+    pub on: crate::surface::Corners,
+}
+
+/// The same for what is seen of a surface: what passes in front of it goes fast.
+pub const PACE_OF_SURFACES: f64 = 60.0;
 
 /// Pictures from an outline to the next in a media of `fps` pictures per second.
 pub fn step(fps: f64) -> i64 {
@@ -126,7 +141,7 @@ fn figure(outline: &Outline, aspect: f32) -> Arc<Figure> {
 impl Cutout {
     /// An object whose outline in a picture is `outline`.
     pub fn new(id: Id, shown: Shown, step: i64, outline: Outline) -> Cutout {
-        Cutout { id, name: String::new(), first: shown.picture, shown: vec![shown], step: step.max(1), outlines: Arc::new(vec![outline]), stopped: false }
+        Cutout { id, name: String::new(), first: shown.picture, shown: vec![shown], step: step.max(1), outlines: Arc::new(vec![outline]), stopped: false, surface: None }
     }
 
     /// The picture of the last outline.
@@ -219,10 +234,28 @@ impl Cutout {
         Some(Arc::new(Figure::between(&one, &figure(&self.outlines[whole + 1], aspect), part)))
     }
 
+    /// Whether it is what was seen of the surface of `cross`, found without any click.
+    pub fn was_seen_by_itself(&self, cross: Id) -> bool {
+        self.surface.is_some_and(|s| s.cross == cross) && self.shown.iter().all(|s| s.changes.is_empty())
+    }
+
     /// Whether the object is seen at picture `i`.
     pub fn is_seen(&self, i: i64) -> bool {
         let k = (i - self.first).div_euclid(self.step.max(1)).max(0) as usize;
         self.outlines.get(k).or(self.outlines.last()).is_some_and(|o| !o.is_nothing())
+    }
+}
+
+/// What is seen of the surface of cross `cross`, in `cutouts`.
+pub fn seen_of(cutouts: &[Cutout], cross: Id) -> Option<&Cutout> {
+    cutouts.iter().find(|c| c.surface.is_some_and(|s| s.cross == cross))
+}
+
+/// What was seen of surfaces that are no more goes.
+pub(crate) fn sweep(p: &mut Project) {
+    for m in p.media.iter_mut().filter(|m| m.cutouts.iter().any(|c| c.surface.is_some())) {
+        let crosses = &m.crosses;
+        m.cutouts.retain(|c| c.surface.is_none_or(|s| crosses.iter().any(|x| x.id == s.cross && x.surface.is_some())));
     }
 }
 

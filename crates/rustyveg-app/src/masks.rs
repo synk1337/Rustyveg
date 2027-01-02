@@ -394,7 +394,8 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
 /// was drawn for is gone. `Some(None)`: the preview does not show it now.
 #[allow(clippy::type_complexity)]
 fn canvas(st: &mut State, goal: Goal, img: Rect) -> Option<Option<(Map, Vec<Window>, Time)>> {
-    let (target, map, windows) = match goal {
+    let mut of = goal;
+    let (target, map, mut windows) = match goal {
         Goal::Clip(id) => {
             let e = edit::video_event(&st.doc.project, id)?;
             if !st.selection.contains(&id) {
@@ -403,6 +404,7 @@ fn canvas(st: &mut State, goal: Goal, img: Rect) -> Option<Option<(Map, Vec<Wind
             let target = FxTarget::Event(id);
             let mask = mask_of(&e.fx);
             let windows = mask.map(|i| e.fx[i].mask.clone()).unwrap_or_default();
+            of = mask.map_or(goal, |i| Goal::Effect(target, i));
             let map = match mask {
                 Some(i) => window_overlay::chain_map(st, target, i, img),
                 None => window_overlay::frame_map(st, target, img),
@@ -424,6 +426,8 @@ fn canvas(st: &mut State, goal: Goal, img: Rect) -> Option<Option<(Map, Vec<Wind
             (target, window_overlay::frame_map(st, target, img)?, windows)
         }
     };
+    // Those that go with an object, where it brings them.
+    window_overlay::carry(st, of, &mut windows);
     Some(window_overlay::at_cursor(st, target).then(|| (map, windows, local_time(st, target))))
 }
 
@@ -438,7 +442,7 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) -> bool
     let Some((map, windows, t)) = shown else { return false };
     let painter = ui.painter_at(area);
     for w in windows.iter().filter(|w| w.enabled) {
-        window_overlay::draw_outline(&painter, &map, w, &w.shape_at(t), t, 0.0, Stroke::new(1.2, Color32::from_white_alpha(120)));
+        window_overlay::draw_outline(&painter, &map.of(w), w, &w.shape_at(t), t, 0.0, Stroke::new(1.2, Color32::from_white_alpha(120)));
     }
     let resp = ui.interact(area, ui.scope_id().with("mask drawing"), Sense::click_and_drag());
     let (pressed, down) = ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down()));

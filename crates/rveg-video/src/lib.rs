@@ -62,6 +62,7 @@ pub mod generator;
 mod glide;
 pub mod gpu;
 pub mod laid;
+pub mod film;
 pub mod looks;
 pub mod matching;
 pub mod optics;
