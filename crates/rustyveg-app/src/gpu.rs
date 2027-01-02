@@ -3408,6 +3408,42 @@ mod tests {
         }
     }
 
+    /// A picture put on the ground a camera walks over, until half of it is behind the camera; on a wall that goes away; and a
+    /// title, drawn as large as it is seen.
+    #[test]
+    fn what_is_put_in_a_scene_matches_the_cpu() {
+        use rveg_core::space::{Eye, Lens, Turn};
+        use rveg_engine::filming::{self, Filming, Spotted, Stance};
+        use rveg_video::camera::{Camera, Kind};
+        use rveg_video::ground::{On, Under};
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let (ph, film) = (photo(&mut p), clock(&mut p));
+        let ids: Vec<Id> = (0..5).map(|_| p.new_id()).collect();
+        for (track, event, media) in [(ids[0], ids[1], ph), (ids[2], ids[3], film)] {
+            let mut v = VideoTrack::new(track, "V");
+            v.add(VideoEvent::new(event, media, Time::ZERO, s(1.0)));
+            p.video_tracks.push(v);
+        }
+        let rt = Runtime::for_project(&p);
+        // Two meters in a second, looking a little down.
+        let count = (rt.video(film).frame_rate().fps() + 2.0) as i64;
+        let eye = |i: i64| Some((Eye { turn: Turn::around([0.25, 0.02, 0.0]), at: [0.0, -1.6, 2.0 * i as f64 / count as f64] }, Lens { focal: 0.8, bend: 0.0 }));
+        let (ground, wall) = (Under { at: [0.0, 0.0, 3.0], out: [0.0, -1.0, 0.0], on: On::Level }, Under { at: [-1.2, -1.0, 4.0], out: [1.0, 0.0, 0.0], on: On::Wall });
+        for (under, size, bend, name) in [(ground, 3.0, 0.0, "on the ground"), (wall, 2.5, 0.0, "on a wall"), (ground, 3.0, -0.2, "on the ground, with a wide lens"), (wall, 2.5, -0.2, "on a wall, with a wide lens")] {
+            let mut p = p.clone();
+            let eyes = (0..count).map(|i| eye(i).map(|(e, l)| (e, Lens { bend, ..l }))).collect();
+            let camera = Camera { kind: Kind::Moves, eyes, zooms: false, spots: Vec::new(), off: 0.0 };
+            p.media.iter_mut().find(|m| m.id == film).expect("its media").filmings.push(Filming::new(ids[4], 0, camera));
+            let there = Spotted { media: film, filming: ids[4], picture: 0, under, stance: Stance::Flat, size };
+            filming::put(&mut p, &rt, ids[1], &there, Time::ZERO).expect("put there");
+            for t in [0.0, 0.3, 0.6, 0.9] {
+                compare(&g, &p, s(t), Quality::FULL, TIGHT, &format!("{name}, at {t}"));
+                compare(&g, &p, s(t), Quality::preview(0.5), TIGHT, &format!("{name}, at {t}, ½ preview"));
+            }
+        }
+    }
+
     /// A green screen in its frame, a hand with a narrow gap between two fingers in front: what the screen left past its
     /// edges goes away, and the gap is seen by its color.
     #[test]

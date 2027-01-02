@@ -236,7 +236,8 @@ pub fn slider_log<N: Numeric>(ui: &mut Ui, log: bool, v: &mut N, range: RangeInc
 
 fn rail<N: Numeric>(ui: &mut Ui, on: bool, v: &mut N, range: RangeInclusive<N>, log: bool, dress: impl for<'a> FnOnce(Slider<'a>) -> Slider<'a>) -> Response {
     let before = *v;
-    let mut resp = ui.add_enabled(on, dress(Slider::new(v, range.clone()).logarithmic(log)));
+    // Shown, it changes nothing either: what it holds may have more decimals than it shows, or come from elsewhere.
+    let mut resp = ui.add_enabled(on, dress(Slider::new(v, range.clone()).logarithmic(log).clamping(egui::SliderClamping::Edits)));
     // Where egui draws the handle.
     let (lo, hi, x) = (range.start().to_f64(), range.end().to_f64(), before.to_f64());
     let share = if log { (x / lo).ln() / (hi / lo).ln() } else { (x - lo) / (hi - lo) };
@@ -434,6 +435,21 @@ pub(crate) mod tests {
         frame(vec![Event::PointerMoved(last), button(last, false)], &mut v);
         said.push((v, false));
         said
+    }
+
+    #[test]
+    fn a_slider_that_is_only_shown_changes_nothing() {
+        let ctx = Context::default();
+        install(&ctx, false);
+        for shown in [33.37f32, 180.0, -4.0] {
+            let mut v = shown;
+            for _ in 0..3 {
+                let _ = ctx.run_ui(RawInput::default(), |ui| {
+                    assert!(!slider(ui, &mut v, 0.0..=100.0, |s| s.max_decimals(0)).changed());
+                });
+            }
+            assert_eq!(v, shown);
+        }
     }
 
     #[test]

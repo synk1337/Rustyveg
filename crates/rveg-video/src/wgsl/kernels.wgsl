@@ -2136,15 +2136,41 @@ fn laid_fade(inside: f32, soft: f32) -> f32 {
     return t + (t * t * (3.0 - 2.0 * t) - t) * (soft / (1.0 + soft));
 }
 
-/// The pixel centered at (x, y) of the picture laid at the place T[o..o + 15] (`laid::pixel`). K + 2: cut at the
+/// How much of a pixel is between two straight edges: where `n` of `w` is none, and where it is `size` of it
+/// (`within` in `laid::pixel`). By how they change across and down, and what they are there.
+fn laid_within(n: vec3<f32>, w: vec3<f32>, size: f32, soft: f32) -> f32 {
+    let rest = size * w - n;
+    return laid_fade(min(laid_far(n.z, n.xy), laid_far(rest.z, rest.xy)), soft);
+}
+
+/// How the place (x, y) of the result changes across and down, and what it is, without the bend of the lens T[o..o + 10]
+/// (`laid::straight`). Past what the lens sees, it is all 0.
+fn laid_straight(o: u32, x: f32, y: f32) -> mat3x3<f32> {
+    let bend = T[o + 9u];
+    if (bend == 0.0) { return mat3x3<f32>(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, 1.0); }
+    let c = T[o + 6u] * x + T[o + 7u] * y + T[o + 8u];
+    let q = vec2<f32>(T[o] * x + T[o + 1u] * y + T[o + 2u], T[o + 3u] * x + T[o + 4u] * y + T[o + 5u]) / c;
+    let k = 1.0 + bend * dot(q, q);
+    if (c <= 1e-8 || k < 0.05) { return mat3x3<f32>(); }
+    let dx = (vec2<f32>(T[o], T[o + 3u]) - T[o + 6u] * q) / c;
+    let dy = (vec2<f32>(T[o + 1u], T[o + 4u]) - T[o + 7u] * q) / c;
+    return mat3x3<f32>(vec3<f32>(dx, 2.0 * bend * dot(q, dx)), vec3<f32>(dy, 2.0 * bend * dot(q, dy)), vec3<f32>(q, k));
+}
+
+/// The pixel centered at (x, y) of the picture laid at the place T[o..o + 25] (`laid::pixel`). K + 2: cut at the
 /// edges of the surface, its width, the radius of its corners and how wide its edges fade, for a height of 1.
 fn laid_pixel(o: u32, x: f32, y: f32, most: f32) -> vec4<f32> {
-    let w = T[o + 6u] * x + T[o + 7u] * y + T[o + 8u];
+    // By how they change across and down, and what they are there.
+    let at = laid_straight(o + 15u, x, y);
+    let nu = vec3<f32>(T[o], T[o + 1u], T[o + 2u]) * at;
+    let nv = vec3<f32>(T[o + 3u], T[o + 4u], T[o + 5u]) * at;
+    let nw = vec3<f32>(T[o + 6u], T[o + 7u], T[o + 8u]) * at;
+    let w = nw.z;
     if (w <= 1e-8) { return vec4<f32>(0.0); }
-    let u = (T[o] * x + T[o + 1u] * y + T[o + 2u]) / w;
-    let v = (T[o + 3u] * x + T[o + 4u] * y + T[o + 5u]) / w;
-    let gu = vec2<f32>(T[o] - T[o + 6u] * u, T[o + 1u] - T[o + 7u] * u) / w;
-    let gv = vec2<f32>(T[o + 3u] - T[o + 6u] * v, T[o + 4u] - T[o + 7u] * v) / w;
+    let u = nu.z / w;
+    let v = nv.z / w;
+    let gu = (nu.xy - nw.xy * u) / w;
+    let gv = (nv.xy - nw.xy * v) / w;
     let sx = T[o + 9u] * u + T[o + 10u] * v + T[o + 11u];
     let sy = T[o + 12u] * u + T[o + 13u] * v + T[o + 14u];
     let gx = T[o + 9u] * gu + T[o + 10u] * gv;
@@ -2156,16 +2182,17 @@ fn laid_pixel(o: u32, x: f32, y: f32, most: f32) -> vec4<f32> {
     let soft = pf(K + 5u);
     let soft_u = laid_far(soft / wide, gu);
     let soft_v = laid_far(soft, gv);
-    var cover = min(laid_fade(laid_far(min(sx, sw - sx), gx), soft_u), laid_fade(laid_far(min(sy, sh - sy), gy), soft_v));
+    let nx = T[o + 9u] * nu + T[o + 10u] * nv + T[o + 11u] * nw;
+    let ny = T[o + 12u] * nu + T[o + 13u] * nv + T[o + 14u] * nw;
+    var cover = min(laid_within(nx, nw, sw, soft_u), laid_within(ny, nw, sh, soft_v));
     if (pf(K + 2u) >= 0.5) {
+        cover = min(cover, min(laid_within(nu, nw, 1.0, soft_u), laid_within(nv, nw, 1.0, soft_v)));
         let cu = abs(u - 0.5) * wide - 0.5 * wide + round;
         let cv = abs(v - 0.5) - 0.5 + round;
         if (cu > 0.0 && cv > 0.0) {
             let long = sqrt(cu * cu + cv * cv);
             let g = gu * (cu / long * wide * select(-1.0, 1.0, u >= 0.5)) + gv * (cv / long * select(-1.0, 1.0, v >= 0.5));
             cover = min(cover, laid_fade(laid_far(round - long, g), laid_far(soft, g)));
-        } else {
-            cover = min(cover, min(laid_fade(laid_far(min(u, 1.0 - u), gu), soft_u), laid_fade(laid_far(min(v, 1.0 - v), gv), soft_v)));
         }
     }
     if (cover <= 0.0) { return vec4<f32>(0.0); }
@@ -2186,7 +2213,7 @@ fn laid_pixel(o: u32, x: f32, y: f32, most: f32) -> vec4<f32> {
 }
 
 /// A picture laid flat on a surface, at each place it goes through while the shutter is open
-/// (`laid::Laid::apply`). K: places, most samples across a pixel, then the edges (`laid_pixel`); table: 15 numbers
+/// (`laid::Laid::apply`). K: places, most samples across a pixel, then the edges (`laid_pixel`); table: 25 numbers
 /// for each place.
 @compute @workgroup_size(16, 16)
 fn lay(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -2194,7 +2221,7 @@ fn lay(@builtin(global_invocation_id) id: vec3<u32>) {
     let count = pu(K);
     var sum = vec4<f32>(0.0);
     for (var k = 0u; k < count; k++) {
-        sum = sum + laid_pixel(k * 15u, f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 1u));
+        sum = sum + laid_pixel(k * 25u, f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 1u));
     }
     img_out[id.y * out_w() + id.x] = sum / f32(max(count, 1u));
 }
@@ -4137,7 +4164,7 @@ fn fx_color_corrector(@builtin(global_invocation_id) id: vec3<u32>) {
     let tint = p3(K + 4u);
     var c: vec3<f32>;
     for (var k = 0u; k < 3u; k++) {
-        c[k] = fpow(max(rgb[k] * g * tint[k] + o, 0.0), inv_gamma);
+        c[k] = min(fpow(max(rgb[k] * g * tint[k] + o, 0.0), inv_gamma), 65504.0);
     }
     let y = luma709(c);
     img_out[i] = premul(y + (c - y) * sat, p.a);

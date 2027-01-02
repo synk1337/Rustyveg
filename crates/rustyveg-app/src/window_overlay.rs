@@ -7,7 +7,7 @@ use rveg_core::path::Path;
 use rveg_core::plane::Warp;
 use rveg_core::window::{Motion, Window, WindowKind, WindowOp, WindowShape};
 use rveg_core::{Envelope, Time, tr, trn};
-use rveg_engine::attached::Scene;
+use rveg_engine::attached::{Laying, Scene};
 use rveg_engine::edit;
 use rveg_video::CropRect;
 
@@ -121,10 +121,10 @@ pub(crate) fn frame_map_in(st: &State, target: FxTarget, img: Rect, source: bool
     let (w, h) = (p.settings.width as f64, p.settings.height as f64);
     let normalized: Box<dyn Fn(f64, f64) -> (f64, f64)> = match target {
         // Laid on a surface, in perspective.
-        FxTarget::Event(id) if let Some((e, t, out)) = laid(st, id) => {
+        FxTarget::Event(id) if let Some((e, t, on)) = laid(st, id) => {
             let scene = Scene::new(p, &st.rt);
             return Some(Map::through(|q| {
-                let [x, y] = if source { scene.from_own(e, t, q) } else { out.apply(q.map(f64::from)).map_or(q, |q| q.map(|v| v as f32)) };
+                let [x, y] = if source { scene.from_own(e, t, q) } else { on.carry(q.map(f64::from)).map_or(q, |q| q.map(|v| v as f32)) };
                 img.center() + vec2(x, y) * img.height()
             }));
         }
@@ -154,12 +154,11 @@ pub(crate) fn frame_map_in(st: &State, target: FxTarget, img: Rect, source: bool
     Some(Map { o, a: screen(1.0, 0.0) - o, b: screen(0.0, 1.0) - o, far: Vec2::ZERO, at: [0.0; 2] })
 }
 
-/// The clip `id` when it is laid on a surface at the cursor, with the time it is seen at, and what brings its own
-/// frame onto that of the project.
-fn laid(st: &State, id: rveg_engine::Id) -> Option<(&rveg_engine::VideoEvent, Time, Warp)> {
+/// The clip `id` when it is laid on a surface at the cursor, with the time it is seen at, and how it is there.
+fn laid(st: &State, id: rveg_engine::Id) -> Option<(&rveg_engine::VideoEvent, Time, Laying)> {
     let e = edit::video_event(&st.doc.project, id).filter(|e| e.attach.is_some() && !st.rt.awaits_picture(e.media))?;
     let t = e.start + local_time(st, FxTarget::Event(id));
-    Some((e, t, Scene::new(&st.doc.project, &st.rt).laid(e, t)?.out()?))
+    Some((e, t, Scene::new(&st.doc.project, &st.rt).laid(e, t)?))
 }
 
 /// The part of a picture that the preview shows, in the windows' coordinate frame: a new shape

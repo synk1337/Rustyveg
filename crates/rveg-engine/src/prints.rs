@@ -76,7 +76,9 @@ impl Printer<'_> {
     fn crosses(&mut self, a: &Attach) -> u64 {
         let project = self.project;
         let crosses = project.media_item(a.media).map_or(&[][..], |m| &m.crosses).iter().filter(|c| a.holds(a.media, c.id));
-        crosses.fold(self.of(a), |all, c| mix(all, self.of(c)))
+        let filmings = project.media_item(a.media).map_or(&[][..], |m| &m.filmings);
+        let filming = |c: &crate::cross::Cross| c.place.as_ref().and_then(|p| filmings.iter().find(|f| f.id == p.filming)).map_or(0, |f| f.print());
+        crosses.fold(self.of(a), |all, c| mix(mix(all, self.of(c)), filming(c)))
     }
 
     /// Print of what moves the thing attached by `a`: the crosses of the media, and every clip that

@@ -515,6 +515,19 @@ impl<'a> Ctx<'a> {
         Some([across / now.own.0[0].abs(), down / now.own.0[4].abs()])
     }
 
+    /// How many times larger than in its own frame a clip that is drawn, a title, is made for the surface it is on: as sharp
+    /// there as anywhere.
+    fn grown(&self, e: &VideoEvent, src: &dyn VideoSource) -> f32 {
+        /// Most pixels it is made of: those of a 4K picture, for a whole output.
+        const MOST: f64 = 3840.0 * 2160.0;
+        let Some(a) = e.attach.as_ref().filter(|a| a.lay.is_some()) else { return 1.0 };
+        let Some([kx, ky]) = self.on_surface(e, a) else { return 1.0 };
+        let (w, h) = src.size();
+        // By tenths: a hair larger is no other picture.
+        let wanted = (kx.max(ky).min((MOST / (f64::from(w) * f64::from(h)).max(1.0)).sqrt()) * 10.0).ceil() / 10.0;
+        if wanted.is_finite() { wanted.max(1.0) as f32 } else { 1.0 }
+    }
+
     /// The size the original of `e` is read at, at the instant `local` of the clip: the largest one that the clips
     /// showing the same picture of it now want ([`Ctx::read_size`]), so that it is decoded once. A video in its own
     /// blurred background, for one.
@@ -1263,21 +1276,51 @@ fn lays_at_once(c: &Ctx, e: &VideoEvent) -> bool {
 fn laid_on(c: &Ctx, e: &VideoEvent, t: Time, reads: &dyn Fn(f64) -> Warp, positions: u32) -> Option<Laid> {
     let now = c.scene().laid(e, t)?;
     let (w, h) = (f64::from(c.width), f64::from(c.height));
-    let way: Option<Quad> = c.shutter.and_then(|s| {
-        let at = |more: Time| Scene { shutter: Some(Shutter { since: s.since + more, gap: s.gap }), ..c.scene() }.laid(e, t + more);
-        let (from, to) = (at(Time::ZERO)?.corners, at(s.gap)?.corners);
+    let at = |u: f64| {
+        let s = c.shutter?;
+        let more = s.gap.scale(u);
+        Scene { shutter: Some(Shutter { since: s.since + more, gap: s.gap }), ..c.scene() }.laid(e, t + more)
+    };
+    let ends = at(0.0).zip(at(1.0));
+    let way: Option<Quad> = ends.as_ref().and_then(|(a, b)| {
+        let (from, to) = (a.corners?, b.corners?);
         Some(std::array::from_fn(|k| [0, 1].map(|i| to[k][i] - from[k][i])))
     });
-    let far = way.map_or(0.0, |way| way.iter().map(|d| d[0].hypot(d[1])).fold(0.0, f64::max) * h);
+    let far = match (&way, &ends) {
+        (Some(way), _) => way.iter().map(|d| d[0].hypot(d[1])).fold(0.0, f64::max) * h,
+        // Not seen whole: how far what is seen of it goes.
+        (None, Some((a, b))) => went(&a.onto, &b.onto, w / h) * h,
+        (None, None) => 0.0,
+    };
     // A pixel or two apart, so that it is a trail and not a row of copies.
     let count = ((far / 1.5).ceil() as u32).max(positions).clamp(1, laid::MOST_PLACES);
     let out = Warp::placed([h, h], [w / 2.0, h / 2.0]);
     let place = |k: u32| {
         let u = if count == 1 { 0.0 } else { (f64::from(k) + 0.5) / f64::from(count) };
-        let corners: Quad = way.map_or(now.corners, |way| std::array::from_fn(|k| [0, 1].map(|i| now.corners[k][i] + u * way[k][i])));
-        laid::Place::new(&Warp::onto(&corners)?.then(&out), &now.own.then(&reads(u)))
+        if now.bent.is_some() {
+            let (on, shown) = if ends.is_some() { at(u)?.bent? } else { now.bent? };
+            return laid::Place::bent(&on, &shown.then(&out), &now.own.then(&reads(u)));
+        }
+        let onto = match (now.corners, way) {
+            (Some(now), Some(way)) => Warp::onto(&std::array::from_fn(|k| [0, 1].map(|i| now[k][i] + u * way[k][i])))?,
+            _ if ends.is_some() => at(u)?.onto,
+            _ => now.onto,
+        };
+        laid::Place::new(&onto.then(&out), &now.own.then(&reads(u)))
     };
     Some(Laid { places: (0..count).filter_map(place).collect(), cut: now.cut, wide: now.wide as f32, round: now.round as f32, soft: now.soft as f32 })
+}
+
+/// How far the places of a frame `wide` × 1 that are on a surface go, from where `a` brings it to where `b` does.
+fn went(a: &Warp, b: &Warp, wide: f64) -> f64 {
+    const SIDE: i32 = 4;
+    let Some(back) = a.inverse() else { return 0.0 };
+    let all = (-SIDE..=SIDE).flat_map(|y| (-SIDE..=SIDE).map(move |x| [0.5 * wide * f64::from(x) / f64::from(SIDE), 0.5 * f64::from(y) / f64::from(SIDE)]));
+    all.filter_map(|p| {
+        let on = back.apply(p).filter(|q| q.iter().all(|v| (-0.1..=1.1).contains(v)))?;
+        let q = b.apply(on)?;
+        Some((q[0] - p[0]).hypot(q[1] - p[1]))
+    }).fold(0.0, f64::max).min(wide)
 }
 
 /// The picture the surface clip `e` is laid on is in at time `t`, when what is laid depends on it: what is beneath the clip
@@ -1286,7 +1329,7 @@ fn film_of(c: &Ctx, e: &VideoEvent, t: Time) -> Option<(Box<Film>, Box<Node>)> {
     let scene = c.scene();
     let (lay, now, filmed) = (e.attach.as_ref()?.lay?, scene.laid(e, t)?, scene.filmed(e, t)?);
     let (w, h) = (f64::from(c.width), f64::from(c.height));
-    let corners = now.corners.map(|[x, y]| [x * h + w / 2.0, y * h + h / 2.0]);
+    let corners = now.corners?.map(|[x, y]| [x * h + w / 2.0, y * h + h / 2.0]);
     let mut film = Film::new(&corners, &filmed.corners, (now.wide, now.round), filmed.figure)?;
     (film.light, film.shine) = (lay.light.clamp(0.0, 1.0), lay.shine.clamp(0.0, 1.0));
     if film.light > 0.0 || film.shine > 0.0 || film.is_cut() {
@@ -1360,8 +1403,11 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64, 
     // Reduced preview: the source is shrunk before the effects (much faster), and
     // pixel-based parameters such as the Pan/Crop frame are scaled the same way.
     // A drawing without pixels of its own is made at the size of a larger output, the same way.
-    let reduced = if c.scale < 1.0 { !c.whole && sw > 4 && sh > 4 } else { c.scale > 1.0 && src.any_size() && nested.is_none() };
-    let exact = if reduced { (((sw as f32 * c.scale).round() as u32).max(2), ((sh as f32 * c.scale).round() as u32).max(2)) } else { c.shared_size(e, local, src.as_ref()) };
+    // So is one that is larger on the surface it is on, or where it is in the scene.
+    let drawn = src.any_size() && nested.is_none();
+    let scale = c.scale * if drawn { c.grown(e, src.as_ref()) } else { 1.0 };
+    let reduced = if c.scale < 1.0 { !c.whole && sw > 4 && sh > 4 } else { scale > 1.0 && drawn };
+    let exact = if reduced { (((sw as f32 * scale).round() as u32).max(2), ((sh as f32 * scale).round() as u32).max(2)) } else { c.shared_size(e, local, src.as_ref()) };
     let copy = c.copy_size(e, src.as_ref(), exact);
     let size = copy.unwrap_or(exact);
     let k = if size == (sw, sh) { 1.0 } else { size.0 as f64 / sw as f64 };

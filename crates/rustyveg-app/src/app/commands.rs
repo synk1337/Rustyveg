@@ -155,6 +155,7 @@ impl App {
         if !typing {
             crate::masks::keys(&mut self.st, ctx);
             crate::crosses::keys(&mut self.st, ctx);
+            crate::in_scene::keys(&mut self.st, ctx);
             crate::cutouts::keys(&mut self.st, ctx);
             crate::attributes_ui::keys(&mut self.st, ctx);
         }

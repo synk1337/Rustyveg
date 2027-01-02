@@ -151,6 +151,10 @@ msgstr "0%: 급격한 꺾임 · 100%: 곡선"
 msgid "0: in front · 1: behind who listens"
 msgstr "0: 앞 · 1: 듣는 사람의 뒤"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "0°: it lies flat; 90°: it stands"
+msgstr "0°: 눕힘, 90°: 세움"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "1 bar each"
 msgstr "1마디씩"
@@ -166,6 +170,14 @@ msgstr "1 … 9, 0 (숫자 키패드 제외)"
 #: crates/rveg-video/src/fx.rs
 msgid "1-bit dither"
 msgstr "1비트 디더링"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "100%: as far as when it was placed. Further, it moves less when the camera does; it looks as large in this picture"
+msgstr "100%: 놓았을 때와 같은 거리. 더 멀리 두면 카메라가 움직일 때 덜 움직이며, 이 프레임에서는 같은 크기로 보입니다"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "100%: as large as when it was placed"
+msgstr "100%: 놓았을 때와 같은 크기"
 
 #: crates/rveg-video/src/generator.rs
 msgid "120 fps"
@@ -1244,6 +1256,10 @@ msgstr "원본 클립에서와 같이 클립 시작점에서 같은 거리에 �
 msgid "As if it were drawn on the surface, in perspective"
 msgstr "면 위에 그려진 것처럼, 원근감 있게"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "As if it were painted there"
+msgstr "그곳에 그려진 것처럼"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "As in the project"
 msgstr "프로젝트와 같게"
@@ -1331,10 +1347,6 @@ msgstr "프로젝트 커서 위치에 넣고 뒤쪽을 밀어냄"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the start of the clip"
 msgstr "클립 시작 부분"
-
-#: crates/rustyveg-app/src/changes_ui.rs
-msgid "Attached to a tracked point"
-msgstr "추적 지점에 연결됨"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Attached: it goes with the object"
@@ -2236,6 +2248,10 @@ msgstr "카메라 움직임"
 msgid "Camera moves"
 msgstr "카메라 움직임"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Camera of the scene"
+msgstr "장면의 카메라"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Camera over"
 msgstr "겹치기"
@@ -2807,6 +2823,10 @@ msgstr "클릭하면 중지"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Click what is missing (green) or what is too much (red) · Drag a frame around it · Right-click: another part · Enter: done"
 msgstr "빠진 부분(초록)이나 넘치는 부분(빨강) 클릭 · 끌어서 틀로 감싸기 · 오른쪽 클릭: 다른 부분 · Enter: 완료"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Click where it goes: on the ground, on a wall, in the air · Wheel: size · Right-click: standing, flat, facing the camera · Esc: cancel"
+msgstr "놓을 곳을 클릭: 땅, 벽, 공중 · 휠: 크기 · 오른쪽 클릭: 세움, 눕힘, 카메라를 향함 · Esc: 취소"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Click, then type another key"
@@ -3995,6 +4015,10 @@ msgstr "면 삭제"
 msgid "Delete the bus"
 msgstr "이 버스 삭제"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Delete the camera of the scene"
+msgstr "장면의 카메라 삭제"
+
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "Delete the chosen markers"
 msgstr "선택한 마커 삭제"
@@ -4466,6 +4490,14 @@ msgstr "이벤트 드래그: 미디어가 그 아래에서 움직이고 이벤�
 msgid "Drag in the strip above the timeline ruler to draw a render region. With markers that last, a file can be made for each of them."
 msgstr "타임라인 눈금자 위의 띠에서 드래그하면 렌더링 구간을 지정할 수 있습니다. 길이가 있는 마커가 있으면 마커마다 파일을 만들 수 있습니다."
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it along what it is on. Ctrl: onto what is under the mouse. Shift: slowly. Alt: what is under it. Right-click: more"
+msgstr "놓인 면을 따라 드래그하세요. Ctrl: 마우스 아래에 있는 것 위로. Shift: 천천히. Alt: 그 아래에 있는 것. 오른쪽 클릭: 더 보기"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it around: which way it is turned. Shift: slowly"
+msgstr "둘레로 드래그하세요: 향하는 방향. Shift: 천천히"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Drag it onto a bus: it goes there (Ctrl: only a part of it)"
 msgstr "버스 위로 드래그: 그곳으로 갑니다 (Ctrl: 일부만)"
@@ -4473,6 +4505,10 @@ msgstr "버스 위로 드래그: 그곳으로 갑니다 (Ctrl: 일부만)"
 #: crates/rustyveg-app/src/library.rs
 msgid "Drag it onto a cut, an overlap or the free end of a video clip · double-click: apply it at the cursor"
 msgstr "컷 지점, 겹친 부분 또는 비디오 클립의 빈 끝으로 드래그 · 더블클릭: 커서 위치에 적용"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it up or down: how far above the ground it is, or away from the wall. Shift: slowly"
+msgstr "위아래로 드래그하세요: 땅에서의 높이 또는 벽에서의 거리. Shift: 천천히"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag media here, from “Project media” or File Explorer"
@@ -4497,6 +4533,10 @@ msgstr "이 모서리를 지금 있어야 할 위치로 드래그하세요. 그 
 #: crates/rustyveg-app/src/surfaces.rs
 msgid "Drag this corner where it should be: it is then right in all the pictures."
 msgstr "이 모서리를 있어야 할 위치로 드래그하세요. 모든 프레임에서 바르게 됩니다."
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag this corner: its size. Shift: slowly"
+msgstr "이 모서리를 드래그하세요: 크기. Shift: 천천히"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag to move elsewhere, even onto another screen · right-click: options"
@@ -7187,6 +7227,10 @@ msgstr "프레임의 확대 정도: 100 %면 촬영된 화면의 높이 전체�
 msgid "How different they are from one another"
 msgstr "서로 얼마나 다른지"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How far above the ground it is, or away from the wall: 100% is its own height"
+msgstr "땅에서의 높이 또는 벽에서의 거리: 100%는 자체 높이입니다"
+
 #: crates/rveg-video/src/flare.rs
 msgid "How far around the light the picture is looked at (in % of the height)"
 msgstr "빛 주위 어디까지 화면을 살피는지(높이의 %)"
@@ -7314,6 +7358,14 @@ msgstr "컷 순간에 빛이 화면 전체를 얼마나 뒤덮어 컷을 가리�
 #: crates/rustyveg-app/src/versions_ui.rs
 msgid "How often a version is kept"
 msgstr "버전을 보관하는 간격"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How the camera moved was worked out from the picture: titles and pictures can be placed in the scene"
+msgstr "영상에서 카메라의 움직임을 알아냈습니다. 제목과 이미지를 장면에 놓을 수 있습니다"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How the camera moves could not be told here: too little of what is filmed stays in sight, or nearly all of it moves by itself"
+msgstr "여기서는 카메라의 움직임을 알 수 없었습니다. 계속 보이는 것이 너무 적거나 거의 모든 것이 스스로 움직입니다"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -7583,6 +7635,10 @@ msgstr "스톱 단위, 실제 빛 기준 (렌더링 전)"
 msgid "In the Curves panel, with handles"
 msgstr "커브 패널에서 핸들로 조정합니다"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the air"
+msgstr "공중"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "In the folder"
 msgstr "폴더 내용"
@@ -7603,6 +7659,10 @@ msgstr "추가한 순서"
 msgid "In the picture"
 msgstr "화면 안에"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the place another clip was filmed in: on the ground, on a wall, in the air. It stays there while the camera moves, as if it had been filmed"
+msgstr "다른 클립이 촬영된 곳에 놓습니다: 땅, 벽, 공중. 카메라가 움직여도 함께 촬영된 것처럼 그 자리에 있습니다"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "In the preview: drag a window or its handles (size, rotation). Free shape: drag its points; double-click its edge to add one, a point to make it round or sharp; Delete removes it."
 msgstr "미리 보기에서: 윈도우나 핸들(크기, 회전)을 드래그하세요. 자유 모양: 포인트를 드래그하세요. 가장자리를 더블클릭하면 포인트가 추가되고, 포인트를 더블클릭하면 둥글거나 각지게 바뀌며, Delete로 지웁니다."
@@ -7614,6 +7674,10 @@ msgstr "미리 보기에서: 구분선 왼쪽은 이 이미지, 오른쪽은 샷
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "In the same movie, after the mix, each part of it apart, as loud as it is in the mix. Players play the mix; an editing program opens them all"
 msgstr "같은 동영상 안에서, 믹스 다음에 각 부분을 믹스에서와 같은 음량으로 따로. 플레이어는 믹스를 재생하고, 편집 프로그램은 모두 엽니다"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the scene"
+msgstr "장면 안"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "In this project if its timeline is empty, otherwise in a new one"
@@ -7795,6 +7859,10 @@ msgstr "작동하지 않아 소리가 그대로 통과합니다: {why}"
 msgid "It gets a part of: {names}"
 msgstr "일부를 받는 곳: {names}"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "It goes back to its own place in the frame"
+msgstr "화면 안의 제자리로 돌아갑니다"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
 msgstr "다른 트랙의 목소리 바로 전에 저절로 낮아졌다가 끝나면 돌아옵니다. 손으로 놓을 것이 없습니다. 목소리를 옮기거나 자르거나 녹음하면 그대로 따라갑니다"
@@ -7870,6 +7938,10 @@ msgstr "이보다 짧은 침묵 동안에는 두 문장 사이에서 돌아오�
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Earlier versions"
 msgstr "파일 > 이전 버전에 남아 있습니다"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "It stays there while the camera moves. Its handles are in the preview"
+msgstr "카메라가 움직여도 그 자리에 있습니다. 핸들은 미리 보기에 있습니다"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself."
@@ -8287,6 +8359,11 @@ msgstr "종류"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Knock on a door"
 msgstr "문 노크"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Known in {n} frame"
+msgid_plural "Known in {n} frames"
+msgstr[0] "{n}개 프레임에서 알려짐"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "L {value}"
@@ -9073,6 +9150,10 @@ msgstr "휘도 범위 (왼쪽: 검정)"
 msgid "Lying flat"
 msgstr "눕히기"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Lying on the ground, as if it were painted there"
+msgstr "땅에 눕혀서, 그곳에 그려진 것처럼"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "MB"
 msgstr "MB"
@@ -9577,6 +9658,10 @@ msgstr "5프레임 왼쪽으로 이동 (트리밍 중: 가장자리)"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Move five frames right (when trimming: the edge)"
 msgstr "5프레임 오른쪽으로 이동 (트리밍 중: 가장자리)"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Move in the scene"
+msgstr "장면에서 이동"
 
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "Move it to the cursor"
@@ -10366,7 +10451,7 @@ msgstr "표시된 트랙에 자막이 없습니다. 가져온 자막과 음성�
 msgid "No transition matches “{query}”"
 msgstr "“{query}”에 해당하는 전환이 없습니다"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/surfaces.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/surfaces.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "그곳에는 영상이 없습니다. 촬영하거나 녹화한 클립의 대상을 클릭하세요"
 
@@ -10521,6 +10606,10 @@ msgstr "손실 없음, WAV의 절반 크기"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Nothing is lost: to go on working on it"
 msgstr "손실 없음: 계속 작업할 때"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Nothing is placed"
+msgstr "아무것도 놓지 않았습니다"
 
 #: crates/rustyveg-app/src/send_ui.rs
 msgid "Nothing is rendered: it is done at once, and what stays behind is said at the end."
@@ -10811,6 +10900,14 @@ msgstr "옛날 라디오"
 msgid "On"
 msgstr "켜짐"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On a slope"
+msgstr "경사면"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On a wall"
+msgstr "벽"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "On another detail of the same object: the size and the rotation are then those of the line between the two, much steadier than those of a single detail"
 msgstr "같은 대상의 다른 부분에 놓습니다. 크기와 회전을 두 점을 잇는 선에서 구하므로 한 점일 때보다 훨씬 안정적입니다"
@@ -10842,6 +10939,10 @@ msgstr "비트에 맞춰"
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "On the graphics card"
 msgstr "그래픽 카드에서"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On the ground"
+msgstr "땅"
 
 #: crates/rveg-video/src/flare.rs
 msgid "On the lens"
@@ -11905,6 +12006,18 @@ msgstr "커서 위치에 배치"
 msgid "Place at the cursor"
 msgstr "커서 위치에 배치"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place in the scene"
+msgstr "장면에 놓기"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place in the scene…"
+msgstr "장면에 놓기…"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place it elsewhere…"
+msgstr "다른 곳에 놓기…"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Place its picture"
 msgstr "영상 배치"
@@ -11952,6 +12065,10 @@ msgstr "{time}에 배치함. 커서가 끝으로 이동해 다음 것을 놓을 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Placed in {names}"
 msgstr "배치된 곳: {names}"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Placed: it stays there while the camera moves. Its handles in the preview move it, turn it, raise it and size it"
+msgstr "놓았습니다. 카메라가 움직여도 그 자리에 있습니다. 미리 보기의 핸들로 옮기고, 돌리고, 올리고, 크기를 바꿀 수 있습니다"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Placement"
@@ -13647,7 +13764,7 @@ msgstr "로즈"
 msgid "Rose leak"
 msgstr "장밋빛 번짐"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Rotation"
 msgstr "회전"
 
@@ -14701,7 +14818,7 @@ msgstr "듣는 사람을 둘러싼 스피커 여섯 개, 홈시어터용: 믹서
 msgid "Six-pointed star"
 msgstr "육각 별"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Size"
 msgstr "크기"
 
@@ -15384,6 +15501,10 @@ msgstr "정사각형"
 msgid "Square size"
 msgstr "칸 크기"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Square to the wall, like a shop sign"
+msgstr "벽에 수직으로, 가게 간판처럼"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Squeaky toy"
 msgstr "삑삑이 장난감"
@@ -15930,6 +16051,10 @@ msgstr "사용 여부 (X)"
 msgid "Take it out of the folder it is in"
 msgstr "들어 있는 폴더에서 꺼내기"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Take it out of the scene"
+msgstr "장면에서 빼기"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Take its shape"
 msgstr "면의 모양 따르기"
@@ -15945,6 +16070,10 @@ msgstr "목소리의 “음”, “어”를 모두 없앱니다"
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Take out of the folder"
 msgstr "폴더에서 꺼내기"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Take out of the scene"
+msgstr "장면에서 빼기"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Take the clip out"
@@ -16174,6 +16303,15 @@ msgstr "버스 “{name}”와 그곳으로 가는 모든 것"
 msgid "The buses are under the tracks: drag a line up or down, double-click it to add a point"
 msgstr "버스는 트랙 아래에 있습니다: 선을 위아래로 드래그하고, 더블클릭하면 점이 추가됩니다"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera does not move here: the ground is a guess, what is placed stays in its place all the same"
+msgstr "여기서는 카메라가 움직이지 않습니다. 땅은 추측이지만, 놓은 것은 그래도 제자리에 있습니다"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera is known in {n} frame ({secs} s)."
+msgid_plural "The camera is known in {n} frames ({secs} s)."
+msgstr[0] "{n}개 프레임에서 카메라를 알아냈습니다({secs}초)."
+
 #: crates/rveg-engine/src/moves.rs
 msgid "The camera is shaken on each beat, then calms down"
 msgstr "박마다 카메라가 흔들렸다가 가라앉음"
@@ -16189,6 +16327,10 @@ msgstr "게임 위에 플레이어 카메라"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The camera of the player below the game"
 msgstr "게임 아래에 플레이어 카메라"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera only turns here: how far things are is a guess, what is placed stays in its place all the same"
+msgstr "여기서는 카메라가 돌기만 합니다. 거리는 추측이지만, 놓은 것은 그래도 제자리에 있습니다"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The camera seems fixed on a tripod: for a shot that shouldn't move"
@@ -17302,6 +17444,10 @@ msgstr "다른 화면이 없어 이 화면을 가득 채웁니다(Esc로 돌아�
 msgid "There is no picture here to take"
 msgstr "여기에는 찍을 화면이 없습니다"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "There is no scene at the cursor: put it where a clip that was filmed is seen"
+msgstr "커서 위치에 장면이 없습니다. 촬영된 클립이 보이는 곳에 커서를 두세요"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
 msgstr "그곳에는 이 트랙의 소리가 없습니다"
@@ -17935,7 +18081,7 @@ msgstr "트랙 볼륨"
 msgid "Track {n}"
 msgstr "트랙 {n}"
 
-#: crates/rustyveg-app/src/crosses.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/crosses.rs
 msgid "Tracking"
 msgstr "트래킹"
 
@@ -18344,9 +18490,21 @@ msgstr "위 줄 먼저"
 msgid "Upright, for the three of them. Shorts stop at 3 minutes."
 msgstr "세로 화면, 세 곳 모두에 적합. Shorts는 3분까지입니다."
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright, it always turns toward the camera: it can be read from everywhere"
+msgstr "세워져 항상 카메라를 향합니다. 어디서나 읽을 수 있습니다"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright, its bottom on the ground"
+msgstr "세워서, 아래쪽을 땅에"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Upright: TikTok, Shorts, Reels, stories"
 msgstr "세로: TikTok, Shorts, 릴스, 스토리"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright: its bottom on the ground, or against the wall"
+msgstr "세움: 아래쪽을 땅에, 또는 벽에 붙여서"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Ups and downs"
@@ -18985,6 +19143,10 @@ msgstr "그 이후에 한 일, 돌아가면 취소될 것"
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "저장하지 않은 작업을 보관했습니다. 다음에 시작할 때 복구할 수 있습니다."
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "What was placed in the scene goes back to its own place in the frame"
+msgstr "장면에 놓은 것은 화면 안의 제자리로 돌아갑니다"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "여기서 고른 것이 모두에 적용됩니다."
@@ -19097,6 +19259,10 @@ msgstr "어떤 편집 프로그램을 알고 계신가요?"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Which flare crosses the picture: one of the library, or one of yours (Open Flare panel, “Save this flare”)"
 msgstr "화면을 가로지르는 플레어: 라이브러리의 것 또는 내 것(Open Flare 패널, “이 플레어 저장”)"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Which way it is turned on what it is on"
+msgstr "놓인 면 위에서 향하는 방향"
 
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "While it plays"
@@ -19317,6 +19483,10 @@ msgstr "단어가 제자리로 떠올라요"
 #: crates/rveg-video/src/title.rs
 msgid "Words so far"
 msgstr "지금까지의 단어"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Working out how the camera moves: {share}% · Esc: cancel"
+msgstr "카메라의 움직임을 알아내는 중: {share}% · Esc: 취소"
 
 #: crates/rustyveg-app/src/labels_ui.rs
 msgid "Write a note…"
@@ -20809,6 +20979,11 @@ msgstr[0] "클립 {n}개는 도중에 속도가 바뀝니다: 평균 속도로 �
 msgid "{n} clip cut into {pieces} pieces"
 msgid_plural "{n} clips cut into {pieces} pieces"
 msgstr[0] "클립 {n}개를 {pieces}조각으로 자름"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "{n} clip in the scene"
+msgid_plural "{n} clips in the scene"
+msgstr[0] "장면에 클립 {n}개"
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} clip is louder than +12 dB: it stays at +12."
@@ -22580,6 +22755,51 @@ msgstr "아니요"
 msgctxt "rule"
 msgid "yes"
 msgstr "예"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Against the wall"
+msgstr "벽에 붙임"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Distance"
+msgstr "거리"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Facing the camera"
+msgstr "카메라를 향함"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Flat"
+msgstr "눕힘"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Height"
+msgstr "높이"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Standing"
+msgstr "세움"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Stands"
+msgstr "놓는 방식"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Sticking out"
+msgstr "튀어나옴"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Tilt"
+msgstr "기울기"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgctxt "scopes"

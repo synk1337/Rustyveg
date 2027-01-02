@@ -1181,7 +1181,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
 
     // ---- Tracking ----
     if crate::crosses::fold(ui, &mut st.crosses, &crosses) {
-        changed = crate::crosses::section(ui, (&mut st.crosses, &mut st.cutouts), &crosses, e).or(changed);
+        changed = crate::crosses::section(ui, (&mut st.crosses, &mut st.cutouts, &mut st.scene), &crosses, e).or(changed);
     }
 
     // ---- Compositing ----

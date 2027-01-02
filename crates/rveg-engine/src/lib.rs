@@ -32,6 +32,7 @@ pub mod edit;
 pub mod exchange;
 pub mod export;
 pub mod facecam;
+pub mod filming;
 pub mod folders;
 pub mod gather;
 pub mod highlights;
@@ -99,4 +100,5 @@ pub(crate) fn settle(p: &mut Project) {
     takes::tidy(p);
     duck::tidy(p);
     cutout::sweep(p);
+    filming::link(p);
 }

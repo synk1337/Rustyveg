@@ -35,6 +35,7 @@ use crate::app::{FxTarget, State};
 use crate::cutout_work;
 use crate::cutouts::{self, Cutouts};
 use crate::followed::{self, Followed};
+use crate::in_scene::{self, InScene};
 use crate::surfaces::{self, ByHand};
 use crate::surface_watch;
 use crate::window_overlay::{self, Map};
@@ -271,6 +272,11 @@ impl Crosses {
         self.job.as_ref().is_some_and(|j| j.elsewhere.is_some())
     }
 
+    /// The Tracking section of the properties comes into view.
+    pub(crate) fn show_section(&mut self) {
+        self.reveal = true;
+    }
+
     /// The click is waited for no more.
     pub fn give_up(&mut self) {
         (self.waiting, self.surface) = (None, None);
@@ -354,7 +360,7 @@ fn name(m: &rveg_engine::MediaItem, i: usize) -> String {
 }
 
 fn known(p: &Project) -> Vec<Known> {
-    let of = |m: &rveg_engine::MediaItem| m.crosses.iter().enumerate().map(|(i, c)| Known { media: m.id, cross: c.id, name: name(m, i), of: m.name.clone(), object: c.cutout.map(|cutout| Object { media: m.id, cutout }), surface: c.surface.as_ref().map(surfaces::Sides::of) }).collect::<Vec<_>>();
+    let of = |m: &rveg_engine::MediaItem| m.crosses.iter().enumerate().filter(|(_, c)| c.place.is_none()).map(|(i, c)| Known { media: m.id, cross: c.id, name: name(m, i), of: m.name.clone(), object: c.cutout.map(|cutout| Object { media: m.id, cutout }), surface: c.surface.as_ref().map(surfaces::Sides::of) }).collect::<Vec<_>>();
     p.media.iter().flat_map(of).collect()
 }
 
@@ -756,8 +762,8 @@ fn follow_missing(st: &mut State) {
         let fps = st.rt.video(a.media).frame_rate().fps();
         for e in p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == a.media && thing != Thing::Clip(e.id)) {
             let Some((first, last)) = pictures(st, e, from, to) else { continue };
-            // A whole object is followed by its outlines.
-            for c in [Some(a.cross), a.second].into_iter().flatten().filter_map(|c| cross_of(p, a.media, c)).filter(|c| c.cutout.is_none()) {
+            // A whole object is followed by its outlines, a place by the camera.
+            for c in [Some(a.cross), a.second].into_iter().flatten().filter_map(|c| cross_of(p, a.media, c)).filter(|c| c.cutout.is_none() && c.place.is_none()) {
                 let far = first > c.last() + (GAP * fps) as i64 || last < c.first - (GAP * fps) as i64;
                 if c.covers(first, last) || far || st.rt.awaits_picture(a.media) || st.crosses.stopped.contains(&c.id) || st.crosses.tried.contains(&(c.id, first, last)) {
                     continue;
@@ -1340,7 +1346,8 @@ fn visible(st: &mut State, fx: bool, color: bool) -> Vec<(VideoEvent, Id)> {
     let selected = if st.selection.len() == 1 { edit::video_event(p, st.selection[0]).filter(there) } else { None };
     let mut out: Vec<(VideoEvent, Id)> = Vec::new();
     let mut add = |e: &VideoEvent, cross: Id| {
-        if cross_of(p, e.media, cross).is_some() && !out.iter().any(|(_, c)| *c == cross) {
+        // What is in a place has handles of its own.
+        if cross_of(p, e.media, cross).is_some_and(|c| c.place.is_none()) && !out.iter().any(|(_, c)| *c == cross) {
             out.push((e.clone(), cross));
         }
     };
@@ -1957,7 +1964,8 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
         return false;
     }
     let things: Vec<Thing> = clips.iter().map(|e| Thing::Clip(e.id)).collect();
-    let attached: Vec<Thing> = clips.iter().filter(|e| e.attach.is_some()).map(|e| Thing::Clip(e.id)).collect();
+    let in_scene = |e: &VideoEvent| rveg_engine::filming::place_of(p, e.id).is_some();
+    let attached: Vec<Thing> = clips.iter().filter(|e| e.attach.is_some() && !in_scene(e)).map(|e| Thing::Clip(e.id)).collect();
     let mut done = false;
     let menu = ui.menu_button(tr!("Follow an object"), |ui| {
         done |= follow_items(ui, &mut st.crosses, &things, None);
@@ -1974,7 +1982,11 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
         }
     });
     menu.response.on_hover_text(tr!("The title, the picture or the video goes with an object of another clip: click the object in the preview, it is tracked by itself"));
-    done || surfaces::lay_button(ui, &mut st.crosses, &things, true)
+    done |= surfaces::lay_button(ui, &mut st.crosses, &things, true);
+    if let [Thing::Clip(id)] = things[..] {
+        done |= in_scene::button(ui, &mut st.scene, id, true);
+    }
+    done
 }
 
 /// A clip, for its Tracking section.
@@ -1985,13 +1997,17 @@ pub struct OfClip {
     films: bool,
     adjustment: bool,
     crosses: Vec<(Cross, String)>,
+    /// It is in the scene of another one.
+    placed: Option<in_scene::Placed>,
+    /// The cameras known for its media.
+    cameras: Vec<in_scene::Known>,
 }
 
 impl OfClip {
     pub fn new(p: &Project, id: Id) -> Option<OfClip> {
         let media = edit::video_event(p, id)?.media;
-        let crosses = p.media_item(media).map(|m| m.crosses.iter().enumerate().map(|(i, c)| (c.clone(), name(m, i))).collect()).unwrap_or_default();
-        Some(OfClip { id, media, films: has_objects(p, media), adjustment: p.is_adjustment(media), crosses })
+        let crosses = p.media_item(media).map(|m| m.crosses.iter().enumerate().filter(|(_, c)| c.place.is_none()).map(|(i, c)| (c.clone(), name(m, i))).collect()).unwrap_or_default();
+        Some(OfClip { id, media, films: has_objects(p, media), adjustment: p.is_adjustment(media), crosses, placed: in_scene::Placed::of(p, id), cameras: in_scene::Known::all(p, media) })
     }
 }
 
@@ -2008,10 +2024,13 @@ pub fn fold(ui: &mut egui::Ui, crosses: &mut Crosses, clip: &OfClip) -> bool {
 
 /// The Tracking section of the properties of clip `e`: what it goes with, and the crosses on its
 /// media. Returns the history step of a change.
-pub fn section(ui: &mut egui::Ui, (crosses, cutouts): (&mut Crosses, &mut Cutouts), clip: &OfClip, e: &mut VideoEvent) -> Option<&'static str> {
+pub fn section(ui: &mut egui::Ui, (crosses, cutouts, scene): (&mut Crosses, &mut Cutouts, &mut InScene), clip: &OfClip, e: &mut VideoEvent) -> Option<&'static str> {
     let thing = Thing::Clip(clip.id);
     let mut changed = None;
-    if let Some(a) = &mut e.attach {
+    if let Some(placed) = &clip.placed {
+        in_scene::place_ui(ui, scene, clip.id, placed);
+        ui.add_space(4.0);
+    } else if let Some(a) = &mut e.attach {
         if settings(ui, (&mut *crosses, Some(&mut *cutouts)), &thing, a, Takes::ALL) {
             changed = Some(n_("Follow an object"));
         }
@@ -2025,12 +2044,16 @@ pub fn section(ui: &mut egui::Ui, (crosses, cutouts): (&mut Crosses, &mut Cutout
             theme::flow(ui, |ui| {
                 follow_button(ui, crosses, std::slice::from_ref(&thing), tip);
                 surfaces::lay_button(ui, crosses, std::slice::from_ref(&thing), false);
+                in_scene::button(ui, scene, clip.id, false);
             });
         }
         return changed;
     }
     for (c, name) in &clip.crosses {
         cross_ui(ui, crosses, cutouts, clip.media, c, name);
+    }
+    for k in &clip.cameras {
+        in_scene::known_ui(ui, scene, k);
     }
     theme::flow(ui, |ui| {
         if ui.button(icons::with(icons::PLUS, tr!("Cross on an object"))).on_hover_text(tr!("Then click the object in the preview: it is followed by itself. Titles, pictures and effects can be attached to it")).clicked() {
@@ -2042,6 +2065,7 @@ pub fn section(ui: &mut egui::Ui, (crosses, cutouts): (&mut Crosses, &mut Cutout
         if e.attach.is_none() {
             follow_button(ui, crosses, std::slice::from_ref(&thing), tr!("This clip itself goes with an object of another one"));
             surfaces::lay_button(ui, crosses, std::slice::from_ref(&thing), false);
+            in_scene::button(ui, scene, clip.id, false);
         }
     });
     changed

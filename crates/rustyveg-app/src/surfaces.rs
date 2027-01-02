@@ -785,7 +785,7 @@ mod tests {
         let e = edit::video_event(&st.doc.project, id).unwrap();
         let scene = Scene::new(&st.doc.project, &st.rt);
         let off = |f: i64| {
-            let laid = scene.laid(e, Time::from_seconds(f as f64 / 25.0)).expect("laid").corners.map(|p| p.map(|v| v as f32));
+            let laid = scene.laid(e, Time::from_seconds(f as f64 / 25.0)).expect("laid").corners.expect("seen whole").map(|p| p.map(|v| v as f32));
             apart(&laid, &wanted(&sign((f - 25) as f64)))
         };
         ((from * 25.0) as i64..(to * 25.0) as i64).map(off).fold(0.0, f32::max)

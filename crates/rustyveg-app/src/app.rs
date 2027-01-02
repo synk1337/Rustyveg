@@ -249,6 +249,8 @@ pub struct State {
     pub cutouts: crate::cutouts::Cutouts,
     /// The crosses put on objects, to follow them.
     pub crosses: crate::crosses::Crosses,
+    /// What is put in the place a clip was filmed in.
+    pub scene: crate::in_scene::InScene,
     /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
     pub trim_edge: Option<(Id, bool)>,
     /// Where the playhead was when that edge was chosen: the preview shows the edge until it leaves.
@@ -380,6 +382,7 @@ impl State {
             moves: Default::default(),
             masks: Default::default(),
             crosses: Default::default(),
+            scene: Default::default(),
             cutouts: Default::default(),
             reframe: Default::default(),
             cameras: Default::default(),
@@ -1588,6 +1591,14 @@ impl App {
                     let (x, y) = at.split_once(',').unwrap_or((at, "0.5"));
                     crate::crosses::automate(&mut self.st, what, [x, y].map(|n| n.parse().unwrap_or(0.5)));
                 }
+                // scene:standing,0.4,0.7,1.5 (flat, facing, wait): the selected clip goes in the scene there, 1.5 times as
+                // large as usual. The camera must be known: with it, worked out first, in the script.
+                "scene" => {
+                    let (what, at) = v.split_once(',').unwrap_or((v, ""));
+                    let at: Vec<f32> = at.split(',').filter_map(|n| n.parse().ok()).collect();
+                    let or = |k: usize, v: f32| at.get(k).copied().unwrap_or(v);
+                    crate::in_scene::automate(&mut self.st, what, [or(0, 0.5), or(1, 0.7)], or(2, 1.0), ctx);
+                }
                 // follow:clip,0.4,0.5 (the same words): a whole object there, found by the AI engine; followhover: it is
                 // only pointed at. Two more numbers: the other corner of a frame drawn around it.
                 "follow" | "followhover" => {
@@ -2360,6 +2371,7 @@ impl App {
 
     fn undo(&mut self) {
         crate::crosses::cancel(&mut self.st);
+        crate::in_scene::cancel(&mut self.st);
         crate::cutouts::cancel(&mut self.st);
         match self.st.keeping_place(Document::undo) {
             Some(l) => self.st.status = tr!("Undone: {action}", action = i18n::tr(&l)),
@@ -2370,6 +2382,7 @@ impl App {
 
     fn redo(&mut self) {
         crate::crosses::cancel(&mut self.st);
+        crate::in_scene::cancel(&mut self.st);
         crate::cutouts::cancel(&mut self.st);
         match self.st.keeping_place(Document::redo) {
             Some(l) => self.st.status = tr!("Redone: {action}", action = i18n::tr(&l)),
@@ -2890,7 +2903,9 @@ impl App {
         // Looked at from closer; not in the middle of a gesture, which counts from where it started.
         let over = ctx.input(|i| i.pointer.hover_pos()).filter(|_| ui.rect_contains_pointer(area));
         let busy = ctx.input(|i| i.pointer.primary_down() || i.pointer.secondary_down());
-        self.close.steer(ui, over, Stage { area, whole, reach: [0.5; 2] }, busy, None);
+        // About to be placed in the scene, something has the wheel: the view has it with Ctrl.
+        let taken = self.st.scene.has_wheel(&ctx);
+        let turned = self.close.steer(ui, over, Stage { area, whole, reach: [0.5; 2] }, busy, taken.then_some(true));
         let img = self.close.place(whole);
         let seen = img.intersect(area);
         self.wide = (self.close.zoom() > 1.0 && !self.playback.is_playing()).then(|| img.width() * ctx.pixels_per_point() / w);
@@ -2898,7 +2913,7 @@ impl App {
         stage.shrink_clip_rect(area);
         let shown = self.preview.texture(&ctx, frame).map(|tex| tex.id());
         let shown = self.finer.over(&self.preview, frame).and_then(|p| p.texture(&ctx, frame)).map(|tex| tex.id()).or(shown);
-        self.on_stage(&mut stage, frame, img, seen, area, shown);
+        self.on_stage(&mut stage, frame, (img, seen, area), shown, turned);
         self.close.button(&mut stage, area);
         self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
     }
@@ -3010,14 +3025,15 @@ impl App {
         }
     }
 
-    /// The frame, at `img`, and what is set on it with the mouse; `seen`: its part within `area`.
-    fn on_stage(&mut self, ui: &mut egui::Ui, frame: i64, img: egui::Rect, seen: egui::Rect, area: egui::Rect, shown: Option<egui::TextureId>) {
+    /// The frame, at `img`, and what is set on it with the mouse; `seen`: its part within `area`. `turned`: the wheel was, by
+    /// that much, for something else than how close the view is.
+    fn on_stage(&mut self, ui: &mut egui::Ui, frame: i64, (img, seen, area): (egui::Rect, egui::Rect, egui::Rect), shown: Option<egui::TextureId>, turned: f32) {
         if let Some(tex) = shown {
             ui.painter().image(tex, img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
         }
         // The selected clip, moved and sized by hand: beneath everything else that takes the mouse.
         // A shape being drawn has the mouse for itself, so does the object about to be followed.
-        let drawing = crate::masks::overlay(ui, &mut self.st, img, area) || crate::cutouts::overlay(ui, &mut self.st, img, area) || crate::crosses::pick_overlay(ui, &mut self.st, img, area, shown);
+        let drawing = crate::masks::overlay(ui, &mut self.st, img, area) || crate::cutouts::overlay(ui, &mut self.st, img, area) || crate::crosses::pick_overlay(ui, &mut self.st, img, area, shown) || crate::in_scene::pick_overlay(ui, &mut self.st, img, area, turned);
         if !self.playback.is_playing() && self.st.pick.is_none() && !drawing {
             crate::reframe::overlay(ui, &mut self.st, img, area);
         }
@@ -3037,6 +3053,7 @@ impl App {
             }
             let panels = (effects, self.dock.is_visible(Tab::Color));
             crate::crosses::overlay(ui, &mut self.st, img, area, shown, panels);
+            crate::in_scene::overlay(ui, &mut self.st, img, area);
         }
         crate::fx_library::audition_overlay(ui, &self.st, seen);
         crate::compositing_ui::hover_overlay(ui, &self.st, seen);
@@ -3333,7 +3350,7 @@ impl App {
             // sleep MILLISECONDS: what is made in the background gets on, before a film.
             Some("sleep") => std::thread::sleep(std::time::Duration::from_millis(num(1) as u64)),
             // ready: once the templates have done what the setup asked of them, and the voice is written down.
-            Some("ready") if crate::templates_ui::waits(&self.st) || self.st.crosses.busy() || self.st.cutouts.busy() || self.st.speech.busy() => c.script.push_front(step),
+            Some("ready") if crate::templates_ui::waits(&self.st) || self.st.crosses.busy() || self.st.scene.busy() || self.st.cutouts.busy() || self.st.speech.busy() => c.script.push_front(step),
             // cursor SECONDS: the cursor placed there.
             Some("cursor") => {
                 self.st.cursor = Time::from_seconds(f64::from(num(1)));
@@ -3671,6 +3688,7 @@ impl eframe::App for App {
         self.st.receive_media(false);
         crate::stabilize_ui::poll(&mut self.st, &ctx);
         crate::crosses::poll(&mut self.st, &ctx);
+        crate::in_scene::poll(&mut self.st, &ctx);
         crate::cutouts::poll(&mut self.st, &ctx);
         crate::rhythm::poll(&mut self.st, &ctx);
         self.updater.set_points_follow(self.st.points_follow);
@@ -3735,8 +3753,9 @@ impl eframe::App for App {
         // The edge of a clip being trimmed, instead of the frame under the playhead.
         let sides = if self.playback.is_playing() || entering.is_some() || blend.is_some() || audition.is_some() || flare.is_some() { Vec::new() } else { edge_view::held(&self.st) };
         self.preview.chase(!sides.is_empty());
-        let aside = self.st.crosses.set_aside();
-        let tried = self.st.pick.is_some() || self.st.masks.drawing.is_some() || self.st.crosses.is_waiting() || self.st.cutouts.is_waiting() || blend.is_some() || audition.is_some() || flare.is_some();
+        let mut aside = self.st.crosses.set_aside();
+        aside.extend(self.st.scene.set_aside());
+        let tried = self.st.pick.is_some() || self.st.masks.drawing.is_some() || self.st.crosses.is_waiting() || self.st.scene.is_waiting() || self.st.cutouts.is_waiting() || blend.is_some() || audition.is_some() || flare.is_some();
         match (entering, blend, audition) {
             _ if !sides.is_empty() => {
                 let quality = Quality { compare: None, mask_view: None, ..quality };
@@ -3798,7 +3817,7 @@ impl eframe::App for App {
                             (Arc::new(p), rt)
                         });
                     }
-                    // What is about to be laid on a surface would hide it.
+                    // What is about to be laid on a surface, or placed in the scene, would hide it.
                     None if !aside.is_empty() => {
                         let base = &self.st.doc.project;
                         let key = aside.iter().fold(1 << 61, |k, id| (k ^ id.0).rotate_left(7));
@@ -4112,6 +4131,7 @@ impl App {
             Wish::Gather => self.gather_project(ctx),
             Wish::Versions { keep } => self.versions.automate(&mut self.st, &mut self.autosaves, if keep { "open,keep" } else { "open" }),
             Wish::Labels(n) => crate::media_places::anything(&mut self.st, n),
+            Wish::Scene(n) => crate::in_scene::anything(&mut self.st, n, ctx),
             Wish::Plugin(n) => {
                 let all = rveg_plugins::all();
                 if let Some(f) = n.checked_rem(all.len()).map(|i| all[i]) {
@@ -4154,7 +4174,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.photos.is_busy() || self.st.crosses.busy() || self.st.cutouts.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.plugins.busy() || self.st.highlights.busy() || self.st.aligning.busy() || self.st.separating.busy() || crate::templates_ui::busy(&self.st) {
+        if self.photos.is_busy() || self.st.crosses.busy() || self.st.scene.busy() || self.st.cutouts.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.plugins.busy() || self.st.highlights.busy() || self.st.aligning.busy() || self.st.separating.busy() || crate::templates_ui::busy(&self.st) {
             c.frames = 0;
             return;
         }

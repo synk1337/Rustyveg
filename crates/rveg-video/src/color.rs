@@ -165,9 +165,13 @@ pub(crate) fn display_decode(y: f32) -> f32 {
     (if a >= TOE_Y { fpow(a, 2.4) } else { a / TOE_SLOPE }).copysign(y)
 }
 
+/// No correction makes anything brighter: the largest number a half-precision picture holds. Without
+/// it, a few extreme corrections in a row give what is not a number.
+pub(crate) const BRIGHTEST: f32 = 65504.0;
+
 /// Power applied to positive values only (the rest passes through unchanged).
 fn gpow(x: f32, p: f32) -> f32 {
-    if x > 0.0 { fpow(x, p) } else { x }
+    if x > 0.0 { fpow(x, p).min(BRIGHTEST) } else { x }
 }
 
 /// Linear light → ACEScct.
@@ -177,7 +181,7 @@ pub fn lin_to_cct(x: f32) -> f32 {
 
 /// ACEScct → linear light.
 pub fn cct_to_lin(y: f32) -> f32 {
-    if y <= 0.155_251_14 { (y - 0.072_905_53) / 10.540_237 } else { f32::exp2(y * 17.52 - 9.72).min(65504.0) }
+    if y <= 0.155_251_14 { (y - 0.072_905_53) / 10.540_237 } else { f32::exp2(y * 17.52 - 9.72).min(BRIGHTEST) }
 }
 
 /// Default contrast pivot: 18% gray in ACEScct.

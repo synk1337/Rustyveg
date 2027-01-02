@@ -131,7 +131,7 @@ impl Project {
 
         // Identifiers: each its own, below the next one.
         let largest = |p: &Project| {
-            let media = p.media.iter().flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)).chain(m.crosses.iter().map(|c| c.id.0)).chain(m.cutouts.iter().map(|c| c.id.0)));
+            let media = p.media.iter().flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)).chain(m.crosses.iter().map(|c| c.id.0)).chain(m.filmings.iter().map(|f| f.id.0)).chain(m.cutouts.iter().map(|c| c.id.0)));
             let video = p.each_timeline().flat_map(|t| t.video).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(e.slot.map(|s| s.id.0)).chain(take_ids(&e.takes)))));
             let audio = p.each_timeline().flat_map(|t| t.audio).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(take_ids(&e.takes)))));
             let folders = p.folders.iter().chain(p.timelines.iter().flat_map(|t| &t.folders)).map(|f| f.id.0);
@@ -157,6 +157,7 @@ impl Project {
             own(&mut r, &mut m.id);
             m.parts.iter_mut().for_each(|part| own(&mut r, &mut part.id));
             m.crosses.iter_mut().for_each(|c| own(&mut r, &mut c.id));
+            m.filmings.iter_mut().for_each(|f| own(&mut r, &mut f.id));
             m.cutouts.iter_mut().for_each(|c| own(&mut r, &mut c.id));
         }
         self.media_folders.iter_mut().for_each(|f| own(&mut r, &mut f.id));
@@ -194,6 +195,8 @@ impl Project {
             }
             r.keep(&mut m.parts, |part| part.end > part.start);
             r.keep(&mut m.cutouts, |c| !c.outlines.is_empty());
+            r.keep(&mut m.filmings, |f| f.eyes.iter().any(Option::is_some));
+            m.filmings.iter_mut().for_each(|f| r.set(&mut f.first, |v| v.clamp(0, i64::from(u32::MAX))));
             // Without a path, it is nowhere: what goes with it stays where it is.
             r.keep(&mut m.crosses, |c| !c.path.is_empty());
             for c in &mut m.crosses {
@@ -206,6 +209,14 @@ impl Project {
                 if c.surface.as_ref().is_some_and(|s| !s.is_sound(c.path.len())) {
                     c.surface = None;
                     r.0 += 1;
+                }
+                // In a place nobody films, it is a surface like the others.
+                if c.place.as_ref().is_some_and(|p| c.surface.is_none() || m.filmings.iter().all(|f| f.id != p.filming)) {
+                    c.place = None;
+                    r.0 += 1;
+                }
+                if let Some(p) = &mut c.place {
+                    p.tidy(&mut |v, least, most, usual| r.set(v, |v| if v.is_finite() { v.clamp(least, most) } else { usual }));
                 }
                 let far = if c.cutout.is_some() { crate::object::FARTHEST } else { crate::cross::MAX_RADIUS };
                 r.set(&mut c.look.radius, |v| v.clamp(crate::cross::MIN_RADIUS, far));

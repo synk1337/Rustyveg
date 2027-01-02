@@ -229,6 +229,7 @@ fn make_files(ffmpeg: &Path, folder: &Path) {
     let _ = std::fs::write(folder.join("project.rveg"), &demo);
     let _ = std::fs::write(folder.join("spoken.rveg"), document::to_json(&spoken()));
     let _ = std::fs::write(folder.join("filmed.rveg"), document::to_json(&filmed()));
+    let _ = std::fs::write(folder.join("walked.rveg"), document::to_json(&walked()));
     let _ = std::fs::write(folder.join("damaged.rveg"), demo.replacen("\"height\": 1080", "\"height\": 0", 1).replacen("\"num\": 30", "\"num\": 0", 1));
     let _ = std::fs::write(folder.join("cut short.rveg"), &demo[..demo.len() / 3]);
 }
@@ -288,6 +289,44 @@ fn filmed() -> rveg_engine::Project {
     p
 }
 
+/// Two shots whose camera is known, one that walks and one that only turns, with a clip and a title over them.
+fn walked() -> rveg_engine::Project {
+    use rveg_core::space::{Eye, Lens, Turn};
+    use rveg_core::{PluginRef, Time};
+    use rveg_engine::filming::{Filming, learn};
+    use rveg_engine::{MediaSource, Runtime, pieces};
+    use rveg_video::camera::{Camera, Kind, Spot};
+    let mut p = rveg_engine::Project::new(Default::default());
+    let s = Time::from_seconds;
+    let picture = |id: &str| MediaSource::VideoGenerator { generator: PluginRef::new(id, Default::default()), width: 640, height: 360 };
+    let media = ["rveg.gen.plasma", "rveg.gen.plasma", "rveg.gen.clock"].map(|id| p.add_media(id, picture(id)));
+    for (m, kind) in media.into_iter().zip([Kind::Moves, Kind::Turns]) {
+        let eyes = (0..400).map(|i| {
+            let k = f64::from(i) / 100.0;
+            let at = if kind == Kind::Moves { [0.3 * k.sin(), -1.6, k] } else { [0.0, -1.6, 0.0] };
+            // Not known all along.
+            (i % 97 != 50).then(|| (Eye { turn: Turn::around([0.05 * k.cos(), 0.3 * k.sin(), 0.02 * k.sin()]), at }, Lens { focal: 1.0, bend: -0.1 }))
+        }).collect();
+        // A ground, and a wall on the right.
+        let spots = (0..300).map(|i| {
+            let (a, b) = (f64::from(i % 17) - 8.0, 1.0 + f64::from(i / 17));
+            let at = if i % 3 == 0 { [3.0, -0.3 * (a + 8.0), b] } else { [a, 0.0, b] };
+            Spot { at, first: 0, end: 400 }
+        }).collect();
+        let found = Filming::new(rveg_core::Id(p.next_id), 0, Camera { kind, eyes, zooms: false, spots, off: 0.0 });
+        p.next_id += 1;
+        p.media.iter_mut().filter(|x| x.id == m).for_each(|x| learn(x, found.clone()));
+    }
+    let rt = Runtime::for_project(&p);
+    (0..2).for_each(|_| { p.add_video_track(""); });
+    let film = p.video_tracks.len() - 1;
+    for (m, at, track) in [(media[0], 0.0, film), (media[1], 10.0, film), (media[2], 1.0, 0), (media[2], 8.0, 1)] {
+        pieces::place(&mut p, &rt, &pieces::Piece::whole(m), s(at), track, 0);
+    }
+    p.video_tracks.iter_mut().flat_map(|t| &mut t.events).for_each(|e| e.length = s(9.0));
+    p
+}
+
 /// Follows the frames; one that never ends stops everything.
 fn watch() {
     let (mut seen, mut since, mut said) = (0, Instant::now(), false);
@@ -325,6 +364,8 @@ pub enum Wish {
     Plugin(usize),
     /// Something done to the labels and folders of the media, by a number.
     Labels(usize),
+    /// A clip that goes in the scene, or is about to, by a number.
+    Scene(usize),
     /// Its window as it is, to see what became of it.
     Picture(PathBuf),
     Close,
@@ -467,6 +508,14 @@ impl Robot {
             note("the media are put in order");
             return Some(Wish::Labels(self.dice.next() as usize));
         }
+        if self.gestures == 3 && self.dice.once_in(2) {
+            note("another project: where the camera is known");
+            return Some(Wish::Open(FOLDER.get()?.join("files").join("walked.rveg")));
+        }
+        if self.gestures % 25 == 5 && self.dice.once_in(2) {
+            note("something goes in the scene");
+            return Some(Wish::Scene(self.dice.next() as usize));
+        }
         if self.gestures % 50 == 25 {
             let program = if self.dice.once_in(3) { Program::CapCut } else { *self.dice.pick(&Program::ALL) };
             note(&format!("the edit is for {}", program.name()));
@@ -488,7 +537,8 @@ impl Robot {
             return None;
         }
         let files = FOLDER.get()?.join("files");
-        let wish = match self.dice.below(8) {
+        let wish = match self.dice.below(10) {
+            8 | 9 => Wish::Open(files.join("walked.rveg")),
             7 => Wish::Open(files.join("filmed.rveg")),
             0 => Wish::Empty,
             1 => Wish::Open(files.join("project.rveg")),

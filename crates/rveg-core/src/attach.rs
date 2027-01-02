@@ -57,6 +57,10 @@ pub struct Lay {
     pub fill: Fill,
     /// What goes beyond the edges of the surface is cut.
     pub cut: bool,
+    /// The part of its own frame that is on the surface, from its left, its top, its right and its bottom (heights of it,
+    /// from its center): the letters of a title rather than all the frame they are in. `None`: its whole picture.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<[f32; 4]>,
     /// How wide its edges fade, for a surface of height 1.
     #[serde(skip_serializing_if = "is_zero")]
     pub soft: f32,
@@ -84,7 +88,7 @@ impl Lay {
 
 impl Default for Lay {
     fn default() -> Lay {
-        Lay { fill: Fill::Cover, cut: true, soft: 0.0, front: false, light: 0.0, shine: 0.0 }
+        Lay { fill: Fill::Cover, cut: true, part: None, soft: 0.0, front: false, light: 0.0, shine: 0.0 }
     }
 }
 

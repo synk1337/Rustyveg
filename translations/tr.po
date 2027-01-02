@@ -159,6 +159,10 @@ msgstr "%0: keskin dönüş · %100: eğri"
 msgid "0: in front · 1: behind who listens"
 msgstr "0: önde · 1: dinleyenin arkasında"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "0°: it lies flat; 90°: it stands"
+msgstr "0°: yatık; 90°: dik"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "1 bar each"
 msgstr "Her biri 1 ölçü"
@@ -174,6 +178,14 @@ msgstr "1 … 9, 0 (sayısal tuş takımı değil)"
 #: crates/rveg-video/src/fx.rs
 msgid "1-bit dither"
 msgstr "1 bit titreklik"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "100%: as far as when it was placed. Further, it moves less when the camera does; it looks as large in this picture"
+msgstr "%100: yerleştirildiği zamanki kadar uzak. Daha uzakta, kamera hareket ettiğinde daha az hareket eder; bu karede aynı büyüklükte görünür"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "100%: as large as when it was placed"
+msgstr "%100: yerleştirildiği zamanki kadar büyük"
 
 #: crates/rveg-video/src/generator.rs
 msgid "120 fps"
@@ -1257,6 +1269,10 @@ msgstr "Geldikleri klipte olduğu gibi, klibin başından aynı uzaklıkta"
 msgid "As if it were drawn on the surface, in perspective"
 msgstr "Yüzeye çizilmiş gibi, perspektifle"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "As if it were painted there"
+msgstr "Oraya boyanmış gibi"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "As in the project"
 msgstr "Projedeki gibi"
@@ -1344,10 +1360,6 @@ msgstr "Projenin imlecine, sonrasını öteleyerek"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the start of the clip"
 msgstr "Klibin başında"
-
-#: crates/rustyveg-app/src/changes_ui.rs
-msgid "Attached to a tracked point"
-msgstr "İzlenen bir noktaya bağlı"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Attached: it goes with the object"
@@ -2249,6 +2261,10 @@ msgstr "Kamera hareketi"
 msgid "Camera moves"
 msgstr "Kamera hareketleri"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Camera of the scene"
+msgstr "Sahnenin kamerası"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Camera over"
 msgstr "Üzerinde"
@@ -2820,6 +2836,10 @@ msgstr "Durdurmak için tıklayın"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Click what is missing (green) or what is too much (red) · Drag a frame around it · Right-click: another part · Enter: done"
 msgstr "Eksik olana (yeşil) ya da fazla olana (kırmızı) tıklayın · Çevresine çerçeve çizin · Sağ tık: başka bir parça · Enter: bitti"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Click where it goes: on the ground, on a wall, in the air · Wheel: size · Right-click: standing, flat, facing the camera · Esc: cancel"
+msgstr "Gideceği yere tıklayın: yere, duvara, havaya · Tekerlek: boyut · Sağ tık: ayakta, yatık, kameraya dönük · Esc: iptal"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Click, then type another key"
@@ -4013,6 +4033,10 @@ msgstr "Yüzeyi sil"
 msgid "Delete the bus"
 msgstr "Bu grubu sil"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Delete the camera of the scene"
+msgstr "Sahnenin kamerasını sil"
+
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "Delete the chosen markers"
 msgstr "Seçili işaretçileri sil"
@@ -4489,6 +4513,14 @@ msgstr "Klibi sürükle: medyası altında hareket eder, klip yerinde kalır · 
 msgid "Drag in the strip above the timeline ruler to draw a render region. With markers that last, a file can be made for each of them."
 msgstr "Render bölgesi çizmek için zaman çizelgesi cetvelinin üstündeki şeritte sürükleyin. Süren işaretçiler varsa her biri için bir dosya yapılabilir."
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it along what it is on. Ctrl: onto what is under the mouse. Shift: slowly. Alt: what is under it. Right-click: more"
+msgstr "Üzerinde durduğu şey boyunca sürükleyin. Ctrl: farenin altındakinin üzerine. Shift: yavaşça. Alt: altındaki şey. Sağ tık: daha fazlası"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it around: which way it is turned. Shift: slowly"
+msgstr "Çevresinde sürükleyin: hangi yöne döndüğü. Shift: yavaşça"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Drag it onto a bus: it goes there (Ctrl: only a part of it)"
 msgstr "Bir grubun üzerine sürükleyin: oraya gider (Ctrl: yalnızca bir kısmı)"
@@ -4496,6 +4528,10 @@ msgstr "Bir grubun üzerine sürükleyin: oraya gider (Ctrl: yalnızca bir kısm
 #: crates/rustyveg-app/src/library.rs
 msgid "Drag it onto a cut, an overlap or the free end of a video clip · double-click: apply it at the cursor"
 msgstr "Bir kesme noktasına, örtüşmeye veya bir video klibinin boş ucuna sürükleyin · çift tık: imlece uygula"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it up or down: how far above the ground it is, or away from the wall. Shift: slowly"
+msgstr "Yukarı veya aşağı sürükleyin: yerden yüksekliği ya da duvardan uzaklığı. Shift: yavaşça"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag media here, from “Project media” or File Explorer"
@@ -4520,6 +4556,10 @@ msgstr "Bu köşeyi şu anda olması gereken yere sürükleyin: öncesinde ve so
 #: crates/rustyveg-app/src/surfaces.rs
 msgid "Drag this corner where it should be: it is then right in all the pictures."
 msgstr "Bu köşeyi olması gereken yere sürükleyin: böylece tüm görüntülerde doğru olur."
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag this corner: its size. Shift: slowly"
+msgstr "Bu köşeyi sürükleyin: boyutu. Shift: yavaşça"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag to move elsewhere, even onto another screen · right-click: options"
@@ -7217,6 +7257,10 @@ msgstr "Çerçevenin ne kadar yakın olduğu: %100’de çekimin tüm yüksekli�
 msgid "How different they are from one another"
 msgstr "Birbirlerinden ne kadar farklı oldukları"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How far above the ground it is, or away from the wall: 100% is its own height"
+msgstr "Yerden yüksekliği ya da duvardan uzaklığı: %100 kendi yüksekliğidir"
+
 #: crates/rveg-video/src/flare.rs
 msgid "How far around the light the picture is looked at (in % of the height)"
 msgstr "Işığın çevresinde görüntüye ne kadar uzağa kadar bakıldığı (yüksekliğin %'si)"
@@ -7344,6 +7388,14 @@ msgstr "Kesme anında ışığın tüm görüntüyü ne kadar kapladığı; kesm
 #: crates/rustyveg-app/src/versions_ui.rs
 msgid "How often a version is kept"
 msgstr "Sürümlerin ne sıklıkla saklandığı"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How the camera moved was worked out from the picture: titles and pictures can be placed in the scene"
+msgstr "Kameranın nasıl hareket ettiği görüntüden çıkarıldı: sahneye başlıklar ve resimler yerleştirilebilir"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How the camera moves could not be told here: too little of what is filmed stays in sight, or nearly all of it moves by itself"
+msgstr "Kameranın nasıl hareket ettiği burada anlaşılamadı: çekilenlerin çok azı görünür kalıyor ya da neredeyse hepsi kendi kendine hareket ediyor"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -7613,6 +7665,10 @@ msgstr "Stop cinsinden, gerçek ışık üzerinde (render öncesi)"
 msgid "In the Curves panel, with handles"
 msgstr "Eğriler panelinde, tutamaçlarla"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the air"
+msgstr "Havada"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "In the folder"
 msgstr "Klasörde"
@@ -7633,6 +7689,10 @@ msgstr "Eklenme sırasına göre"
 msgid "In the picture"
 msgstr "Görüntünün içinde"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the place another clip was filmed in: on the ground, on a wall, in the air. It stays there while the camera moves, as if it had been filmed"
+msgstr "Başka bir klibin çekildiği yerde: yerde, duvarda, havada. Kamera hareket ederken orada kalır, sanki çekilmiş gibi"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "In the preview: drag a window or its handles (size, rotation). Free shape: drag its points; double-click its edge to add one, a point to make it round or sharp; Delete removes it."
 msgstr "Önizlemede: bir pencereyi veya tutamaçlarını sürükleyin (boyut, döndürme). Serbest şekil: noktalarını sürükleyin; kenara çift tıklamak nokta ekler, noktaya çift tıklamak onu yuvarlak veya köşeli yapar; Delete siler."
@@ -7644,6 +7704,10 @@ msgstr "Önizlemede: bu görüntü ayırıcının solunda, çekim sağında"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "In the same movie, after the mix, each part of it apart, as loud as it is in the mix. Players play the mix; an editing program opens them all"
 msgstr "Aynı filmde, miksten sonra, her bölümü ayrı ayrı, mikste olduğu kadar yüksek. Oynatıcılar miksi çalar; bir kurgu programı hepsini açar"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the scene"
+msgstr "Sahnede"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "In this project if its timeline is empty, otherwise in a new one"
@@ -7825,6 +7889,10 @@ msgstr "Çalışmadı, ses değişmeden geçiyor: {why}"
 msgid "It gets a part of: {names}"
 msgstr "Bir kısmını aldıkları: {names}"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "It goes back to its own place in the frame"
+msgstr "Karedeki kendi yerine döner"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
 msgstr "Başka bir parçadaki konuşmadan hemen önce kendiliğinden kısılır ve sonra geri gelir. Elle konacak bir şey yok: bir konuşmayı taşıyın, kesin ya da kaydedin, kısılma onu izler"
@@ -7900,6 +7968,10 @@ msgstr "Bundan kısa sessizliklerde, iki cümle arasında geri gelmek yerine kı
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Earlier versions"
 msgstr "Dosya > Önceki sürümler içinde kalır"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "It stays there while the camera moves. Its handles are in the preview"
+msgstr "Kamera hareket ederken orada kalır. Tutamaçları önizlemededir"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself."
@@ -8318,6 +8390,12 @@ msgstr "Tür"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Knock on a door"
 msgstr "Kapı tıklatma"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Known in {n} frame"
+msgid_plural "Known in {n} frames"
+msgstr[0] "{n} karede biliniyor"
+msgstr[1] "{n} karede biliniyor"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "L {value}"
@@ -9105,6 +9183,10 @@ msgstr "Luminans aralığı (sol: siyahlar)"
 msgid "Lying flat"
 msgstr "Yatık"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Lying on the ground, as if it were painted there"
+msgstr "Yerde yatık, oraya boyanmış gibi"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "MB"
 msgstr "MB"
@@ -9614,6 +9696,10 @@ msgstr "Beş kare sola taşı (kırparken: kenarı)"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Move five frames right (when trimming: the edge)"
 msgstr "Beş kare sağa taşı (kırparken: kenarı)"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Move in the scene"
+msgstr "Sahnede taşı"
 
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "Move it to the cursor"
@@ -10403,7 +10489,7 @@ msgstr "Görünen hiçbir parça altyazı içermiyor. İçe aktarılanlar ve ses
 msgid "No transition matches “{query}”"
 msgstr "“{query}” ile eşleşen geçiş yok"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/surfaces.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/surfaces.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "Orada video yok: çekilmiş veya kaydedilmiş bir klipteki nesneye tıklayın"
 
@@ -10558,6 +10644,10 @@ msgstr "Hiçbir şey kaybolmaz, WAV'ın yarı boyutunda"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Nothing is lost: to go on working on it"
 msgstr "Hiçbir şey kaybolmaz: üzerinde çalışmaya devam etmek için"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Nothing is placed"
+msgstr "Hiçbir şey yerleştirilmedi"
 
 #: crates/rustyveg-app/src/send_ui.rs
 msgid "Nothing is rendered: it is done at once, and what stays behind is said at the end."
@@ -10853,6 +10943,14 @@ msgstr "Eski radyo"
 msgid "On"
 msgstr "Açık"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On a slope"
+msgstr "Eğimli yüzeyde"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On a wall"
+msgstr "Duvarda"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "On another detail of the same object: the size and the rotation are then those of the line between the two, much steadier than those of a single detail"
 msgstr "Aynı nesnenin başka bir ayrıntısında: boyut ve dönüş artık ikisi arasındaki çizgiden gelir, tek ayrıntıdan çok daha kararlıdır"
@@ -10884,6 +10982,10 @@ msgstr "Ritme göre"
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "On the graphics card"
 msgstr "Ekran kartında"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On the ground"
+msgstr "Yerde"
 
 #: crates/rveg-video/src/flare.rs
 msgid "On the lens"
@@ -11957,6 +12059,18 @@ msgstr "İmlece yerleştir"
 msgid "Place at the cursor"
 msgstr "İmlece yerleştir"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place in the scene"
+msgstr "Sahneye yerleştir"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place in the scene…"
+msgstr "Sahneye yerleştir…"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place it elsewhere…"
+msgstr "Başka bir yere yerleştir…"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Place its picture"
 msgstr "Görüntüsünü yerleştir"
@@ -12004,6 +12118,10 @@ msgstr "{time} konumuna yerleştirildi; imleç sonda, sıradakine hazır"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Placed in {names}"
 msgstr "Yerleştirildiği yer: {names}"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Placed: it stays there while the camera moves. Its handles in the preview move it, turn it, raise it and size it"
+msgstr "Yerleştirildi: kamera hareket ederken orada kalır. Önizlemedeki tutamaçları onu taşır, döndürür, yükseltir ve boyutlandırır"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Placement"
@@ -13705,7 +13823,7 @@ msgstr "Pembe"
 msgid "Rose leak"
 msgstr "Pembe ışık sızıntısı"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Rotation"
 msgstr "Döndürme"
 
@@ -14763,7 +14881,7 @@ msgstr "Ev sineması için dinleyenin çevresinde altı hoparlör: mikserde her 
 msgid "Six-pointed star"
 msgstr "Altı köşeli yıldız"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Size"
 msgstr "Boyut"
 
@@ -15449,6 +15567,10 @@ msgstr "Kare"
 msgid "Square size"
 msgstr "Hücre boyutu"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Square to the wall, like a shop sign"
+msgstr "Duvara dik, bir dükkân tabelası gibi"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Squeaky toy"
 msgstr "Ciyaklayan oyuncak"
@@ -15997,6 +16119,10 @@ msgstr "Al ya da alma (X)"
 msgid "Take it out of the folder it is in"
 msgstr "Bulunduğu klasörden çıkar"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Take it out of the scene"
+msgstr "Sahneden çıkar"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Take its shape"
 msgstr "Onun şeklini al"
@@ -16012,6 +16138,10 @@ msgstr "Sesteki tüm “ııı” ve “eee”leri çıkar"
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Take out of the folder"
 msgstr "Klasörden çıkar"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Take out of the scene"
+msgstr "Sahneden çıkar"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Take the clip out"
@@ -16241,6 +16371,16 @@ msgstr "“{name}” grubu ve ona giden her şey"
 msgid "The buses are under the tracks: drag a line up or down, double-click it to add a point"
 msgstr "Gruplar parçaların altında: bir çizgiyi yukarı ya da aşağı sürükleyin, nokta eklemek için üzerine çift tıklayın"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera does not move here: the ground is a guess, what is placed stays in its place all the same"
+msgstr "Kamera burada hareket etmiyor: zemin bir tahmin, yerleştirilen yine de yerinde kalır"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera is known in {n} frame ({secs} s)."
+msgid_plural "The camera is known in {n} frames ({secs} s)."
+msgstr[0] "Kamera {n} karede biliniyor ({secs} sn)."
+msgstr[1] "Kamera {n} karede biliniyor ({secs} sn)."
+
 #: crates/rveg-engine/src/moves.rs
 msgid "The camera is shaken on each beat, then calms down"
 msgstr "Kamera her vuruşta sarsılır, sonra durulur"
@@ -16256,6 +16396,10 @@ msgstr "Oyuncunun kamerası oyunun üstünde"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The camera of the player below the game"
 msgstr "Oyuncunun kamerası oyunun altında"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera only turns here: how far things are is a guess, what is placed stays in its place all the same"
+msgstr "Kamera burada yalnızca dönüyor: uzaklıklar bir tahmin, yerleştirilen yine de yerinde kalır"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The camera seems fixed on a tripod: for a shot that shouldn't move"
@@ -17373,6 +17517,10 @@ msgstr "Başka ekran yok: görüntü bu ekranı kaplıyor (dönmek için Esc)"
 msgid "There is no picture here to take"
 msgstr "Burada alınacak bir görüntü yok"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "There is no scene at the cursor: put it where a clip that was filmed is seen"
+msgstr "İmleçte sahne yok: çekilmiş bir klibin göründüğü yere koyun"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
 msgstr "Orada bu parçanın sesi yok"
@@ -18007,7 +18155,7 @@ msgstr "Parça ses düzeyi"
 msgid "Track {n}"
 msgstr "Parça {n}"
 
-#: crates/rustyveg-app/src/crosses.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/crosses.rs
 msgid "Tracking"
 msgstr "İzleme"
 
@@ -18417,9 +18565,21 @@ msgstr "Önce üst satırlar"
 msgid "Upright, for the three of them. Shorts stop at 3 minutes."
 msgstr "Dikey, üçü için de. Shorts en fazla 3 dakikadır."
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright, it always turns toward the camera: it can be read from everywhere"
+msgstr "Dik durur ve hep kameraya döner: her yerden okunabilir"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright, its bottom on the ground"
+msgstr "Dik, altı yerde"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Upright: TikTok, Shorts, Reels, stories"
 msgstr "Dikey: TikTok, Shorts, Reels, hikâyeler"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright: its bottom on the ground, or against the wall"
+msgstr "Dik: altı yerde ya da duvara yaslı"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Ups and downs"
@@ -19059,6 +19219,10 @@ msgstr "O zamandan beri yapılanlar ve geri dönmenin geri alacakları"
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "Kaydedilmeyen çalışma saklandı: bir sonraki açılışta sunulacak."
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "What was placed in the scene goes back to its own place in the frame"
+msgstr "Sahneye yerleştirilenler karedeki kendi yerlerine döner"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "Burada seçilen hepsine uygulanır."
@@ -19172,6 +19336,10 @@ msgstr "Hangi kurgu programını biliyorsunuz?"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Which flare crosses the picture: one of the library, or one of yours (Open Flare panel, “Save this flare”)"
 msgstr "Görüntüyü hangi parlamanın geçtiği: kitaplıktan biri veya sizinkilerden biri (Open Flare paneli, “Bu parlamayı kaydet”)"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Which way it is turned on what it is on"
+msgstr "Üzerinde durduğu şeyde hangi yöne döndüğü"
 
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "While it plays"
@@ -19392,6 +19560,10 @@ msgstr "Kelimeler yerine yükselir"
 #: crates/rveg-video/src/title.rs
 msgid "Words so far"
 msgstr "Şimdiye kadarki kelimeler"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Working out how the camera moves: {share}% · Esc: cancel"
+msgstr "Kameranın hareketi bulunuyor: %{share} · Esc: iptal"
 
 #: crates/rustyveg-app/src/labels_ui.rs
 msgid "Write a note…"
@@ -20914,6 +21086,12 @@ msgid "{n} clip cut into {pieces} pieces"
 msgid_plural "{n} clips cut into {pieces} pieces"
 msgstr[0] "{n} klip {pieces} parçaya bölündü"
 msgstr[1] "{n} klip {pieces} parçaya bölündü"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "{n} clip in the scene"
+msgid_plural "{n} clips in the scene"
+msgstr[0] "Sahnede {n} klip"
+msgstr[1] "Sahnede {n} klip"
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} clip is louder than +12 dB: it stays at +12."
@@ -22833,6 +23011,51 @@ msgstr "hayır"
 msgctxt "rule"
 msgid "yes"
 msgstr "evet"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Against the wall"
+msgstr "Duvara yaslı"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Distance"
+msgstr "Uzaklık"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Facing the camera"
+msgstr "Kameraya dönük"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Flat"
+msgstr "Yatık"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Height"
+msgstr "Yükseklik"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Standing"
+msgstr "Ayakta"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Stands"
+msgstr "Duruş"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Sticking out"
+msgstr "Dışa çıkık"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Tilt"
+msgstr "Eğim"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgctxt "scopes"

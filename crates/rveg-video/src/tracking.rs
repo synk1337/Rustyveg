@@ -126,8 +126,8 @@ pub(crate) fn sample(map: &[f32], w: usize, h: usize, x: f32, y: f32) -> f32 {
 }
 
 /// A pyramid level and its derivatives (Scharr).
-struct Level {
-    img: Gray,
+pub(crate) struct Level {
+    pub(crate) img: Gray,
     gx: Vec<f32>,
     gy: Vec<f32>,
 }
@@ -151,7 +151,7 @@ impl Level {
 
 /// Pyramid of a frame: the frame, then successive halvings.
 pub struct Pyramid {
-    levels: Vec<Level>,
+    pub(crate) levels: Vec<Level>,
 }
 
 impl Pyramid {
@@ -179,7 +179,7 @@ impl Pyramid {
 
 /// Shi-Tomasi corners of rectangle `bbox` (x0, y0, x1, y1 inclusive) where `inside` is true,
 /// strongest first, at least `spacing` pixels apart. `least`: how strong, of the strongest one.
-fn corners(lv: &Level, bbox: [i32; 4], inside: &dyn Fn(f32, f32) -> bool, max: usize, spacing: f32, least: f32) -> Vec<[f32; 2]> {
+pub(crate) fn corners(lv: &Level, bbox: [i32; 4], inside: &dyn Fn(f32, f32) -> bool, max: usize, spacing: f32, least: f32) -> Vec<[f32; 2]> {
     let (w, h) = (lv.img.width as i32, lv.img.height as i32);
     const R: i32 = 2;
     let m = HALF + 2;
@@ -272,7 +272,7 @@ fn corners(lv: &Level, bbox: [i32; 4], inside: &dyn Fn(f32, f32) -> bool, max: u
 
 /// Position in the next frame of point `p` of the previous frame (pyramidal Lucas-Kanade),
 /// starting from the assumed displacement `guess`.
-fn lucas_kanade(prev: &Pyramid, next: &Pyramid, p: [f32; 2], guess: [f32; 2]) -> Option<[f32; 2]> {
+pub(crate) fn lucas_kanade(prev: &Pyramid, next: &Pyramid, p: [f32; 2], guess: [f32; 2]) -> Option<[f32; 2]> {
     let top = prev.levels.len().min(next.levels.len()) - 1;
     let side = (2 * HALF + 1) as usize;
     let mut tpl = vec![[0.0f32; 3]; side * side];

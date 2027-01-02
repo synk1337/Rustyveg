@@ -60,9 +60,9 @@ impl Warp {
         Warp(std::array::from_fn(|i| (0..3).map(|k| a[i / 3 * 3 + k] * b[k * 3 + i % 3]).sum())).even()
     }
 
-    /// The same map, its numbers about 1.
+    /// The same map, its numbers about 1. Their sign stays: it says what is behind the eye.
     fn even(self) -> Warp {
-        let k = if self.0[8].abs() > 1e-12 { self.0[8] } else { 1.0 };
+        let k = if self.0[8].abs() > 1e-12 { self.0[8].abs() } else { 1.0 };
         Warp(self.0.map(|v| v / k))
     }
 

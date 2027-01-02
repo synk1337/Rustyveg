@@ -90,7 +90,8 @@ by word. Delete a sentence from the text, and the video is cut with it.
 <img src="images/tracking.webp" alt="A label above a tower in a city at night; a small cross on the tower and the path it follows"><br>
 <b>Motion tracking</b><br>
 Click a detail, or a whole person or object <i>(next version)</i>, and attach a title, a picture, a mask or an
-effect to it. Hidden for a while, it is found again. Or lay a picture on a screen or a sign, in perspective <i>(next version)</i>.
+effect to it. Hidden for a while, it is found again. Lay a picture on a screen or a sign, in perspective <i>(next version)</i>,
+or make a title stand in the street you filmed <i>(next version)</i>.
 </td>
 </tr>
 <tr>
@@ -242,6 +243,10 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
   passes in front stays in front, the round corners of a phone are found, and the picture takes the light, the reflections and the
   grain of the surface. A corner is not quite right? Drag it once: it is right in all the pictures, or at that moment only.
   A mask can be drawn on a surface too, to blur a license plate or darken a poster as it turns.
+- **Put a title in the scene** *(next version)*: Rustyveg works out how the camera moved, and your title, picture or video
+  stands on the road, is painted on it, hangs on a wall or floats in the air. It stays there while the camera walks past, as if
+  it had been filmed. The ground and the walls are found under the mouse, and handles in the preview move it, turn it, lift it and size it.
+  It takes about as long as the shot lasts.
 - Masks with a pen, a freehand tool and an edge that settles on the subject. Their points are animated, to cut a moving
   person out of a clip (rotoscoping) and show another one behind.
 - Chroma key, 26 blend modes, track mattes and adjustment clips.
@@ -357,7 +362,8 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Motion tracking of a whole object, even hidden for a while
 - [x] Pictures, videos and titles laid on a surface in perspective: a screen, a sign, a door
 - [x] What passes in front of such a surface, its round corners, its light and its grain, and masks drawn on it
-- [ ] Motion tracking of the camera in 3D
+- [x] Motion tracking of the camera in 3D: titles and pictures that stay in the place that was filmed
+- [ ] What passes in front of them, and fast camera moves of video games
 - [ ] OFX plug-ins
 - [x] Looks, correction layers and scopes on the graphics card, and pictures straight from it to the screen
 - [ ] HDR shown on HDR screens, more camera profiles

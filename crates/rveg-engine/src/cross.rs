@@ -71,6 +71,9 @@ pub struct Cross {
     /// It is the middle of this flat surface, followed in perspective ([`crate::surface`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<crate::surface::Surface>,
+    /// That surface was put in the place the media was filmed in, and is seen as its camera goes ([`crate::filming`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<crate::filming::Place>,
 }
 
 /// What is looked at to follow a cross: around a plain spot, the outline of the object rather than
@@ -133,7 +136,7 @@ impl Cross {
     /// Put at `at` in picture `picture` of a media, not followed yet.
     pub fn new(id: Id, at: [f32; 2], picture: i64) -> Cross {
         let there = Motion { x: at[0], y: at[1], ..Motion::IDENTITY };
-        Cross { id, name: String::new(), look: Look::default(), sized: false, first: picture, path: Arc::new(vec![path_text::as_read(there)]), hidden: Vec::new(), fixes: vec![picture], cutout: None, surface: None }
+        Cross { id, name: String::new(), look: Look::default(), sized: false, first: picture, path: Arc::new(vec![path_text::as_read(there)]), hidden: Vec::new(), fixes: vec![picture], cutout: None, surface: None, place: None }
     }
 
     /// The last picture of its path.
@@ -183,6 +186,10 @@ impl Cross {
 
     /// How much of it is seen at `pos`: 1, or down to 0 over `fade` pictures where it is hidden.
     pub fn presence(&self, pos: f64, fade: f64) -> f32 {
+        // What is in a place is there with it, all at once: even behind the camera, it is where it is.
+        if self.place.is_some() {
+            return if self.is_filmed(pos) { 1.0 } else { 0.0 };
+        }
         let inside = self.hidden.iter().map(|(a, b)| (pos - (*a as f64 - 1.0)).min(*b as f64 + 1.0 - pos)).fold(0.0, f64::max);
         (1.0 - inside / fade.max(1e-6)).clamp(0.0, 1.0) as f32
     }
@@ -216,7 +223,7 @@ impl Cross {
     /// Takes in what was seen of it from picture `at`, where it was put by hand: `back`, going back
     /// from there, and `ahead` (both start with `at` itself). Followed as a detail, it is no longer a surface.
     pub fn learn(&mut self, at: i64, back: &[Option<Motion>], ahead: &[Option<Motion>]) {
-        self.surface = None;
+        (self.surface, self.place) = (None, None);
         let before = self.fixes.iter().rev().find(|f| **f < at).copied();
         let after = self.fixes.iter().find(|f| **f > at).copied();
         let (from, to) = (at - back.len().max(1) as i64 + 1, at + ahead.len().max(1) as i64 - 1);

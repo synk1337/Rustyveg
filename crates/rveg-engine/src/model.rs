@@ -1151,6 +1151,9 @@ pub struct MediaItem {
     /// The details followed in its picture ([`crate::cross`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub crosses: Vec<crate::cross::Cross>,
+    /// How the camera went in some of its shots ([`crate::filming`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub filmings: Vec<crate::filming::Filming>,
     /// The objects cut out of its picture ([`crate::cutout`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cutouts: Vec<crate::cutout::Cutout>,
@@ -1181,7 +1184,7 @@ pub struct MediaItem {
 
 impl MediaItem {
     pub fn new(id: Id, name: &str, source: MediaSource) -> MediaItem {
-        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), talk: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None, recorded: false, tags: Vec::new(), color: None, note: String::new(), folder: None, reading: Reading::default() }
+        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), talk: Vec::new(), crosses: Vec::new(), filmings: Vec::new(), cutouts: Vec::new(), apart: Vec::new(), stays: None, recorded: false, tags: Vec::new(), color: None, note: String::new(), folder: None, reading: Reading::default() }
     }
 
     /// The files it is made of: its own, and those of its sounds taken apart.

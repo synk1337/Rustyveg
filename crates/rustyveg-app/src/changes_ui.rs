@@ -94,7 +94,7 @@ pub fn text(c: &Change, states: [&Project; 2]) -> String {
         What::Part(p) => clips(part(*p)),
         What::Transition => clips(tr!("Transition")),
         What::Stabilized => clips(tr!("Stabilization")),
-        What::Attached => clips(tr!("Attached to a tracked point")),
+        What::Attached => clips(tr!("Tracking")),
         What::Off => trn!("{n} clip turned off", "{n} clips turned off", n),
         What::On => trn!("{n} clip turned on again", "{n} clips turned on again", n),
         What::Clips => clips(tr!("Other settings")),

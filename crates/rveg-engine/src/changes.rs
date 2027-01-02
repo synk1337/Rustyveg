@@ -848,7 +848,7 @@ pub fn between(a: &Project, b: &Project) -> Changes {
     let files = |p: &Project| -> Vec<MediaItem> { p.media.iter().filter(|m| m.source != MediaSource::Timeline).cloned().collect() };
     let (was, is) = (files(a), files(b));
     let own = |x: &MediaItem, y: &MediaItem| {
-        x.name != y.name || x.source != y.source || x.reading != y.reading || x.sounds != y.sounds || x.parts != y.parts || x.stays != y.stays || differs(&x.beats, &y.beats) || differs(&x.crosses, &y.crosses) || differs(&x.cutouts, &y.cutouts) || differs(&x.apart, &y.apart)
+        x.name != y.name || x.source != y.source || x.reading != y.reading || x.sounds != y.sounds || x.parts != y.parts || x.stays != y.stays || differs(&x.beats, &y.beats) || differs(&x.crosses, &y.crosses) || differs(&x.filmings, &y.filmings) || differs(&x.cutouts, &y.cutouts) || differs(&x.apart, &y.apart)
     };
     r.things(None, (&was, &is), |m| m.id, [What::MediaAdded, What::MediaRemoved, What::MediaChanged], own);
     let place = |m: &MediaItem| (m.id, m.folder, m.color, m.tags.clone(), m.note.clone());

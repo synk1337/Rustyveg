@@ -161,6 +161,10 @@ msgstr "0%：急转 · 100%：曲线"
 msgid "0: in front · 1: behind who listens"
 msgstr "0：前方 · 1：听者身后"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "0°: it lies flat; 90°: it stands"
+msgstr "0°：平放；90°：竖立"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "1 bar each"
 msgstr "每个 1 小节"
@@ -176,6 +180,14 @@ msgstr "1 … 9、0（非小键盘）"
 #: crates/rveg-video/src/fx.rs
 msgid "1-bit dither"
 msgstr "1 位抖动"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "100%: as far as when it was placed. Further, it moves less when the camera does; it looks as large in this picture"
+msgstr "100%：与放置时一样远。越远，摄像机移动时它动得越少；在这一帧里看起来大小不变"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "100%: as large as when it was placed"
+msgstr "100%：与放置时一样大"
 
 #: crates/rveg-video/src/generator.rs
 msgid "120 fps"
@@ -1254,6 +1266,10 @@ msgstr "与来源片段中一样，距离片段开头同样远"
 msgid "As if it were drawn on the surface, in perspective"
 msgstr "就像画在平面上一样，带透视"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "As if it were painted there"
+msgstr "就像画在上面一样"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "As in the project"
 msgstr "与项目相同"
@@ -1341,10 +1357,6 @@ msgstr "放在项目光标处，并把后面的内容后移"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the start of the clip"
 msgstr "剪辑开头"
-
-#: crates/rustyveg-app/src/changes_ui.rs
-msgid "Attached to a tracked point"
-msgstr "附着到跟踪点"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Attached: it goes with the object"
@@ -2246,6 +2258,10 @@ msgstr "运镜"
 msgid "Camera moves"
 msgstr "运镜"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Camera of the scene"
+msgstr "场景的摄像机"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Camera over"
 msgstr "叠加"
@@ -2817,6 +2833,10 @@ msgstr "点击停止"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Click what is missing (green) or what is too much (red) · Drag a frame around it · Right-click: another part · Enter: done"
 msgstr "点击缺少的部分（绿色）或多余的部分（红色）· 拖动画框围住它 · 右键：另一部分 · Enter：完成"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Click where it goes: on the ground, on a wall, in the air · Wheel: size · Right-click: standing, flat, facing the camera · Esc: cancel"
+msgstr "单击要放置的位置：地面、墙上、空中 · 滚轮：大小 · 右键：竖立、平放、面向摄像机 · Esc：取消"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Click, then type another key"
@@ -4005,6 +4025,10 @@ msgstr "删除平面"
 msgid "Delete the bus"
 msgstr "删除此总线"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Delete the camera of the scene"
+msgstr "删除场景的摄像机"
+
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "Delete the chosen markers"
 msgstr "删除选中的标记"
@@ -4476,6 +4500,14 @@ msgstr "拖动事件：其媒体在下方移动，事件保持不动 · 拖动�
 msgid "Drag in the strip above the timeline ruler to draw a render region. With markers that last, a file can be made for each of them."
 msgstr "在时间线标尺上方的条带中拖动即可划定渲染区域。如果有带时长的标记，可以为每个标记各导出一个文件。"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it along what it is on. Ctrl: onto what is under the mouse. Shift: slowly. Alt: what is under it. Right-click: more"
+msgstr "沿着它所在的面拖动。Ctrl：移到鼠标下方的物体上。Shift：慢速。Alt：它下面的内容。右键：更多"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it around: which way it is turned. Shift: slowly"
+msgstr "绕着拖动：它的朝向。Shift：慢速"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Drag it onto a bus: it goes there (Ctrl: only a part of it)"
 msgstr "拖到总线上：送往那里（Ctrl：只送一部分）"
@@ -4483,6 +4515,10 @@ msgstr "拖到总线上：送往那里（Ctrl：只送一部分）"
 #: crates/rustyveg-app/src/library.rs
 msgid "Drag it onto a cut, an overlap or the free end of a video clip · double-click: apply it at the cursor"
 msgstr "拖到剪切点、重叠处或视频片段的空闲端 · 双击：应用到光标处"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it up or down: how far above the ground it is, or away from the wall. Shift: slowly"
+msgstr "上下拖动：离地高度，或与墙的距离。Shift：慢速"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag media here, from “Project media” or File Explorer"
@@ -4507,6 +4543,10 @@ msgstr "将此角拖到它此刻应在的位置：在此之前和之后，它会
 #: crates/rustyveg-app/src/surfaces.rs
 msgid "Drag this corner where it should be: it is then right in all the pictures."
 msgstr "将此角拖到它应在的位置：这样它在所有画面中都是正确的。"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag this corner: its size. Shift: slowly"
+msgstr "拖动此角：大小。Shift：慢速"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag to move elsewhere, even onto another screen · right-click: options"
@@ -7197,6 +7237,10 @@ msgstr "取景的远近：100 % 时占满拍摄画面的整个高度"
 msgid "How different they are from one another"
 msgstr "彼此之间的差异程度"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How far above the ground it is, or away from the wall: 100% is its own height"
+msgstr "离地高度，或与墙的距离：100% 为它自身的高度"
+
 #: crates/rveg-video/src/flare.rs
 msgid "How far around the light the picture is looked at (in % of the height)"
 msgstr "在光源周围多大范围内查看画面（高度的 %）"
@@ -7324,6 +7368,14 @@ msgstr "在剪切点上光淹没整个画面的程度，从而隐藏剪切"
 #: crates/rustyveg-app/src/versions_ui.rs
 msgid "How often a version is kept"
 msgstr "多久保留一个版本"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How the camera moved was worked out from the picture: titles and pictures can be placed in the scene"
+msgstr "已根据画面推算出摄像机的运动：可以把标题和图片放进场景"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How the camera moves could not be told here: too little of what is filmed stays in sight, or nearly all of it moves by itself"
+msgstr "此处无法推算摄像机的运动：持续可见的内容太少，或几乎所有东西都在自己移动"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -7593,6 +7645,10 @@ msgstr "以挡为单位，作用于真实光线（渲染前）"
 msgid "In the Curves panel, with handles"
 msgstr "在“曲线”面板中用手柄调整"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the air"
+msgstr "在空中"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "In the folder"
 msgstr "文件夹中的内容"
@@ -7613,6 +7669,10 @@ msgstr "按添加顺序"
 msgid "In the picture"
 msgstr "放在画面中"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the place another clip was filmed in: on the ground, on a wall, in the air. It stays there while the camera moves, as if it had been filmed"
+msgstr "放进另一个片段的拍摄地点：地面、墙上、空中。摄像机移动时它留在原处，就像实拍的一样"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "In the preview: drag a window or its handles (size, rotation). Free shape: drag its points; double-click its edge to add one, a point to make it round or sharp; Delete removes it."
 msgstr "在预览中：拖动窗口或其手柄（大小、旋转）。自由形状：拖动其点；双击边缘可添加点，双击点可切换圆滑或尖角；Delete 可删除。"
@@ -7624,6 +7684,10 @@ msgstr "在预览中：分隔线左侧为此图像，右侧为镜头"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "In the same movie, after the mix, each part of it apart, as loud as it is in the mix. Players play the mix; an editing program opens them all"
 msgstr "在同一个影片中，混音之后每个部分各自独立，音量与混音中相同。播放器播放混音；剪辑软件能打开全部"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the scene"
+msgstr "在场景中"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "In this project if its timeline is empty, otherwise in a new one"
@@ -7805,6 +7869,10 @@ msgstr "它出错了，声音原样通过：{why}"
 msgid "It gets a part of: {names}"
 msgstr "接收其中一部分：{names}"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "It goes back to its own place in the frame"
+msgstr "回到它在画面中原来的位置"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
 msgstr "在其他轨道的人声即将开始时自动降低，结束后恢复。无需手动放置任何点：移动、剪切或录制人声，它都会跟随"
@@ -7880,6 +7948,10 @@ msgstr "在比这更短的静默期间保持降低，而不是在两句话之间
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Earlier versions"
 msgstr "仍保留在“文件 > 早期版本”中"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "It stays there while the camera moves. Its handles are in the preview"
+msgstr "摄像机移动时它留在原处。手柄在预览中"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself."
@@ -8297,6 +8369,11 @@ msgstr "类型"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Knock on a door"
 msgstr "敲门"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Known in {n} frame"
+msgid_plural "Known in {n} frames"
+msgstr[0] "已知 {n} 帧"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "L {value}"
@@ -9083,6 +9160,10 @@ msgstr "亮度范围（左侧：黑色）"
 msgid "Lying flat"
 msgstr "平躺"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Lying on the ground, as if it were painted there"
+msgstr "平放在地上，就像画在上面一样"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "MB"
 msgstr "MB"
@@ -9587,6 +9668,10 @@ msgstr "左移五帧（修剪时：移动边缘）"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Move five frames right (when trimming: the edge)"
 msgstr "右移五帧（修剪时：移动边缘）"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Move in the scene"
+msgstr "在场景中移动"
 
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "Move it to the cursor"
@@ -10376,7 +10461,7 @@ msgstr "显示的轨道中没有字幕。导入的字幕和由语音生成的字
 msgid "No transition matches “{query}”"
 msgstr "没有与“{query}”匹配的转场"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/surfaces.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/surfaces.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "那里没有视频：请单击拍摄或录制的剪辑中的对象"
 
@@ -10531,6 +10616,10 @@ msgstr "无损，大小只有 WAV 的一半"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Nothing is lost: to go on working on it"
 msgstr "无损：便于继续处理"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Nothing is placed"
+msgstr "未放置任何内容"
 
 #: crates/rustyveg-app/src/send_ui.rs
 msgid "Nothing is rendered: it is done at once, and what stays behind is said at the end."
@@ -10821,6 +10910,14 @@ msgstr "老式收音机"
 msgid "On"
 msgstr "开"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On a slope"
+msgstr "在斜面上"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On a wall"
+msgstr "在墙上"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "On another detail of the same object: the size and the rotation are then those of the line between the two, much steadier than those of a single detail"
 msgstr "放在同一对象的另一细节上：大小和旋转取自两点之间的连线，比只用一个细节稳定得多"
@@ -10852,6 +10949,10 @@ msgstr "按节拍"
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "On the graphics card"
 msgstr "使用显卡"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On the ground"
+msgstr "在地面上"
 
 #: crates/rveg-video/src/flare.rs
 msgid "On the lens"
@@ -11915,6 +12016,18 @@ msgstr "放到光标处"
 msgid "Place at the cursor"
 msgstr "放到光标处"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place in the scene"
+msgstr "放进场景"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place in the scene…"
+msgstr "放进场景…"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place it elsewhere…"
+msgstr "放到别处…"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Place its picture"
 msgstr "放置画面"
@@ -11962,6 +12075,10 @@ msgstr "已放到 {time}；光标位于末尾，可继续放置下一个"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Placed in {names}"
 msgstr "已放置在 {names}"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Placed: it stays there while the camera moves. Its handles in the preview move it, turn it, raise it and size it"
+msgstr "已放置：摄像机移动时它留在原处。用预览中的手柄可移动、旋转、抬高和缩放它"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Placement"
@@ -13657,7 +13774,7 @@ msgstr "玫瑰"
 msgid "Rose leak"
 msgstr "玫瑰色漏光"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Rotation"
 msgstr "旋转"
 
@@ -14711,7 +14828,7 @@ msgstr "听者周围六个音箱，用于家庭影院：在调音台中，每条
 msgid "Six-pointed star"
 msgstr "六角星"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Size"
 msgstr "大小"
 
@@ -15394,6 +15511,10 @@ msgstr "方形"
 msgid "Square size"
 msgstr "方格大小"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Square to the wall, like a shop sign"
+msgstr "与墙垂直，像店铺招牌一样"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Squeaky toy"
 msgstr "尖叫玩具"
@@ -15940,6 +16061,10 @@ msgstr "选取或不选 (X)"
 msgid "Take it out of the folder it is in"
 msgstr "移出所在的文件夹"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Take it out of the scene"
+msgstr "将其移出场景"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Take its shape"
 msgstr "采用它的形状"
@@ -15955,6 +16080,10 @@ msgstr "删去人声中所有的“嗯”“呃”"
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Take out of the folder"
 msgstr "移出文件夹"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Take out of the scene"
+msgstr "移出场景"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Take the clip out"
@@ -16184,6 +16313,15 @@ msgstr "总线“{name}”及送往它的一切"
 msgid "The buses are under the tracks: drag a line up or down, double-click it to add a point"
 msgstr "总线在轨道下方：上下拖动线条，双击线条可添加点"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera does not move here: the ground is a guess, what is placed stays in its place all the same"
+msgstr "此处摄像机没有移动：地面是推测的，但放置的内容仍会留在原处"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera is known in {n} frame ({secs} s)."
+msgid_plural "The camera is known in {n} frames ({secs} s)."
+msgstr[0] "已知 {n} 帧的摄像机（{secs} 秒）。"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "The camera is shaken on each beat, then calms down"
 msgstr "每拍震动一下，然后平静下来"
@@ -16199,6 +16337,10 @@ msgstr "玩家摄像头在游戏上方"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The camera of the player below the game"
 msgstr "玩家摄像头在游戏下方"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera only turns here: how far things are is a guess, what is placed stays in its place all the same"
+msgstr "此处摄像机只是转动：远近是推测的，但放置的内容仍会留在原处"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The camera seems fixed on a tripod: for a shot that shouldn't move"
@@ -17312,6 +17454,10 @@ msgstr "没有其他屏幕：画面占满此屏幕（按 Esc 返回）"
 msgid "There is no picture here to take"
 msgstr "这里没有可拍摄的画面"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "There is no scene at the cursor: put it where a clip that was filmed is seen"
+msgstr "光标处没有场景：请将光标放在能看到拍摄片段的位置"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
 msgstr "此轨道在那里没有声音"
@@ -17945,7 +18091,7 @@ msgstr "轨道音量"
 msgid "Track {n}"
 msgstr "轨道 {n}"
 
-#: crates/rustyveg-app/src/crosses.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/crosses.rs
 msgid "Tracking"
 msgstr "跟踪"
 
@@ -18354,9 +18500,21 @@ msgstr "先上方的行"
 msgid "Upright, for the three of them. Shorts stop at 3 minutes."
 msgstr "竖屏，三者通用。Shorts 最长 3 分钟。"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright, it always turns toward the camera: it can be read from everywhere"
+msgstr "竖立，并始终转向摄像机：从任何位置都能看清"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright, its bottom on the ground"
+msgstr "竖立，底边在地面上"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Upright: TikTok, Shorts, Reels, stories"
 msgstr "竖屏：TikTok、Shorts、Reels、快拍"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright: its bottom on the ground, or against the wall"
+msgstr "竖立：底边在地面上，或贴着墙"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Ups and downs"
@@ -18995,6 +19153,10 @@ msgstr "此后做了什么，也就是回退会撤销的内容"
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "未保存的内容已保留：下次启动时可以恢复。"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "What was placed in the scene goes back to its own place in the frame"
+msgstr "放进场景的内容会回到画面中原来的位置"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "此处的选择会应用到全部。"
@@ -19107,6 +19269,10 @@ msgstr "您熟悉哪款剪辑软件？"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Which flare crosses the picture: one of the library, or one of yours (Open Flare panel, “Save this flare”)"
 msgstr "哪个光晕划过画面：库中的一个，或您自己的一个（Open Flare 面板，“保存此光晕”）"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Which way it is turned on what it is on"
+msgstr "它在所在面上的朝向"
 
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "While it plays"
@@ -19327,6 +19493,10 @@ msgstr "词语升到原位"
 #: crates/rveg-video/src/title.rs
 msgid "Words so far"
 msgstr "已到的词"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Working out how the camera moves: {share}% · Esc: cancel"
+msgstr "正在推算摄像机的运动：{share}% · Esc：取消"
 
 #: crates/rustyveg-app/src/labels_ui.rs
 msgid "Write a note…"
@@ -20819,6 +20989,11 @@ msgstr[0] "{n} 个剪辑中途变速：将使用其平均速度。"
 msgid "{n} clip cut into {pieces} pieces"
 msgid_plural "{n} clips cut into {pieces} pieces"
 msgstr[0] "{n} 个片段被切成 {pieces} 段"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "{n} clip in the scene"
+msgid_plural "{n} clips in the scene"
+msgstr[0] "场景中有 {n} 个片段"
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} clip is louder than +12 dB: it stays at +12."
@@ -22590,6 +22765,51 @@ msgstr "否"
 msgctxt "rule"
 msgid "yes"
 msgstr "是"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Against the wall"
+msgstr "贴着墙"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Distance"
+msgstr "距离"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Facing the camera"
+msgstr "面向摄像机"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Flat"
+msgstr "平放"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Height"
+msgstr "高度"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Standing"
+msgstr "竖立"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Stands"
+msgstr "放置方式"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Sticking out"
+msgstr "伸出墙面"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Tilt"
+msgstr "倾斜"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgctxt "scopes"

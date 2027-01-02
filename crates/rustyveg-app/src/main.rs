@@ -55,6 +55,7 @@ mod grip;
 mod hand;
 mod highlights_ui;
 mod icons;
+mod in_scene;
 mod inspector;
 mod keys;
 mod keys_clip;

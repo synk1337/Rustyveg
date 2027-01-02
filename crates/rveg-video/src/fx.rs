@@ -1598,7 +1598,8 @@ impl VideoFx for ColorCorrector {
         frame.map_straight(|rgb| {
             let mut c = [0.0; 3];
             for i in 0..3 {
-                c[i] = (rgb[i] * gain * tint[i] + offset).max(0.0).powf(inv_gamma);
+                // A power of ten on what is already very bright would not be a number any more.
+                c[i] = (rgb[i] * gain * tint[i] + offset).max(0.0).powf(inv_gamma).min(crate::color::BRIGHTEST);
             }
             let y = luma3(c);
             c.map(|v| y + (v - y) * sat)
@@ -2004,6 +2005,37 @@ mod tests {
 
     fn run(fx: &dyn VideoFx, frame: &mut Frame, v: &ParamValues, t: f64) {
         fx.apply(frame, &Params::new(fx.info().params, v), &FxContext::at(Time::from_seconds(t)));
+    }
+
+    /// Pushed as far as it goes, on a picture as bright as they come or darker than black, an effect still
+    /// makes a picture: one pixel that is not a number spoils all that comes after it.
+    #[test]
+    fn settings_at_their_ends_still_make_numbers() {
+        use rveg_core::ParamKind;
+        let bright = Frame::from_fn(32, 32, |x, y| {
+            let v = [crate::color::BRIGHTEST, -60.0, 0.0, 1.0, 900.0][((x / 3 + y / 5) % 5) as usize];
+            let a = [1.0, 0.5, 0.0, 1.0][(x / 8) as usize];
+            Rgba { r: v * a, g: v * 0.2 * a, b: 0.5 * a, a }
+        });
+        let mut wrong = Vec::new();
+        for fx in builtin() {
+            let specs = fx.info().params;
+            let ends: Vec<(&str, f32, f32)> = specs.iter().filter_map(|s| match s.kind {
+                ParamKind::Float { min, max, .. } => Some((s.id, min, max)),
+                _ => None,
+            }).collect();
+            let all = |high: bool| ends.iter().map(|(id, min, max)| (*id, if high { *max } else { *min })).collect::<Vec<_>>();
+            let each = ends.iter().flat_map(|(id, min, max)| [vec![(*id, *min)], vec![(*id, *max)]]);
+            for set in [all(false), all(true)].into_iter().chain(each) {
+                let mut f = bright.clone();
+                let told = format!("{} {set:?}", fx.info().id);
+                run(fx.as_ref(), &mut f, &set.into_iter().map(|(id, v)| (id.to_owned(), v.into())).collect(), 0.4);
+                if f.pixels().iter().any(|p| ![p.r, p.g, p.b, p.a].iter().all(|v| v.is_finite())) {
+                    wrong.push(told);
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     #[test]

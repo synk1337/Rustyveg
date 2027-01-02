@@ -442,7 +442,7 @@ pub fn pour(p: &mut Project, montage: Project) {
 /// Adds `shift` to every number of a project, media, tracks, clips and crosses, where they are
 /// said and where they are referred to.
 fn renumber(v: &mut serde_json::Value, shift: u64) {
-    const NAMES: [&str; 13] = ["id", "media", "group", "next_id", "cross", "cutout", "second", "track", "open_timeline", "folder", "parent", "camera", "playing"];
+    const NAMES: [&str; 14] = ["id", "media", "group", "next_id", "cross", "cutout", "filming", "second", "track", "open_timeline", "folder", "parent", "camera", "playing"];
     match v {
         serde_json::Value::Object(all) => {
             for (name, v) in all {

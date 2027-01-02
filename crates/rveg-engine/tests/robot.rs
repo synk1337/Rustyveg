@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 
 use rveg_audio::AudioBuffer;
 use rveg_core::outline::{Outline, SIDE};
+use rveg_core::space::{Eye, Lens, Turn};
 use rveg_core::window::Object;
 use rveg_core::{Curve, Envelope, Fill, FrameRate, Keyframe, Lay, ParamKind, ParamSpec, ParamValue, ParamValues, PluginInfo, PluginRef, Time};
 use rveg_engine::apart::{self, Apart, Split};
@@ -34,6 +35,7 @@ use rveg_engine::cross::Cross;
 use rveg_engine::cutout::{self, Change, Click, Cutout, Shown};
 use rveg_engine::object::{self, Measured};
 use rveg_engine::edit::{self, EditPoint, Ripple};
+use rveg_engine::filming::{self, Filming, Spotted, Stance};
 use rveg_engine::markers::{self, MarkerColor};
 use rveg_engine::moves::{self, CAMERA_MOVES, MoveOptions};
 use rveg_engine::own_moves::{Copied, OwnMove};
@@ -48,8 +50,10 @@ use rveg_engine::timelines;
 use rveg_engine::*;
 use rveg_engine::{folders, takes};
 use rveg_video::blend::BlendMode;
+use rveg_video::camera::{Camera, Kind, Spot};
 use rveg_video::color::{Grade, Hdr, HdrTransfer, Wheel};
 use rveg_video::flare;
+use rveg_video::ground::{On, Under};
 use rveg_video::pancrop::Bars;
 use rveg_video::secondary::{Layer, Window, WindowKind, WindowShape};
 use rveg_video::tracking::Motion;
@@ -665,6 +669,7 @@ impl Robot<'_> {
             44 => self.settings(),
             51..=53 if self.dice.once_in(3) => self.cutting_out(),
             51..=53 if self.dice.once_in(3) => self.laying(),
+            51..=53 if self.dice.once_in(3) => self.in_the_scene(),
             51..=53 => self.attaching(),
             54..=56 => self.templates(),
             57..=61 => self.timelines(),
@@ -1224,7 +1229,7 @@ impl Robot<'_> {
         let shown = self.picture();
         let media = if self.dice.once_in(20) { self.media() } else { edit::video_event(self.p(), shown).map_or(Id(999_999), |e| e.media) };
         let t = self.within(shown);
-        let crosses: Vec<Id> = self.p().media_item(media).iter().flat_map(|m| &m.crosses).map(|c| c.id).collect();
+        let crosses: Vec<Id> = self.p().media_item(media).iter().flat_map(|m| &m.crosses).filter(|c| c.place.is_none()).map(|c| c.id).collect();
         let (cross, second) = (self.any_of(crosses.clone()), self.any_of(crosses.clone()));
         // Followed over a stretch, seen here and there.
         let (at, first) = (self.dice.below(400) as i64, [self.dice.between(-1.0, 1.0) as f32, self.dice.between(-0.6, 0.6) as f32]);
@@ -1304,7 +1309,7 @@ impl Robot<'_> {
         let shown = self.picture();
         let media = if self.dice.once_in(20) { self.media() } else { edit::video_event(self.p(), shown).map_or(Id(999_999), |e| e.media) };
         let t = self.within(shown);
-        let known: Vec<(Id, Id)> = self.p().media.iter().flat_map(|m| m.crosses.iter().filter(|c| c.surface.is_some()).map(|c| (m.id, c.id))).collect();
+        let known: Vec<(Id, Id)> = self.p().media.iter().flat_map(|m| m.crosses.iter().filter(|c| c.surface.is_some() && c.place.is_none()).map(|c| (m.id, c.id))).collect();
         let (on, cross) = if known.is_empty() || self.dice.once_in(15) { (media, Id(999_998)) } else { *self.dice.pick(&known) };
         // Its corners go their own way, seen here and there; now and then they are those of nothing flat.
         let at = self.dice.below(400) as i64;
@@ -1335,7 +1340,7 @@ impl Robot<'_> {
         let shape = (!self.dice.once_in(3)).then(|| *self.dice.pick(&[1.0f32, 16.0 / 9.0, 0.5, 0.01, 90.0]));
         let mut part = |most: f64| if self.dice.once_in(2) { 0.0 } else { self.dice.between(0.0, most) as f32 };
         let (soft, light, shine, round) = (part(0.5), part(1.0), part(1.0), part(1.0));
-        let lay = Lay { fill, cut: yes[1], soft, front: self.dice.once_in(2), light, shine };
+        let lay = Lay { fill, cut: yes[1], soft, front: self.dice.once_in(2), light, shine, ..Lay::default() };
         let (reach, moment) = (self.dice.below(40) as i64, at + self.dice.below(60) as i64 - 20);
         self.journal.note(format!("laying how={how} media={media:?} on={on:?} {cross:?} at={at} {first:?} {thing:?} t={t:?} {lay:?} {shape:?} {yes:?} round={round} moment={moment} reach={reach}"));
         let rt = &self.rt;
@@ -1386,6 +1391,73 @@ impl Robot<'_> {
                         a.lay = (!yes[0] || yes[1]).then_some(lay);
                     }
                 }
+                _ => {}
+            }
+        });
+    }
+
+    /// Cameras as if they had been worked out, and clips put in the place they filmed.
+    fn in_the_scene(&mut self) {
+        let shown = self.picture();
+        let (media, t) = (edit::video_event(self.p(), shown).map_or(Id(999_999), |e| e.media), self.within(shown));
+        let known: Vec<(Id, Id)> = self.p().media.iter().flat_map(|m| m.filmings.iter().map(|f| (m.id, f.id))).collect();
+        let (on, filming) = if known.is_empty() || self.dice.once_in(15) { (media, Id(999_998)) } else { *self.dice.pick(&known) };
+        let (clip, how, yes) = (self.picture(), self.dice.below(16), [0; 2].map(|_| self.dice.once_in(2)));
+        // A walk, a turn of the head or nothing at all, among things on a ground and things in the air.
+        let d = &mut self.dice;
+        let kind = *d.pick(&[Kind::Moves, Kind::Moves, Kind::Turns, Kind::Still]);
+        let lens = Lens { focal: d.between(0.3, 3.0), bend: if d.once_in(3) { d.between(-0.4, 0.1) } else { 0.0 } };
+        let wild = if d.once_in(6) { 1.0 } else { 0.02 };
+        let (mut at, mut axis) = ([d.between(-1.0, 1.0), d.between(-2.0, 0.5), 0.0], [0.0; 3]);
+        let count = 1 + d.below(200);
+        let eyes = (0..count).map(|_| {
+            if kind == Kind::Moves { at = at.map(|v| v + d.between(-wild, wild)); at[2] += 0.05 }
+            if kind != Kind::Still { axis = axis.map(|v| v + d.between(-wild, wild)) }
+            (!d.once_in(20)).then(|| (Eye { turn: Turn::around(axis), at }, lens))
+        }).collect();
+        let spots = (0..d.below(80)).map(|k| {
+            let first = d.below(count);
+            Spot { at: [d.between(-6.0, 6.0), if k % 2 == 0 { 0.0 } else { d.between(-5.0, 1.0) }, d.between(0.5, 30.0)], first, end: first + 1 + d.below(60) }
+        }).collect();
+        let first = d.below(100) as i64;
+        let camera = Camera { kind, eyes, zooms: d.once_in(5), spots, off: 0.0 };
+        let (picture, q) = (first + d.below(count) as i64, [d.between(-0.9, 0.9), d.between(-0.5, 0.5)]);
+        let stance = *d.pick(&[Stance::Standing, Stance::Flat, Stance::Facing]);
+        let size = d.between(0.1, 8.0) as f32;
+        let numbers = [d.between(-300.0, 300.0) as f32, d.between(-20.0, 200.0) as f32, d.between(-3.0, 3.0) as f32, 10f64.powf(d.between(-1.5, 2.0)) as f32];
+        let part = [d.between(-0.9, 0.0), d.between(-0.5, 0.0), d.between(0.01, 0.9), d.between(0.01, 0.5)].map(|v| v as f32);
+        let anywhere = Under { at: [d.between(-5.0, 5.0), d.between(-3.0, 0.0), d.between(-1.0, 20.0)], out: [0.0, 0.0, -1.0], on: *d.pick(&[On::Level, On::Wall, On::Slope, On::Air]) };
+        self.journal.note(format!("in the scene how={how} media={media:?} on={on:?} {filming:?} {clip:?} {kind:?} {count} from {first} at={picture} {q:?} {stance:?} size={size} {numbers:?} {part:?} {anywhere:?} t={t:?} {yes:?}"));
+        let rt = &self.rt;
+        if how < 4 {
+            // Learned in the background: no step of its own, then something is put there.
+            let id = Id(self.doc.project.next_id.max(self.doc.baseline().next_id));
+            let found = Filming::new(id, first, camera);
+            self.doc.note(|p| {
+                if let Some(m) = p.media.iter_mut().find(|m| m.id == media) {
+                    filming::learn(m, found.clone());
+                    p.next_id = p.next_id.max(id.0 + 1);
+                }
+            });
+            let Some(under) = found.under(picture, q, 30.0) else { return };
+            self.doc.edit("In the scene", |p| { filming::put(p, rt, clip, &Spotted { media, filming: id, picture, under, stance, size }, t); });
+            return;
+        }
+        self.doc.edit("In the scene", |p| {
+            let placed: Vec<Id> = p.video_tracks.iter().flat_map(|t| &t.events).map(|e| e.id).filter(|e| filming::place_of(p, *e).is_some()).collect();
+            let clip = if yes[0] { clip } else { placed.first().copied().unwrap_or(clip) };
+            let eye = p.media_item(on).and_then(|m| m.filmings.iter().find(|f| f.id == filming)).and_then(|f| f.eyes.iter().flatten().next().copied());
+            match how {
+                4..=6 => { filming::put(p, rt, clip, &Spotted { media: on, filming, picture, under: anywhere, stance, size }, t); }
+                7..=10 => { filming::change(p, clip, |c| match how {
+                    7 => (c.turned, c.raised) = (numbers[0], numbers[1]),
+                    8 => (c.high, c.above) = (c.usual * size, numbers[2]),
+                    9 => if let Some((eye, _)) = eye { if yes[1] { c.away(numbers[3], &eye) } else { c.onto(&anywhere, &eye) } },
+                    _ => c.stand(stance),
+                }); }
+                11 => { filming::refit(p, clip, part); }
+                12 => filming::leave(p, rt, clip, t),
+                13 if yes[1] => filming::remove(p, rt, on, filming, t),
                 _ => {}
             }
         });
@@ -1923,6 +1995,9 @@ fn same(a: &Project, b: &Project, what: &str) {
     if a == b {
         return;
     }
+    // What was put in a scene for something that is no more is not kept.
+    let (mut a, mut b) = (a.clone(), b.clone());
+    [&mut a, &mut b].into_iter().for_each(filming::sweep);
     let near = |x: &str, y: &str| {
         let number = |l: &str| l.rsplit([' ', ':']).next().and_then(|v| v.trim_end_matches(',').parse::<f64>().ok());
         x == y || number(x).zip(number(y)).is_some_and(|(x, y)| (x - y).abs() <= 1e-12 * x.abs().max(y.abs()))
@@ -1969,6 +2044,14 @@ fn without_numbers(p: &Project, ids: &[Id]) -> Vec<String> {
 
 fn faults(p: &Project) -> Vec<String> {
     let mut all = p.validate().err().unwrap_or_default();
+    for m in &p.media {
+        all.extend(m.crosses.iter().filter_map(|c| {
+            let place = c.place.as_ref()?;
+            let Some(f) = m.filmings.iter().find(|f| f.id == place.filming) else { return Some(format!("{:?}: in a place without a camera", c.id)) };
+            let first = (f.first..=f.last()).find(|i| f.eye(*i).is_some())?;
+            (c.surface.is_none() || c.placed_at((first - c.first) as f64 + c.first as f64).is_none()).then(|| format!("{:?}: not where its camera sees it", c.id))
+        }));
+    }
     // A damaged project keeps instants up to three years; adding a few of them is allowed.
     let far = Time::from_seconds(2.1e9);
     let mut clip = |id: Id, start: Time, length: Time, offset: Time, rate: f64, velocity: &Option<Envelope<f64>>, fades: [&Fade; 2]| {

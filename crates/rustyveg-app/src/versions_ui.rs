@@ -333,6 +333,7 @@ fn go_back(st: &mut State, autosaves: &mut Autosaves, v: &Version) {
     }
     autosaves.keep(&st.doc, now, Why::Before, None);
     crate::crosses::cancel(st);
+    crate::in_scene::cancel(st);
     crate::cutouts::cancel(st);
     st.keeping_place(|doc| {
         doc.edit(n_("Back to an earlier version"), |p| {

@@ -124,6 +124,16 @@ fn is_whole(c: &Corners) -> bool {
 pub const MOST_WIDE: f32 = 20.0;
 
 impl Surface {
+    /// One whose proportions are known, with its corners in each picture.
+    pub(crate) fn known(region: Vec<Corners>, wide: f32) -> Surface {
+        Surface { region: Arc::new(region), corners: whole(), wide, shape: None, round: 0.0, moments: Vec::new(), tones: None }
+    }
+
+    /// Its corners are these in each picture: they are known, not followed.
+    pub(crate) fn retrace(&mut self, region: impl Iterator<Item = Corners>, wide: f32) {
+        (self.region, self.wide) = (Arc::new(region.map(region_text::as_read).collect()), wide);
+    }
+
     /// How many times wider than high it is.
     pub fn proportions(&self) -> f64 {
         f64::from(self.shape.unwrap_or(self.wide)).clamp(1.0 / f64::from(MOST_WIDE), f64::from(MOST_WIDE))
@@ -267,6 +277,9 @@ impl Cross {
     /// The corners of its surface at the fractional picture `pos`, averaged over `around` pictures on each
     /// side.
     pub fn surface_at(&self, pos: f64, around: f64) -> Option<Quad> {
+        if self.place.is_some() {
+            return self.placed_corners(pos);
+        }
         let s = self.surface.as_ref()?;
         let at = |pos: f64| s.region_at(pos - self.first as f64);
         // Nearer to an end, over less: it would lag there.
@@ -377,17 +390,7 @@ impl Cross {
         let Some(s) = &self.surface else { return };
         let seen: Vec<Option<Quad>> = s.region.iter().zip(self.first..).map(|(r, i)| s.on(&fine(r), i as f64)).collect();
         let Some(first) = seen.get((put - self.first) as usize).copied().flatten() else { return };
-        let mut angle = 0.0;
-        let path: Vec<Motion> = seen
-            .iter()
-            .map(|q| {
-                let q = q.unwrap_or(first);
-                let [x, y] = Warp::onto(&q).and_then(|w| w.apply([0.5; 2])).unwrap_or([0, 1].map(|i| q.iter().map(|c| c[i]).sum::<f64>() / 4.0));
-                let turned = turn(&first, &q);
-                angle = turned + 360.0 * ((angle - turned) / 360.0_f64).round();
-                Motion { x: x as f32, y: y as f32, scale: (plane::area(&q) / plane::area(&first)).abs().sqrt() as f32, angle: angle as f32 }
-            })
-            .collect();
+        let path = path_of(&seen, &first);
         // Its proportions as most of its pictures tell, among those where it is seen.
         let sights: Vec<usize> = (0..seen.len()).filter(|k| self.is_seen(self.first + *k as i64)).collect();
         let step = (sights.len() / 60).max(1);
@@ -398,6 +401,29 @@ impl Cross {
             s.wide = (solid.wide * 1e4).round() as f32 / 1e4;
         }
     }
+
+    /// Its path after its surface, whose corners are known from picture `first` on and which was put in picture `put`.
+    pub(crate) fn retraced(&mut self, first: i64, put: i64, hidden: Vec<(i64, i64)>) {
+        let Some(s) = &self.surface else { return };
+        let seen: Vec<Option<Quad>> = s.region.iter().map(|r| Some(fine(r))).collect();
+        let Some(from) = seen.get(usize::try_from(put - first).unwrap_or(0)).or(seen.first()).copied().flatten() else { return };
+        let path = path_of(&seen, &from);
+        self.follows(first, path, hidden);
+    }
+}
+
+/// The middle of a surface whose corners are these, and how large and how far turned it is compared with `first`.
+fn path_of(seen: &[Option<Quad>], first: &Quad) -> Vec<Motion> {
+    let mut angle = 0.0;
+    seen.iter()
+        .map(|q| {
+            let q = q.unwrap_or(*first);
+            let [x, y] = Warp::onto(&q).and_then(|w| w.apply([0.5; 2])).unwrap_or([0, 1].map(|i| q.iter().map(|c| c[i]).sum::<f64>() / 4.0));
+            let turned = turn(first, &q);
+            angle = turned + 360.0 * ((angle - turned) / 360.0_f64).round();
+            Motion { x: x as f32, y: y as f32, scale: (plane::area(&q) / plane::area(first)).abs().sqrt() as f32, angle: angle as f32 }
+        })
+        .collect()
 }
 
 /// How far `b` is turned from `a`, on the whole (degrees).

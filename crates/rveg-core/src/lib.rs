@@ -27,6 +27,7 @@ pub mod path;
 pub mod pictures;
 pub mod plane;
 pub mod program;
+pub mod space;
 pub mod time;
 pub mod velocity;
 pub mod window;

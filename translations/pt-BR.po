@@ -160,6 +160,10 @@ msgstr "0%: uma virada brusca · 100%: uma curva"
 msgid "0: in front · 1: behind who listens"
 msgstr "0: na frente · 1: atrás de quem ouve"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "0°: it lies flat; 90°: it stands"
+msgstr "0°: deitado; 90°: em pé"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "1 bar each"
 msgstr "1 compasso cada"
@@ -175,6 +179,14 @@ msgstr "1 … 9, 0 (não os do teclado numérico)"
 #: crates/rveg-video/src/fx.rs
 msgid "1-bit dither"
 msgstr "Pontilhado de 1 bit"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "100%: as far as when it was placed. Further, it moves less when the camera does; it looks as large in this picture"
+msgstr "100%: tão longe quanto ao ser colocado. Mais longe, ele se move menos quando a câmera se move; nesta imagem, parece do mesmo tamanho"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "100%: as large as when it was placed"
+msgstr "100%: tão grande quanto ao ser colocado"
 
 #: crates/rveg-video/src/generator.rs
 msgid "120 fps"
@@ -1258,6 +1270,10 @@ msgstr "À mesma distância do início do clipe que no original"
 msgid "As if it were drawn on the surface, in perspective"
 msgstr "Como se estivesse desenhada na superfície, em perspectiva"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "As if it were painted there"
+msgstr "Como se estivesse pintado ali"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "As in the project"
 msgstr "Como o projeto"
@@ -1345,10 +1361,6 @@ msgstr "No cursor do projeto, empurrando o que vem depois"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the start of the clip"
 msgstr "No início do clipe"
-
-#: crates/rustyveg-app/src/changes_ui.rs
-msgid "Attached to a tracked point"
-msgstr "Preso a um ponto rastreado"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Attached: it goes with the object"
@@ -2250,6 +2262,10 @@ msgstr "Movimento de câmera"
 msgid "Camera moves"
 msgstr "Movimentos de câmera"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Camera of the scene"
+msgstr "Câmera da cena"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Camera over"
 msgstr "Sobreposta"
@@ -2821,6 +2837,10 @@ msgstr "Clique para parar"
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Click what is missing (green) or what is too much (red) · Drag a frame around it · Right-click: another part · Enter: done"
 msgstr "Clique no que falta (verde) ou no que sobra (vermelho) · Arraste um quadro em volta · Botão direito: outra parte · Enter: concluir"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Click where it goes: on the ground, on a wall, in the air · Wheel: size · Right-click: standing, flat, facing the camera · Esc: cancel"
+msgstr "Clique onde ele vai: no chão, em uma parede, no ar · Roda: tamanho · Clique direito: em pé, deitado, de frente para a câmera · Esc: cancelar"
 
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Click, then type another key"
@@ -4014,6 +4034,10 @@ msgstr "Excluir a superfície"
 msgid "Delete the bus"
 msgstr "Excluir o barramento"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Delete the camera of the scene"
+msgstr "Excluir a câmera da cena"
+
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "Delete the chosen markers"
 msgstr "Excluir os marcadores escolhidos"
@@ -4490,6 +4514,14 @@ msgstr "Arrastar um evento: a mídia se move por baixo e o evento fica no lugar 
 msgid "Drag in the strip above the timeline ruler to draw a render region. With markers that last, a file can be made for each of them."
 msgstr "Arraste na faixa acima da régua da linha do tempo para traçar uma região de renderização. Com marcadores que duram, dá para fazer um arquivo para cada um."
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it along what it is on. Ctrl: onto what is under the mouse. Shift: slowly. Alt: what is under it. Right-click: more"
+msgstr "Arraste-o sobre aquilo em que está. Ctrl: sobre o que está sob o mouse. Shift: devagar. Alt: o que está embaixo. Clique direito: mais opções"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it around: which way it is turned. Shift: slowly"
+msgstr "Arraste ao redor: para onde está virado. Shift: devagar"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Drag it onto a bus: it goes there (Ctrl: only a part of it)"
 msgstr "Arraste para um barramento: vai para lá (Ctrl: só uma parte)"
@@ -4497,6 +4529,10 @@ msgstr "Arraste para um barramento: vai para lá (Ctrl: só uma parte)"
 #: crates/rustyveg-app/src/library.rs
 msgid "Drag it onto a cut, an overlap or the free end of a video clip · double-click: apply it at the cursor"
 msgstr "Arraste-a para um corte, uma sobreposição ou a ponta livre de um clipe de vídeo · clique duplo: aplicá-la no cursor"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag it up or down: how far above the ground it is, or away from the wall. Shift: slowly"
+msgstr "Arraste para cima ou para baixo: a altura acima do chão, ou a distância da parede. Shift: devagar"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag media here, from “Project media” or File Explorer"
@@ -4521,6 +4557,10 @@ msgstr "Arraste este canto para onde deve ficar neste momento: antes e depois, e
 #: crates/rustyveg-app/src/surfaces.rs
 msgid "Drag this corner where it should be: it is then right in all the pictures."
 msgstr "Arraste este canto para onde deve ficar: ele fica certo em todas as imagens."
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Drag this corner: its size. Shift: slowly"
+msgstr "Arraste este canto: o tamanho. Shift: devagar"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag to move elsewhere, even onto another screen · right-click: options"
@@ -7218,6 +7258,10 @@ msgstr "Quão fechado é o quadro: a 100 %, ele pega toda a altura do que foi fi
 msgid "How different they are from one another"
 msgstr "Quanto eles diferem uns dos outros"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How far above the ground it is, or away from the wall: 100% is its own height"
+msgstr "A altura acima do chão, ou a distância da parede: 100% é a própria altura dele"
+
 #: crates/rveg-video/src/flare.rs
 msgid "How far around the light the picture is looked at (in % of the height)"
 msgstr "Até onde a imagem é observada em volta da luz (em % da altura)"
@@ -7345,6 +7389,14 @@ msgstr "Quanto a luz inunda a imagem inteira no corte, que fica escondido"
 #: crates/rustyveg-app/src/versions_ui.rs
 msgid "How often a version is kept"
 msgstr "De quanto em quanto tempo uma versão é guardada"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How the camera moved was worked out from the picture: titles and pictures can be placed in the scene"
+msgstr "O movimento da câmera foi deduzido da imagem: títulos e imagens podem ser colocados na cena"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "How the camera moves could not be told here: too little of what is filmed stays in sight, or nearly all of it moves by itself"
+msgstr "Aqui não foi possível deduzir o movimento da câmera: muito pouco do que é filmado continua visível, ou quase tudo se move sozinho"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -7614,6 +7666,10 @@ msgstr "Em stops, sobre a luz real (antes da renderização)"
 msgid "In the Curves panel, with handles"
 msgstr "No painel Curvas, com alças"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the air"
+msgstr "No ar"
+
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "In the folder"
 msgstr "Na pasta"
@@ -7634,6 +7690,10 @@ msgstr "Na ordem em que foram adicionados"
 msgid "In the picture"
 msgstr "Na imagem"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the place another clip was filmed in: on the ground, on a wall, in the air. It stays there while the camera moves, as if it had been filmed"
+msgstr "No lugar onde outro clipe foi filmado: no chão, em uma parede, no ar. Fica ali enquanto a câmera se move, como se tivesse sido filmado"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "In the preview: drag a window or its handles (size, rotation). Free shape: drag its points; double-click its edge to add one, a point to make it round or sharp; Delete removes it."
 msgstr "Na pré-visualização: arraste uma janela ou suas alças (tamanho, rotação). Forma livre: arraste seus pontos; clique duplo na borda para adicionar um, em um ponto para arredondá-lo ou torná-lo canto; Delete o remove."
@@ -7645,6 +7705,10 @@ msgstr "Na pré-visualização: esta imagem à esquerda do divisor, o plano à d
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "In the same movie, after the mix, each part of it apart, as loud as it is in the mix. Players play the mix; an editing program opens them all"
 msgstr "No mesmo filme, depois da mixagem, cada uma das partes separada, tão alta quanto na mixagem. Os players tocam a mixagem; um programa de edição abre todas"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "In the scene"
+msgstr "Na cena"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "In this project if its timeline is empty, otherwise in a new one"
@@ -7826,6 +7890,10 @@ msgstr "Ele falhou, o som passa sem mudar: {why}"
 msgid "It gets a part of: {names}"
 msgstr "Recebe uma parte de: {names}"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "It goes back to its own place in the frame"
+msgstr "Volta ao próprio lugar no quadro"
+
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "It goes down by itself just before a voice on another track, and comes back after it. Nothing to place by hand: move, cut or record a voice, and it follows"
 msgstr "Ela baixa sozinha logo antes de uma voz de outra trilha e volta depois. Nada para colocar à mão: mova, corte ou grave uma voz, e ela acompanha"
@@ -7901,6 +7969,10 @@ msgstr "Fica baixa durante os silêncios mais curtos que isto, em vez de voltar 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Earlier versions"
 msgstr "Fica em Arquivo > Versões anteriores"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "It stays there while the camera moves. Its handles are in the preview"
+msgstr "Fica ali enquanto a câmera se move. As alças estão na pré-visualização"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself."
@@ -8319,6 +8391,12 @@ msgstr "Tipo"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Knock on a door"
 msgstr "Batida na porta"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Known in {n} frame"
+msgid_plural "Known in {n} frames"
+msgstr[0] "Conhecida em {n} quadro"
+msgstr[1] "Conhecida em {n} quadros"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "L {value}"
@@ -9106,6 +9184,10 @@ msgstr "Faixa de luminância (à esquerda: pretos)"
 msgid "Lying flat"
 msgstr "Deitado"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Lying on the ground, as if it were painted there"
+msgstr "Deitado no chão, como se estivesse pintado ali"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "MB"
 msgstr "MB"
@@ -9615,6 +9697,10 @@ msgstr "Mover cinco quadros para a esquerda (no aparo: a borda)"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Move five frames right (when trimming: the edge)"
 msgstr "Mover cinco quadros para a direita (no aparo: a borda)"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Move in the scene"
+msgstr "Mover na cena"
 
 #: crates/rustyveg-app/src/markers_ui.rs
 msgid "Move it to the cursor"
@@ -10404,7 +10490,7 @@ msgstr "Nenhuma faixa visível contém legendas. As importadas e as feitas a par
 msgid "No transition matches “{query}”"
 msgstr "Nenhuma transição corresponde a “{query}”"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/surfaces.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/surfaces.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "Não há vídeo ali: clique em um objeto de um clipe filmado ou gravado"
 
@@ -10559,6 +10645,10 @@ msgstr "Nada se perde, com metade do tamanho de um WAV"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Nothing is lost: to go on working on it"
 msgstr "Nada se perde: para continuar trabalhando nele"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Nothing is placed"
+msgstr "Nada foi colocado"
 
 #: crates/rustyveg-app/src/send_ui.rs
 msgid "Nothing is rendered: it is done at once, and what stays behind is said at the end."
@@ -10854,6 +10944,14 @@ msgstr "Rádio antigo"
 msgid "On"
 msgstr "Ligado"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On a slope"
+msgstr "Em uma inclinação"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On a wall"
+msgstr "Em uma parede"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "On another detail of the same object: the size and the rotation are then those of the line between the two, much steadier than those of a single detail"
 msgstr "Em outro detalhe do mesmo objeto: o tamanho e a rotação passam a ser os da linha entre os dois, bem mais estáveis do que com um só detalhe"
@@ -10885,6 +10983,10 @@ msgstr "No ritmo"
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "On the graphics card"
 msgstr "Na placa de vídeo"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "On the ground"
+msgstr "No chão"
 
 #: crates/rveg-video/src/flare.rs
 msgid "On the lens"
@@ -11958,6 +12060,18 @@ msgstr "Colocar no cursor"
 msgid "Place at the cursor"
 msgstr "Colocar no cursor"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place in the scene"
+msgstr "Colocar na cena"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place in the scene…"
+msgstr "Colocar na cena…"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Place it elsewhere…"
+msgstr "Colocar em outro lugar…"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Place its picture"
 msgstr "Colocar a imagem"
@@ -12005,6 +12119,10 @@ msgstr "Colocado em {time}; o cursor está no fim, pronto para o próximo"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Placed in {names}"
 msgstr "Colocada em {names}"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Placed: it stays there while the camera moves. Its handles in the preview move it, turn it, raise it and size it"
+msgstr "Colocado: fica ali enquanto a câmera se move. As alças na pré-visualização movem, giram, sobem e mudam o tamanho"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Placement"
@@ -13706,7 +13824,7 @@ msgstr "Rosado"
 msgid "Rose leak"
 msgstr "Vazamento de luz rosa"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Rotation"
 msgstr "Rotação"
 
@@ -14764,7 +14882,7 @@ msgstr "Seis caixas ao redor de quem ouve, para um home theater: cada faixa tamb
 msgid "Six-pointed star"
 msgstr "Estrela de seis pontas"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/in_scene.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Size"
 msgstr "Tamanho"
 
@@ -15450,6 +15568,10 @@ msgstr "Quadrado"
 msgid "Square size"
 msgstr "Tamanho dos quadrados"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Square to the wall, like a shop sign"
+msgstr "Perpendicular à parede, como a placa de uma loja"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Squeaky toy"
 msgstr "Brinquedo que guincha"
@@ -15998,6 +16120,10 @@ msgstr "Usar ou não (X)"
 msgid "Take it out of the folder it is in"
 msgstr "Tirá-la da pasta em que está"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Take it out of the scene"
+msgstr "Tirar da cena"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Take its shape"
 msgstr "Assumir a forma dela"
@@ -16013,6 +16139,10 @@ msgstr "Tirar todos os “hum” e “ãh” da voz"
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Take out of the folder"
 msgstr "Tirar da pasta"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Take out of the scene"
+msgstr "Tirar da cena"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Take the clip out"
@@ -16242,6 +16372,16 @@ msgstr "O barramento “{name}”, com tudo o que vai para ele"
 msgid "The buses are under the tracks: drag a line up or down, double-click it to add a point"
 msgstr "Os barramentos estão sob as trilhas: arraste uma linha para cima ou para baixo, clique duas vezes nela para adicionar um ponto"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera does not move here: the ground is a guess, what is placed stays in its place all the same"
+msgstr "A câmera não se move aqui: o chão é uma suposição, mas o que é colocado fica no lugar"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera is known in {n} frame ({secs} s)."
+msgid_plural "The camera is known in {n} frames ({secs} s)."
+msgstr[0] "A câmera é conhecida em {n} quadro ({secs} s)."
+msgstr[1] "A câmera é conhecida em {n} quadros ({secs} s)."
+
 #: crates/rveg-engine/src/moves.rs
 msgid "The camera is shaken on each beat, then calms down"
 msgstr "A câmera treme a cada batida e depois se acalma"
@@ -16257,6 +16397,10 @@ msgstr "A câmera do jogador acima do jogo"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The camera of the player below the game"
 msgstr "A câmera do jogador abaixo do jogo"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "The camera only turns here: how far things are is a guess, what is placed stays in its place all the same"
+msgstr "A câmera só gira aqui: as distâncias são uma suposição, mas o que é colocado fica no lugar"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The camera seems fixed on a tripod: for a shot that shouldn't move"
@@ -17374,6 +17518,10 @@ msgstr "Não há outra tela: a imagem cobre esta (Esc para voltar)"
 msgid "There is no picture here to take"
 msgstr "Não há imagem para capturar aqui"
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "There is no scene at the cursor: put it where a clip that was filmed is seen"
+msgstr "Não há cena no cursor: coloque-o onde um clipe filmado aparece"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
 msgstr "Ali esta trilha não tem nenhum som"
@@ -18008,7 +18156,7 @@ msgstr "Volume da trilha"
 msgid "Track {n}"
 msgstr "Trilha {n}"
 
-#: crates/rustyveg-app/src/crosses.rs
+#: crates/rustyveg-app/src/changes_ui.rs crates/rustyveg-app/src/crosses.rs
 msgid "Tracking"
 msgstr "Rastreamento"
 
@@ -18418,9 +18566,21 @@ msgstr "Primeiro as linhas superiores"
 msgid "Upright, for the three of them. Shorts stop at 3 minutes."
 msgstr "Na vertical, para os três. Os Shorts vão até 3 minutos."
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright, it always turns toward the camera: it can be read from everywhere"
+msgstr "Em pé, sempre se vira para a câmera: pode ser lido de qualquer lugar"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright, its bottom on the ground"
+msgstr "Em pé, com a base no chão"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Upright: TikTok, Shorts, Reels, stories"
 msgstr "Vertical: TikTok, Shorts, Reels, stories"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Upright: its bottom on the ground, or against the wall"
+msgstr "Em pé: com a base no chão, ou contra a parede"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Ups and downs"
@@ -19060,6 +19220,10 @@ msgstr "O que foi feito desde então, e que voltar desfaria"
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "O que não estava salvo foi mantido: será oferecido na próxima inicialização."
 
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "What was placed in the scene goes back to its own place in the frame"
+msgstr "O que foi colocado na cena volta ao próprio lugar no quadro"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "O que for escolhido aqui vale para todas."
@@ -19173,6 +19337,10 @@ msgstr "Qual editor você conhece?"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Which flare crosses the picture: one of the library, or one of yours (Open Flare panel, “Save this flare”)"
 msgstr "Qual flare cruza a imagem: um da biblioteca, ou um dos seus (painel Open Flare, “Salvar este flare”)"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Which way it is turned on what it is on"
+msgstr "Para onde está virado sobre aquilo em que está"
 
 #: crates/rustyveg-app/src/loud_ui.rs
 msgid "While it plays"
@@ -19393,6 +19561,10 @@ msgstr "As palavras sobem ao lugar"
 #: crates/rveg-video/src/title.rs
 msgid "Words so far"
 msgstr "Palavras até agora"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "Working out how the camera moves: {share}% · Esc: cancel"
+msgstr "Deduzindo o movimento da câmera: {share}% · Esc: cancelar"
 
 #: crates/rustyveg-app/src/labels_ui.rs
 msgid "Write a note…"
@@ -20915,6 +21087,12 @@ msgid "{n} clip cut into {pieces} pieces"
 msgid_plural "{n} clips cut into {pieces} pieces"
 msgstr[0] "{n} clipe cortado em {pieces} pedaços"
 msgstr[1] "{n} clipes cortados em {pieces} pedaços"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgid "{n} clip in the scene"
+msgid_plural "{n} clips in the scene"
+msgstr[0] "{n} clipe na cena"
+msgstr[1] "{n} clipes na cena"
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} clip is louder than +12 dB: it stays at +12."
@@ -22834,6 +23012,51 @@ msgstr "não"
 msgctxt "rule"
 msgid "yes"
 msgstr "sim"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Against the wall"
+msgstr "Contra a parede"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Distance"
+msgstr "Distância"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Facing the camera"
+msgstr "De frente para a câmera"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Flat"
+msgstr "Deitado"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Height"
+msgstr "Altura"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Standing"
+msgstr "Em pé"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Stands"
+msgstr "Posição"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Sticking out"
+msgstr "Saliente"
+
+#: crates/rustyveg-app/src/in_scene.rs
+msgctxt "scene"
+msgid "Tilt"
+msgstr "Inclinação"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgctxt "scopes"

@@ -571,6 +571,26 @@ icons! {
             p.disc(x, y, 2.3);
         }
     }
+    /// A sign planted in the ground, which goes away from us.
+    SCENE = p => {
+        p.line(&[(2.6, 20.6), (7.0, 13.8), (17.0, 13.8), (21.4, 20.6), (2.6, 20.6)]);
+        p.line(&[(12.0, 17.2), (12.0, 10.2)]);
+        p.frame(6.2, 3.4, 17.8, 10.2, 1.0);
+    }
+    /// The ways to stand on it: lying, upright, and upright but turning.
+    LYING = p => {
+        p.line(&[(2.8, 18.4), (7.6, 8.0), (16.4, 8.0), (21.2, 18.4), (2.8, 18.4)]);
+    }
+    UPRIGHT = p => {
+        p.frame(5.6, 4.0, 18.4, 16.2, 1.0);
+        p.line(&[(2.8, 20.2), (21.2, 20.2)]);
+    }
+    TURNING = p => {
+        p.frame(6.4, 3.2, 17.6, 12.6, 1.0);
+        p.line(&[(3.6, 14.6), (7.4, 18.2), (12.0, 19.3), (16.6, 18.2), (20.4, 14.6)]);
+        p.line(&[(3.4, 18.6), (3.6, 14.6), (7.4, 14.4)]);
+        p.line(&[(20.6, 18.6), (20.4, 14.6), (16.6, 14.4)]);
+    }
     /// A light, and its reflections in the lens.
     FLARE = p => {
         p.disc(8.6, 8.6, 2.5);

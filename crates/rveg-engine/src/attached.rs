@@ -10,6 +10,7 @@ use std::borrow::Cow;
 
 use rveg_core::plane::{Quad, Warp, is_flat};
 use rveg_core::outline::Figure;
+use rveg_core::space::Bent;
 use rveg_core::window::{Object, Window, WindowShape};
 use rveg_core::{Attach, Curve, Envelope, Keyframe, ParamValue, ParamValues, Params, PluginInfo, PluginRef, Time};
 use rveg_video::color::Grade;
@@ -74,8 +75,13 @@ struct Sight<'a> {
 /// How a clip is laid on a surface at an instant.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Laying {
-    /// The corners of the surface in the frame, in heights of it from its center.
-    pub corners: Quad,
+    /// From the surface to the frame of the project, in heights of it from its center, or nearly when the lens bends it. Its
+    /// sign says what is behind the camera.
+    pub onto: Warp,
+    /// The lens it is seen through when it bends: from the surface to the picture it took, then to the frame.
+    pub bent: Option<(Bent, Warp)>,
+    /// Its corners there. `None`: the camera is so near that it is not seen whole.
+    pub corners: Option<Quad>,
     /// From the surface (0 to 1 across it and down it) to the frame of the clip, the one it would be in alone.
     pub own: Warp,
     pub cut: bool,
@@ -103,7 +109,26 @@ pub struct Filmed<'a> {
 impl Laying {
     /// From the frame of the clip to that of the project.
     pub fn out(&self) -> Option<Warp> {
-        Some(self.own.inverse()?.then(&Warp::onto(&self.corners)?))
+        Some(self.own.inverse()?.then(&self.onto))
+    }
+
+    /// Where the place `p` of the surface is in the frame, as the lens bends it.
+    pub fn place(&self, p: [f64; 2]) -> Option<[f64; 2]> {
+        self.bent.map_or_else(|| self.onto.apply(p), |(on, shown)| shown.apply(on.apply(p)?))
+    }
+
+    /// Where the place `p` of the frame of the clip goes.
+    pub fn carry(&self, p: [f64; 2]) -> Option<[f64; 2]> {
+        self.place(self.own.inverse()?.apply(p)?)
+    }
+
+    /// The way back: what of the frame of the clip is at the place `q` of the frame.
+    pub fn back(&self, q: [f64; 2]) -> Option<[f64; 2]> {
+        let on = match self.bent {
+            Some((on, shown)) => on.back(shown.inverse()?.apply(q)?)?,
+            None => self.onto.inverse()?.apply(q)?,
+        };
+        self.own.apply(on)
     }
 }
 
@@ -235,13 +260,23 @@ impl<'a> Scene<'a> {
         let cross = self.project.media_item(a.media)?.crosses.iter().find(|c| c.id == a.cross)?;
         let surface = cross.surface.as_ref()?;
         let wide = surface.proportions();
-        let corners = self.corners_in(a, cross, Space::Whole(e), t, depth + 1)?;
+        let corners = self.corners_in(a, cross, Space::Whole(e), t, depth + 1);
+        let (onto, bent) = if cross.place.is_some() {
+            let (on, shown) = self.filmed_in(a, cross, Space::Whole(e), t, depth + 1)?;
+            (on.nearly().then(&shown), (on.bend != 0.0).then_some((on, shown)))
+        } else {
+            (Warp::onto(&corners?)?, None)
+        };
         // Its picture as it is in its own frame, before its Pan/Crop.
         let ((sw, sh), s) = (self.size(e), &self.project.settings);
         let (picture, frame) = (f64::from(sw) / f64::from(sh.max(1)), f64::from(s.width) / f64::from(s.height.max(1)));
         let size = if picture >= frame { (frame, frame / picture) } else { (picture, 1.0) };
         let [kx, ky] = lay.fill.scales(size, wide);
-        Some(Laying { corners, own: Warp::placed([wide / kx, 1.0 / ky], [-0.5 * wide / kx, -0.5 / ky]), cut: lay.cut, wide, round: surface.radius(), soft: f64::from(lay.soft.clamp(0.0, rveg_core::attach::MAX_SOFT)) })
+        let own = match lay.part.map(|p| p.map(f64::from)) {
+            Some([x0, y0, x1, y1]) if x1 - x0 > 1e-4 && y1 - y0 > 1e-4 => Warp::placed([x1 - x0, y1 - y0], [x0, y0]),
+            _ => Warp::placed([wide / kx, 1.0 / ky], [-0.5 * wide / kx, -0.5 / ky]),
+        };
+        Some(Laying { onto, bent, corners, own, cut: lay.cut, wide, round: surface.radius(), soft: f64::from(lay.soft.clamp(0.0, rveg_core::attach::MAX_SOFT)) })
     }
 
     /// The picture the surface clip `e` is laid on is in at time `t`, when what is laid depends on it. `None`: it does
@@ -278,17 +313,32 @@ impl<'a> Scene<'a> {
         (q.iter().flatten().all(|v| v.is_finite()) && is_flat(&q)).then_some(q)
     }
 
+    /// What brings a surface put in the place the media of `a` was filmed in to the picture of it at time `t`, for what is in
+    /// `space`, even when it is not seen whole; then what brings that picture to the frame. `None`: the camera is not known then.
+    fn filmed_in(&self, a: &Attach, cross: &Cross, space: Space, t: Time, depth: u32) -> Option<(Bent, Warp)> {
+        let Sight { shown, src, local, pos, .. } = self.sight(a, space, t)?;
+        let on = cross.placed_at(pos)?;
+        let steadied = stabilization(src.as_ref(), shown, local, self.cadence.whole(src.as_ref(), shown, local)).map(|reads| reads.inverse());
+        // All the picture goes to the frame as one flat surface.
+        let picture: Quad = [[-0.8, -0.45], [0.8, -0.45], [0.8, 0.45], [-0.8, 0.45]];
+        let there = picture.map(|p| {
+            let p = steadied.map_or(p, |m| m.apply(p.map(|v| v as f32)).map(f64::from));
+            self.to_frame(shown, shown.start + local, p, depth)
+        });
+        Some((on, Warp::between(&picture, &there)?))
+    }
+
     /// From heights of the picture of clip `e`, stabilized, to heights of the frame.
     fn to_frame(self, e: &VideoEvent, t: Time, p: [f64; 2], depth: u32) -> [f64; 2] {
         let Some((placing, (sw, sh), (w, h))) = self.placing(e, t, depth) else { return p };
         let (x, y) = placing.output(p[0] * sh + sw / 2.0, p[1] * sh + sh / 2.0);
         let own = [(x - w / 2.0) / h, (y - h / 2.0) / h];
-        self.laying(e, t, depth).and_then(|l| l.out()?.apply(own)).unwrap_or(own)
+        self.laying(e, t, depth).and_then(|l| l.carry(own)).unwrap_or(own)
     }
 
     fn to_picture(self, e: &VideoEvent, t: Time, p: [f64; 2], depth: u32) -> [f64; 2] {
         let Some((placing, (sw, sh), (w, h))) = self.placing(e, t, depth) else { return p };
-        let p = self.laying(e, t, depth).and_then(|l| l.out()?.inverse()?.apply(p)).unwrap_or(p);
+        let p = self.laying(e, t, depth).and_then(|l| l.back(p)).unwrap_or(p);
         let (x, y) = placing.source(p[0] * h + w / 2.0, p[1] * h + h / 2.0);
         [(x - sw / 2.0) / sh, (y - sh / 2.0) / sh]
     }
@@ -402,7 +452,15 @@ impl<'a> Scene<'a> {
 
     /// How much of the thing attached by `a` shows at time `t`.
     pub fn presence(&self, a: &Attach, space: Space, t: Time) -> f32 {
-        if a.hides { self.pose(a, space, t).map_or(1.0, |(_, seen)| seen) } else { 1.0 }
+        if !a.hides {
+            return 1.0;
+        }
+        // What is in a place goes with what shows it.
+        let place = self.project.media_item(a.media).is_some_and(|m| m.crosses.iter().any(|c| c.id == a.cross && c.place.is_some()));
+        if place && self.shown_by(a.media, space, t).is_none_or(|e| e.off || t < e.start || t >= e.end()) {
+            return 0.0;
+        }
+        self.pose(a, space, t).map_or(1.0, |(_, seen)| seen)
     }
 
     /// The settings of effect `r` at time `t` (`local`, for its owner), its points where what they

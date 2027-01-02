@@ -1151,6 +1151,30 @@ still show as they did, and can be cleared.
     engines give the same picture.
   - On three films drawn for it, in 720p, the corners in sight are 0.2 to 0.3 px from the truth (median over 150 pictures), and the worst corner out of the picture
     6.5 px. A picture takes about 10 ms.
+- **The place that was filmed** (`rveg_video::trails`, `camera`, `ground`; `rveg_engine::filming`; `in_scene` in the editor). "Place in
+  the scene" puts a clip on the ground, on a wall or in the air, where the camera was, and it stays there while the camera goes by.
+  - *The details* (`trails`): hundreds of them are followed at once, each for as long as it is seen, and set each time on what it was
+    where it was first seen, so none slips a little more at each picture.
+  - *The camera* (`camera`): two pictures where what is near has gone faster than what is far give a first guess of the lens and of the
+    way between them; the others are added one by one. Everything is then put right together (a bundle adjustment: cameras, places of the
+    details and lens; those that go their own way, a car or a passer-by, count for little). The lens may bend straight lines, and zoom on the
+    way. What is drawn on the glass (the signs and the hands of a game) is recognized and left out. A camera that only turns, or does not move, is told
+    apart (`Kind`): it says nothing of how far things are. What is needed of a shot, between two cuts, is worked out by the processor in about the time it
+    lasts, further when a clip is made longer, and is kept with its media (`Filming`), as texts of differences. It comes as a result of
+    background work, with no step of the history.
+  - *The place* (`ground`): upright and at a plausible size, from what places have in common (a flat ground under the camera, walls that
+    stand on it, a camera seldom held askew, held about as high as the eyes). `under` tells in 0.03 ms what is under the mouse: the ground, a
+    wall, a slope, or the air. What hardly moves against what is beside it while the camera goes is the sky: what is put there is
+    as far as what is beside it.
+  - *What is put there* (`filming::Place`) is a rectangle of the scene held by a cross. Seen by the camera, it is a surface like the ones
+    above, whose corners are known in each picture rather than followed (`filming::link`, worked out again when a project is read or
+    changes): clips, masks and points of effects go with it with no code of their own. A wide lens bends it as it bends the rest
+    (`space::Bent`), in the picture and under the handles. Title generators draw it larger when it is seen from near (`render_video::grown`), so it stays sharp.
+  - *Handles* in the preview: along what it is on, up, around, and its size; each keeps what is under the mouse under it. "Further" keeps how large it looks in the
+    picture of the cursor.
+  - On eight films drawn for it, in 720p (a walk, a drone, a car window, a wide lens, a zoom, a busy street, a camera on its tripod that turns or not), something
+    put in the scene is 0.02 to 0.16 px from the truth (median), and within 0.1 to 1.4 px in 99 % of the cases. The quick turns of a first-person game are the
+    hardest: tens of pixels in the worst moments. What passes in front does not hide it yet.
 - `attached::Scene` tells where a cross is in the frame of reference of what is attached: through the
   speed, the stabilization and the Pan/Crop of the clip that shows it, and what that clip is itself
   attached to. The preview, both engines and the export ask it, so the handles are where the picture is.
@@ -3205,7 +3229,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated, as version 10 when a clip is off, as version 11 when a bus goes to another one or gets a part of something (§ 4.2), as version 12 when a media is read otherwise than by itself (§ 5.2), as version 13 when a sound has a place around who listens or a marker lasts, as version 14 when a cross goes with a whole object, and as version 15 when it is a surface, or when a window lies on one (§ 4.5); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated, as version 10 when a clip is off, as version 11 when a bus goes to another one or gets a part of something (§ 4.2), as version 12 when a media is read otherwise than by itself (§ 5.2), as version 13 when a sound has a place around who listens or a marker lasts, as version 14 when a cross goes with a whole object, as version 15 when it is a surface, or when a window lies on one, and as version 16 when it is known how a camera moved (§ 4.5); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older

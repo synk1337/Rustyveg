@@ -31,7 +31,7 @@ const LOG2_10: f32 = 3.321928;
 const LOG2_E: f32 = 1.442695;
 
 fn gpow(x: f32, p: f32) -> f32 {
-    if (x > 0.0) { return fpow(x, p); }
+    if (x > 0.0) { return min(fpow(x, p), 65504.0); }
     return x;
 }
 
