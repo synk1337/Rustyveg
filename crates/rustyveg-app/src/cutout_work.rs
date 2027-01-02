@@ -15,7 +15,11 @@ use rveg_ai::{Engine, Trouble};
 use rveg_core::outline::Outline;
 use rveg_engine::Id;
 use rveg_engine::cutout::{Change, Click, Cutout, Shown};
+use rveg_engine::surface::Corners;
 use rveg_video::VideoSource;
+use rveg_video::tracking::Gray;
+
+use crate::surfaces;
 
 pub type Source = Arc<dyn VideoSource>;
 
@@ -34,6 +38,11 @@ pub fn aspect(source: &dyn VideoSource) -> f32 {
 fn read(source: &dyn VideoSource, i: i64) -> Vec<u8> {
     let side = PICTURE_SIDE as u32;
     source.picture_for(i, (side, side), false).squashed(PICTURE_SIDE, PICTURE_SIDE)
+}
+
+/// The light of a picture that was read.
+fn gray(rgb: &[u8]) -> Gray {
+    Gray { width: PICTURE_SIDE, height: PICTURE_SIDE, data: rgb.chunks_exact(3).map(|p| (0.2126 * f32::from(p[0]) + 0.7152 * f32::from(p[1]) + 0.0722 * f32::from(p[2])) / 255.0).collect() }
 }
 
 /// From heights of a picture, from its center, to parts of it from its corner.
@@ -93,7 +102,8 @@ struct Order {
 pub enum Heard {
     /// The models are read, the picture is looked at.
     Ready,
-    Guessed(Place, Question, Vec<Guess>),
+    /// With the flat surfaces among them ([`surfaces::flats`]).
+    Guessed(Place, Question, Vec<Guess>, Vec<Corners>),
     Failed(Trouble),
 }
 
@@ -143,21 +153,25 @@ impl Looker {
                     current = Some(order.clone());
                     let (place, picture) = match seen.take().filter(|(p, _)| *p == order.place) {
                         Some(s) => s,
-                        None => (order.place, eye.look(&read(order.source.as_ref(), order.place.picture))?),
+                        None => {
+                            let rgb = read(order.source.as_ref(), order.place.picture);
+                            (order.place, (eye.look(&rgb)?, gray(&rgb)))
+                        }
                     };
                     let aspect = aspect(order.source.as_ref());
                     let guesses: Vec<Guess> = match &order.question {
                         Question::Look => Vec::new(),
                         Question::Object(shown) => {
-                            let all = eye.guess(&picture, &told(shown, aspect))?;
+                            let all = eye.guess(&picture.0, &told(shown, aspect))?;
                             all.into_iter().enumerate().map(|(choice, f)| Guess { mask: f.mask, choice, out: false }).collect()
                         }
                         Question::Change { known, change, out } => {
-                            let all = eye.change(&picture, &known.values(), &told_of(change, aspect), *out)?;
+                            let all = eye.change(&picture.0, &known.values(), &told_of(change, aspect), *out)?;
                             all.into_iter().map(|p| Guess { mask: p.mask, choice: p.choice, out: p.out }).collect()
                         }
                     };
-                    say(if order.question == Question::Look { Heard::Ready } else { Heard::Guessed(place, order.question, guesses) });
+                    let flats = if let Question::Object(shown) = &order.question { surfaces::flats(shown, &guesses, &picture.1, aspect) } else { Vec::new() };
+                    say(if order.question == Question::Look { Heard::Ready } else { Heard::Guessed(place, order.question, guesses, flats) });
                     seen = Some((place, picture));
                     current = None;
                 }
@@ -565,7 +579,7 @@ mod tests {
             let looker = Looker::new(engine.clone(), egui::Context::default());
             looker.ask(Place { media: rveg_core::Id(1), picture }, source.clone(), Question::Object(shown.clone()));
             let outline = match looker.heard.recv().unwrap() {
-                Heard::Guessed(_, _, guesses) => Outline::of(&guesses[0].mask),
+                Heard::Guessed(_, _, guesses, _) => Outline::of(&guesses[0].mask),
                 Heard::Failed(e) => panic!("{e}"),
                 Heard::Ready => unreachable!(),
             };

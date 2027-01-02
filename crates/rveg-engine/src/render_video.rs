@@ -17,9 +17,11 @@ use std::sync::{Arc, Mutex};
 
 use rveg_core::params::held;
 use rveg_core::{ParamValues, Params, PluginInfo, PluginRef, Time};
+use rveg_core::plane::{Quad, Warp};
 use rveg_core::window::{MaskOp, Motion};
 use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
+use rveg_video::laid::{self, Laid};
 use rveg_video::pancrop::{Bars, Fit, Placing, over_bars, render_trail};
 use rveg_video::secondary::MaskView;
 use rveg_video::exposure::{Exposure, Seen, expose};
@@ -120,6 +122,8 @@ pub enum Node {
     /// ([`rveg_video::PanCrop::trail`]); `bars`: what fills the part of the output the source does not reach,
     /// and the frame that covers it all.
     Place { input: Box<Node>, rect: CropRect, trail: Option<(CropRect, u32)>, bars: Option<(Bars, CropRect)>, fit: Fit, width: u32, height: u32 },
+    /// A picture laid flat on a surface, in perspective ([`rveg_video::laid`]).
+    Lay { input: Box<Node>, laid: Laid, width: u32, height: u32 },
         /// Transition from `a` to `b` (crossfade without a plug-in).
     Transition { a: Box<Node>, b: Box<Node>, fx: Option<Arc<dyn TransitionFx>>, params: ParamValues, progress: f32, ctx: FxContext },
         /// The frame `progress` of the way from `a` to `b`, two neighboring frames of a clip
@@ -206,7 +210,7 @@ impl Node {
             let (w, h) = match node {
                 Node::Image(f) => f.size(),
                 Node::Planes(p) => p.size(),
-                Node::Fill { width, height, .. } | Node::Downscale { width, height, .. } | Node::Place { width, height, .. } | Node::Backdrop { width, height } | Node::Stack { width, height, .. } => (*width, *height),
+                Node::Fill { width, height, .. } | Node::Downscale { width, height, .. } | Node::Place { width, height, .. } | Node::Lay { width, height, .. } | Node::Backdrop { width, height } | Node::Stack { width, height, .. } => (*width, *height),
                 _ => return,
             };
             largest = largest.max(w as usize * h as usize);
@@ -224,6 +228,7 @@ impl Node {
             | Node::Fx { input, .. }
             | Node::Stabilize { input, .. }
             | Node::Place { input, .. }
+            | Node::Lay { input, .. }
             | Node::Gain { input, .. }
             | Node::Blend { input, .. } => input.each(f),
             Node::Transition { a, b, .. } | Node::Between { a, b, .. } | Node::Expose { a, b, .. } => [a, b].into_iter().for_each(|n| n.each(f)),
@@ -470,13 +475,40 @@ impl<'a> Ctx<'a> {
             Some(pc) => pc.frame.keys().iter().map(|k| scale(&k.value, pc.fit())).fold((0.0, 0.0), |a: (f64, f64), b| (a.0.max(b.0.abs()), a.1.max(b.1.abs()))),
             None => scale(&CropRect::fit(sw, sh, s.width as f64 / s.height as f64), Fit::KEEP),
         };
-        // A clip that grows with what it is attached to, at its full size.
-        if e.attach.as_ref().is_some_and(|a| a.size) {
-            return (sw, sh);
-        }
+        // A clip that grows with what it is attached to, at its full size. On a surface, at that of the surface.
+        let (kx, ky) = match e.attach.as_ref() {
+            Some(a) if a.lay.is_some() => match self.on_surface(e, a) {
+                Some([gx, gy]) => (kx * gx, ky * gy),
+                None => return (sw, sh),
+            },
+            Some(a) if a.size => return (sw, sh),
+            _ => (kx, ky),
+        };
         // A hair less: a source framed from edge to edge falls a rounding away.
         let needed = |source: u32, k: f64| (f64::from(source) * k * 0.999).ceil() as u32;
         src.read_size((needed(sw, kx), needed(sh, ky)))
+    }
+
+    /// How many times larger than in its own frame clip `e` is on its surface, across and down, where the surface is
+    /// the closest: the same for the whole clip, so that its picture does not change size on the way. `None`: it
+    /// is not known.
+    fn on_surface(&self, e: &VideoEvent, a: &rveg_core::Attach) -> Option<[f64; 2]> {
+        /// The near side of a surface in perspective is larger than its edges say.
+        const NEAR: f64 = 1.5;
+        let shown = self.scene().shown_by(a.media, Space::Whole(e), e.start)?;
+        let still = |x: &VideoEvent| x.attach.is_none() && x.pan_crop.as_ref().is_none_or(|pc| pc.follow.is_none());
+        let now = self.scene().laid(e, e.start).filter(|_| still(shown))?;
+        let s = &self.project.settings;
+        let (sw, sh) = self.rt.shown(shown).size();
+        // Pixels of the output for a height of the picture the surface is in.
+        let scale = |r: &CropRect, fit: Fit| { let (x, y) = fit.scales(r, f64::from(self.width), f64::from(self.height)); x.abs().max(y.abs()) * f64::from(sh) };
+        let scale = match &shown.pan_crop {
+            Some(pc) => pc.frame.keys().iter().map(|k| scale(&k.value, pc.fit())).fold(0.0, f64::max),
+            None => scale(&CropRect::fit(sw, sh, s.width as f64 / s.height as f64), Fit::KEEP),
+        };
+        let surface = self.project.media_item(a.media)?.crosses.iter().find(|c| c.id == a.cross)?.surface.as_ref()?;
+        let [across, down] = surface.largest().map(|v| v * scale * NEAR / f64::from(self.height));
+        Some([across / now.own.0[0].abs(), down / now.own.0[4].abs()])
     }
 
     /// The size the original of `e` is read at, at the instant `local` of the clip: the largest one that the clips
@@ -1077,6 +1109,8 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
     let local = t - e.start;
     let (mut node, (sw, sh), k, size) = plan_source(c, e, local);
     let framed = framed_from(c.rt, &e.fx);
+    // The clip as it is seen, not what an effect of time reads of it.
+    let whole = depth == 0 && n >= e.fx.len();
     let place = |node: Node| {
         let s = &c.project.settings;
         // An adjustment clip without Pan/Crop is already the frame beneath.
@@ -1085,15 +1119,16 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
         let rect = c.scene().carry(e, t, still, fit, 0);
         let pc = e.pan_crop.as_ref();
         let own_blur = pc.map_or(0.0, |pc| pc.motion_blur);
+        let lays = e.attach.as_ref().is_some_and(|a| a.lay.is_some());
         // The project's shutter blurs what goes with something; the clip's own, its Pan/Crop too.
         let open = match c.shutter {
-            Some(s) if own_blur > 0.0 || e.attach.is_some() => Some(s.gap),
+            Some(s) if own_blur > 0.0 || (e.attach.is_some() && !lays) => Some(s.gap),
             None if own_blur > 0.0 => Some(s.frame_rate.frame_duration().scale(own_blur.min(1.0) as f64)),
             _ => None,
         };
         let trail = open.and_then(|open| {
             let framed = pc.filter(|_| own_blur > 0.0).and_then(|pc| c.scene().solved(e, pc, local).trail(local, open, src, (c.width, c.height)));
-            if e.attach.is_none() {
+            if e.attach.is_none() || lays {
                 return framed;
             }
             let since = c.shutter.map_or(Time::ZERO, |s| s.since);
@@ -1105,6 +1140,18 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
             (to.center_x, to.center_y) = (to.center_x + rect.center_x - from.center_x, to.center_y + rect.center_y - from.center_y);
             rveg_video::positions(&rect, &to, fit, (c.width, c.height)).map(|n| (to, n))
         });
+        // On a surface, straight from the source: its pixels are averaged once only.
+        if whole && lays_at_once(c, e) {
+            let trail = trail.as_ref();
+            let reads = |u: f64| {
+                let at = |r: &CropRect| Placing::new(&r.scaled(k), fit, f64::from(c.width), f64::from(c.height)).reads();
+                let (a, b) = (at(&rect), trail.map(|(to, _)| at(to)));
+                b.map_or(a, |b| Warp(std::array::from_fn(|i| a.0[i] + u * (b.0[i] - a.0[i]))))
+            };
+            if let Some(laid) = laid_on(c, e, t, &reads, trail.map_or(1, |t| t.1)) {
+                return Node::Lay { input: node.boxed(), laid, width: c.width, height: c.height };
+            }
+        }
         // Bars that do not show are not computed.
         let covers = |r: &CropRect| Placing::new(r, fit, s.width as f64, s.height as f64).covers(src);
         let bars = pc.filter(|pc| !pc.bars.is_empty() && !(covers(&rect) && trail.as_ref().is_none_or(|(to, _)| covers(to)))).map(|pc| (pc.bars, pc.behind(src, out).scaled(k)));
@@ -1190,7 +1237,43 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
     if !placed && n >= framed {
         node = place(node);
     }
+    if whole && !lays_at_once(c, e) {
+        // Its own frame, as it is made, on the surface.
+        let (w, h) = (f64::from(c.width), f64::from(c.height));
+        if let Some(laid) = laid_on(c, e, t, &|_| Warp::placed([h, h], [w / 2.0, h / 2.0]), 1) {
+            node = Node::Lay { input: node.boxed(), laid, width: c.width, height: c.height };
+        }
+    }
     node
+}
+
+/// Whether the picture of clip `e` goes on its surface without being made in its own frame first: nothing is added to
+/// it there.
+fn lays_at_once(c: &Ctx, e: &VideoEvent) -> bool {
+    framed_from(c.rt, &e.fx) == e.fx.len() && e.pan_crop.as_ref().is_none_or(|pc| pc.bars.is_empty())
+}
+
+/// How clip `e` is laid on its surface at time `t`, and where it goes while the shutter is open. `reads` brings its own
+/// frame (heights of it, from its center) to the picture, from the moment the shutter opens (0) to when it closes
+/// (1), which takes `positions` places. `None`: it is laid on none.
+fn laid_on(c: &Ctx, e: &VideoEvent, t: Time, reads: &dyn Fn(f64) -> Warp, positions: u32) -> Option<Laid> {
+    let now = c.scene().laid(e, t)?;
+    let (w, h) = (f64::from(c.width), f64::from(c.height));
+    let way: Option<Quad> = c.shutter.and_then(|s| {
+        let at = |more: Time| Scene { shutter: Some(Shutter { since: s.since + more, gap: s.gap }), ..c.scene() }.laid(e, t + more);
+        let (from, to) = (at(Time::ZERO)?.corners, at(s.gap)?.corners);
+        Some(std::array::from_fn(|k| [0, 1].map(|i| to[k][i] - from[k][i])))
+    });
+    let far = way.map_or(0.0, |way| way.iter().map(|d| d[0].hypot(d[1])).fold(0.0, f64::max) * h);
+    // A pixel or two apart, so that it is a trail and not a row of copies.
+    let count = ((far / 1.5).ceil() as u32).max(positions).clamp(1, laid::MOST_PLACES);
+    let out = Warp::placed([h, h], [w / 2.0, h / 2.0]);
+    let place = |k: u32| {
+        let u = if count == 1 { 0.0 } else { (f64::from(k) + 0.5) / f64::from(count) };
+        let corners: Quad = way.map_or(now.corners, |way| std::array::from_fn(|k| [0, 1].map(|i| now.corners[k][i] + u * way[k][i])));
+        laid::Place::new(&Warp::onto(&corners)?.then(&out), &now.own.then(&reads(u)))
+    };
+    Some(Laid { places: (0..count).filter_map(place).collect(), cut: now.cut })
 }
 
 /// The picture an event starts from at local time `local`: its source (velocity, resampling,
@@ -1399,6 +1482,7 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
             frame
         }
         Node::Stabilize { input, inverse } => rveg_video::stabilize::warp(&run(*input), &inverse),
+        Node::Lay { input, laid, width, height } => laid.apply(&run(*input), width, height),
         Node::Place { input, rect, trail, bars, fit, width, height } => {
             let src = run(*input);
             let front = render_trail(&src, &rect, trail, fit, width, height);

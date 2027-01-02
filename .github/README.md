@@ -90,7 +90,7 @@ by word. Delete a sentence from the text, and the video is cut with it.
 <img src="images/tracking.webp" alt="A label above a tower in a city at night; a small cross on the tower and the path it follows"><br>
 <b>Motion tracking</b><br>
 Click a detail, or a whole person or object <i>(next version)</i>, and attach a title, a picture, a mask or an
-effect to it. Hidden for a while, it is found again.
+effect to it. Hidden for a while, it is found again. Or lay a picture on a screen or a sign, in perspective <i>(next version)</i>.
 </td>
 </tr>
 <tr>
@@ -237,6 +237,9 @@ another clip shows behind it. A part is missing, or too much? Click it in any pi
 - **Follow a whole person or object** *(next version)*: click it, and a title, a picture or an effect goes with it,
   even behind something or out of the picture. The same AI finds it in each picture. For a logo or an eye, a tracking cross
   on the detail is quicker, and right to less than a pixel.
+- **Lay a picture on a screen, a sign or a door** *(next version)*: click the surface, and your video, picture or title is
+  on it, in perspective, and stays there when the camera moves, even if part of it leaves the picture. A corner
+  is not quite right? Drag it once: it is right in all the pictures.
 - Masks with a pen, a freehand tool and an edge that settles on the subject. Their points are animated, to cut a moving
   person out of a clip (rotoscoping) and show another one behind.
 - Chroma key, 26 blend modes, track mattes and adjustment clips.
@@ -350,7 +353,9 @@ The order can change with what you report. A crash always comes before a new fea
 
 #### 0.14 · Professional picture
 - [x] Motion tracking of a whole object, even hidden for a while
-- [ ] Motion tracking of a surface (a screen, a sign), and of the camera in 3D
+- [x] Pictures, videos and titles laid on a surface in perspective: a screen, a sign, a door
+- [ ] What passes in front of such a surface, its round corners, its light and its grain
+- [ ] Motion tracking of the camera in 3D
 - [ ] OFX plug-ins
 - [x] Looks, correction layers and scopes on the graphics card, and pictures straight from it to the screen
 - [ ] HDR shown on HDR screens, more camera profiles

@@ -25,12 +25,13 @@ pub mod outline;
 pub mod params;
 pub mod path;
 pub mod pictures;
+pub mod plane;
 pub mod program;
 pub mod time;
 pub mod velocity;
 pub mod window;
 
-pub use attach::{Attach, Id};
+pub use attach::{Attach, Fill, Id, Lay};
 pub use chunk::Chunk;
 pub use curve::Curve;
 pub use envelope::{Envelope, Keyframe, Lerp, Param};

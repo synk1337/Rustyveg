@@ -40,6 +40,50 @@ pub struct Attach {
     /// It goes when the detail is hidden, and comes back with it.
     #[serde(skip_serializing_if = "is_false")]
     pub hides: bool,
+    /// The cross is that of a flat surface: the clip is laid on it, in perspective, instead of going beside it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lay: Option<Lay>,
+}
+
+/// How a clip is laid on a surface.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Lay {
+    pub fill: Fill,
+    /// What goes beyond the edges of the surface is cut.
+    pub cut: bool,
+}
+
+impl Default for Lay {
+    fn default() -> Lay {
+        Lay { fill: Fill::Cover, cut: true }
+    }
+}
+
+/// How the picture of a clip takes the place of a surface of other proportions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Fill {
+    /// The surface is covered: what is too wide or too high goes beyond.
+    #[default]
+    Cover,
+    /// The whole picture is on the surface.
+    Whole,
+    /// It is stretched to the edges of the surface.
+    Stretch,
+}
+
+impl Fill {
+    /// How many times larger a picture of `w` × `h` is made, across and down, for a surface `wide` times
+    /// wider than high (1 high).
+    pub fn scales(self, (w, h): (f64, f64), wide: f64) -> [f64; 2] {
+        let (x, y) = (wide / w.max(1e-9), 1.0 / h.max(1e-9));
+        match self {
+            Fill::Cover => [x.max(y); 2],
+            Fill::Whole => [x.min(y); 2],
+            Fill::Stretch => [x, y],
+        }
+    }
 }
 
 fn is_zero(v: &f32) -> bool {
@@ -52,7 +96,7 @@ fn is_false(v: &bool) -> bool {
 
 impl Default for Attach {
     fn default() -> Attach {
-        Attach { media: Id(0), cross: Id(0), second: None, from: Motion::IDENTITY, position: true, size: false, rotation: false, smooth: 0.0, hides: false }
+        Attach { media: Id(0), cross: Id(0), second: None, from: Motion::IDENTITY, position: true, size: false, rotation: false, smooth: 0.0, hides: false, lay: None }
     }
 }
 

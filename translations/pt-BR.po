@@ -422,6 +422,18 @@ msgstr "Um anel em volta da luz, liso ou nas cores do arco-íris"
 msgid "A ring of very fine rays that never stop moving"
 msgstr "Um anel de raios muito finos que nunca param de se mexer"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "A screen, a sign, a door of this clip: point at it in the preview, it is followed by itself. Pictures and videos can then be laid on it"
+msgstr "Uma tela, uma placa, uma porta deste clipe: aponte para ela na pré-visualização e ela é seguida sozinha. Depois, imagens e vídeos podem ser colocados sobre ela"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "A screen, a sign, a door, the side of a car of another clip: this one is laid on it in perspective, and goes with it. Point at the surface in the preview, it is followed by itself"
+msgstr "Uma tela, uma placa, uma porta, a lateral de um carro de outro clipe: este é colocado sobre ela em perspectiva e a acompanha. Aponte para a superfície na pré-visualização e ela é seguida sozinha"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "A screen, a sign, a door, the side of a car: what is laid on it goes with it in perspective"
+msgstr "Uma tela, uma placa, uma porta, a lateral de um carro: o que é colocado sobre ela a acompanha em perspectiva"
+
 #: crates/rustyveg-app/src/curves_ui.rs
 msgid "A setting of the colors or of an effect that does not move yet: double-click its line to give it keyframes"
 msgstr "Um ajuste das cores ou de um efeito que ainda não se move: dê um clique duplo na linha dele para criar quadros-chave"
@@ -881,6 +893,10 @@ msgstr "Todas as suas faixas ao mesmo tempo, a partir daqui"
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "All of it goes there already"
 msgstr "Tudo já vai para lá"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "All of the picture is on the surface, which is seen around it"
+msgstr "A imagem inteira fica na superfície, que aparece ao redor dela"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "All of them"
@@ -1410,7 +1426,7 @@ msgstr "Auto"
 msgid "Auto-pan"
 msgstr "Pan automático"
 
-#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/series_ui.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/series_ui.rs crates/rustyveg-app/src/surfaces.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "Automático"
 
@@ -2722,6 +2738,10 @@ msgstr "Clique na pré-visualização no que falta para adicionar, ou no que sob
 msgid "Click it in the preview…"
 msgstr "Clicar nele na prévia…"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Click its four corners one after the other, or drag a frame over it · Right-click: take the last one back · Esc: cancel"
+msgstr "Clique nos quatro cantos, um após o outro, ou arraste um quadro sobre ela · Clique direito: desfazer o último · Esc: cancelar"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Click on someone, or on a place, for the frame to follow in this shot"
 msgstr "Clique em alguém, ou em um lugar: o quadro o segue neste plano"
@@ -2765,6 +2785,10 @@ msgstr "Clique no objeto, nesta imagem ou na pré-visualização."
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Click the person or the object to follow · Drag a frame around it · Right-click: a part of it only · Esc: cancel"
 msgstr "Clique na pessoa ou no objeto a seguir · Arraste uma moldura em volta · Clique direito: só uma parte · Esc: cancelar"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Click the screen, the sign, the door… to lay it on · Drag a frame around it · Right-click: another one · Esc: cancel"
+msgstr "Clique na tela, na placa, na porta… onde colocá-lo · Arraste um quadro em volta · Clique direito: outra · Esc: cancelar"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."
@@ -3436,6 +3460,10 @@ msgstr "Pontos de canto"
 msgid "Corner radius"
 msgstr "Raio dos cantos"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Corners of the surface"
+msgstr "Cantos da superfície"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Correct a single color (skin, sky): then click it in the preview"
 msgstr "Corrigir uma única cor (pele, céu): depois clique nela na pré-visualização"
@@ -3679,6 +3707,10 @@ msgstr "Progresso personalizado (painel Propriedades): uma curva o substitui"
 #: crates/rustyveg-app/src/app.rs
 msgid "Cut"
 msgstr "Recortar"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Cut at the edges of the surface"
+msgstr "Cortar nas bordas da superfície"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Cut on the beat"
@@ -3945,6 +3977,10 @@ msgstr "Excluir pontos"
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "Excluir predefinição"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Delete surface"
+msgstr "Excluir a superfície"
 
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "Delete the bus"
@@ -4449,6 +4485,10 @@ msgstr "Arraste a câmera do jogador, ou suas bordas, até onde ela está na ima
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Drag them together, split them ({split}), group them ({group}) or delete them ({delete})."
 msgstr "Arraste-os juntos, divida-os ({split}), agrupe-os ({group}) ou exclua-os ({delete})."
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Drag this corner where it should be: it is then right in all the pictures. Shift: slowly. Alt: what is under it. Right-click: more"
+msgstr "Arraste este canto para o lugar certo: ele fica correto em todas as imagens. Shift: devagar. Alt: o que está embaixo. Clique direito: mais"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag to move elsewhere, even onto another screen · right-click: options"
@@ -5832,6 +5872,10 @@ msgstr "Flashes"
 msgid "Flashlight"
 msgstr "Lanterna"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Flat surface"
+msgstr "Superfície plana"
+
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs
 msgid "Flicker"
 msgstr "Cintilação"
@@ -5990,6 +6034,14 @@ msgstr "Seguindo o objeto: {share}% · Esc: parar"
 msgid "Following the object… (Esc stops)"
 msgstr "Seguindo o objeto… (Esc para)"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Following the surface: {share}% · Esc: stop"
+msgstr "Seguindo a superfície: {share}% · Esc: parar"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Following the surface… (Esc stops)"
+msgstr "Seguindo a superfície… (Esc para)"
+
 #: crates/rveg-video/src/title.rs
 msgid "Font"
 msgstr "Fonte"
@@ -6066,6 +6118,10 @@ msgstr "Formato, taxa de quadros, áudio, efeitos de saída"
 msgid "Forward"
 msgstr "Em ordem"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Found by itself"
+msgstr "Encontrada sozinha"
+
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Found in each picture of the clip; it can be used by other effects and corrections too"
 msgstr "Encontrado em cada imagem do clipe; outros efeitos e correções também podem usá-lo"
@@ -6074,7 +6130,7 @@ msgstr "Encontrado em cada imagem do clipe; outros efeitos e correções também
 msgid "Four colors (CMYK)"
 msgstr "Quadricromia (CMYK)"
 
-#: crates/rveg-engine/src/moves.rs crates/rveg-video/src/generate.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rveg-engine/src/moves.rs crates/rveg-video/src/generate.rs
 msgid "Four corners"
 msgstr "Quatro cantos"
 
@@ -7214,6 +7270,10 @@ msgstr "Quantas imagens cada segundo mostra. Os clipes mantêm o lugar e a dura�
 msgid "How many sides the shape has; under 3, a circle"
 msgstr "Quantos lados a forma tem; menos de 3, um círculo"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "How many times wider than high it really is, which its perspective tells: say it when what is laid on it looks squashed"
+msgstr "Quantas vezes ela é mais larga do que alta na realidade, o que a perspectiva revela: informe quando o que está sobre ela parecer achatado"
+
 #: crates/rveg-video/src/flare.rs
 msgid "How much brighter than what is around it a light must be. A white wall or the sky does not stand out: raise it if the flare lights up on them"
 msgstr "Quanto uma luz deve ser mais clara do que o que está em volta. Uma parede branca ou o céu não se destacam: aumente se o flare acender sobre eles"
@@ -7465,6 +7525,10 @@ msgstr "Ao todo: {size}"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "In front"
 msgstr "Na frente"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "In its own frame, it goes with the surface as with any object"
+msgstr "No seu próprio quadro, ele segue a superfície como qualquer objeto"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
@@ -7841,6 +7905,10 @@ msgstr "Seu brilho: o branco mostra, o preto esconde"
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Its clips then play these sounds, and no other of the recording"
 msgstr "Seus clipes passam a tocar estes sons, e nenhum outro da gravação"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Its corners are put by hand: for a part of a wall, or a surface that is not found"
+msgstr "Os cantos são postos à mão: para um pedaço de parede ou uma superfície que não é encontrada"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Its cuts, speed, effects and transitions stay"
@@ -8248,6 +8316,18 @@ msgstr "LUTs"
 msgid "Laid"
 msgstr "Colocação"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Laid flat on the surface, in perspective"
+msgstr "Colocado plano sobre a superfície, em perspectiva"
+
+#: crates/rveg-engine/src/exchange/describe.rs
+msgid "Laid on a surface"
+msgstr "Colocado sobre uma superfície"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Laid on the surface: it goes with it. Drag its corners in the preview to put them right"
+msgstr "Colocado sobre a superfície: ele a acompanha. Arraste os cantos na pré-visualização para corrigi-los"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Lamps"
 msgstr "Lâmpadas"
@@ -8307,6 +8387,10 @@ msgstr "Depois na cadeia"
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Laughs"
 msgstr "Risadas"
+
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/surfaces.rs
+msgid "Lay on a surface"
+msgstr "Colocar sobre uma superfície"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Lay on the beat"
@@ -10048,6 +10132,10 @@ msgstr "Nenhum clipe selecionado"
 msgid "No clip shows this object: there is nothing to follow"
 msgstr "Nenhum clipe mostra este objeto: não há nada a seguir"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "No clip shows this surface here: put the cursor where it is seen"
+msgstr "Nenhum clipe mostra esta superfície aqui: ponha o cursor onde ela aparece"
+
 #: crates/rustyveg-app/src/search_ui.rs
 msgid "No clip to select on this timeline"
 msgstr "Nenhum clipe para selecionar nesta linha do tempo"
@@ -10103,6 +10191,10 @@ msgstr "Nenhum favorito ainda: clique na estrela de um som"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "No flare matches “{query}”"
 msgstr "Nenhum flare corresponde a “{query}”"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "No flat surface stands out there. With “Four corners”, they are put by hand"
+msgstr "Nenhuma superfície plana se destaca ali. Com “Quatro cantos”, eles são postos à mão"
 
 #: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs
 msgid "No folder"
@@ -10256,7 +10348,7 @@ msgstr "Nenhuma faixa visível contém legendas. As importadas e as feitas a par
 msgid "No transition matches “{query}”"
 msgstr "Nenhuma transição corresponde a “{query}”"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/surfaces.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "Não há vídeo ali: clique em um objeto de um clipe filmado ou gravado"
 
@@ -11842,6 +11934,10 @@ msgstr "Posicione a janela sobre um rosto ou um objeto no cursor: uma cruz é po
 msgid "Place window"
 msgstr "Posicionar janela"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Placed"
+msgstr "Posição"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Placed at {time}; the cursor is at the end, ready for the next one"
 msgstr "Colocado em {time}; o cursor está no fim, pronto para o próximo"
@@ -11949,6 +12045,10 @@ msgstr "Voz de podcast"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Point at cursor"
 msgstr "Ponto no cursor"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Point at it in the preview…"
+msgstr "Aponte para ela na pré-visualização…"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Point placed at {value}%: drag it in the “{curve}” curve."
@@ -12218,6 +12318,10 @@ msgstr "Propriedades"
 msgid "Proportions"
 msgstr "Proporções"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Proportions of the surface"
+msgstr "Proporções da superfície"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Proxies"
 msgstr "Proxies"
@@ -12367,6 +12471,10 @@ msgstr[1] "Colocar estas {n} trilhas em uma nova pasta"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
 msgstr "Põe o cursor onde o objeto se perde em seguida: a cruz pode ser arrastada de volta para ele"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Puts the cursor where the surface is next lost"
+msgstr "Põe o cursor onde a superfície se perde em seguida"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Puts the sound in a room, from a small room to a cathedral."
@@ -15682,6 +15790,26 @@ msgstr "Pôr do sol (8)"
 msgid "Sunset sky"
 msgstr "Céu de pôr do sol"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Surface"
+msgstr "Superfície"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Surface followed over {frames} frames ({secs} s), out of sight {n} time."
+msgid_plural "Surface followed over {frames} frames ({secs} s), out of sight {n} times."
+msgstr[0] "Superfície seguida por {frames} quadros ({secs} s), fora de vista {n} vez."
+msgstr[1] "Superfície seguida por {frames} quadros ({secs} s), fora de vista {n} vezes."
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Surface followed over {n} frame ({secs} s)."
+msgid_plural "Surface followed over {n} frames ({secs} s)."
+msgstr[0] "Superfície seguida por {n} quadro ({secs} s)."
+msgstr[1] "Superfície seguida por {n} quadros ({secs} s)."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Surface {number}"
+msgstr "Superfície {number}"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Swap"
 msgstr "Troca"
@@ -16900,6 +17028,14 @@ msgstr "A estrela de uma lente real, calculada a partir da íris e da poeira no 
 msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
 msgstr "O assunto no meio do enquadramento, o tempo todo. Para colocá-lo em outro lugar, mova o enquadramento."
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "The surface is filled: what is too wide or too high is beyond its edges"
+msgstr "A superfície fica preenchida: o que é largo ou alto demais passa das bordas"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The surface under the mouse is found, with its corners"
+msgstr "A superfície sob o mouse é encontrada, com seus cantos"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "O entorno"
@@ -17201,6 +17337,10 @@ msgstr "Estes ajustes não servem para estes clipes"
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
 msgstr "Estes arquivos já estão no projeto"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "These four corners are not those of a flat surface: start again"
+msgstr "Estes quatro cantos não são os de uma superfície plana: comece de novo"
 
 #: crates/rustyveg-app/src/plugins_ui.rs
 msgid "They are looked for in:"
@@ -17608,6 +17748,10 @@ msgstr "Para fazer outros vídeos com ele ou dá-lo a alguém"
 msgid "To play it alone, or to export it"
 msgstr "Para reproduzi-lo sozinho ou exportá-lo"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "To the edges of the surface, whatever its proportions"
+msgstr "Até as bordas da superfície, sejam quais forem as proporções"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "To the in point (Shift+I)"
 msgstr "Ao ponto de entrada (Shift+I)"
@@ -17966,6 +18110,14 @@ msgstr "Turbulento"
 msgid "Turbulent displace"
 msgstr "Deslocamento turbulento"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Turn a quarter to the left"
+msgstr "Girar um quarto de volta à esquerda"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Turn a quarter to the right"
+msgstr "Girar um quarto de volta à direita"
+
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "Turn a send on or off"
 msgstr "Ativar ou desativar um envio"
@@ -18005,6 +18157,10 @@ msgstr "Girar a imagem 90° para a esquerda"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Turn the selected clips off, or back on: they stay in place, neither seen nor heard"
 msgstr "Desligar os clipes selecionados, ou ligá-los de novo: eles ficam no lugar, sem serem vistos nem ouvidos"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Turn the surface"
+msgstr "Girar a superfície"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Turn tracking into keyframes"
@@ -18670,6 +18826,10 @@ msgstr "Nível com efeito"
 msgid "What can be done with it"
 msgstr "O que dá para fazer com ele"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "What goes beyond them is not seen: a picture framed closer, a title that is too long"
+msgstr "O que passa delas não aparece: uma imagem enquadrada mais de perto, um título longo demais"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "What is attached to it stays where it is now"
 msgstr "O que está preso a ela fica onde está agora"
@@ -18689,6 +18849,10 @@ msgstr "O que se ouve quando o clipe é desacelerado, acelerado, parado ou inver
 #: crates/rveg-video/src/flare.rs
 msgid "What is in front"
 msgstr "O que está na frente"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "What is laid on the surface turns on it: for a phone held sideways, or when its top is not the right side"
+msgstr "O que está sobre a superfície gira nela: para um telefone segurado de lado, ou quando o topo não está do lado certo"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "What is played of this file: drag it to take another passage"
@@ -18801,6 +18965,10 @@ msgstr "Quando um clipe é aparado, os pontos de velocidade e de Pan/Crop se mov
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"
 msgstr "Ao atingi-lo, os proxies sem uso há mais tempo são excluídos"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "When it is wider or higher than the surface. Its Pan/Crop chooses what is seen of it"
+msgstr "Quando ela é mais larga ou mais alta que a superfície. O Pan/Crop dela escolhe o que aparece"
 
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "When someone speaks on:"
@@ -20505,6 +20673,10 @@ msgstr[1] "{name}: uma pasta com {n} imagens"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more"
 msgstr "{name}: arraste-a de volta para o objeto onde se desviou, e só esse trecho é seguido de novo. Alt: o que está embaixo. Clique direito: mais"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "{name}: drag it to move the whole surface, in all the pictures. Alt: what is under it. Right-click: more"
+msgstr "{name}: arraste para mover a superfície inteira, em todas as imagens. Alt: o que está embaixo. Clique direito: mais"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{name}: drag it where it should be on the object, for all the pictures at once. Alt: what is under it. Right-click: more"
@@ -22601,6 +22773,36 @@ msgstr "No arquivo"
 msgctxt "subtitles"
 msgid "In the picture"
 msgstr "Na imagem"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Beside it"
+msgstr "Ao lado"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Covers it"
+msgstr "Cobre tudo"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "On it"
+msgstr "Em cima"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Picture"
+msgstr "Imagem"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Stretched"
+msgstr "Esticada"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Whole"
+msgstr "Inteira"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgctxt "tracking"

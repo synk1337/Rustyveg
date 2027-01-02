@@ -562,6 +562,15 @@ icons! {
         }
         p.disc(12.0, 12.0, 1.0);
     }
+    /// A flat surface seen in perspective, by its four corners.
+    SURFACE = p => {
+        let corners = [(4.6, 4.6), (19.4, 7.6), (19.4, 16.4), (4.6, 19.4)];
+        p.line(&corners);
+        p.line(&[corners[3], corners[0]]);
+        for (x, y) in corners {
+            p.disc(x, y, 2.3);
+        }
+    }
     /// A light, and its reflections in the lens.
     FLARE = p => {
         p.disc(8.6, 8.6, 2.5);

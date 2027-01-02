@@ -1,7 +1,8 @@
 //! Objects cut out with one click ([`rveg_engine::cutout`]). "Cut out an object" waits for a click in the
 //! preview, and shows meanwhile what would be taken under the mouse: a person, a car, a weapon… It then
 //! becomes a window of a mask, or of a layer of a color grade, around the object all along the clip.
-//! An object to follow is clicked the same way ([`crate::crosses`]): a cross goes with it.
+//! An object to follow is clicked the same way ([`crate::crosses`]): a cross goes with it. So is a flat surface,
+//! whose corners are those of its outline ([`crate::surfaces`]).
 //! The tool then stays, to adjust it: a click on a part that is missing adds it, a click on one that is too
 //! much takes it away, in whichever picture it shows; the others are followed anew from there.
 //!
@@ -23,6 +24,7 @@ use rveg_core::window::{Object, Window};
 use rveg_core::{PluginRef, Time, tr, trn};
 use rveg_engine::attaching::{self, Thing};
 use rveg_engine::cutout::{self, Change, Cutout, Shown};
+use rveg_engine::surface::Corners;
 use rveg_engine::{Id, Project, VideoEvent, edit};
 use rveg_video::color::Grade;
 
@@ -31,6 +33,7 @@ use crate::crosses;
 use crate::cutout_work::{self as work, Guess, Heard, Looker, News, Place, Question, Task, shown_at};
 use crate::masks::Goal;
 use crate::timeline::snap_to_frame;
+use crate::surfaces;
 use crate::window_overlay::{self, Map};
 use crate::{icons, theme};
 
@@ -81,6 +84,8 @@ struct Asking {
     answered: bool,
     /// What there is where it was asked.
     found: Option<Found>,
+    /// A flat surface is waited for.
+    flat: bool,
     /// How many times a smaller part was asked for (right click), and where the mouse was then.
     turn: usize,
     turned_at: Pos2,
@@ -108,6 +113,8 @@ struct Found {
     place: Place,
     question: Question,
     guesses: Vec<Guess>,
+    /// The flat surfaces among them.
+    flats: Vec<Corners>,
 }
 
 struct Drawn {
@@ -406,7 +413,7 @@ fn point_at(st: &mut State, what: What) {
     }
     st.source.shown = false;
     let picture = i64::MIN;
-    st.cutouts.asking = Some(Asking { what, looker: None, ready: false, asked: None, since: Instant::now(), answered: false, found: None, turn: 0, turned_at: Pos2::ZERO, done_at: None, from: None, alone: false, clip: None, taking: None, by_itself: None, drawn: None, texture: None, picture });
+    st.cutouts.asking = Some(Asking { what, looker: None, ready: false, asked: None, since: Instant::now(), answered: false, found: None, flat: false, turn: 0, turned_at: Pos2::ZERO, done_at: None, from: None, alone: false, clip: None, taking: None, by_itself: None, drawn: None, texture: None, picture });
 }
 
 /// Asks the engine, which leaves what it was doing. Without a question, it only gets ready for one.
@@ -741,7 +748,7 @@ fn over(ui: &mut egui::Ui, st: &mut State, (img, area): (Rect, Rect), alone: Opt
         st.status = tr!("The AI engine does not work here: {error}", error = e);
         // Without it, a detail is followed.
         if a.what == What::Followed {
-            st.crosses.detail = true;
+            st.crosses.without_engine();
         }
         st.cutouts.asking = None;
         return false;
@@ -816,7 +823,12 @@ fn corner(painter: &egui::Painter, from: Pos2, q: Pos2, map: &Map, aspect: f32) 
 
 /// An object to cut out, or to follow, is pointed at: what to say about it.
 fn point_object(ctx: &egui::Context, painter: &egui::Painter, st: &mut State, on: Stage, mouse: &Mouse) -> &'static str {
-    let (img, said) = (on.img, if on.what == What::Followed { crosses::asked_object() } else { asked() });
+    let (img, said) = (on.img, if on.what == What::Followed { crosses::said(st) } else { asked() });
+    let flat = on.what == What::Followed && st.crosses.is_flat();
+    let Some(a) = &mut st.cutouts.asking else { return said };
+    if a.flat != flat {
+        (a.flat, a.drawn, a.turn) = (flat, None, 0);
+    }
     let Some(a) = &st.cutouts.asking else { return said };
     // The frame is drawn on one of the pictures on screen.
     let from = a.from.filter(|q| a.alone == on.alone.is_some() && on.under(st, *q).is_some());
@@ -824,7 +836,7 @@ fn point_object(ctx: &egui::Context, painter: &egui::Painter, st: &mut State, on
     // Where it is in the picture of its clip, and what is meant there.
     let at = from.or(mouse.at.filter(|q| img.contains(*q))).and_then(|q| on.under(st, q));
     // With several cameras, there is only a detail to follow.
-    if let Some((e, p)) = at.as_ref().filter(|(e, _)| mouse.clicked && on.what == What::Followed && !has_objects(st, e.media)) {
+    if let Some((e, p)) = at.as_ref().filter(|(e, _)| mouse.clicked && !flat && on.what == What::Followed && !has_objects(st, e.media)) {
         crosses::pick_in(st, e, *p);
         return said;
     }
@@ -862,7 +874,7 @@ fn point_object(ctx: &egui::Context, painter: &egui::Painter, st: &mut State, on
         let object = match on.what {
             What::New(goal) => take(st, goal, place, shown, &found.guesses, turn),
             // It is followed: the click is waited for no more.
-            _ => return take_followed(st, place, shown, &found.guesses, turn, said),
+            _ => return take_followed(st, shown, &found, turn, said),
         };
         match (&mut st.cutouts.asking, object) {
             (asking, _) if asking.as_ref().is_some_and(|a| a.by_itself.is_some()) => *asking = None,
@@ -978,9 +990,9 @@ impl Asking {
             self.ready = true;
             match h {
                 Heard::Ready => self.answered |= self.asked.as_ref().is_some_and(|a| a.1 == Question::Look),
-                Heard::Guessed(place, question, guesses) => {
+                Heard::Guessed(place, question, guesses, flats) => {
                     self.answered |= self.asked.as_ref().is_some_and(|a| a.0 == place && a.1 == question);
-                    self.found = Some(Found { place, question, guesses });
+                    self.found = Some(Found { place, question, guesses, flats });
                 }
                 Heard::Failed(e) => return Some(e),
             }
@@ -994,6 +1006,13 @@ impl Asking {
         let of = |q: &Question| if let Question::Change { known, .. } = q { Some(known.clone()) } else { None };
         // What was found of the object as it was before is of no use any more.
         let found = self.found.as_ref().filter(|f| f.place == place && !f.guesses.is_empty() && of(&f.question).as_ref() == known);
+        if self.flat {
+            // The corners of a flat surface, rather than its outline.
+            if let Some(corners) = found.and_then(|f| f.flats.get(self.turn % f.flats.len().max(1))) {
+                surfaces::draw(painter, corners, map, theme::MARK, true);
+            }
+            return;
+        }
         let shown = found.map(|f| (f, self.turn % f.guesses.len()));
         if shown.is_none() && known.is_none() {
             return;
@@ -1043,11 +1062,24 @@ fn meant(st: &mut State, shown: Shown, guesses: &[Guess], turn: usize) -> Option
 }
 
 /// One of the guesses is followed, for what the crosses wait for. Returns what to say meanwhile.
-fn take_followed(st: &mut State, place: Place, shown: Shown, guesses: &[Guess], turn: usize, said: &'static str) -> &'static str {
+fn take_followed(st: &mut State, shown: Shown, found: &Found, turn: usize, said: &'static str) -> &'static str {
+    let place = found.place;
     let at = if let [click] = shown.clicks[..] { Some(click.at) } else { None };
     let clicked = st.cutouts.asking.as_ref().and_then(|a| a.clip).or_else(|| crosses::own_clip(st));
     let clip = clicked.and_then(|id| edit::video_event(&st.doc.project, id)).filter(|e| e.media == place.media).cloned();
-    if let (Some((shown, outline)), Some(e)) = (meant(st, shown, guesses, turn), clip)
+    if st.crosses.is_flat() {
+        let corners = found.flats.get(turn % found.flats.len().max(1)).copied();
+        if corners.zip(clip).is_some_and(|(corners, e)| crosses::follow_surface(st, &e, &corners)) {
+            st.cutouts.asking = None;
+        } else {
+            st.status = surfaces::nothing_flat().to_owned();
+            if let Some(a) = st.cutouts.asking.as_mut().filter(|a| a.by_itself.is_some()) {
+                a.by_itself = None;
+            }
+        }
+        return said;
+    }
+    if let (Some((shown, outline)), Some(e)) = (meant(st, shown, &found.guesses, turn), clip)
         && crosses::follow_object(st, &e, at, shown, outline).is_some()
     {
         st.cutouts.asking = None;
@@ -1244,6 +1276,11 @@ mod tests {
     fn disc(x: f32, y: f32, radius: f32) -> Vec<f32> {
         let at = |i: usize| (i as f32 + 0.5) / MASK_SIDE as f32;
         (0..MASK_SIDE * MASK_SIDE).map(|i| 50.0 * (radius - (at(i % MASK_SIDE) - x).hypot(at(i / MASK_SIDE) - y))).collect()
+    }
+
+    /// What the engine found in picture 25.
+    fn seen(media: Id, guesses: Vec<Guess>) -> Found {
+        Found { place: Place { media, picture: 25 }, question: Question::Look, guesses, flats: Vec::new() }
     }
 
     /// The object clicked at 2 s, in picture 25 of the film; what it is made of is that of a disc.
@@ -1626,12 +1663,12 @@ mod tests {
         let ([x, y], steps) = (place(25.0), st.doc.history.len());
         // Nothing where it was clicked: it is still waited for.
         let empty = Guess { mask: vec![-1.0; MASK_SIDE * MASK_SIDE], choice: 0, out: false };
-        take_followed(&mut st, Place { media, picture: 25 }, shown_at(25, [0.6, 0.4]), &[empty], 0, "");
+        take_followed(&mut st, shown_at(25, [0.6, 0.4]), &seen(media, vec![empty]), 0, "");
         assert!(st.crosses.is_waiting() && st.cutouts.asking.is_some() && st.doc.history.len() == steps);
         // Clicked far from its middle: that is where the frame goes.
         let at = [x + 0.06, y - 0.05];
         let guess = || Guess { mask: outline(25).values(), choice: 0, out: false };
-        take_followed(&mut st, Place { media, picture: 25 }, shown_at(25, at), &[guess()], 0, "");
+        take_followed(&mut st, shown_at(25, at), &seen(media, vec![guess()]), 0, "");
         assert!(!st.crosses.is_waiting() && st.cutouts.asking.is_none() && st.doc.history.len() == steps + 1);
         let wanted = follow_film(&mut st);
         assert!(wanted.len() == 1 && wanted[0].0 == 0, "{wanted:?}");
@@ -1667,7 +1704,7 @@ mod tests {
         st.cutouts.asking.as_mut().unwrap().clip = Some(clip);
         let at = place(25.0);
         let guess = Guess { mask: outline(25).values(), choice: 0, out: false };
-        take_followed(&mut st, Place { media: under.media, picture: 25 }, shown_at(25, at), &[guess], 0, "");
+        take_followed(&mut st, shown_at(25, at), &seen(under.media, vec![guess]), 0, "");
         assert!(!st.crosses.is_waiting() && Thing::Clip(copy).attach(&st.doc.project).is_some() && Thing::Clip(clip).attach(&st.doc.project).is_none());
     }
 }

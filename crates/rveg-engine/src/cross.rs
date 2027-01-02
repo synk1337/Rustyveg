@@ -9,7 +9,7 @@
 //! followed again ([`Cross::stretch`], [`Cross::learn`]).
 //!
 //! It can also go with a whole object cut out of the pictures: its path is then that of the object
-//! ([`crate::object`]).
+//! ([`crate::object`]); or be the middle of a flat surface followed in perspective ([`crate::surface`]).
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -36,7 +36,7 @@ pub const MAX_RADIUS: f32 = 0.25;
 const WIDEST: f32 = 0.13;
 
 /// Pictures read at once when following backwards: a backward seek restarts the decoder.
-const BACKWARD_CHUNK: usize = 24;
+pub(crate) const BACKWARD_CHUNK: usize = 24;
 /// Threads that look for faces.
 const LOOKERS: usize = 4;
 
@@ -68,6 +68,9 @@ pub struct Cross {
     /// It goes with this whole object of its media, rather than with a detail ([`crate::object`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cutout: Option<Id>,
+    /// It is the middle of this flat surface, followed in perspective ([`crate::surface`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<crate::surface::Surface>,
 }
 
 /// What is looked at to follow a cross: around a plain spot, the outline of the object rather than
@@ -130,7 +133,7 @@ impl Cross {
     /// Put at `at` in picture `picture` of a media, not followed yet.
     pub fn new(id: Id, at: [f32; 2], picture: i64) -> Cross {
         let there = Motion { x: at[0], y: at[1], ..Motion::IDENTITY };
-        Cross { id, name: String::new(), look: Look::default(), sized: false, first: picture, path: Arc::new(vec![path_text::as_read(there)]), hidden: Vec::new(), fixes: vec![picture], cutout: None }
+        Cross { id, name: String::new(), look: Look::default(), sized: false, first: picture, path: Arc::new(vec![path_text::as_read(there)]), hidden: Vec::new(), fixes: vec![picture], cutout: None, surface: None }
     }
 
     /// The last picture of its path.
@@ -211,8 +214,9 @@ impl Cross {
     }
 
     /// Takes in what was seen of it from picture `at`, where it was put by hand: `back`, going back
-    /// from there, and `ahead` (both start with `at` itself).
+    /// from there, and `ahead` (both start with `at` itself). Followed as a detail, it is no longer a surface.
     pub fn learn(&mut self, at: i64, back: &[Option<Motion>], ahead: &[Option<Motion>]) {
+        self.surface = None;
         let before = self.fixes.iter().rev().find(|f| **f < at).copied();
         let after = self.fixes.iter().find(|f| **f > at).copied();
         let (from, to) = (at - back.len().max(1) as i64 + 1, at + ahead.len().max(1) as i64 - 1);

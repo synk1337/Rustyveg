@@ -1115,6 +1115,25 @@ still show as they did, and can be cleared.
   Dragged, such a cross goes elsewhere on its object in all the pictures at once: there is nothing to follow again. Each time the
   engine brings more outlines, or others, only the pictures that are new are looked at (1,800 pictures: 3.4 s on four threads, then 3 ms).
   The object stays known as long as a mask or a cross goes with it.
+- **A flat surface** (`rveg_video::plane`, `laid`; `rveg_engine::surface`; `surfaces` in the editor). "Lay on a surface" puts a clip on a screen,
+  a sign, a door or the side of a car, in perspective. The surface is a cross like the others, with four corners: what is not
+  flat (a mask, a flare) can go with its middle too.
+  - *Found*: the outline the AI engine gives under the mouse is brought to four corners, past round ones and a thumb over an
+    edge (`corners_of`), which then settle on the edges of the picture. In a television, the screen inside its frame comes first, the frame
+    next. Four clicks or a dragged frame do without the engine.
+  - *Followed* (`PlaneTracker`): everything on the surface is compared at once, by small squares, with what it was in the picture where
+    the corners were put, so errors do not add up. Each square has its own light (a reflection that passes changes nothing), and those
+    that are hidden are left out. What is behind the surface moves otherwise: its edges only tell how it moves across themselves, and the strip
+    right inside them is looked at apart. When a film plays on the screen, it is the edges that are believed.
+  - *What is not seen*: a rectangle whose sides and lens are known is where it has to be, even half out of the picture (`Solid`, Zhang's
+    whiteboard method, learned from all the pictures where its four corners were seen). Its proportions come from there as well.
+  - *Corrected*: what is followed (`Surface::region`) and the corners of what is laid on it (`Surface::corners`) are kept apart. A
+    corner dragged in one picture is right in all of them, and nothing is followed again.
+  - *Drawn* in a pass of its own (`Node::Lay`), from the clip after its Pan/Crop and its effects: each pixel averages what it covers of it, more on the far side than on
+    the near one, and the edges are as soft as a pixel. With motion blur, its places while the shutter is open are averaged. Both
+    engines give the same picture.
+  - On three films drawn for it, in 720p, the corners in sight are 0.2 to 0.3 px from the truth (median over 150 pictures), and the worst corner out of the picture
+    6.5 px. A picture takes about 10 ms.
 - `attached::Scene` tells where a cross is in the frame of reference of what is attached: through the
   speed, the stabilization and the Pan/Crop of the clip that shows it, and what that clip is itself
   attached to. The preview, both engines and the export ask it, so the handles are where the picture is.
@@ -3169,7 +3188,7 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated, as version 10 when a clip is off, as version 11 when a bus goes to another one or gets a part of something (§ 4.2), as version 12 when a media is read otherwise than by itself (§ 5.2), as version 13 when a sound has a place around who listens or a marker lasts, and as version 14 when a cross goes with a whole object (§ 4.5); otherwise it
+Rustyveg would lose them, as version 3 when a clip shows one camera of a timeline (§ 5.7), as version 4 when an object is cut out (§ 5.13) or when the AI makes frames of a clip (§ 5.14), as version 5 when a sound was taken apart (§ 5.15), as version 6 when it has audio buses (§ 4.2), as version 7 when something goes down while someone speaks (§ 4.2), as version 8 when a timeline is brought to a loudness (§ 4.2), as version 9 when a plug-in keeps more than its settings (§ 5.18) or when a switch or a list is animated, as version 10 when a clip is off, as version 11 when a bus goes to another one or gets a part of something (§ 4.2), as version 12 when a media is read otherwise than by itself (§ 5.2), as version 13 when a sound has a place around who listens or a marker lasts, as version 14 when a cross goes with a whole object, and as version 15 when it is a surface (§ 4.5); otherwise it
 stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older

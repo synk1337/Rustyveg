@@ -102,7 +102,7 @@ const POOL_BYTES: u64 = 512 << 20;
 const MOST_ON_CARD: u64 = 1536 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 114] = [
+const KERNELS: [&str; 115] = [
     "fx_open_flare", "fx_flare_cells", "fx_flare_one", "fx_flare_peaks", "fx_flare_several", "fx_flare_bins",
     "fx_particles",
     "fx_light_leak",
@@ -145,6 +145,7 @@ const KERNELS: [&str; 114] = [
     "downscale",
     "place",
     "place_trail",
+    "lay",
     "gain",
     "add_light",
     "fill",
@@ -922,7 +923,7 @@ impl Sources {
                 Node::Image(f) => out.push(Source::Frame(f)),
                 Node::Planes(p) => out.push(Source::Planes(p)),
                 Node::Fill { width, height, .. } => *largest = (*largest).max(image_bytes(*width, *height)),
-                Node::Downscale { input, width, height } | Node::Place { input, width, height, .. } => {
+                Node::Downscale { input, width, height } | Node::Place { input, width, height, .. } | Node::Lay { input, width, height, .. } => {
                     collect(input, out);
                     *largest = (*largest).max(image_bytes(*width, *height));
                 }
@@ -1387,6 +1388,18 @@ impl Exec<'_> {
                 let a = self.exec(*input)?;
                 let (sin, cos) = inverse.angle.to_radians().sin_cos();
                 self.map("stabilize", a, &[inverse.scale * cos, inverse.scale * sin, inverse.x, inverse.y], &[])
+            }
+            Node::Lay { input, laid, width, height } => {
+                let mut a = self.exec(*input)?;
+                let along = laid.places.len() > 1;
+                if along {
+                    // The trail averages light.
+                    a = self.map("fx_linear", a, &[0.0], &[])?;
+                }
+                let out = self.alloc(width, height)?;
+                self.pass("lay", &out, Some(&a), None, &laid.params(), &laid.table());
+                self.free(a);
+                if along { self.map("fx_linear", out, &[1.0], &[]) } else { Ok(out) }
             }
             Node::Place { input, rect, trail, bars, fit, width, height } => {
                 let a = self.exec(*input)?;
@@ -3244,6 +3257,56 @@ mod tests {
         for (name, fx) in [("a flare", of("rveg.fx_lens_flare")), ("a loupe", of("rveg.magnifier")), ("a mask", masked)] {
             p.video_tracks[1].events[0].fx = vec![fx];
             look(&p, name);
+        }
+    }
+
+    /// A picture laid on a surface that turns and comes closer: as it is, past its edges, much shrunk, with its own
+    /// frame, with an outline made there first, and with the trail it leaves.
+    #[test]
+    fn what_is_laid_on_a_surface_matches_the_cpu() {
+        use rveg_core::{Attach, Fill, Lay};
+        use rveg_engine::cross::Cross;
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let (ph, film) = (photo(&mut p), clock(&mut p));
+        let ids: Vec<Id> = (0..5).map(|_| p.new_id()).collect();
+        for (track, event, media) in [(ids[0], ids[1], ph), (ids[2], ids[3], film)] {
+            let mut v = VideoTrack::new(track, "V");
+            v.add(VideoEvent::new(event, media, Time::ZERO, s(2.0)));
+            p.video_tracks.push(v);
+        }
+        let corners = |t: f32| [[-0.5 + 0.02 * t, -0.3], [0.3 + 0.01 * t, -0.2 - 0.004 * t], [0.28 + 0.012 * t, 0.25], [-0.45 + 0.01 * t, 0.35 + 0.003 * t]];
+        let mut cross = Cross::on_surface(ids[4], &corners(0.0), 0).expect("a surface");
+        let way: Vec<_> = (0..60).map(|k| Some(corners(k as f32))).collect();
+        cross.learn_surface(0, &way[..1], &way);
+        p.media.iter_mut().find(|m| m.id == film).expect("its media").crosses.push(cross);
+        let goes = |fill: Fill, cut: bool| Some(Attach { lay: Some(Lay { fill, cut }), ..Attach::new(film, ids[4], Motion::IDENTITY) });
+        let look = |p: &Project, name: &str| {
+            for t in [0.0, 0.3, 0.6] {
+                compare(&g, p, s(t), Quality::FULL, TIGHT, &format!("{name}, at {t}"));
+                compare(&g, p, s(t), Quality::preview(0.5), TIGHT, &format!("{name}, at {t}, ½ preview"));
+            }
+        };
+        for (fill, cut, name) in [(Fill::Cover, true, "on a surface"), (Fill::Cover, false, "past its edges"), (Fill::Whole, true, "whole"), (Fill::Stretch, true, "stretched")] {
+            p.video_tracks[0].events[0].attach = goes(fill, cut);
+            look(&p, name);
+        }
+        let turned = PanCrop::new(Envelope::constant(CropRect::full(192, 108).zoom(1.4).rotated(12.0)));
+        p.video_tracks[0].events[0].pan_crop = Some(PanCrop { flip_h: true, ..turned.clone() });
+        look(&p, "its own frame");
+        p.video_tracks[0].events[0].pan_crop = Some(PanCrop { bars: Bars::BLUR, ..PanCrop::new(Envelope::constant(CropRect::full(192, 108).zoom(0.5))) });
+        look(&p, "its bars");
+        p.video_tracks[0].events[0].pan_crop = Some(turned);
+        p.video_tracks[0].events[0].fx = vec![PluginRef::new("rveg.stroke", Default::default())];
+        look(&p, "its outline");
+        p.video_tracks[0].events[0].fx.clear();
+        p.settings.motion_blur = Some(rveg_engine::model::MotionBlur::new(1.0));
+        let rt = Runtime::for_project(&p);
+        for i in [0, 9, 20] {
+            let cpu = run(plan_frame(&p, &rt, i, Quality::FULL));
+            let gpu = g.render(plan_frame(&p, &rt, i, Quality::FULL)).unwrap();
+            let (mean, max) = diff(&cpu, &gpu);
+            assert!(mean <= TIGHT.0 && max <= 2.0 * TIGHT.1, "its trail, picture {i}: {mean} {max}");
         }
     }
 

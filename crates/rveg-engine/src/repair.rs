@@ -201,6 +201,11 @@ impl Project {
                     (c.cutout, c.look) = (None, crate::cross::Look::default());
                     r.0 += 1;
                 }
+                // A surface that is none: its middle is still followed.
+                if c.surface.as_ref().is_some_and(|s| !s.is_sound(c.path.len())) {
+                    c.surface = None;
+                    r.0 += 1;
+                }
                 let far = if c.cutout.is_some() { crate::object::FARTHEST } else { crate::cross::MAX_RADIUS };
                 r.set(&mut c.look.radius, |v| v.clamp(crate::cross::MIN_RADIUS, far));
                 c.look.about.iter_mut().for_each(|a| r.set(a, |v| v.clamp(-far, far)));

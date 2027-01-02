@@ -528,6 +528,9 @@ impl<'a> Describer<'a> {
     fn picture(&mut self, e: &VideoEvent, track: &VideoTrack, out: (u32, u32), clips: &mut Vec<Clip>, titles: &mut Vec<Clip>) {
         let times = self.times(e.length);
         self.clip_effects(e);
+        if e.attach.as_ref().is_some_and(|a| a.lay.is_some()) {
+            count(&mut self.out.left.effects, tr!("Laid on a surface"));
+        }
         let Some(shown) = self.shown(e, &times) else { return };
         let name = self.p.media_item(e.media).map(|m| m.name.clone()).unwrap_or_default();
         let mut clip = Clip::new(&name, shown.source.clone(), e.start, e.length);

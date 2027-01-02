@@ -422,6 +422,18 @@ msgstr "围绕光源的光环，纯色或彩虹色"
 msgid "A ring of very fine rays that never stop moving"
 msgstr "由极细光线组成、不停闪动的光环"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "A screen, a sign, a door of this clip: point at it in the preview, it is followed by itself. Pictures and videos can then be laid on it"
+msgstr "此片段中的屏幕、招牌、门：在预览中指向它，便会自动跟踪。之后可把图片和视频贴在上面"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "A screen, a sign, a door, the side of a car of another clip: this one is laid on it in perspective, and goes with it. Point at the surface in the preview, it is followed by itself"
+msgstr "另一个片段中的屏幕、招牌、门、车身侧面：此片段会按透视贴在上面，并随之移动。在预览中指向该平面，便会自动跟踪"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "A screen, a sign, a door, the side of a car: what is laid on it goes with it in perspective"
+msgstr "屏幕、招牌、门、车身侧面：贴在上面的内容会按透视随之移动"
+
 #: crates/rustyveg-app/src/curves_ui.rs
 msgid "A setting of the colors or of an effect that does not move yet: double-click its line to give it keyframes"
 msgstr "尚未变化的颜色或效果设置：双击它的线条即可添加关键帧"
@@ -879,6 +891,10 @@ msgstr "从此处起同时显示其所有轨道"
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "All of it goes there already"
 msgstr "已经全部送往那里"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "All of the picture is on the surface, which is seen around it"
+msgstr "整幅画面都在平面上，四周可看到平面"
 
 #: crates/rustyveg-app/src/gather_ui.rs
 msgid "All of them"
@@ -1406,7 +1422,7 @@ msgstr "自动"
 msgid "Auto-pan"
 msgstr "自动声像"
 
-#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/series_ui.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/series_ui.rs crates/rustyveg-app/src/surfaces.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "自动"
 
@@ -2718,6 +2734,10 @@ msgstr "在预览中点击缺少的部分即可添加，点击多余的部分即
 msgid "Click it in the preview…"
 msgstr "在预览中单击它…"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Click its four corners one after the other, or drag a frame over it · Right-click: take the last one back · Esc: cancel"
+msgstr "依次单击它的四个角，或拖出一个框 · 右键：撤回上一个 · Esc：取消"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Click on someone, or on a place, for the frame to follow in this shot"
 msgstr "单击某人或某处：画面在此镜头中跟随它"
@@ -2761,6 +2781,10 @@ msgstr "请在此图像或预览中单击对象。"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Click the person or the object to follow · Drag a frame around it · Right-click: a part of it only · Esc: cancel"
 msgstr "单击要跟随的人或物体 · 拖动可在其周围画框 · 右键：只取其中一部分 · Esc：取消"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Click the screen, the sign, the door… to lay it on · Drag a frame around it · Right-click: another one · Esc: cancel"
+msgstr "单击要贴上去的屏幕、招牌、门… · 在四周拖出一个框 · 右键：换一个 · Esc：取消"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."
@@ -3428,6 +3452,10 @@ msgstr "角点"
 msgid "Corner radius"
 msgstr "圆角半径"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Corners of the surface"
+msgstr "平面的四角"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Correct a single color (skin, sky): then click it in the preview"
 msgstr "校正单一颜色（肤色、天空）：然后在预览中单击它"
@@ -3671,6 +3699,10 @@ msgstr "自定义进度（属性面板）：选择曲线将替换它"
 #: crates/rustyveg-app/src/app.rs
 msgid "Cut"
 msgstr "剪切"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Cut at the edges of the surface"
+msgstr "在平面边缘处裁掉"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Cut on the beat"
@@ -3936,6 +3968,10 @@ msgstr "删除点"
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "删除预设"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Delete surface"
+msgstr "删除平面"
 
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "Delete the bus"
@@ -4435,6 +4471,10 @@ msgstr "将玩家的摄像头或其边缘拖到画面中的实际位置"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Drag them together, split them ({split}), group them ({group}) or delete them ({delete})."
 msgstr "可一起拖动、分割（{split}）、编组（{group}）或删除（{delete}）。"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Drag this corner where it should be: it is then right in all the pictures. Shift: slowly. Alt: what is under it. Right-click: more"
+msgstr "将此角拖到正确位置：所有画面中都会随之正确。Shift：缓慢移动。Alt：其下方的内容。右键：更多"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag to move elsewhere, even onto another screen · right-click: options"
@@ -5817,6 +5857,10 @@ msgstr "闪光次数"
 msgid "Flashlight"
 msgstr "手电筒"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Flat surface"
+msgstr "平面"
+
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs
 msgid "Flicker"
 msgstr "闪烁"
@@ -5974,6 +6018,14 @@ msgstr "正在跟踪对象：{share}% · Esc：停止"
 msgid "Following the object… (Esc stops)"
 msgstr "正在跟踪对象…（Esc 停止）"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Following the surface: {share}% · Esc: stop"
+msgstr "正在跟踪平面：{share}% · Esc：停止"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Following the surface… (Esc stops)"
+msgstr "正在跟踪平面…（Esc 停止）"
+
 #: crates/rveg-video/src/title.rs
 msgid "Font"
 msgstr "字体"
@@ -6048,6 +6100,10 @@ msgstr "格式、帧率、音频、输出特效"
 msgid "Forward"
 msgstr "顺序"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Found by itself"
+msgstr "自动识别"
+
 #: crates/rustyveg-app/src/cutouts.rs
 msgid "Found in each picture of the clip; it can be used by other effects and corrections too"
 msgstr "已在剪辑的每一帧中找到；其他效果和校正也可以使用它"
@@ -6056,7 +6112,7 @@ msgstr "已在剪辑的每一帧中找到；其他效果和校正也可以使用
 msgid "Four colors (CMYK)"
 msgstr "四色 (CMYK)"
 
-#: crates/rveg-engine/src/moves.rs crates/rveg-video/src/generate.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rveg-engine/src/moves.rs crates/rveg-video/src/generate.rs
 msgid "Four corners"
 msgstr "四角"
 
@@ -7193,6 +7249,10 @@ msgstr "每秒显示多少张图片。剪辑的位置和长度不变"
 msgid "How many sides the shape has; under 3, a circle"
 msgstr "形状的边数；小于 3 为圆形"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "How many times wider than high it really is, which its perspective tells: say it when what is laid on it looks squashed"
+msgstr "它的实际宽度是高度的几倍，可由透视推算：若贴上的内容显得压扁，请在此指定"
+
 #: crates/rveg-video/src/flare.rs
 msgid "How much brighter than what is around it a light must be. A white wall or the sky does not stand out: raise it if the flare lights up on them"
 msgstr "光源必须比周围亮多少。白墙或天空并不突出：如果光晕在它们上面亮起，请调高"
@@ -7444,6 +7504,10 @@ msgstr "共 {size}"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "In front"
 msgstr "前方"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "In its own frame, it goes with the surface as with any object"
+msgstr "在自己的画框中，像跟随其他对象一样跟随平面"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
@@ -7820,6 +7884,10 @@ msgstr "亮度：白色显示，黑色隐藏"
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Its clips then play these sounds, and no other of the recording"
 msgstr "它的剪辑将只播放这些声音，不播放录制中的其他声音"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Its corners are put by hand: for a part of a wall, or a surface that is not found"
+msgstr "手动放置四角：用于墙面的一部分，或未能识别的平面"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Its cuts, speed, effects and transitions stay"
@@ -8226,6 +8294,18 @@ msgstr "LUT"
 msgid "Laid"
 msgstr "放置方式"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Laid flat on the surface, in perspective"
+msgstr "按透视平贴在平面上"
+
+#: crates/rveg-engine/src/exchange/describe.rs
+msgid "Laid on a surface"
+msgstr "已贴到平面上"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Laid on the surface: it goes with it. Drag its corners in the preview to put them right"
+msgstr "已贴到平面上：它会随之移动。可在预览中拖动四角进行修正"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Lamps"
 msgstr "灯具"
@@ -8285,6 +8365,10 @@ msgstr "在链中后移"
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Laughs"
 msgstr "笑声"
+
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/surfaces.rs
+msgid "Lay on a surface"
+msgstr "贴到平面上"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Lay on the beat"
@@ -10020,6 +10104,10 @@ msgstr "未选择片段"
 msgid "No clip shows this object: there is nothing to follow"
 msgstr "没有剪辑显示此对象：无可跟踪"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "No clip shows this surface here: put the cursor where it is seen"
+msgstr "此处没有片段显示该平面：请将光标放到能看到它的位置"
+
 #: crates/rustyveg-app/src/search_ui.rs
 msgid "No clip to select on this timeline"
 msgstr "此时间线上没有可选择的片段"
@@ -10075,6 +10163,10 @@ msgstr "还没有收藏：点击声音旁的星标"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "No flare matches “{query}”"
 msgstr "没有与“{query}”匹配的光晕"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "No flat surface stands out there. With “Four corners”, they are put by hand"
+msgstr "那里没有明显的平面。可用“四角”手动放置"
 
 #: crates/rustyveg-app/src/labels_ui.rs crates/rustyveg-app/src/media_places.rs
 msgid "No folder"
@@ -10228,7 +10320,7 @@ msgstr "显示的轨道中没有字幕。导入的字幕和由语音生成的字
 msgid "No transition matches “{query}”"
 msgstr "没有与“{query}”匹配的转场"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/surfaces.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "那里没有视频：请单击拍摄或录制的剪辑中的对象"
 
@@ -11799,6 +11891,10 @@ msgstr "将窗口放在光标处的人脸或物体上：其中会放置十字，
 msgid "Place window"
 msgstr "放置窗口"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Placed"
+msgstr "放置"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Placed at {time}; the cursor is at the end, ready for the next one"
 msgstr "已放到 {time}；光标位于末尾，可继续放置下一个"
@@ -11906,6 +12002,10 @@ msgstr "播客嗓音"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Point at cursor"
 msgstr "在光标处添加点"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Point at it in the preview…"
+msgstr "在预览中指向它…"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Point placed at {value}%: drag it in the “{curve}” curve."
@@ -12175,6 +12275,10 @@ msgstr "属性"
 msgid "Proportions"
 msgstr "比例"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Proportions of the surface"
+msgstr "平面的比例"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Proxies"
 msgstr "代理"
@@ -12323,6 +12427,10 @@ msgstr[0] "将这 {n} 条轨道放入新文件夹"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
 msgstr "将光标移到下一处跟丢对象的位置：可在那里把十字拖回对象上"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Puts the cursor where the surface is next lost"
+msgstr "将光标移到下一处跟丢平面的位置"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Puts the sound in a room, from a small room to a cathedral."
@@ -15626,6 +15734,24 @@ msgstr "日落 (8)"
 msgid "Sunset sky"
 msgstr "日落天空"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Surface"
+msgstr "平面"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Surface followed over {frames} frames ({secs} s), out of sight {n} time."
+msgid_plural "Surface followed over {frames} frames ({secs} s), out of sight {n} times."
+msgstr[0] "已跟踪平面 {frames} 帧（{secs} 秒），有 {n} 次看不到。"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Surface followed over {n} frame ({secs} s)."
+msgid_plural "Surface followed over {n} frames ({secs} s)."
+msgstr[0] "已跟踪平面 {n} 帧（{secs} 秒）。"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Surface {number}"
+msgstr "平面 {number}"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Swap"
 msgstr "交换"
@@ -16841,6 +16967,14 @@ msgstr "真实镜头的星芒，根据光圈和玻璃上的灰尘计算得出"
 msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
 msgstr "主体始终位于取景框中央。若要放在别处，请移动取景框。"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "The surface is filled: what is too wide or too high is beyond its edges"
+msgstr "填满平面：过宽或过高的部分会超出边缘"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The surface under the mouse is found, with its corners"
+msgstr "自动识别鼠标下的平面及其四角"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "周围内容"
@@ -17141,6 +17275,10 @@ msgstr "这些设置对这些片段没有用处"
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
 msgstr "这些文件已在项目中"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "These four corners are not those of a flat surface: start again"
+msgstr "这四个角不构成平面：请重新开始"
 
 #: crates/rustyveg-app/src/plugins_ui.rs
 msgid "They are looked for in:"
@@ -17547,6 +17685,10 @@ msgstr "用来制作其他视频，或送给别人"
 msgid "To play it alone, or to export it"
 msgstr "便于单独播放或导出"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "To the edges of the surface, whatever its proportions"
+msgstr "拉伸到平面边缘，不论其比例"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "To the in point (Shift+I)"
 msgstr "转到入点（Shift+I）"
@@ -17904,6 +18046,14 @@ msgstr "湍流"
 msgid "Turbulent displace"
 msgstr "湍流置换"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Turn a quarter to the left"
+msgstr "向左转四分之一圈"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Turn a quarter to the right"
+msgstr "向右转四分之一圈"
+
 #: crates/rustyveg-app/src/buses_ui.rs
 msgid "Turn a send on or off"
 msgstr "开启或关闭发送"
@@ -17943,6 +18093,10 @@ msgstr "将画面逆时针旋转 90°"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Turn the selected clips off, or back on: they stay in place, neither seen nor heard"
 msgstr "关闭所选片段，或重新打开：它们留在原处，看不到也听不到"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "Turn the surface"
+msgstr "旋转平面"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Turn tracking into keyframes"
@@ -18608,6 +18762,10 @@ msgstr "湿声电平"
 msgid "What can be done with it"
 msgstr "可对它进行的操作"
 
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "What goes beyond them is not seen: a picture framed closer, a title that is too long"
+msgstr "超出的部分不显示：取景更近的画面、过长的标题"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "What is attached to it stays where it is now"
 msgstr "附着其上的内容停留在当前位置"
@@ -18627,6 +18785,10 @@ msgstr "片段减慢、加快、停止或倒放时听到的声音"
 #: crates/rveg-video/src/flare.rs
 msgid "What is in front"
 msgstr "前方物体"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "What is laid on the surface turns on it: for a phone held sideways, or when its top is not the right side"
+msgstr "贴在平面上的内容会在其上旋转：用于横着拿的手机，或顶边方向不对时"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "What is played of this file: drag it to take another passage"
@@ -18739,6 +18901,10 @@ msgstr "修剪片段时，其速度点和平移/裁剪点会随边缘一起移�
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"
 msgstr "达到上限时，会删除最久未使用的代理"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "When it is wider or higher than the surface. Its Pan/Crop chooses what is seen of it"
+msgstr "当它比平面更宽或更高时。显示哪一部分由平移/裁剪决定"
 
 #: crates/rustyveg-app/src/duck_ui.rs
 msgid "When someone speaks on:"
@@ -20424,6 +20590,10 @@ msgstr[0] "{name}：包含 {n} 张图片的文件夹"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more"
 msgstr "{name}：在偏离处将其拖回对象上，只会重新跟踪那一段。Alt：其下方的内容。右键：更多"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgid "{name}: drag it to move the whole surface, in all the pictures. Alt: what is under it. Right-click: more"
+msgstr "{name}：拖动可在所有画面中移动整个平面。Alt：其下方的内容。右键：更多"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{name}: drag it where it should be on the object, for all the pictures at once. Alt: what is under it. Right-click: more"
@@ -22360,6 +22530,36 @@ msgstr "文件中"
 msgctxt "subtitles"
 msgid "In the picture"
 msgstr "画面中"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Beside it"
+msgstr "旁边"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Covers it"
+msgstr "填满"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "On it"
+msgstr "上面"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Picture"
+msgstr "画面"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Stretched"
+msgstr "拉伸"
+
+#: crates/rustyveg-app/src/surfaces.rs
+msgctxt "surface"
+msgid "Whole"
+msgstr "完整"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgctxt "tracking"

@@ -113,10 +113,10 @@ const CALM: f32 = 0.95;
 const REFERENCES: usize = 8;
 
 /// Halvings of a picture.
-struct Halvings(Vec<Gray>);
+pub(crate) struct Halvings(Vec<Gray>);
 
 impl Halvings {
-    fn new(base: Gray) -> Halvings {
+    pub(crate) fn new(base: Gray) -> Halvings {
         let mut all = vec![base];
         while all.len() < 5 && all[all.len() - 1].width.min(all[all.len() - 1].height) >= 48 {
             all.push(all[all.len() - 1].half());
@@ -124,15 +124,50 @@ impl Halvings {
         Halvings(all)
     }
 
+    /// The same, each one smoothed before it is halved: what is on it does not change when it moves by less
+    /// than a pixel.
+    pub(crate) fn smooth(base: Gray) -> Halvings {
+        let mut all = vec![base];
+        while all.len() < 5 && all[all.len() - 1].width.min(all[all.len() - 1].height) >= 48 {
+            all.push(all[all.len() - 1].smoothly_halved());
+        }
+        Halvings(all)
+    }
+
+    pub(crate) fn size(&self) -> (usize, usize) {
+        (self.0[0].width, self.0[0].height)
+    }
+
+    /// The picture itself.
+    pub(crate) fn base(&self) -> &Gray {
+        &self.0[0]
+    }
+
+    pub(crate) fn into_base(mut self) -> Gray {
+        self.0.swap_remove(0)
+    }
+
     /// The value at the pixel (x, y) of the picture, read in its halving `l`.
-    fn read(&self, l: usize, x: f32, y: f32) -> f32 {
+    pub(crate) fn read(&self, l: usize, x: f32, y: f32) -> f32 {
         let g = &self.0[l];
         let k = (1 << l) as f32;
         sample(&g.data, g.width, g.height, (x + 0.5) / k - 0.5, (y + 0.5) / k - 0.5)
     }
 
+    /// The same between two halvings: how fine it is changes without a jump when what is looked at comes closer.
+    pub(crate) fn read_between(&self, depth: f32, x: f32, y: f32) -> f32 {
+        let l = depth as usize;
+        let part = depth - l as f32;
+        if part < 0.01 { self.read(l, x, y) } else { (1.0 - part) * self.read(l, x, y) + part * self.read(l + 1, x, y) }
+    }
+
+    /// How deep in the halvings the pixels are `step` pixels of the picture wide.
+    pub(crate) fn depth(&self, step: f32) -> f32 {
+        step.max(1.0).log2().min((self.0.len() - 1) as f32)
+    }
+
     /// The halving whose pixels are about `step` pixels of the picture wide.
-    fn level(&self, step: f32) -> usize {
+    pub(crate) fn level(&self, step: f32) -> usize {
         (step.max(1.0).log2().round() as usize).min(self.0.len() - 1)
     }
 }
@@ -452,7 +487,7 @@ impl Reference {
 }
 
 /// The `x` for which `m` `x` = `y`, `m` positive (Gauss-Jordan).
-fn solved<const N: usize>(mut m: [[f64; N]; N], mut y: [f64; N]) -> [f32; N] {
+pub(crate) fn solved<const N: usize>(mut m: [[f64; N]; N], mut y: [f64; N]) -> [f32; N] {
     for i in 0..N {
         let p = m[i][i].max(1e-12);
         (0..N).for_each(|k| m[i][k] /= p);

@@ -68,6 +68,7 @@ pub mod speed;
 pub mod starters;
 pub mod streams;
 pub mod subtitles;
+pub mod surface;
 pub mod takes;
 pub mod template;
 pub mod timelines;

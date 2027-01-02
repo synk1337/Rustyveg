@@ -67,7 +67,7 @@ pub fn settled<'p>(p: &'p Project, rt: &Runtime) -> Cow<'p, Project> {
     Cow::Owned(out)
 }
 
-/// Whether something in `p` goes with a detail followed in a picture.
+/// Whether something in `p` goes with a detail followed in a picture, which a frame can say.
 pub fn follows(p: &Project) -> bool {
     carried(&p.video_tracks) || p.timelines.iter().any(|t| carried(&t.video_tracks))
 }
@@ -77,7 +77,9 @@ fn carried(tracks: &[VideoTrack]) -> bool {
 }
 
 fn is_carried(e: &VideoEvent) -> bool {
-    e.attach.is_some() || e.pan_crop.as_ref().is_some_and(|pc| pc.follow.is_some()) || e.fx.iter().any(|r| r.enabled && r.plugin == TITLE && !r.attach.is_empty())
+    // In perspective, no frame says it: it stays laid there, and is drawn so ([`super::bake`]).
+    let carried = e.attach.as_ref().is_some_and(|a| a.lay.is_none());
+    carried || e.pan_crop.as_ref().is_some_and(|pc| pc.follow.is_some()) || e.fx.iter().any(|r| r.enabled && r.plugin == TITLE && !r.attach.is_empty())
 }
 
 fn settle(tracks: &mut [VideoTrack], scene: &Scene) {
@@ -86,13 +88,16 @@ fn settle(tracks: &mut [VideoTrack], scene: &Scene) {
         let was = e.clone();
         let times = times(was.length, rate);
         let along = |f: &dyn Fn(Time) -> f32| rveg_core::Param::from_keys(times.iter().map(|t| Keyframe::new(*t, f(*t), Curve::Linear)));
-        if was.attach.is_some() || was.pan_crop.as_ref().is_some_and(|pc| pc.follow.is_some()) {
+        let carried = was.attach.as_ref().filter(|a| a.lay.is_none());
+        if carried.is_some() || was.pan_crop.as_ref().is_some_and(|pc| pc.follow.is_some()) {
             let keys: Vec<Keyframe<_>> = times.iter().filter_map(|t| Some(Keyframe::new(*t, scene.placed(&was, was.start + *t)?.0, Curve::Linear))).collect();
             if !keys.is_empty() {
                 let own = was.pan_crop.clone().unwrap_or_else(|| PanCrop::new(Envelope::constant(keys[0].value)));
                 e.pan_crop = Some(PanCrop { frame: Envelope::from_keys(keys), follow: None, still: false, ..own });
             }
-            if let Some(a) = was.attach.as_ref().filter(|a| a.hides) {
+        }
+        if let Some(a) = carried {
+            if a.hides {
                 e.opacity = along(&|t| was.opacity.value_at(t) * scene.presence(a, Space::Whole(&was), was.start + t));
             }
             e.attach = None;
@@ -428,6 +433,17 @@ mod tests {
         }
         let plain = project().0;
         assert!(matches!(super::settled(&plain, &c.rt), Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn what_is_laid_on_a_surface_stays_there_and_is_drawn() {
+        use crate::exchange::describe::Need;
+        let c = crate::surface::tests::Case::new();
+        // No frame says a perspective.
+        assert!(!follows(&c.p) && settled(&c.p, &c.rt).video_tracks[0].events[0].attach.is_some());
+        let d = describe(&c.p, &HashMap::new(), &HashMap::new(), None, &FCP7);
+        assert_eq!(d.poor.pictures.get(&c.red), Some(&Need::Look));
+        assert_eq!(d.left.effects.values().sum::<usize>(), 1, "{:?}", d.left.effects);
     }
 
     #[test]

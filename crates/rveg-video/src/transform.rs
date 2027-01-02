@@ -20,6 +20,7 @@ use std::borrow::Cow;
 use std::f64::consts::TAU;
 
 use rveg_core::i18n::n_;
+use rveg_core::plane::Warp;
 use rveg_core::{ParamSpec, Params, PluginInfo};
 
 use crate::artistic::OFF_GRID;
@@ -91,7 +92,7 @@ impl Homography {
     /// The inverse of `m`, the map of the picture's points (0 to 1 across it) to the result's
     /// pixels.
     pub(crate) fn inverse_of(m: [f64; 9], back: bool) -> Homography {
-        match invert(m) {
+        match Warp(m).inverse().map(|w| w.0) {
             Some(h) => Homography { h: h.map(|v| v as f32), back },
             None => Homography::NONE,
         }
@@ -128,40 +129,6 @@ impl Homography {
     fn params(&self) -> Vec<f32> {
         self.h.iter().copied().chain([if self.back { 1.0 } else { 0.0 }]).collect()
     }
-}
-
-/// The inverse of a 3 × 3 matrix (rows), if it has one.
-fn invert(m: [f64; 9]) -> Option<[f64; 9]> {
-    let [a, b, c, d, e, f, g, h, i] = m;
-    let (ca, cb, cc) = (e * i - f * h, f * g - d * i, d * h - e * g);
-    let det = a * ca + b * cb + c * cc;
-    let size = m.iter().fold(0f64, |s, v| s.max(v.abs()));
-    if !det.is_finite() || det.abs() <= 1e-12 * size.powi(3) {
-        return None;
-    }
-    let k = 1.0 / det;
-    Some([
-        ca * k,
-        (c * h - b * i) * k,
-        (b * f - c * e) * k,
-        cb * k,
-        (a * i - c * g) * k,
-        (c * d - a * f) * k,
-        cc * k,
-        (b * g - a * h) * k,
-        (a * e - b * d) * k,
-    ])
-}
-
-/// The map of the unit square onto the quadrilateral `q` (the images of its corners (0, 0),
-/// (1, 0), (1, 1), (0, 1)), as a projective map (Heckbert).
-fn square_to_quad(q: [[f64; 2]; 4]) -> [f64; 9] {
-    let [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
-    let (sx, sy) = (x0 - x1 + x2 - x3, y0 - y1 + y2 - y3);
-    let (dx1, dx2, dy1, dy2) = (x1 - x2, x3 - x2, y1 - y2, y3 - y2);
-    let den = dx1 * dy2 - dx2 * dy1;
-    let (g, h) = if den.abs() < 1e-12 { (0.0, 0.0) } else { ((sx * dy2 - dx2 * sy) / den, (dx1 * sy - sx * dy1) / den) };
-    [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h, 1.0]
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -309,7 +276,7 @@ impl CornerPin {
         // Shoelace: how much the picture is shrunk on the whole.
         let area: f64 = (0..4).map(|i| q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1]).sum::<f64>() / 2.0;
         let k = (area.abs() / (wf * hf)).sqrt() as f32;
-        Some((Homography::inverse_of(square_to_quad(q), true), shrink_sigma(k)))
+        Some((Homography::inverse_of(Warp::spread(&q).0, true), shrink_sigma(k)))
     }
 }
 

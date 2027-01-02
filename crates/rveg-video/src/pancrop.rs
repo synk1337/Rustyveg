@@ -14,6 +14,7 @@
 //! supersamples when the frame is larger than the output (anti-aliasing when zooming out, the
 //! equivalent of Vegas's "Best" quality).
 
+use rveg_core::plane::Warp;
 use rveg_core::window::{Window, WindowKind, WindowShape};
 use rveg_core::{Curve, Envelope, Keyframe, Lerp, Time};
 
@@ -662,6 +663,12 @@ impl Placing {
     pub fn output(&self, x: f64, y: f64) -> (f64, f64) {
         let (dx, dy) = (x - self.center.0, y - self.center.1);
         (self.half.0 + (dx * self.cos + dy * self.sin) / self.step.0, self.half.1 + (-dx * self.sin + dy * self.cos) / self.step.1)
+    }
+
+    /// The same from a place of the output in heights of it from its center: what brings it to the source.
+    pub fn reads(&self) -> Warp {
+        let (x, y) = (2.0 * self.half.1 * self.step.0, 2.0 * self.half.1 * self.step.1);
+        Warp([x * self.cos, -y * self.sin, self.center.0, x * self.sin, y * self.cos, self.center.1, 0.0, 0.0, 1.0])
     }
 
     /// Whether a source of the size of the output is left where it is: the output is the source, pixel

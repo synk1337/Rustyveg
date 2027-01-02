@@ -1751,7 +1751,7 @@ impl App {
         let audio_library = std::mem::take(&mut self.st.audio_library);
         let (fx_clipboard, audio_fx_clipboard) = (std::mem::take(&mut self.st.fx_clipboard), std::mem::take(&mut self.st.audio_fx_clipboard));
         let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
-        let (points_follow, detail) = (self.st.points_follow, self.st.crosses.detail);
+        let (points_follow, detail, by_hand) = (self.st.points_follow, self.st.crosses.detail, self.st.crosses.by_hand);
         self.autosaves.opened(&doc);
         let window = self.st.window.take();
         self.st = State::open(doc, window);
@@ -1772,7 +1772,7 @@ impl App {
         self.st.audio_library = audio_library;
         (self.st.fx_clipboard, self.st.audio_fx_clipboard) = (fx_clipboard, audio_fx_clipboard);
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
-        (self.st.points_follow, self.st.crosses.detail) = (points_follow, detail);
+        (self.st.points_follow, self.st.crosses.detail, self.st.crosses.by_hand) = (points_follow, detail, by_hand);
         (self.match_offer, self.sequences) = (None, None);
         self.export.forget_file();
         self.regions.clear();
@@ -3333,7 +3333,7 @@ impl App {
             // sleep MILLISECONDS: what is made in the background gets on, before a film.
             Some("sleep") => std::thread::sleep(std::time::Duration::from_millis(num(1) as u64)),
             // ready: once the templates have done what the setup asked of them, and the voice is written down.
-            Some("ready") if crate::templates_ui::waits(&self.st) || self.st.speech.busy() => c.script.push_front(step),
+            Some("ready") if crate::templates_ui::waits(&self.st) || self.st.crosses.busy() || self.st.cutouts.busy() || self.st.speech.busy() => c.script.push_front(step),
             // cursor SECONDS: the cursor placed there.
             Some("cursor") => {
                 self.st.cursor = Time::from_seconds(f64::from(num(1)));
@@ -3735,6 +3735,7 @@ impl eframe::App for App {
         // The edge of a clip being trimmed, instead of the frame under the playhead.
         let sides = if self.playback.is_playing() || entering.is_some() || blend.is_some() || audition.is_some() || flare.is_some() { Vec::new() } else { edge_view::held(&self.st) };
         self.preview.chase(!sides.is_empty());
+        let aside = self.st.crosses.set_aside();
         let tried = self.st.pick.is_some() || self.st.masks.drawing.is_some() || self.st.crosses.is_waiting() || self.st.cutouts.is_waiting() || blend.is_some() || audition.is_some() || flare.is_some();
         match (entering, blend, audition) {
             _ if !sides.is_empty() => {
@@ -3792,6 +3793,16 @@ impl eframe::App for App {
                         self.preview.set_content(revision ^ (object.cutout.0 << 8 | 1 << 62), quality, false, || {
                             let mut p = base.clone();
                             p.media.iter_mut().filter(|m| m.id == object.media).for_each(|m| m.cutouts.retain(|c| c.id != object.cutout));
+                            (Arc::new(p), rt)
+                        });
+                    }
+                    // What is about to be laid on a surface would hide it.
+                    None if !aside.is_empty() => {
+                        let base = &self.st.doc.project;
+                        let key = aside.iter().fold(1 << 61, |k, id| (k ^ id.0).rotate_left(7));
+                        self.preview.set_content(revision ^ key, quality, false, || {
+                            let mut p = base.clone();
+                            p.video_tracks.iter_mut().flat_map(|t| &mut t.events).filter(|e| aside.contains(&e.id)).for_each(|e| e.off = true);
                             (Arc::new(p), rt)
                         });
                     }

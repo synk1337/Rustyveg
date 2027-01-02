@@ -7,7 +7,8 @@
 //! enters the project at once, and belongs to the step of the gesture that asked for it.
 //!
 //! What is clicked is a whole object, which the AI engine finds in each picture ([`crate::cutouts`],
-//! [`crate::followed`]), or a detail of the picture, when that is asked for or when there is no engine.
+//! [`crate::followed`]), or a detail of the picture, when that is asked for or when there is no engine. It may
+//! also be a flat surface, on which a picture is laid in perspective ([`crate::surfaces`]).
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
@@ -24,6 +25,7 @@ use rveg_engine::attached::Scene;
 use rveg_engine::attaching::{self, Host, Thing};
 use rveg_engine::cross::{self, Cross, Look};
 use rveg_engine::cutout::{self, Cutout, Shown};
+use rveg_engine::surface::{self, Corners};
 use rveg_engine::vertical::filmed;
 use rveg_engine::{Id, MediaSource, Project, Quality, VideoEvent, edit};
 use rveg_video::tracking::Motion;
@@ -31,6 +33,7 @@ use rveg_video::tracking::Motion;
 use crate::app::{FxTarget, State};
 use crate::cutouts::{self, Cutouts};
 use crate::followed::{self, Followed};
+use crate::surfaces::{self, ByHand};
 use crate::window_overlay::{self, Map};
 use crate::{icons, theme};
 
@@ -50,6 +53,12 @@ pub enum Wish {
 pub enum Request {
     /// The object is about to be clicked in the preview.
     Ask(Wish),
+    /// So is a flat surface.
+    AskSurface(Wish),
+    /// This clip is laid on the surface it goes with, in perspective, or goes beside it.
+    Lay(Thing, bool),
+    /// A surface is changed.
+    Surface(Id, Id, surfaces::Change),
     /// These go with a cross that is there already.
     Follow(Vec<Thing>, Id, Id),
     /// These go with an object that is cut out already.
@@ -79,6 +88,24 @@ pub struct Known {
     of: String,
     /// The whole object it goes with.
     object: Option<Object>,
+    /// It is a flat surface, of these proportions.
+    pub surface: Option<surfaces::Sides>,
+}
+
+impl Known {
+    /// Its name, with that of its media.
+    pub fn label(&self) -> String {
+        format!("{} · {}", self.name, self.of)
+    }
+
+    fn icon(&self) -> &'static str {
+        icon(self.object.is_some(), self.surface.is_some())
+    }
+}
+
+/// What tells a cross on a whole object, or on a flat surface, from that on a detail.
+fn icon(object: bool, surface: bool) -> &'static str {
+    if surface { icons::SURFACE } else if object { icons::SUBJECT } else { icons::TARGET }
 }
 
 /// What something can go with: a cross of a media, or an object cut out of it that has none yet.
@@ -87,12 +114,34 @@ enum Choice {
     Object(Object),
 }
 
+/// Where a detail, or what is followed of a surface, is in a picture.
+#[derive(Clone, Copy, Debug)]
+enum At {
+    Detail(Motion),
+    Surface(Corners),
+}
+
+impl At {
+    /// Where `c` is in picture `i`.
+    fn of(c: &Cross, i: i64) -> At {
+        c.region_in(i).map_or_else(|| At::Detail(c.at(i as f64)), At::Surface)
+    }
+
+    fn detail(self) -> Option<Motion> {
+        if let At::Detail(m) = self { Some(m) } else { None }
+    }
+
+    fn surface(self) -> Option<Corners> {
+        if let At::Surface(c) = self { Some(c) } else { None }
+    }
+}
+
 /// A detail to follow: from picture `at`, where it is `there`, over the pictures `from` to `to`.
 struct Errand {
     media: Id,
     cross: Id,
     at: i64,
-    there: Motion,
+    there: At,
     from: i64,
     to: i64,
     /// Only what is further than its path is new.
@@ -103,7 +152,7 @@ struct Errand {
 
 struct Seen {
     ahead: bool,
-    at: Option<Motion>,
+    at: Option<At>,
 }
 
 struct Job {
@@ -112,8 +161,8 @@ struct Job {
     before: Cross,
     stop: Arc<AtomicBool>,
     rx: Receiver<Seen>,
-    back: Vec<Option<Motion>>,
-    ahead: Vec<Option<Motion>>,
+    back: Vec<Option<At>>,
+    ahead: Vec<Option<At>>,
     started: Instant,
 }
 
@@ -126,13 +175,21 @@ impl Job {
         self.back.len().saturating_sub(1) + self.ahead.len().saturating_sub(1)
     }
 
-    /// The cross with what was seen so far.
-    fn learned(&self) -> Cross {
-        let mut c = self.before.clone();
+    /// The cross with what was seen so far; `now`: as it is in the project.
+    fn learned(&self, now: &Cross) -> Cross {
         let e = &self.errand;
         let first = [Some(e.there)];
-        let or_first = |seen: &[Option<Motion>]| if seen.is_empty() { first.to_vec() } else { seen.to_vec() };
+        let or_first = |seen: &[Option<At>]| if seen.is_empty() { first.to_vec() } else { seen.to_vec() };
         let (back, ahead) = (or_first(&self.back), or_first(&self.ahead));
+        if let At::Surface(_) = e.there {
+            // Its corners may have been moved meanwhile.
+            let mut c = now.clone();
+            let [back, ahead] = [back, ahead].map(|seen| seen.into_iter().map(|s| s.and_then(At::surface)).collect::<Vec<_>>());
+            c.learn_surface(e.at, &back, &ahead);
+            return c;
+        }
+        let mut c = self.before.clone();
+        let [back, ahead] = [back, ahead].map(|seen| seen.into_iter().map(|s| s.and_then(At::detail)).collect::<Vec<_>>());
         if e.extension { c.extend(e.at, &back, &ahead) } else { c.learn(e.at, &back, &ahead) }
         c
     }
@@ -156,6 +213,12 @@ pub struct Crosses {
     pub objects: Followed,
     /// What is clicked is a detail, rather than a whole object.
     pub detail: bool,
+    /// It is a flat surface that is waited for, and what was put of its corners.
+    surface: Option<ByHand>,
+    /// Its corners are put by hand, rather than found.
+    pub by_hand: bool,
+    /// The corner of a surface that is held by the mouse.
+    pub(crate) corner: Option<surfaces::Held>,
     /// What was followed further by itself already: cross, first and last pictures needed.
     tried: HashSet<(Id, i64, i64)>,
     /// The state of the project then.
@@ -180,7 +243,53 @@ impl Crosses {
 
     /// The click is waited for no more.
     pub fn give_up(&mut self) {
-        self.waiting = None;
+        (self.waiting, self.surface) = (None, None);
+    }
+
+    /// It is a flat surface that is waited for.
+    pub(crate) fn is_flat(&self) -> bool {
+        self.waiting.is_some() && self.surface.is_some()
+    }
+
+    /// The clips about to be laid on a surface: not seen meanwhile, they would be over it.
+    pub fn set_aside(&self) -> Vec<Id> {
+        match &self.waiting {
+            Some(Wish::Things(all)) if self.is_flat() => all.iter().filter_map(|x| if let Thing::Clip(id) = x { Some(*id) } else { None }).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// What is put by hand of its corners.
+    pub(crate) fn hand(&mut self) -> Option<&mut ByHand> {
+        self.surface.as_mut()
+    }
+
+    /// What is waited for is a flat surface, or is none.
+    fn wait_for_surface(&mut self, on: bool) {
+        self.surface = on.then(ByHand::default);
+    }
+
+    /// There is no engine to find what is clicked.
+    pub(crate) fn without_engine(&mut self) {
+        (self.detail, self.by_hand) = (true, true);
+    }
+
+    pub(crate) fn chosen(&self) -> Option<(Id, Id)> {
+        self.chosen
+    }
+
+    pub(crate) fn choose(&mut self, media: Id, cross: Id) {
+        self.chosen = if self.chosen == Some((media, cross)) { None } else { Some((media, cross)) };
+    }
+
+    /// The cross `cross` with what was seen of it so far, and whether it is being followed.
+    pub(crate) fn as_followed(&self, c: &Cross) -> (Cross, bool) {
+        self.job.as_ref().filter(|j| j.errand.cross == c.id).map_or_else(|| (c.clone(), false), |j| (j.learned(c), true))
+    }
+
+    /// The flat surfaces there are.
+    pub(crate) fn surfaces(&self) -> impl Iterator<Item = &Known> {
+        self.known.iter().filter(|k| k.surface.is_some())
     }
 
     /// Whether there is something to go with already (on this media).
@@ -207,11 +316,11 @@ pub fn host(target: FxTarget) -> Option<Host> {
 fn name(m: &rveg_engine::MediaItem, i: usize) -> String {
     let c = &m.crosses[i];
     let object = || c.cutout.and_then(|o| m.cutouts.iter().position(|c| c.id == o)).map(|k| cutouts::name(&m.cutouts[k], k));
-    if c.name.trim().is_empty() { object().unwrap_or_else(|| tr!("Cross {number}", number = i + 1)) } else { c.name.clone() }
+    if c.name.trim().is_empty() { object().unwrap_or_else(|| if c.surface.is_some() { tr!("Surface {number}", number = i + 1) } else { tr!("Cross {number}", number = i + 1) }) } else { c.name.clone() }
 }
 
 fn known(p: &Project) -> Vec<Known> {
-    let of = |m: &rveg_engine::MediaItem| m.crosses.iter().enumerate().map(|(i, c)| Known { media: m.id, cross: c.id, name: name(m, i), of: m.name.clone(), object: c.cutout.map(|cutout| Object { media: m.id, cutout }) }).collect::<Vec<_>>();
+    let of = |m: &rveg_engine::MediaItem| m.crosses.iter().enumerate().map(|(i, c)| Known { media: m.id, cross: c.id, name: name(m, i), of: m.name.clone(), object: c.cutout.map(|cutout| Object { media: m.id, cutout }), surface: c.surface.as_ref().map(surfaces::Sides::of) }).collect::<Vec<_>>();
     p.media.iter().flat_map(of).collect()
 }
 
@@ -222,10 +331,12 @@ fn cut(p: &Project) -> Vec<(Object, String, String)> {
     p.media.iter().flat_map(of).collect()
 }
 
-/// What is clicked is a whole object, which the AI engine finds: not the detail that says how another turns.
+/// What is clicked is a whole object, or a flat surface, which the AI engine finds: not the detail that says how
+/// another turns.
 pub(crate) fn wants_object(st: &State) -> bool {
     let c = &st.crosses;
-    st.cutouts.ready && !c.detail && c.waiting.as_ref().is_some_and(|w| !matches!(w, Wish::Second(_))) && st.pick.is_none() && st.masks.drawing.is_none()
+    let alone = if c.is_flat() { c.by_hand } else { c.detail };
+    st.cutouts.ready && !alone && c.waiting.as_ref().is_some_and(|w| !matches!(w, Wish::Second(_))) && st.pick.is_none() && st.masks.drawing.is_none()
 }
 
 /// There are objects to follow in this media: it is neither a title, a plain color, nor an
@@ -235,7 +346,7 @@ pub(crate) fn has_objects(p: &Project, media: Id) -> bool {
     !p.is_adjustment(media) && p.media_item(media).is_some_and(|m| !plain(m))
 }
 
-fn cross_of(p: &Project, media: Id, cross: Id) -> Option<&Cross> {
+pub(crate) fn cross_of(p: &Project, media: Id, cross: Id) -> Option<&Cross> {
     p.media_item(media)?.crosses.iter().find(|c| c.id == cross)
 }
 
@@ -245,7 +356,7 @@ fn cross_of(p: &Project, media: Id, cross: Id) -> Option<&Cross> {
 /// The keys while an object is waited for, taken before the shortcuts.
 pub fn keys(st: &mut State, ctx: &egui::Context) {
     if st.crosses.is_waiting() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-        st.crosses.waiting = None;
+        st.crosses.give_up();
         st.status = tr!("Nothing is followed").to_owned();
     }
 }
@@ -288,7 +399,7 @@ pub fn poll(st: &mut State, ctx: &egui::Context) {
 pub fn cancel(st: &mut State) {
     st.crosses.objects.cancel();
     st.crosses.queue.clear();
-    st.crosses.held = None;
+    (st.crosses.held, st.crosses.corner) = (None, None);
     if let Some(j) = st.crosses.job.take() {
         j.stop.store(true, Ordering::Relaxed);
     }
@@ -297,8 +408,9 @@ pub fn cancel(st: &mut State) {
 fn act(st: &mut State, r: Request) {
     let (rt, t) = (st.rt.clone(), st.cursor);
     match r {
-        Request::Ask(wish) => {
-            let first = match &wish {
+        Request::Ask(ref wish) | Request::AskSurface(ref wish) => {
+            let flat = matches!(r, Request::AskSurface(_));
+            let first = match wish {
                 Wish::Things(all) => all.first(),
                 Wish::Second(thing) => Some(thing),
                 Wish::Cross => None,
@@ -311,8 +423,24 @@ fn act(st: &mut State, r: Request) {
             }
             (st.pick, st.masks.drawing) = (None, None);
             st.source.shown = false;
-            st.crosses.waiting = Some(wish);
-            st.status = if wants_object(st) { asked_object() } else { asked() }.to_owned();
+            st.crosses.waiting = Some(wish.clone());
+            st.crosses.wait_for_surface(flat);
+            st.status = said(st).to_owned();
+        }
+        Request::Lay(thing, true) => {
+            let mut done = false;
+            let Some((media, cross)) = thing.attach(&st.doc.project).map(|a| (a.media, a.cross)) else { return };
+            st.doc.edit(n_("Lay on a surface"), |p| done = thing.lay_on(p, &rt, media, cross, t));
+            st.status = surfaces::laid_said(usize::from(done));
+        }
+        Request::Lay(thing, false) => {
+            let Some((media, cross)) = thing.attach(&st.doc.project).map(|a| (a.media, a.cross)) else { return };
+            st.doc.edit(n_("Follow an object"), |p| {
+                thing.follow(p, &rt, media, cross, t, false);
+            });
+        }
+        Request::Surface(media, cross, wanted) => {
+            st.doc.edit(wanted.step(), |p| change(p, media, cross, |c| wanted.on(c)));
         }
         Request::Object(things, object) => {
             let aspect = crate::cutout_work::aspect(st.rt.video(object.media).as_ref());
@@ -334,6 +462,12 @@ fn act(st: &mut State, r: Request) {
         }
         Request::Follow(things, media, cross) => {
             let mut done = 0;
+            // A clip is laid on a surface.
+            if is_flat(&st.doc.project, media, cross) && things.iter().any(|x| matches!(x, Thing::Clip(_))) {
+                st.doc.edit(n_("Lay on a surface"), |p| done = things.iter().filter(|x| x.lay_on(p, &rt, media, cross, t)).count());
+                st.status = surfaces::laid_said(done);
+                return;
+            }
             st.doc.edit(n_("Follow an object"), |p| done = things.iter().filter(|x| goes(p, &rt, x, (media, cross), t, comes_on(p, x))).count());
             st.status = followed_said(done);
         }
@@ -365,7 +499,8 @@ fn act(st: &mut State, r: Request) {
             if st.crosses.job.as_ref().is_some_and(|j| j.errand.cross == cross) {
                 cancel(st);
             }
-            st.doc.edit(n_("Delete cross"), |p| attaching::remove(p, &rt, media, cross, t));
+            let flat = is_flat(&st.doc.project, media, cross);
+            st.doc.edit(if flat { n_("Delete surface") } else { n_("Delete cross") }, |p| attaching::remove(p, &rt, media, cross, t));
             st.crosses.chosen = None;
         }
     }
@@ -376,7 +511,7 @@ fn followed_said(done: usize) -> String {
     if done == 0 { tr!("No clip shows this object: there is nothing to follow") } else { tr!("Attached: it goes with the object") }.to_owned()
 }
 
-fn change(p: &mut Project, media: Id, cross: Id, f: impl FnOnce(&mut Cross)) {
+pub(crate) fn change(p: &mut Project, media: Id, cross: Id, f: impl FnOnce(&mut Cross)) {
     if let Some(c) = p.media.iter_mut().find(|m| m.id == media).and_then(|m| m.crosses.iter_mut().find(|c| c.id == cross)) {
         f(c);
     }
@@ -413,8 +548,27 @@ fn again(st: &mut State, media: Id, cross: Id) {
         return;
     };
     let i = picture(st, &e);
+    if is_flat(&st.doc.project, media, cross) {
+        return surface_again(st, &e, cross, i);
+    }
     let Some(at) = cross_of(&st.doc.project, media, cross).map(|c| c.at(i as f64)) else { return };
     correct(st, &e, cross, i, [at.x, at.y], n_("Follow again"));
+}
+
+/// A surface is followed again both ways from where its corners are in picture `i` of the media of clip `e`.
+fn surface_again(st: &mut State, e: &VideoEvent, cross: Id, i: i64) {
+    let media = e.media;
+    finish(st);
+    let (a, b) = needed(st, e, &attaching::held(&st.doc.project, media, cross)).unwrap_or((i, i));
+    st.doc.edit(n_("Follow again"), |p| change(p, media, cross, Cross::anchor_surface));
+    let Some(c) = cross_of(&st.doc.project, media, cross) else { return };
+    let (from, to) = (a.min(c.first).min(i), b.max(c.last()).max(i));
+    let Some(there) = c.region_in(i.clamp(c.first, c.last())) else { return };
+    st.crosses.stopped.remove(&cross);
+    st.crosses.queue.retain(|q| q.cross != cross);
+    if (from, to) != (i, i) {
+        st.crosses.queue.push_front(Errand { media, cross, at: i, there: At::Surface(there), from, to, extension: false, before: None });
+    }
 }
 
 /// The cross is put by hand at `at` in picture `i` of the media of clip `e`: followed again from
@@ -436,7 +590,7 @@ fn correct(st: &mut State, e: &VideoEvent, cross: Id, i: i64, at: [f32; 2], step
     st.crosses.stopped.remove(&cross);
     st.crosses.queue.retain(|q| q.cross != cross);
     if (from, to) != (i, i) {
-        st.crosses.queue.push_front(Errand { media, cross, at: i, there, from, to, extension: false, before: Some(before) });
+        st.crosses.queue.push_front(Errand { media, cross, at: i, there: At::Detail(there), from, to, extension: false, before: Some(before) });
     }
 }
 
@@ -536,7 +690,7 @@ fn follow_missing(st: &mut State) {
                 for (ahead, more) in [(true, last > c.last()), (false, first < c.first)] {
                     if let Some(at) = c.end(ahead).filter(|_| more) {
                         let (from, to) = if ahead { (at, to) } else { (from, at) };
-                        errands.push(Errand { media: a.media, cross: c.id, at, there: c.at(at as f64), from, to, extension: true, before: None });
+                        errands.push(Errand { media: a.media, cross: c.id, at, there: At::of(c, at), from, to, extension: true, before: None });
                     }
                 }
             }
@@ -559,16 +713,20 @@ fn start(st: &mut State, mut errand: Errand, ctx: &egui::Context) {
         }
         let (tx, src, stop, ctx) = (tx.clone(), src.clone(), stop.clone(), ctx.clone());
         std::thread::spawn(move || {
-            cross::follow(src.as_ref(), look, there, at, to, |_, at| {
+            let tell = |at: Option<At>| {
                 let sent = tx.send(Seen { ahead, at }).is_ok();
                 ctx.request_repaint();
                 sent && !stop.load(Ordering::Relaxed)
-            });
+            };
+            match there {
+                At::Detail(there) => drop(cross::follow(src.as_ref(), look, there, at, to, |_, at| tell(at.map(At::Detail)))),
+                At::Surface(corners) => drop(surface::follow(src.as_ref(), &corners, at, to, |_, at| tell(at.map(At::Surface)))),
+            }
             drop(tx);
             ctx.request_repaint();
         });
     }
-    st.status = tr!("Following the object… (Esc stops)").to_owned();
+    st.status = if matches!(there, At::Surface(_)) { tr!("Following the surface… (Esc stops)") } else { tr!("Following the object… (Esc stops)") }.to_owned();
     st.crosses.job = Some(Job { errand, before, stop, rx, back: Vec::new(), ahead: Vec::new(), started: Instant::now() });
 }
 
@@ -599,17 +757,19 @@ fn finish(st: &mut State) {
 
 fn conclude(st: &mut State, job: &Job) {
     let (media, cross) = (job.errand.media, job.errand.cross);
-    let learned = job.learned();
+    let Some(learned) = cross_of(&st.doc.project, media, cross).map(|c| job.learned(c)) else { return };
     st.doc.note(|p| {
         change(p, media, cross, |c| {
-            let Cross { first, path, hidden, fixes, .. } = learned.clone();
-            (c.first, c.path, c.hidden, c.fixes) = (first, path, hidden, fixes);
+            let Cross { first, path, hidden, fixes, surface, .. } = learned.clone();
+            (c.first, c.path, c.hidden, c.fixes, c.surface) = (first, path, hidden, fixes, surface);
         });
     });
     let secs = decimal(job.started.elapsed().as_secs_f64(), 1);
     let (a, b) = (job.errand.at - job.back.len().saturating_sub(1) as i64, job.errand.at + job.ahead.len().saturating_sub(1) as i64);
     let lost = learned.hidden.iter().filter(|(c, d)| *d >= a && *c <= b).count();
-    st.status = if st.crosses.plain.take_if(|c| *c == cross).is_some() && lost > 0 {
+    st.status = if learned.surface.is_some() {
+        surfaces::followed_said(job.done(), lost, &secs)
+    } else if st.crosses.plain.take_if(|c| *c == cross).is_some() && lost > 0 {
         tr!("This spot is too plain to be followed for sure. Drag the cross onto a detail that stands out: an edge, an eye, a logo.").to_owned()
     } else if lost == 0 {
         trn!("Object followed over {n} frame ({secs} s).", "Object followed over {n} frames ({secs} s).", job.done(), secs = secs)
@@ -651,25 +811,61 @@ pub(crate) fn asked_object() -> &'static str {
     tr!("Click the person or the object to follow · Drag a frame around it · Right-click: a part of it only · Esc: cancel")
 }
 
-/// What an object is waited for by: all of it, or a detail. In the corner of `seen`.
+/// What to do in the preview, for what is waited for.
+pub(crate) fn said(st: &State) -> &'static str {
+    match (st.crosses.is_flat(), wants_object(st)) {
+        (true, found) => surfaces::asked(found),
+        (_, true) => asked_object(),
+        _ => asked(),
+    }
+}
+
+/// What is waited for: all of an object, a detail, or a flat surface. In the corner of `seen`.
 pub(crate) fn modes(ui: &mut egui::Ui, st: &mut State, seen: Rect) {
-    if !st.cutouts.ready || st.crosses.waiting.as_ref().is_none_or(|w| matches!(w, Wish::Second(_))) {
+    let Some(wish) = st.crosses.waiting.as_ref().filter(|w| !matches!(w, Wish::Second(_))) else { return };
+    // A clip is laid on a surface, which can also be followed for later.
+    let (engine, flat) = (st.cutouts.ready, match wish {
+        Wish::Things(all) => all.iter().any(|x| matches!(x, Thing::Clip(_))),
+        _ => true,
+    });
+    if !engine && !flat {
         return;
     }
     let plate = ui.painter().add(egui::Shape::Noop);
     let room = Rect::from_min_max(seen.min + vec2(10.0, 10.0), seen.max);
-    let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(room).layout(egui::Layout::left_to_right(egui::Align::TOP)));
-    bar.spacing_mut().item_spacing.x = 2.0;
-    let whole = theme::switch(&mut bar, icons::SUBJECT, tr!("Whole object"), !st.crosses.detail).on_hover_text(tr!("A face, a person, a car, a weapon… It is recognized in each picture: it is found again after something hid it, or after it left the picture"));
-    let detail = theme::switch(&mut bar, icons::TARGET, tr!("Precise detail"), st.crosses.detail).on_hover_text(tr!("An eye, a logo, a corner: quicker, and to less than a pixel, as long as it is in sight"));
-    if whole.clicked() {
-        st.crosses.detail = false;
+    let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(room).layout(egui::Layout::top_down(egui::Align::Min)));
+    bar.spacing_mut().item_spacing = vec2(2.0, 3.0);
+    let (is_flat, is_detail) = (st.crosses.is_flat(), st.crosses.detail || !engine);
+    let mut changed = false;
+    bar.horizontal(|ui| {
+        if engine && theme::switch(ui, icons::SUBJECT, tr!("Whole object"), !is_flat && !is_detail).on_hover_text(tr!("A face, a person, a car, a weapon… It is recognized in each picture: it is found again after something hid it, or after it left the picture")).clicked() {
+            (st.crosses.detail, changed) = (false, true);
+            st.crosses.wait_for_surface(false);
+        }
+        if theme::switch(ui, icons::TARGET, tr!("Precise detail"), !is_flat && is_detail).on_hover_text(tr!("An eye, a logo, a corner: quicker, and to less than a pixel, as long as it is in sight")).clicked() {
+            (st.crosses.detail, changed) = (true, true);
+            st.crosses.wait_for_surface(false);
+        }
+        if flat && theme::switch(ui, icons::SURFACE, tr!("Flat surface"), is_flat).on_hover_text(tr!("A screen, a sign, a door, the side of a car: what is laid on it goes with it in perspective")).clicked() {
+            changed = true;
+            st.crosses.wait_for_surface(true);
+        }
+    });
+    if engine && is_flat {
+        bar.horizontal(|ui| {
+            for (by_hand, icon, text, tip) in [
+                (false, icons::WAND, tr!("Found by itself"), tr!("The surface under the mouse is found, with its corners")),
+                (true, icons::PEN, tr!("Four corners"), tr!("Its corners are put by hand: for a part of a wall, or a surface that is not found")),
+            ] {
+                if theme::switch(ui, icon, text, st.crosses.by_hand == by_hand).on_hover_text(tip).clicked() {
+                    (st.crosses.by_hand, changed) = (by_hand, true);
+                    st.crosses.wait_for_surface(true);
+                }
+            }
+        });
     }
-    if detail.clicked() {
-        st.crosses.detail = true;
-    }
-    if whole.clicked() || detail.clicked() {
-        st.status = if st.crosses.detail { asked() } else { asked_object() }.to_owned();
+    if changed {
+        st.status = said(st).to_owned();
     }
     ui.painter().set(plate, egui::Shape::rect_filled(bar.min_rect().expand(3.0), theme::ROUND, Color32::from_black_alpha(190)));
 }
@@ -715,6 +911,11 @@ pub fn pick_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect, te
     if !st.crosses.is_waiting() {
         return false;
     }
+    if st.crosses.is_flat() {
+        surfaces::pick_overlay(ui, st, img, area, tex);
+        modes(ui, st, img.intersect(area));
+        return true;
+    }
     let resp = ui.interact(area, ui.scope_id().with("object to follow"), Sense::click());
     let painter = ui.painter_at(area);
     crate::masks::hint(&painter, img.intersect(area), asked(), area.width() - 24.0);
@@ -756,7 +957,8 @@ pub(crate) fn under(st: &State, q: Pos2, img: Rect) -> Option<(VideoEvent, [f32;
     }
     let things = if let Wish::Things(all) = wish { &all[..] } else { &[] };
     let own: Vec<Id> = things.iter().filter_map(|x| if let Thing::Clip(id) = x { Some(*id) } else { None }).collect();
-    clip_under(st, q, img, &own)
+    // What is about to be laid on a surface is not on screen.
+    clip_under(st, q, img, &own).filter(|(e, _)| !st.crosses.is_flat() || !own.contains(&e.id))
 }
 
 /// The clip whose own picture shows what is waited for.
@@ -826,8 +1028,18 @@ pub(crate) fn follow_object(st: &mut State, e: &VideoEvent, at: Option<[f32; 2]>
     cross_of(&st.doc.project, e.media, id)?.cutout.map(|cutout| Object { media: e.media, cutout })
 }
 
+/// The flat surface whose corners are at `corners` in the picture of clip `e` at the cursor is followed for what
+/// it was waited for. Whether it is one.
+pub(crate) fn follow_surface(st: &mut State, e: &VideoEvent, corners: &Corners) -> bool {
+    let Some(wish) = st.crosses.waiting.clone() else { return false };
+    let corners = surface::sharpened(&cross::gray(st.rt.shown(e).as_ref(), picture(st, e)), corners);
+    begin(st, &wish, e, [0.0; 2], New::Surface(corners)).is_some()
+}
+
 /// What a new cross goes with.
 enum New {
+    /// A flat surface, by its corners.
+    Surface(Corners),
     /// What it looks at, and whether that was chosen by hand.
     Detail(Look, bool),
     /// An object known in the picture where it was clicked, and the cross on it.
@@ -845,10 +1057,19 @@ fn begin(st: &mut State, wish: &Wish, e: &VideoEvent, at: [f32; 2], new: New) ->
         _ => comes_on(p, x),
     };
     let mut made = None;
-    st.doc.edit(n_("Follow an object"), |p| {
+    let step = if matches!(new, New::Surface(_)) { n_("Lay on a surface") } else { n_("Follow an object") };
+    st.doc.edit(step, |p| {
+        let before = p.clone();
         let (id, other) = (p.new_id(), if matches!(new, New::Object(_)) { Some(p.new_id()) } else { None });
         let Some(m) = p.media.iter_mut().find(|m| m.id == media) else { return };
         match (&new, other) {
+            (New::Surface(corners), _) => {
+                let Some(c) = Cross::on_surface(id, corners, i) else {
+                    *p = before;
+                    return;
+                };
+                m.crosses.push(c);
+            }
             (New::Object(both), Some(cutout)) => {
                 m.cutouts.push(Cutout { id: cutout, ..both.0.clone() });
                 m.crosses.push(Cross { id, cutout: Some(cutout), ..both.1.clone() });
@@ -860,14 +1081,17 @@ fn begin(st: &mut State, wish: &Wish, e: &VideoEvent, at: [f32; 2], new: New) ->
         match wish {
             Wish::Second(x) => x.with_second(p, &rt, Some(id), t),
             Wish::Things(things) => things.iter().for_each(|x| {
+                if matches!(new, New::Surface(_)) && x.lay_on(p, &rt, media, id, t) {
+                    return;
+                }
                 let on = on(p, x);
                 goes(p, &rt, x, (media, id), t, on);
             }),
             Wish::Cross => {}
         }
     });
-    st.crosses.waiting = None;
     let id = made?;
+    st.crosses.give_up();
     let held = attaching::held(&st.doc.project, media, id);
     if held.is_empty() {
         st.crosses.chosen = Some((media, id));
@@ -878,7 +1102,7 @@ fn begin(st: &mut State, wish: &Wish, e: &VideoEvent, at: [f32; 2], new: New) ->
     if let Some(cutout) = cross_of(&st.doc.project, media, id).and_then(|c| c.cutout) {
         st.cutouts.follow(Object { media, cutout }, (from, to));
     } else if (from, to) != (i, i) {
-        let there = Motion { x: at[0], y: at[1], ..Motion::IDENTITY };
+        let there = cross_of(&st.doc.project, media, id).and_then(|c| c.region_in(i)).map_or(At::Detail(Motion { x: at[0], y: at[1], ..Motion::IDENTITY }), At::Surface);
         st.crosses.queue.push_back(Errand { media, cross: id, at: i, there, from, to, extension: false, before: None });
     }
     Some(id)
@@ -953,7 +1177,7 @@ fn surrounds(p: &Project, rt: &rveg_engine::Runtime, x: &Thing, e: &VideoEvent, 
 }
 
 /// What is around the place `q` of the preview, four times larger, beside the mouse.
-fn loupe(painter: &egui::Painter, tex: Option<egui::TextureId>, img: Rect, area: Rect, q: Pos2) {
+pub(crate) fn loupe(painter: &egui::Painter, tex: Option<egui::TextureId>, img: Rect, area: Rect, q: Pos2) {
     const SIDE: f32 = 132.0;
     const TIMES: f32 = 4.0;
     let Some(tex) = tex.filter(|_| area.width() > 2.5 * SIDE && area.height() > 1.6 * SIDE) else { return };
@@ -979,7 +1203,7 @@ fn loupe(painter: &egui::Painter, tex: Option<egui::TextureId>, img: Rect, area:
 }
 
 /// A small cross, open in its middle, that shows on any picture.
-fn mark(painter: &egui::Painter, at: Pos2, color: Color32, arm: f32) {
+pub(crate) fn mark(painter: &egui::Painter, at: Pos2, color: Color32, arm: f32) {
     for (width, color) in [(4.0, Color32::from_black_alpha(160)), (1.8, color)] {
         for d in [vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0)] {
             painter.line_segment([at + d * (0.32 * arm), at + d * arm], Stroke::new(width, color));
@@ -1033,7 +1257,8 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect, tex: Op
     let painter = ui.painter_at(area);
     if let Some(job) = &st.crosses.job {
         let share = job.done() as f32 / job.total().max(1) as f32;
-        let text = tr!("Following the object: {share}% · Esc: stop", share = format!("{:.0}", 100.0 * share));
+        let share = format!("{:.0}", 100.0 * share);
+        let text = if matches!(job.errand.there, At::Surface(_)) { tr!("Following the surface: {share}% · Esc: stop", share = share) } else { tr!("Following the object: {share}% · Esc: stop", share = share) };
         crate::masks::hint(&painter, img.intersect(area), &text, area.width() - 24.0);
     } else if let Some((_, share)) = st.crosses.known.iter().filter_map(|k| k.object).find_map(|o| Some((o, st.cutouts.progress(o)?))) {
         let text = tr!("Following the object: {share}% · Esc: stop", share = format!("{:.0}", 100.0 * share));
@@ -1043,7 +1268,7 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect, tex: Op
         crate::masks::hint(&painter, img.intersect(area), &text, area.width() - 24.0);
     }
     if shown.is_empty() {
-        st.crosses.held = None;
+        (st.crosses.held, st.crosses.corner) = (None, None);
         return;
     }
     let several = shown.len() > 1;
@@ -1094,10 +1319,14 @@ fn one(ui: &mut egui::Ui, st: &mut State, (e, id): (&VideoEvent, Id), map: &Map,
     let Some(item) = st.doc.project.media_item(e.media) else { return };
     let Some((k, c)) = item.crosses.iter().enumerate().find(|(_, c)| c.id == id) else { return };
     let (i, name) = (picture(st, e), name(item, k));
+    if c.surface.is_some() {
+        let c = c.clone();
+        return surfaces::on_preview(ui, st, (e, &c, &name), map, (img, area, tex), several);
+    }
     let object = c.cutout.map(|cutout| Object { media: e.media, cutout });
     let held = st.crosses.held.filter(|h| h.1 == id).map(|h| h.2);
     let job = st.crosses.job.as_ref().filter(|j| j.errand.cross == id);
-    let c = &job.map_or_else(|| c.clone(), Job::learned);
+    let c = &job.map_or_else(|| c.clone(), |j| j.learned(c));
     // Not followed up to there yet: where it is is not known.
     let following = job.is_some() || object.is_some_and(|o| st.cutouts.progress(o).is_some());
     if following && !(c.first..=c.last()).contains(&i) {
@@ -1181,7 +1410,7 @@ fn one(ui: &mut egui::Ui, st: &mut State, (e, id): (&VideoEvent, Id), map: &Map,
 
 /// Where the cross goes, a second and a half around the cursor; the pictures where it was put by
 /// hand are squares.
-fn way(painter: &egui::Painter, map: &Map, c: &Cross, now: i64, fps: f64) {
+pub(crate) fn way(painter: &egui::Painter, map: &Map, c: &Cross, now: i64, fps: f64) {
     let around = (1.5 * fps).ceil() as i64;
     let (from, to) = ((now - around).max(c.first), (now + around).min(c.last()));
     if to <= from {
@@ -1204,8 +1433,13 @@ fn way(painter: &egui::Painter, map: &Map, c: &Cross, now: i64, fps: f64) {
     }
 }
 
-fn menu_of(resp: &egui::Response, st: &mut State, (media, cross): (Id, Id), object: Option<Object>) {
+pub(crate) fn menu_of(resp: &egui::Response, st: &mut State, (media, cross): (Id, Id), object: Option<Object>) {
+    let flat = is_flat(&st.doc.project, media, cross);
     resp.context_menu(|ui| {
+        if let Some(wanted) = surfaces::menu(ui, st, (media, cross)) {
+            st.crosses.ask(Request::Surface(media, cross, wanted));
+            ui.close();
+        }
         if let Some(object) = object {
             let button = ui.add_enabled(st.cutouts.ready, egui::Button::new(icons::with(icons::PEN, tr!("Adjust the object"))));
             if button.on_hover_text(tr!("Click in the preview what is missing from it to add it, or what is too much to take it away: the other frames follow")).on_disabled_hover_text(cutouts::missing()).clicked() {
@@ -1215,8 +1449,8 @@ fn menu_of(resp: &egui::Response, st: &mut State, (media, cross): (Id, Id), obje
         }
         let again = (icons::REFRESH, tr!("Follow again from here"), tr!("From where it is at the cursor, up to the places where it was put by hand"), Request::Again(media, cross));
         for (icon, text, tip, request) in object.is_none().then_some(again).into_iter().chain([
-            (icons::SEARCH, tr!("Next place out of sight"), tr!("Puts the cursor where the object is next lost: the cross can be dragged back onto it"), Request::Lost(media, cross)),
-            (icons::TRASH, tr!("Delete cross"), tr!("What is attached to it stays where it is now"), Request::Remove(media, cross)),
+            (icons::SEARCH, tr!("Next place out of sight"), lost_tip(flat), Request::Lost(media, cross)),
+            (icons::TRASH, delete_label(flat), tr!("What is attached to it stays where it is now"), Request::Remove(media, cross)),
         ]) {
             if ui.button(icons::with(icon, text)).on_hover_text(tip).clicked() {
                 st.crosses.ask(request);
@@ -1224,6 +1458,19 @@ fn menu_of(resp: &egui::Response, st: &mut State, (media, cross): (Id, Id), obje
             }
         }
     });
+}
+
+pub(crate) fn is_flat(p: &Project, media: Id, cross: Id) -> bool {
+    cross_of(p, media, cross).is_some_and(|c| c.surface.is_some())
+}
+
+/// What takes a cross away, or a surface.
+fn delete_label(flat: bool) -> &'static str {
+    if flat { tr!("Delete surface") } else { tr!("Delete cross") }
+}
+
+fn lost_tip(flat: bool) -> &'static str {
+    if flat { tr!("Puts the cursor where the surface is next lost") } else { tr!("Puts the cursor where the object is next lost: the cross can be dragged back onto it") }
 }
 
 /// For the captures: `what` (clip, fx, second, cross; "wait": the click is waited for) goes with the
@@ -1256,12 +1503,19 @@ pub fn ask_for(st: &mut State, what: &str) -> bool {
         "fx" => effect().map(|x| Wish::Things(vec![x])),
         "frame" => selected.first().and_then(Thing::clip).map(|id| Wish::Things(vec![Thing::Frame(id)])),
         "mask" => mask().map(|x| Wish::Things(vec![x])),
+        // A surface pointed at, or put by hand.
+        "surface" | "corners" => Some(Wish::Things(selected)),
         "second" => selected.first().cloned().map(Wish::Second),
         "cross" => Some(Wish::Cross),
         _ => Some(Wish::Things(selected)),
     };
     let Some(wish) = wish else { return false };
-    act(st, Request::Ask(wish));
+    if ["surface", "corners"].contains(&what) {
+        st.crosses.by_hand = what == "corners";
+        act(st, Request::AskSurface(wish));
+    } else {
+        act(st, Request::Ask(wish));
+    }
     true
 }
 
@@ -1274,7 +1528,7 @@ fn choices(ui: &mut egui::Ui, known: &[Known], of: Option<Id>, but: Option<Id>, 
     let mut chosen = None;
     for k in known.iter().filter(|k| of.is_none_or(|m| m == k.media) && Some(k.cross) != but) {
         let text = if several && of.is_none() { format!("{} · {}", k.name, k.of) } else { k.name.clone() };
-        let icon = if k.object.is_some() { icons::SUBJECT } else { icons::TARGET };
+        let icon = k.icon();
         if ui.selectable_label(current == Some(k.cross), icons::with(icon, text)).clicked() {
             chosen = Some((k.media, k.cross));
         }
@@ -1370,7 +1624,7 @@ pub fn frame_buttons(ui: &mut egui::Ui, crosses: &mut Crosses, clip: Id, media: 
     let thing = Thing::Frame(clip);
     if crosses.waiting.as_ref().and_then(own_picture) == Some(clip) {
         if ui.button(tr!("Cancel")).clicked() {
-            crosses.waiting = None;
+            crosses.give_up();
         }
         ui.style_mut().wrap_mode = None;
         ui.label(theme::note(tr!("Click the object, on this picture or in the preview.")));
@@ -1415,7 +1669,7 @@ pub fn goes_with(ui: &mut egui::Ui, crosses: &mut Crosses, thing: &Thing, a: &At
     theme::row(ui, tr!("Goes with"), tr!("The cross on the object it follows: it is in the preview, and can be dragged where it drifted"), |ui| {
         let current = named(crosses, a.cross).unwrap_or_else(|| tr!("(deleted cross)").to_owned());
         let mut asked = None;
-        let icon = if crosses.known.iter().any(|k| k.cross == a.cross && k.object.is_some()) { icons::SUBJECT } else { icons::TARGET };
+        let icon = crosses.known.iter().find(|k| k.cross == a.cross).map_or(icons::TARGET, Known::icon);
         theme::combo(("goes with", thing)).selected_text(icons::with(icon, &current)).show_ui(ui, |ui| {
             match all_choices(ui, crosses, of, Some(a.cross)) {
                 Some(Choice::Cross(_, cross)) if cross == a.cross => {}
@@ -1458,6 +1712,17 @@ pub fn second_cross(ui: &mut egui::Ui, crosses: &mut Crosses, thing: &Thing, a: 
 pub fn settings(ui: &mut egui::Ui, crosses: &mut Crosses, thing: &Thing, a: &mut Attach, takes: Takes) -> bool {
     let before = a.clone();
     goes_with(ui, crosses, thing, a, None);
+    // On a flat surface, a clip is laid on it or goes beside it.
+    let flat = crosses.known.iter().find(|k| k.media == a.media && k.cross == a.cross).and_then(|k| k.surface).filter(|_| matches!(thing, Thing::Clip(_)));
+    if let Some(sides) = flat {
+        surfaces::placed_ui(ui, crosses, thing, a);
+        if a.lay.is_some() {
+            surfaces::lay_ui(ui, crosses, a, &sides);
+            smoothing(ui, a);
+            hiding(ui, a);
+            return *a != before;
+        }
+    }
     let (size, rotation) = (takes.size || a.second.is_some(), takes.rotation || a.second.is_some());
     if size || rotation {
         theme::row(ui, trc("tracking", "Follows"), tr!("What it takes of the motion of the object"), |ui| {
@@ -1475,11 +1740,9 @@ pub fn settings(ui: &mut egui::Ui, crosses: &mut Crosses, thing: &Thing, a: &mut
     if a.size || a.rotation || a.second.is_some() {
         second_cross(ui, crosses, thing, a);
     }
-    theme::row(ui, tr!("Smoothing"), tr!("Over how long the motion is averaged: longer is steadier, shorter follows more closely"), |ui| {
-        crate::grip::slider(ui, &mut a.smooth, 0.0..=rveg_core::attach::MAX_SMOOTH, |s| s.suffix(" s").max_decimals(2));
-    });
+    smoothing(ui, a);
     if takes.hides {
-        ui.checkbox(&mut a.hides, tr!("Hide it with the object")).on_hover_text(tr!("When something passes in front of the object, it goes too, and comes back with it"));
+        hiding(ui, a);
     }
     theme::flow(ui, |ui| {
         if ui.button(tr!("Center on the object")).on_hover_text(tr!("Its middle comes on the cross")).clicked() {
@@ -1490,6 +1753,16 @@ pub fn settings(ui: &mut egui::Ui, crosses: &mut Crosses, thing: &Thing, a: &mut
         }
     });
     *a != before
+}
+
+fn smoothing(ui: &mut egui::Ui, a: &mut Attach) {
+    theme::row(ui, tr!("Smoothing"), tr!("Over how long the motion is averaged: longer is steadier, shorter follows more closely"), |ui| {
+        crate::grip::slider(ui, &mut a.smooth, 0.0..=rveg_core::attach::MAX_SMOOTH, |s| s.suffix(" s").max_decimals(2));
+    });
+}
+
+fn hiding(ui: &mut egui::Ui, a: &mut Attach) {
+    ui.checkbox(&mut a.hides, tr!("Hide it with the object")).on_hover_text(tr!("When something passes in front of the object, it goes too, and comes back with it"));
 }
 
 /// The points of effect `i` of `host` (its center, its corners…) that can go with an object.
@@ -1566,7 +1839,7 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
         }
     });
     menu.response.on_hover_text(tr!("The title, the picture or the video goes with an object of another clip: click the object in the preview, it is tracked by itself"));
-    done
+    done || surfaces::lay_button(ui, &mut st.crosses, &things, true)
 }
 
 /// A clip, for its Tracking section.
@@ -1614,7 +1887,10 @@ pub fn section(ui: &mut egui::Ui, (crosses, cutouts): (&mut Crosses, &mut Cutout
             ui.label(theme::note(tr!("An adjustment clip covers the whole picture: its effects can go with an object, in the Effects tab.")));
         } else if e.attach.is_none() {
             let tip = tr!("It goes with an object of another clip: click the object in the preview, it is tracked by itself");
-            follow_button(ui, crosses, std::slice::from_ref(&thing), tip);
+            theme::flow(ui, |ui| {
+                follow_button(ui, crosses, std::slice::from_ref(&thing), tip);
+                surfaces::lay_button(ui, crosses, std::slice::from_ref(&thing), false);
+            });
         }
         return changed;
     }
@@ -1625,8 +1901,12 @@ pub fn section(ui: &mut egui::Ui, (crosses, cutouts): (&mut Crosses, &mut Cutout
         if ui.button(icons::with(icons::PLUS, tr!("Cross on an object"))).on_hover_text(tr!("Then click the object in the preview: it is followed by itself. Titles, pictures and effects can be attached to it")).clicked() {
             crosses.ask(Request::Ask(Wish::Cross));
         }
+        if ui.button(icons::with(icons::SURFACE, tr!("Flat surface"))).on_hover_text(tr!("A screen, a sign, a door of this clip: point at it in the preview, it is followed by itself. Pictures and videos can then be laid on it")).clicked() {
+            crosses.ask(Request::AskSurface(Wish::Cross));
+        }
         if e.attach.is_none() {
             follow_button(ui, crosses, std::slice::from_ref(&thing), tr!("This clip itself goes with an object of another one"));
+            surfaces::lay_button(ui, crosses, std::slice::from_ref(&thing), false);
         }
     });
     changed
@@ -1639,12 +1919,12 @@ fn cross_ui(ui: &mut egui::Ui, crosses: &mut Crosses, cutouts: &mut Cutouts, med
     let mut asked = None;
     ui.push_id(("cross", c.id), |ui| {
         theme::heading(ui, chosen, |ui| {
-            let text = theme::heading_name(ui, theme::strong(icons::with(if object.is_some() { icons::SUBJECT } else { icons::TARGET }, name)), 3);
+            let text = theme::heading_name(ui, theme::strong(icons::with(icon(object.is_some(), c.surface.is_some()), name)), 3);
             if text.on_hover_text(tr!("Click: its settings, and its box in the preview")).clicked() {
                 crosses.chosen = if chosen { None } else { Some((media, c.id)) };
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if theme::tool(ui, icons::TRASH, tr!("Delete cross")).on_hover_text(tr!("What is attached to it stays where it is now")).clicked() {
+                if theme::tool(ui, icons::TRASH, delete_label(c.surface.is_some())).on_hover_text(tr!("What is attached to it stays where it is now")).clicked() {
                     asked = Some(Request::Remove(media, c.id));
                 }
                 if object.is_none() && theme::tool(ui, icons::REFRESH, format!("{}
@@ -1652,7 +1932,7 @@ fn cross_ui(ui: &mut egui::Ui, crosses: &mut Crosses, cutouts: &mut Cutouts, med
                     asked = Some(Request::Again(media, c.id));
                 }
                 if theme::tool_if(ui, !c.hidden.is_empty(), icons::SEARCH, false, format!("{}
-{}", tr!("Next place out of sight"), tr!("Puts the cursor where the object is next lost: the cross can be dragged back onto it"))).clicked() {
+{}", tr!("Next place out of sight"), lost_tip(c.surface.is_some()))).clicked() {
                     asked = Some(Request::Lost(media, c.id));
                 }
             });
@@ -1677,7 +1957,9 @@ fn cross_ui(ui: &mut egui::Ui, crosses: &mut Crosses, cutouts: &mut Cutouts, med
                 }
             }
         });
-        if let Some(object) = object {
+        if let Some(s) = &c.surface {
+            surfaces::shape_ui(ui, crosses, (media, c.id), &surfaces::Sides::of(s));
+        } else if let Some(object) = object {
             theme::row(ui, trc("object", "Outline"), tr!("What is followed: all that is inside"), |ui| cutouts::adjust_button(ui, cutouts, object));
         } else {
             theme::row(ui, tr!("Size"), tr!("How much of the object it looks at (part of the height of the picture): larger when it is lost, smaller when what is around moves differently. It is then followed again from the cursor"), |ui| {
@@ -1768,9 +2050,15 @@ pub(crate) mod tests {
 
     /// The film from 1 s to 6 s, and above it a title from 1.4 s to 5 s; the cursor is at 2 s.
     pub fn shot() -> (State, Id, Id) {
+        shot_of("test.film", Arc::new(FilmGenerator))
+    }
+
+    /// The same with another film, that `generator` makes.
+    pub fn shot_of(film: &str, made: Arc<dyn VideoGenerator>) -> (State, Id, Id) {
+        let of = film;
         let mut p = Project::new(ProjectSettings { width: W, height: H, frame_rate: FrameRate::FPS_25, ..Default::default() });
         let generator = |id: &str| MediaSource::VideoGenerator { generator: PluginRef::new(id, Default::default()), width: W, height: H };
-        let (film, words) = (p.add_media("Film", generator("test.film")), p.add_media("Title", generator("rveg.gen.text")));
+        let (film, words) = (p.add_media("Film", generator(of)), p.add_media("Title", generator("rveg.gen.text")));
         let (clip, title) = (p.new_id(), p.new_id());
         let s = Time::from_seconds;
         for e in [VideoEvent::new(title, words, s(1.4), s(3.6)), VideoEvent::new(clip, film, s(1.0), s(5.0))] {
@@ -1780,7 +2068,7 @@ pub(crate) mod tests {
             p.video_tracks.push(track);
         }
         let mut registry = Registry::builtin();
-        registry.video_generators.push(Arc::new(FilmGenerator));
+        registry.video_generators.push(made);
         let mut st = State::new(Document::new(p));
         let mut rt = Runtime::new(Arc::new(registry));
         rt.sync(&st.doc.project);

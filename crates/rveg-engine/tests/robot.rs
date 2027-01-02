@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 use rveg_audio::AudioBuffer;
 use rveg_core::outline::{Outline, SIDE};
 use rveg_core::window::Object;
-use rveg_core::{Curve, Envelope, FrameRate, Keyframe, ParamKind, ParamSpec, ParamValue, ParamValues, PluginInfo, PluginRef, Time};
+use rveg_core::{Curve, Envelope, Fill, FrameRate, Keyframe, Lay, ParamKind, ParamSpec, ParamValue, ParamValues, PluginInfo, PluginRef, Time};
 use rveg_engine::apart::{self, Apart, Split};
 use rveg_engine::attaching::{self, Host, Thing};
 use rveg_engine::attributes::{self, Attributes, How, Part};
@@ -43,6 +43,7 @@ use rveg_engine::slots::{self, Choice};
 use rveg_engine::speed::{self, Place, SPEED_PRESETS, SpeedCurve, SpeedOptions};
 use rveg_engine::starters::STARTERS;
 use rveg_engine::subtitles::{self, Cue};
+use rveg_engine::surface::Corners;
 use rveg_engine::timelines;
 use rveg_engine::*;
 use rveg_engine::{folders, takes};
@@ -663,6 +664,7 @@ impl Robot<'_> {
             }
             44 => self.settings(),
             51..=53 if self.dice.once_in(3) => self.cutting_out(),
+            51..=53 if self.dice.once_in(3) => self.laying(),
             51..=53 => self.attaching(),
             54..=56 => self.templates(),
             57..=61 => self.timelines(),
@@ -1294,6 +1296,70 @@ impl Robot<'_> {
                 }
             }
             _ => attaching::remove(p, rt, media, cross, t),
+        });
+    }
+
+    /// Flat surfaces as if they had been followed, and clips laid on them.
+    fn laying(&mut self) {
+        let shown = self.picture();
+        let media = if self.dice.once_in(20) { self.media() } else { edit::video_event(self.p(), shown).map_or(Id(999_999), |e| e.media) };
+        let t = self.within(shown);
+        let known: Vec<(Id, Id)> = self.p().media.iter().flat_map(|m| m.crosses.iter().filter(|c| c.surface.is_some()).map(|c| (m.id, c.id))).collect();
+        let (on, cross) = if known.is_empty() || self.dice.once_in(15) { (media, Id(999_998)) } else { *self.dice.pick(&known) };
+        // Its corners go their own way, seen here and there; now and then they are those of nothing flat.
+        let at = self.dice.below(400) as i64;
+        let (x, y, w, h) = (self.dice.between(-1.0, 1.0), self.dice.between(-0.6, 0.6), self.dice.between(0.02, 0.8), self.dice.between(0.02, 0.8));
+        let wild = if self.dice.once_in(6) { 1.0 } else { 0.25 };
+        let first: Corners = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]].map(|[a, b]: [f64; 2]| [x + w * (a + self.dice.between(-wild, wild)), y + h * (b + self.dice.between(-wild, wild))].map(|v| v as f32));
+        let mut way = |n: usize| -> Vec<Option<Corners>> {
+            let mut now = first;
+            let mut all = vec![Some(first)];
+            for _ in 0..n {
+                let d = &mut self.dice;
+                let by = [0, 1].map(|_| d.between(-0.01, 0.01));
+                now = now.map(|p| [0, 1].map(|k| (f64::from(p[k]) + by[k] + 0.01 * w.min(h) * d.between(-1.0, 1.0)) as f32));
+                all.push((!d.once_in(9)).then_some(now));
+            }
+            all
+        };
+        let (back, ahead) = (way(at.min(60) as usize), way(at as usize));
+        let (clip, how, yes) = (self.picture(), self.dice.below(14), [0; 2].map(|_| self.dice.once_in(2)));
+        let thing = Thing::Clip(clip);
+        let fill = *self.dice.pick(&[Fill::Cover, Fill::Whole, Fill::Stretch]);
+        let shape = (!self.dice.once_in(3)).then(|| *self.dice.pick(&[1.0f32, 16.0 / 9.0, 0.5, 0.01, 90.0]));
+        self.journal.note(format!("laying how={how} media={media:?} on={on:?} {cross:?} at={at} {first:?} {thing:?} t={t:?} {fill:?} {shape:?} {yes:?}"));
+        let rt = &self.rt;
+        self.doc.edit("Laying", |p| {
+            if how < 4 {
+                let id = p.new_id();
+                let Some(m) = p.media.iter_mut().find(|m| m.id == media && m.crosses.len() < 5) else { return };
+                let Some(mut c) = Cross::on_surface(id, &first, at) else { return };
+                c.learn_surface(at, &back, &ahead);
+                m.crosses.push(c);
+                thing.lay_on(p, rt, media, id, t);
+                return;
+            }
+            if let Some(c) = p.media.iter_mut().flat_map(|m| &mut m.crosses).find(|c| c.id == cross) {
+                match how {
+                    4 => c.learn_surface(at, &back, &ahead),
+                    5 => drop(c.put_corners(at, &first.map(|q| q.map(f64::from)))),
+                    6 => c.turn_surface(yes[0]),
+                    7 => c.anchor_surface(),
+                    8 => c.surface.iter_mut().for_each(|s| s.shape = shape),
+                    _ => {}
+                }
+            }
+            match how {
+                9 | 10 => drop(thing.lay_on(p, rt, on, cross, t)),
+                11 => drop(thing.follow(p, rt, on, cross, t, yes[0])),
+                12 => {
+                    let laid = attaching::all(p).into_iter().find(|x| x.lay(p).is_some());
+                    if let Some(a) = laid.and_then(|x| x.attach_mut(p)) {
+                        a.lay = (!yes[0] || yes[1]).then_some(Lay { fill, cut: yes[1] });
+                    }
+                }
+                _ => {}
+            }
         });
     }
 

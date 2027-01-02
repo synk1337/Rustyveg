@@ -85,6 +85,27 @@ impl Gray {
         Gray { width: w, height: h, data }
     }
 
+    /// The same, smoothed on the way: an average over 4 × 4, those in the middle counting three times.
+    pub(crate) fn smoothly_halved(&self) -> Gray {
+        let (w, h) = (self.width / 2, self.height / 2);
+        let mut rows = vec![0.0f32; w * self.height];
+        for (from, to) in self.data.chunks_exact(self.width).zip(rows.chunks_exact_mut(w)) {
+            for (x, v) in to.iter_mut().enumerate() {
+                let (a, b) = ((2 * x).max(1) - 1, (2 * x + 2).min(self.width - 1));
+                *v = 0.125 * (from[a] + from[b]) + 0.375 * (from[2 * x] + from[2 * x + 1]);
+            }
+        }
+        let mut data = vec![0.0f32; w * h];
+        for (y, to) in data.chunks_exact_mut(w).enumerate() {
+            let row = |j: usize| &rows[j * w..(j + 1) * w];
+            let (a, b, c, d) = (row((2 * y).max(1) - 1), row(2 * y), row(2 * y + 1), row((2 * y + 2).min(self.height - 1)));
+            for (x, v) in to.iter_mut().enumerate() {
+                *v = 0.125 * (a[x] + d[x]) + 0.375 * (b[x] + c[x]);
+            }
+        }
+        Gray { width: w, height: h, data }
+    }
+
     pub(crate) fn at(&self, x: i32, y: i32) -> f32 {
         let x = x.clamp(0, self.width as i32 - 1) as usize;
         let y = y.clamp(0, self.height as i32 - 1) as usize;
@@ -418,6 +439,11 @@ fn step(prev: &Pyramid, next: &Pyramid, predict: Motion) -> Option<Motion> {
     // A huge jump in size or rotation from one frame to the next is an error.
     let sane = (0.8..1.25).contains(&m.scale) && m.angle.abs() < 15.0;
     (sane && inliers >= MIN_INLIERS.max(pairs.len() / 4)).then_some(m)
+}
+
+/// How the whole picture moves from `a` to `b`, in pixels; `guess`: the expected motion.
+pub(crate) fn between(a: &Pyramid, b: &Pyramid, guess: Motion) -> Option<Motion> {
+    step(a, b, guess)
 }
 
 /// How a part of a picture moves to the next one, by the details of it that go together.

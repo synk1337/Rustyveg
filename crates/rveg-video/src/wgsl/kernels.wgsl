@@ -2127,6 +2127,59 @@ fn fx_homography(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = homography_pixel(K, f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 9u) >= 0.5);
 }
 
+/// How far `d` is, for what grows by `g` from a pixel of the result to the next, in those pixels.
+fn laid_far(d: f32, g: vec2<f32>) -> f32 { return d / max(sqrt(g.x * g.x + g.y * g.y), 1e-12); }
+
+/// The pixel centered at (x, y) of the picture laid at the place T[o..o + 15] (`laid::pixel`).
+fn laid_pixel(o: u32, x: f32, y: f32, most: f32, cut: bool) -> vec4<f32> {
+    let w = T[o + 6u] * x + T[o + 7u] * y + T[o + 8u];
+    if (w <= 1e-8) { return vec4<f32>(0.0); }
+    let u = (T[o] * x + T[o + 1u] * y + T[o + 2u]) / w;
+    let v = (T[o + 3u] * x + T[o + 4u] * y + T[o + 5u]) / w;
+    let gu = vec2<f32>(T[o] - T[o + 6u] * u, T[o + 1u] - T[o + 7u] * u) / w;
+    let gv = vec2<f32>(T[o + 3u] - T[o + 6u] * v, T[o + 4u] - T[o + 7u] * v) / w;
+    let sx = T[o + 9u] * u + T[o + 10u] * v + T[o + 11u];
+    let sy = T[o + 12u] * u + T[o + 13u] * v + T[o + 14u];
+    let gx = T[o + 9u] * gu + T[o + 10u] * gv;
+    let gy = T[o + 12u] * gu + T[o + 13u] * gv;
+    let sw = f32(a_w());
+    let sh = f32(a_h());
+    var inside = min(laid_far(min(sx, sw - sx), gx), laid_far(min(sy, sh - sy), gy));
+    if (cut) {
+        inside = min(inside, min(laid_far(min(u, 1.0 - u), gu), laid_far(min(v, 1.0 - v), gv)));
+    }
+    let cover = clamp(0.5 + inside, 0.0, 1.0);
+    if (cover <= 0.0) { return vec4<f32>(0.0); }
+    let rows = max(gx.x * gx.x + gx.y * gx.y, gy.x * gy.x + gy.y * gy.y);
+    let columns = max(gx.x * gx.x + gy.x * gy.x, gx.y * gx.y + gy.y * gy.y);
+    let n = clamp(ceil(sqrt(max(rows, columns)) - 0.01), 1.0, most);
+    var sum = vec4<f32>(0.0);
+    for (var j = 0u; j < u32(n); j++) {
+        let dy = (f32(j) + 0.5) / n - 0.5;
+        for (var i = 0u; i < u32(n); i++) {
+            let dx = (f32(i) + 0.5) / n - 0.5;
+            let px = clamp(sx + dx * gx.x + dy * gx.y, 0.5, max(sw - 0.5, 0.5));
+            let py = clamp(sy + dx * gy.x + dy * gy.y, 0.5, max(sh - 0.5, 0.5));
+            sum = sum + sample_a(px, py);
+        }
+    }
+    return sum * (cover / (n * n));
+}
+
+/// A picture laid flat on a surface, at each place it goes through while the shutter is open
+/// (`laid::Laid::apply`). K: places, most samples across a pixel, cut at the edges of the surface; table:
+/// 15 numbers for each place.
+@compute @workgroup_size(16, 16)
+fn lay(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let count = pu(K);
+    var sum = vec4<f32>(0.0);
+    for (var k = 0u; k < count; k++) {
+        sum = sum + laid_pixel(k * 15u, f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 1u), pf(K + 2u) >= 0.5);
+    }
+    img_out[id.y * out_w() + id.x] = sum / f32(max(count, 1u));
+}
+
 /// Signed distance to a rectangle of half sizes `hw` × `hh` with corners of radius `r`
 /// (`transform::rounded_box`).
 fn rounded_box(dx: f32, dy: f32, hw: f32, hh: f32, r: f32) -> f32 {

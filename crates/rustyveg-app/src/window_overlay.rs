@@ -4,6 +4,7 @@
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2};
 use rveg_core::i18n::n_;
 use rveg_core::path::Path;
+use rveg_core::plane::Warp;
 use rveg_core::window::{Motion, Window, WindowKind, WindowOp, WindowShape};
 use rveg_core::{Envelope, Time, tr, trn};
 use rveg_engine::attached::Scene;
@@ -24,42 +25,61 @@ const WINDOW_SELECTED: Color32 = theme::MARK;
 const NEAR: f32 = 9.0;
 
 /// Mapping from the windows' coordinate frame (frame heights, from the center of the graded frame)
-/// to the screen: an affine transform (Pan/Crop included for a clip).
+/// to the screen: an affine transform (Pan/Crop included for a clip), or one in perspective for a clip laid on a
+/// surface.
 #[derive(Clone, Copy)]
 pub(crate) struct Map {
     o: Pos2,
-    /// Columns: images of (1, 0) and (0, 1).
+    /// Columns: images of (1, 0) and (0, 1), as they would be if it were as large everywhere as at its center.
     a: Vec2,
     b: Vec2,
+    /// How much smaller it gets along each side, in perspective.
+    far: Vec2,
 }
 
 impl Map {
     /// An upright picture whose center is at `o` and which is `height` tall on screen.
     pub(crate) fn upright(o: Pos2, height: f32) -> Map {
-        Map { o, a: vec2(height, 0.0), b: vec2(0.0, height) }
+        Map { o, a: vec2(height, 0.0), b: vec2(0.0, height), far: Vec2::ZERO }
     }
 
     /// The map that does what `f` does, which keeps lines straight.
     pub(crate) fn through(f: impl Fn([f32; 2]) -> Pos2) -> Map {
         let o = f([0.0, 0.0]);
-        Map { o, a: f([1.0, 0.0]) - o, b: f([0.0, 1.0]) - o }
+        let flat = Map { o, a: f([1.0, 0.0]) - o, b: f([0.0, 1.0]) - o, far: Vec2::ZERO };
+        const SIDE: [[f32; 2]; 4] = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+        let seen = SIDE.map(&f);
+        let size = (flat.a.length() + flat.b.length()).max(1e-3);
+        if seen.iter().zip(SIDE).all(|(q, p)| q.distance(flat.screen(p)) < 1e-3 * size) {
+            return flat;
+        }
+        // In perspective, from its four corners.
+        let corners = seen.map(|q| [f64::from(q.x), f64::from(q.y)]);
+        let Some(w) = Warp::onto(&corners).map(|w| Warp::placed([1.0; 2], [0.5; 2]).then(&w).0) else { return flat };
+        let [a, b, x, c, d, y, g, h, k] = w.map(|v| (v / w[8]) as f32);
+        let (o, far) = (pos2(x, y), vec2(g, h));
+        debug_assert!((k - 1.0).abs() < 1e-3);
+        Map { o, a: vec2(a, c) - o.to_vec2() * far.x, b: vec2(b, d) - o.to_vec2() * far.y, far }
+    }
+
+    /// How much smaller it is at `p` than at its center.
+    fn depth(&self, p: [f32; 2]) -> f32 {
+        // What is behind the eye stays far away.
+        (1.0 + self.far.x * p[0] + self.far.y * p[1]).max(0.02)
     }
 
     pub(crate) fn screen(&self, p: [f32; 2]) -> Pos2 {
-        self.o + self.a * p[0] + self.b * p[1]
-    }
-
-    /// Movement on screen → movement in the windows' coordinate frame.
-    fn delta(&self, d: Vec2) -> [f32; 2] {
-        let det = self.a.x * self.b.y - self.b.x * self.a.y;
-        if det.abs() < 1e-9 {
-            return [0.0, 0.0];
-        }
-        [(d.x * self.b.y - self.b.x * d.y) / det, (self.a.x * d.y - d.x * self.a.y) / det]
+        self.o + (self.a * p[0] + self.b * p[1]) / self.depth(p)
     }
 
     pub(crate) fn window(&self, p: Pos2) -> [f32; 2] {
-        self.delta(p - self.o)
+        let d = p - self.o;
+        let (a, b) = (self.a - d * self.far.x, self.b - d * self.far.y);
+        let det = a.x * b.y - b.x * a.y;
+        if det.abs() < 1e-9 {
+            return [0.0, 0.0];
+        }
+        [(d.x * b.y - b.x * d.y) / det, (a.x * d.y - d.x * a.y) / det]
     }
 }
 
@@ -74,6 +94,14 @@ pub(crate) fn frame_map_in(st: &State, target: FxTarget, img: Rect, source: bool
     let p = &st.doc.project;
     let (w, h) = (p.settings.width as f64, p.settings.height as f64);
     let normalized: Box<dyn Fn(f64, f64) -> (f64, f64)> = match target {
+        // Laid on a surface, in perspective.
+        FxTarget::Event(id) if let Some((e, t, out)) = laid(st, id) => {
+            let scene = Scene::new(p, &st.rt);
+            return Some(Map::through(|q| {
+                let [x, y] = if source { scene.from_own(e, t, q) } else { out.apply(q.map(f64::from)).map_or(q, |q| q.map(|v| v as f32)) };
+                img.center() + vec2(x, y) * img.height()
+            }));
+        }
         FxTarget::Event(id) if source => {
             let e = edit::video_event(p, id).filter(|e| !st.rt.awaits_picture(e.media))?;
             let (sw, sh) = st.rt.shown(e).size();
@@ -97,7 +125,15 @@ pub(crate) fn frame_map_in(st: &State, target: FxTarget, img: Rect, source: bool
         pos2(img.left() + nx as f32 * img.width(), img.top() + ny as f32 * img.height())
     };
     let o = screen(0.0, 0.0);
-    Some(Map { o, a: screen(1.0, 0.0) - o, b: screen(0.0, 1.0) - o })
+    Some(Map { o, a: screen(1.0, 0.0) - o, b: screen(0.0, 1.0) - o, far: Vec2::ZERO })
+}
+
+/// The clip `id` when it is laid on a surface at the cursor, with the time it is seen at, and what brings its own
+/// frame onto that of the project.
+fn laid(st: &State, id: rveg_engine::Id) -> Option<(&rveg_engine::VideoEvent, Time, Warp)> {
+    let e = edit::video_event(&st.doc.project, id).filter(|e| e.attach.is_some() && !st.rt.awaits_picture(e.media))?;
+    let t = e.start + local_time(st, FxTarget::Event(id));
+    Some((e, t, Scene::new(&st.doc.project, &st.rt).laid(e, t)?.out()?))
 }
 
 /// The part of a picture that the preview shows, in the windows' coordinate frame: a new shape
@@ -732,7 +768,7 @@ fn drag(map: &Map, w: &mut Window, grab: Grab, chosen: &[usize], q: Pos2, moved:
     let seen = w.shape_at(t);
     let mut s = seen;
     let (now, before) = (map.window(q), map.window(q - moved));
-    let d = map.delta(moved);
+    let d = [now[0] - before[0], now[1] - before[1]];
     // The movement in the local frame, then in the path's.
     let ld = to_local(&WindowShape { x: 0.0, y: 0.0, ..s }, d);
     let size = [s.width.max(1e-4), s.height.max(1e-4)];
@@ -888,7 +924,7 @@ mod tests {
         w.shape = rveg_core::Envelope::constant(s);
     }
 
-    const MAP: Map = Map { o: pos2(500.0, 300.0), a: vec2(400.0, 0.0), b: vec2(0.0, 400.0) };
+    const MAP: Map = Map { o: pos2(500.0, 300.0), a: vec2(400.0, 0.0), b: vec2(0.0, 400.0), far: Vec2::ZERO };
 
     fn pull(w: &mut Window, grab: Grab, chosen: &[usize], to: Pos2, by: Vec2, keys: (bool, bool)) {
         assert!(drag(&MAP, w, grab, chosen, to, by, keys, Time::ZERO, Time(1)));
@@ -947,7 +983,7 @@ mod tests {
         assert_eq!(Seen::through(&Map::upright(pos2(0.3, 0.3), 0.4), center), Seen::ALL);
         // Twice as big, turned and off center: the shape is upright, in the middle, half as tall.
         let (sin, cos) = 30f32.to_radians().sin_cos();
-        let map = Map { o: pos2(0.5, 0.9), a: vec2(cos, sin) * 2.0, b: vec2(-sin, cos) * 2.0 };
+        let map = Map { o: pos2(0.5, 0.9), a: vec2(cos, sin) * 2.0, b: vec2(-sin, cos) * 2.0, far: Vec2::ZERO };
         let w = Seen::through(&map, center).place(Window::new(WindowKind::Rectangle));
         let s = w.shape_at(Time::ZERO);
         let whole = Window::new(WindowKind::Rectangle).shape_at(Time::ZERO);

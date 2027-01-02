@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use rveg_core::window::{Motion, Window, WindowShape};
-use rveg_core::{Attach, Curve, Envelope, Keyframe, ParamKind, ParamValue, Params, PluginRef, Time};
+use rveg_core::{Attach, Curve, Envelope, Keyframe, Lay, ParamKind, ParamValue, Params, PluginRef, Time};
 use rveg_video::color::Grade;
 use rveg_video::pancrop::{CropRect, PanCrop};
 
@@ -282,6 +282,42 @@ impl Thing {
         self.set(p, Some(a))
     }
 
+    /// Clip laid flat on the surface of a cross, in perspective, instead of going beside it. Its frame is then on the
+    /// surface: what it had of a smaller picture in the frame of the project goes back to the whole of it. Whether
+    /// it is: there must be a surface, and a clip that shows it at `t`.
+    pub fn lay_on(&self, p: &mut Project, rt: &Runtime, media: Id, cross: Id, t: Time) -> bool {
+        let Thing::Clip(id) = self else { return false };
+        let t = self.within(p, t);
+        let Some(e) = edit::video_event(p, *id) else { return false };
+        // The letters of a title may go past the edges.
+        let lay = Lay { cut: !crate::subtitles::is_title_clip(p, e), ..Lay::default() };
+        let mut a = Attach { size: true, rotation: true, hides: true, lay: Some(lay), ..Attach::new(media, cross, Motion::IDENTITY) };
+        let scene = Scene::new(p, rt);
+        let alone = VideoEvent { attach: Some(a.clone()), ..e.clone() };
+        let Some((from, _)) = scene.pose(&a, Space::Whole(e), t).filter(|_| scene.laid(&alone, t).is_some()) else { return false };
+        let whole = VideoEvent { attach: None, ..e.clone() };
+        let fills = |e: &VideoEvent| scene.framed(e, t).map(|(rect, fit)| {
+            let (w, h) = (f64::from(p.settings.width), f64::from(p.settings.height));
+            let (sw, sh) = rt.shown(e).size();
+            let place = rveg_video::Placing::new(&rect, fit, w, h);
+            let corners = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].map(|(x, y)| place.output(x * f64::from(sw), y * f64::from(sh))).map(|(x, y)| [x, y]);
+            0.5 * rveg_core::plane::area(&corners).abs()
+        });
+        let small = fills(&whole).zip(fills(&VideoEvent { pan_crop: None, ..whole.clone() })).is_some_and(|(now, usual)| now < 0.98 * usual);
+        a.from = from;
+        let Some(e) = edit::video_event_mut(p, *id) else { return false };
+        if small {
+            e.pan_crop = None;
+        }
+        e.attach = Some(a);
+        true
+    }
+
+    /// How it is laid on a surface, if it is.
+    pub fn lay<'a>(&self, p: &'a Project) -> Option<&'a Lay> {
+        self.attach(p)?.lay.as_ref()
+    }
+
     /// Its middle at `at`, at time `t` (in its frame of reference, before what carries it).
     fn put(&self, p: &mut Project, rt: &Runtime, at: [f32; 2], t: Time) {
         if let Some(was) = self.place(p, rt, t) {
@@ -298,18 +334,20 @@ impl Thing {
             }
             return;
         }
-        if let Some(from) = self.attach(p).map(|a| a.from) {
+        if let Some(from) = self.attach(p).filter(|a| a.lay.is_none()).map(|a| a.from) {
             self.put(p, rt, [from.x, from.y], self.within(p, t));
         }
     }
 
-    /// Attached to nothing any more: it stays where it is at `t`.
+    /// Attached to nothing any more: it stays where it is at `t`; laid on a surface, it goes back to its own frame.
     pub fn leave(&self, p: &mut Project, rt: &Runtime, t: Time) {
         if let Thing::Frame(id) = self {
             let left = frame_left(p, rt, *id, self.within(p, t));
             if let (Some(pc), Some(e)) = (left, edit::video_event_mut(p, *id)) {
                 e.pan_crop = Some(pc);
             }
+        } else if self.lay(p).is_some() {
+            self.set(p, None);
         } else if self.attach(p).is_some() {
             let m = self.motion(p, rt, self.within(p, t));
             self.set(p, None);
@@ -322,7 +360,7 @@ impl Thing {
     pub fn with_second(&self, p: &mut Project, rt: &Runtime, second: Option<Id>, t: Time) {
         let t = self.within(p, t);
         // A line goes from one cross to another one.
-        let Some(mut a) = self.attach(p).cloned().filter(|a| a.second != second && second != Some(a.cross)) else { return };
+        let Some(mut a) = self.attach(p).cloned().filter(|a| a.second != second && second != Some(a.cross) && a.lay.is_none()) else { return };
         if a.second.is_none() {
             // What a second one is for.
             (a.size, a.rotation) = (true, true);
@@ -344,6 +382,10 @@ impl Thing {
     /// same way.
     pub fn to_keys(&self, p: &mut Project, rt: &Runtime) {
         let (Some(a), (start, end)) = (self.attach(p).cloned(), self.extent(p)) else { return };
+        if a.lay.is_some() {
+            // No frame says a perspective.
+            return;
+        }
         let rate = p.settings.frame_rate;
         let times: Vec<Time> = (rate.frame_at(start)..=rate.frame_at(end - Time(1))).map(|f| (rate.time_of_frame(f) - start).max(Time::ZERO)).collect();
         if times.is_empty() {
@@ -583,7 +625,7 @@ pub fn resettle(before: &Project, p: &mut Project, rt: &Runtime) {
         }
         let (from, to) = thing.extent(p);
         let t = from + (to - from).scale(0.5);
-        let Some(a) = thing.attach(p).cloned() else { continue };
+        let Some(a) = thing.attach(p).cloned().filter(|a| a.lay.is_none()) else { continue };
         let now = |p: &Project, rt: &Runtime| Some(Scene::new(p, rt).pose(&a, thing.space(p, rt)?, t)?.0);
         let was = thing.place(before, rt, t).map(|at| thing.motion(before, rt, t).apply(at));
         let (Some(old), Some(new), Some(was)) = (now(before, rt), now(p, &after), was) else { continue };
